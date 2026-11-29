@@ -43,9 +43,9 @@
 //! but the verifier (`verify_shard_precomputed` → `verify_lookup_split`) reads
 //! **only each column's `.proof`** (a `FractionalProof`) plus its `table` id.
 //! Likewise `TopKSelectProof::sel` (the selection matrix) and `ScatterAddProof`'s
-//! gather columns are witness: `verify_topk` / `verify_argmax` /
-//! `verify_scatter_add` never read them (argmax touches `topk.sel` only in the
-//! `sel_evals.is_empty()` fallback, which the real proof does not take).
+//! gather columns are witness: `verify_topk` / `verify_scatter_add` never read
+//! them. `verify_argmax` reads one `topk.sel` value per row when `sel_evals` is
+//! empty, which is what the plain prover produces, so those values count.
 //! Counting those raw columns inflates the figure ~400x — the very bincode trap
 //! this file exists to avoid — so they are destructured to `_` with the reason.
 //!
@@ -56,13 +56,11 @@
 //! `u32` output indices are reported under `tensor_ids` (4 bytes), not folded
 //! into the field-element total.
 //!
-//! The GPT-2-exercised arms (Projection/Softmax/MatMul/Add/LayerNormCentered/
-//! lookup columns/Argmax) are validated by the `proof_size_gpt2` run + verify.
-//! The arms for ops GPT-2 does not reach (Scatter/Gather/BatchedMatMul/
-//! GatherMatMul/RoPE/RmsNorm/Layernorm chain/standalone TopK) count their
-//! verify-read proof objects (sumchecks/fractionals) and exclude their witness
-//! vectors; those are marked `// FLAG` for the prover author to confirm the
-//! read-set, since no GPT-2 run exercises them.
+//! The read-sets of Scatter, Gather, BatchedMatMul, GatherMatMul, the permutation
+//! and the argmax fallback were confirmed against the verifiers in review
+//! (JimmyShi22, PR #48), and each has a test below. A passing `verify` on the
+//! full in-memory proof does not show that an excluded field could be dropped
+//! from a transmitted object; the tests pin the accounting rule instead.
 
 use std::collections::BTreeMap;
 
@@ -163,9 +161,12 @@ fn fractional_layer_fe(l: &FractionalLayer) -> usize {
 }
 
 fn fractional_fe(p: &FractionalProof) -> usize {
-    // HEAD: `full_r` (the merged challenge point) is now carried explicitly.
-    let FractionalProof { layers, final_num: _, final_den: _, full_r } = p;
-    layers.iter().map(fractional_layer_fe).sum::<usize>() + 2 + full_r.len()
+    // `full_r` (the merged challenge point) counts zero. The plain verifiers
+    // (`verify_fractional_chain_core`, so `verify_lookup_split`) never read it,
+    // and `verify_committed_shard_dag` re-derives it from the transcript
+    // (`ts.field_vec`) and only compares: a Fiat-Shamir challenge, not data.
+    let FractionalProof { layers, final_num: _, final_den: _, full_r: _ } = p;
+    layers.iter().map(fractional_layer_fe).sum::<usize>() + 2
 }
 
 // ---- composite op proofs ----------------------------------------------------
@@ -217,8 +218,9 @@ fn range_decomp_fe(p: &RangeDecompProof) -> usize {
 fn topk_fe(p: &TopKSelectProof) -> usize {
     // `verify_topk` reads the four sumchecks against the single point `r`, the
     // two lookup fractional chains, and the range decomposition. It never reads
-    // `r_row`, the scalar bounds, `range_bits`, or `sel` (the selection matrix —
-    // witness; only `verify_argmax`'s empty-`sel_evals` fallback touches it).
+    // `r_row`, the scalar bounds, `range_bits`, or `sel` (the selection matrix:
+    // witness for top-k; `verify_argmax` reads one `sel` value per row in its
+    // empty-`sel_evals` fallback, and `argmax_fe` counts those).
     let TopKSelectProof {
         gate_rel, d1_rel, d2_rel, row_sum, sel_range, d1_range, d2_decomp, r,
         r_row: _, a_sel: _, b_sel: _, a_d1: _, b_d1: _, range_bits: _, sel: _,
@@ -229,8 +231,10 @@ fn topk_fe(p: &TopKSelectProof) -> usize {
 }
 
 fn permutation_fe(p: &PermutationProof) -> usize {
-    let PermutationProof { a_side, b_side, alpha: _, a, b } = p;
-    fractional_fe(a_side) + fractional_fe(b_side) + a.len() + b.len()
+    // `verify_permutation` is `verify_lookup_split(&a_side, &b_side)`: the raw
+    // `a` / `b` columns are stored but never read.
+    let PermutationProof { a_side, b_side, alpha: _, a: _, b: _ } = p;
+    fractional_fe(a_side) + fractional_fe(b_side)
 }
 
 fn batched_matmul_fe(p: &BatchedMatmulProof) -> usize {
@@ -240,33 +244,42 @@ fn batched_matmul_fe(p: &BatchedMatmulProof) -> usize {
 }
 
 fn gather_matmul_fe(p: &GatherMatMulProof) -> usize {
-    // FLAG: not exercised by GPT-2. `claimed` + the sumcheck are proof; `counts`
-    // and `table` look like the gathered table witness, excluded pending the
-    // author confirming `bmm::verify_gather_matmul`'s read-set.
-    let GatherMatMulProof { claimed: _, sumcheck, counts: _, table: _ } = p;
-    1 + virtual_fe(sumcheck)
+    // `verify_gather_matmul` ends with
+    // `final_evals[1] == gather_open(&proof.counts, &proof.table)`, and
+    // `gather_open` traverses both for a full dot product: verifier-read.
+    let GatherMatMulProof { claimed: _, sumcheck, counts, table } = p;
+    1 + virtual_fe(sumcheck) + counts.len() + table.len()
 }
 
 /// `(field elements, u32 output indices)` for an argmax proof.
+///
+/// `verify_argmax` reads one selected value per row: `sel_evals[i]`, or, when
+/// `sel_evals` is empty, `topk.sel[i * n + out[i]]`. The plain `prove_argmax`
+/// leaves `sel_evals` empty and the plain composer stores it unchanged, so the
+/// fallback is the path GPT-2 takes. Either way that is one field element per
+/// row, and `out` has one entry per row.
 fn argmax_fe(p: &ArgmaxProof) -> (usize, usize) {
     let ArgmaxProof { topk, out, sel_evals } = p;
-    (topk_fe(topk) + sel_evals.len(), out.len())
+    let selected = if sel_evals.is_empty() { out.len() } else { sel_evals.len() };
+    (topk_fe(topk) + selected, out.len())
 }
 
 /// `(field elements, u32 token-id indices)` for a scatter-add / gather proof.
-/// FLAG: not exercised by GPT-2. `verify_scatter_add` reads the two lookup sides
-/// and the two product sumchecks; the gather columns (`gamma`/`num_*`/`den_*`/
-/// `weighted`/`gate`/`out`/`token_id`) are witness it does not read. Author to
-/// confirm `r_prod_*` aren't separately needed as opening points.
+/// `verify_scatter_add` reads the two lookup sides, the two product sumchecks
+/// and the two product points `r_prod_source` / `r_prod_target`, which go
+/// straight into `verify_virtual` as the point (not rebuilt from Fiat-Shamir on
+/// this path). The gather columns (`gamma`/`num_*`/`den_*`/`weighted`/`gate`/
+/// `out`/`token_id`) are witness it does not read.
 fn scatter_add_fe(p: &ScatterAddProof) -> (usize, usize) {
     let ScatterAddProof {
         source_side, target_side, alpha: _, gamma: _,
         num_source: _, den_source: _, num_target: _, den_target: _,
-        prod_source, prod_target, r_prod_source: _, r_prod_target: _,
+        prod_source, prod_target, r_prod_source, r_prod_target,
         weighted: _, gate: _, out: _, token_id: _,
     } = p;
     let fe = fractional_fe(source_side) + fractional_fe(target_side)
-        + virtual_fe(prod_source) + virtual_fe(prod_target);
+        + virtual_fe(prod_source) + virtual_fe(prod_target)
+        + r_prod_source.len() + r_prod_target.len();
     (fe, 0)
 }
 
@@ -296,7 +309,9 @@ pub fn op_proof_fe(p: &OpProof) -> (&'static str, usize, usize) {
         OpProof::CombineIdx => ("CombineIdx", 0, 0),
         OpProof::PadIdx => ("PadIdx", 0, 0),
         OpProof::BroadcastScale => ("BroadcastScale", 0, 0),
-        OpProof::MatMul(mm, a, b, c) => ("MatMul", matmul_fe(mm) + a.len() + b.len() + c.len(), 0),
+        // The composer verifies `MatMul(mp, _, _, ch)` with `matmul_verify(mp, ch)`:
+        // the two point vectors before `ch` are discarded, so not verifier-read.
+        OpProof::MatMul(mm, _, _, ch) => ("MatMul", matmul_fe(mm) + ch.len(), 0),
         OpProof::Projection(pp) => ("Projection", projection_fe(pp), 0),
         OpProof::Add(vp, r) => ("Add", virtual_fe(vp) + r.len(), 0),
         OpProof::Softmax(sp) => ("Softmax", softmax_fe(sp), 0),
@@ -314,8 +329,10 @@ pub fn op_proof_fe(p: &OpProof) -> (&'static str, usize, usize) {
             let (fe, idx) = scatter_add_fe(gp);
             ("Gather", fe, idx)
         }
-        OpProof::BatchedMatMul(bp, a, b, c) => ("BatchedMatMul", batched_matmul_fe(bp) + a.len() + b.len() + c.len(), 0),
-        OpProof::GatherMatMul(gp, a, b, c) => ("GatherMatMul", gather_matmul_fe(gp) + a.len() + b.len() + c.len(), 0),
+        // Verified as `BatchedMatMul(p, u, _, ch)` / `GatherMatMul(p, u, _, ch)`:
+        // `u` and `ch` are read, the third vector is discarded.
+        OpProof::BatchedMatMul(bp, u, _, ch) => ("BatchedMatMul", batched_matmul_fe(bp) + u.len() + ch.len(), 0),
+        OpProof::GatherMatMul(gp, u, _, ch) => ("GatherMatMul", gather_matmul_fe(gp) + u.len() + ch.len(), 0),
     }
 }
 
@@ -430,5 +447,124 @@ mod tests {
         };
         assert_eq!(s.total_fe(), 7 + 11 + 13 + 17 + 19 + 23);
         assert_eq!(s.total_bytes(), 90 * FE_BYTES + 100 * 4);
+    }
+
+    // ---- read-set tests (JimmyShi22, PR #48 review) ---------------------------
+
+    fn zeros(n: usize) -> Vec<Goldilocks> {
+        vec![Goldilocks::ZERO; n]
+    }
+
+    /// A virtual proof of 2 rounds of 3 plus 4 final evals: 10 fe.
+    fn vp10() -> VirtualProof {
+        VirtualProof { rounds: vec![zeros(3), zeros(3)], final_evals: zeros(4) }
+    }
+
+    /// A fractional proof with two layers (r of 2 and 1) and a `full_r` of length `full_r`.
+    fn frac(full_r: usize) -> FractionalProof {
+        FractionalProof {
+            layers: vec![
+                FractionalLayer { r: zeros(2), c: Goldilocks::ZERO, proof: vp10() },
+                FractionalLayer { r: zeros(1), c: Goldilocks::ZERO, proof: vp10() },
+            ],
+            final_num: Goldilocks::ZERO,
+            final_den: Goldilocks::ZERO,
+            full_r: zeros(full_r),
+        }
+    }
+    /// Hand count of `frac(_)`: layers (2+1+10) + (1+1+10), plus final_num/final_den.
+    const FRAC_FE: usize = (2 + 1 + 10) + (1 + 1 + 10) + 2;
+
+    #[test]
+    fn full_r_is_a_challenge_and_counts_zero() {
+        assert_eq!(fractional_fe(&frac(0)), FRAC_FE);
+        assert_eq!(fractional_fe(&frac(40)), FRAC_FE, "full_r is re-derived, never read as data");
+    }
+
+    #[test]
+    fn unused_permutation_columns_contribute_zero() {
+        let small = PermutationProof { a_side: frac(3), b_side: frac(3), alpha: Goldilocks::ZERO, a: zeros(0), b: zeros(0) };
+        let big = PermutationProof { a_side: frac(3), b_side: frac(3), alpha: Goldilocks::ZERO, a: zeros(512), b: zeros(512) };
+        assert_eq!(permutation_fe(&small), 2 * FRAC_FE);
+        assert_eq!(permutation_fe(&big), 2 * FRAC_FE, "verify_permutation reads only a_side/b_side");
+    }
+
+    #[test]
+    fn gather_matmul_counts_and_table_are_verifier_read() {
+        let p = GatherMatMulProof { claimed: Goldilocks::ZERO, sumcheck: vp10(), counts: zeros(6), table: zeros(6) };
+        assert_eq!(gather_matmul_fe(&p), 1 + 10 + 6 + 6, "gather_open traverses counts and table");
+    }
+
+    fn scatter_add(r_prod: usize, witness: usize) -> ScatterAddProof {
+        ScatterAddProof {
+            source_side: frac(0), target_side: frac(0), alpha: Goldilocks::ZERO, gamma: zeros(witness),
+            num_source: zeros(witness), den_source: zeros(witness), num_target: zeros(witness), den_target: zeros(witness),
+            prod_source: vp10(), prod_target: vp10(), r_prod_source: zeros(r_prod), r_prod_target: zeros(r_prod + 1),
+            weighted: zeros(witness), gate: zeros(witness), out: zeros(witness), token_id: vec![0u32; witness],
+        }
+    }
+
+    #[test]
+    fn scatter_add_counts_the_product_points_not_the_gather_columns() {
+        let (fe, _) = scatter_add_fe(&scatter_add(5, 0));
+        assert_eq!(fe, 2 * FRAC_FE + 10 + 10 + 5 + 6, "r_prod_source/target are verify_virtual's point");
+        let (fe_witness, _) = scatter_add_fe(&scatter_add(5, 300));
+        assert_eq!(fe_witness, fe, "gather columns are witness");
+        // OpProof::Gather delegates to the same helper.
+        let (name, fe_gather, _) = op_proof_fe(&OpProof::Gather(scatter_add(5, 300)));
+        assert_eq!((name, fe_gather), ("Gather", fe));
+    }
+
+    #[test]
+    fn matmul_arms_count_only_the_vectors_the_composer_reads() {
+        let mm = || MatmulProof {
+            claimed: Goldilocks::ZERO,
+            sumcheck: SumcheckProof {
+                rounds: (0..4).map(|_| RoundPoly { c0: Goldilocks::ZERO, c1: Goldilocks::ZERO, c2: Goldilocks::ZERO }).collect(),
+                f_eval: Goldilocks::ZERO,
+                h_eval: Goldilocks::ZERO,
+            },
+        };
+        let mm_fe = 1 + (4 * 3 + 2);
+        // MatMul(mp, _, _, ch): only ch is read.
+        let (_, a, _) = op_proof_fe(&OpProof::MatMul(mm(), zeros(0), zeros(0), zeros(7)));
+        let (_, b, _) = op_proof_fe(&OpProof::MatMul(mm(), zeros(50), zeros(50), zeros(7)));
+        assert_eq!((a, b), (mm_fe + 7, mm_fe + 7));
+
+        let bmm = || BatchedMatmulProof { claimed: Goldilocks::ZERO, sumcheck: vp10() };
+        // BatchedMatMul(p, u, _, ch): u and ch are read, the third vector is not.
+        let (_, a, _) = op_proof_fe(&OpProof::BatchedMatMul(bmm(), zeros(3), zeros(0), zeros(7)));
+        let (_, b, _) = op_proof_fe(&OpProof::BatchedMatMul(bmm(), zeros(3), zeros(50), zeros(7)));
+        assert_eq!((a, b), (1 + 10 + 3 + 7, 1 + 10 + 3 + 7));
+
+        let gmm = || GatherMatMulProof { claimed: Goldilocks::ZERO, sumcheck: vp10(), counts: zeros(2), table: zeros(2) };
+        let (_, a, _) = op_proof_fe(&OpProof::GatherMatMul(gmm(), zeros(3), zeros(0), zeros(7)));
+        let (_, b, _) = op_proof_fe(&OpProof::GatherMatMul(gmm(), zeros(3), zeros(50), zeros(7)));
+        assert_eq!((a, b), (1 + 10 + 2 + 2 + 3 + 7, 1 + 10 + 2 + 2 + 3 + 7));
+    }
+
+    /// A proof from the plain prover leaves `sel_evals` empty, so `verify_argmax`
+    /// reads one `topk.sel` value per row: those m values must be counted.
+    #[test]
+    fn argmax_from_the_plain_prover_counts_one_selected_value_per_row() {
+        use crate::topk::{argmax_forward, prove_argmax, verify_argmax};
+        use zkie_core::common::field::XorShift64;
+        use zkie_core::common::fixed_point::from_i64;
+        let mut rng = XorShift64::new(0x4848);
+        let (m, n) = (4usize, 8usize);
+        let x: Vec<Goldilocks> = (0..m * n).map(|i| from_i64((i as i64 % 53) - 26)).collect();
+        let (thr, sel, gate, d1, d2, out) = argmax_forward(&x, m, n);
+        let proof = prove_argmax(&x, &sel, &thr, &gate, &d1, &d2, &out, m, n, 16, &mut rng);
+        assert!(proof.sel_evals.is_empty(), "the plain prover takes the fallback");
+        assert!(verify_argmax(&proof, m, n));
+        let (fe, idx) = argmax_fe(&proof);
+        assert_eq!(fe, topk_fe(&proof.topk) + m, "one selected sel value per row");
+        assert_eq!(idx, m);
+
+        // With sel_evals present, those are what is read instead.
+        let mut with_evals = proof;
+        with_evals.sel_evals = zeros(m);
+        let (fe2, _) = argmax_fe(&with_evals);
+        assert_eq!(fe2, topk_fe(&with_evals.topk) + m);
     }
 }
