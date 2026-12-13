@@ -19,3 +19,5 @@ pub trait OpeningVerifier {
     fn verify_opening(&self, commitment: &Self::Commitment, point: &Self::Point,
         value: &Self::Value, opening: &Self::Opening) -> Result<(), Self::Error>;
 }
+
+pub mod multilinear;

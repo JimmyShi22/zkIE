@@ -232,3 +232,35 @@ mod active_claim_tests {
         assert_eq!(entries.get(&claim_edge), Some(&Claim { point: 1, value: 3 }));
     }
 }
+
+/// Independently evaluate a verifier-owned public table at the supplied claim
+/// point. This helper does not authorize public termination for any ProofDAG,
+/// authenticate private commitments, or verify a computation relation.
+pub fn check_public_multilinear_terminal<F>(
+    table: &[F], claim: &Claim<Vec<F>, F>,
+) -> Result<bool, zkie_core::multilinear::EvaluationError>
+where
+    F: zkie_core::multilinear::Ring + PartialEq,
+{
+    check_public_terminal(claim, |point| zkie_core::multilinear::evaluate(table, point))
+}
+
+#[cfg(test)]
+mod public_multilinear_tests {
+    use super::*;
+    use std::ops::{Add, Mul, Sub};
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    struct F(u32); // Test fixture only, not a production field selection.
+    impl Add for F { type Output = Self; fn add(self, rhs: Self) -> Self { F((self.0 + rhs.0) % 17) } }
+    impl Sub for F { type Output = Self; fn sub(self, rhs: Self) -> Self { F((self.0 + 17 - rhs.0) % 17) } }
+    impl Mul for F { type Output = Self; fn mul(self, rhs: Self) -> Self { F((self.0 * rhs.0) % 17) } }
+    impl zkie_core::multilinear::Ring for F { fn one() -> Self { F(1) } }
+    #[test]
+    fn evaluates_verifier_table_and_rejects_wrong_claim_or_shape() {
+        let trusted = [F(1), F(2), F(4), F(8)];
+        assert_eq!(check_public_multilinear_terminal(&trusted, &Claim { point: vec![F(2), F(3)], value: F(13) }), Ok(true));
+        assert_eq!(check_public_multilinear_terminal(&trusted, &Claim { point: vec![F(3), F(2)], value: F(13) }), Ok(false));
+        assert_eq!(check_public_multilinear_terminal(&trusted, &Claim { point: vec![F(2), F(3)], value: F(12) }), Ok(false));
+        assert_eq!(check_public_multilinear_terminal(&trusted, &Claim { point: vec![F(2)], value: F(13) }), Err(zkie_core::multilinear::EvaluationError::InvalidTableLength));
+    }
+}
