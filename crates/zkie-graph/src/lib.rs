@@ -19,6 +19,8 @@ pub struct Port { pub node: NodeId, pub kind: EdgeKind, pub direction: Direction
 pub struct Edge { pub from: PortId, pub to: PortId, pub kind: EdgeKind }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum GraphError { InvalidNode, InvalidPort, DirectionMismatch, KindMismatch, InvalidClaimEndpoints, InvalidTranscriptTarget, DuplicateTranscriptPort, DuplicateEdge, Cycle }
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OrderError { Graph(GraphError), EmptyGraph, WrongLength, UnknownNode, DuplicateNode, DependencyViolation }
 #[derive(Default)]
 pub struct Graph { nodes: Vec<NodeKind>, ports: Vec<Port>, edges: Vec<Edge> }
 impl Graph {
@@ -29,6 +31,24 @@ impl Graph {
     /// Returns fixed graph edges, not runtime claims or proof authentication.
     pub fn edges(&self) -> impl Iterator<Item = Edge> + '_ {
         self.edges.iter().copied()
+    }
+    /// Validate a verifier-selected fixed order against both edge types.
+    /// This does not establish that transcript wiring is cryptographically sound.
+    pub fn validate_verifier_order(&self, order: &[NodeId]) -> Result<(), OrderError> {
+        self.validate().map_err(OrderError::Graph)?;
+        if self.nodes.is_empty() { return Err(OrderError::EmptyGraph); }
+        if order.len() != self.nodes.len() { return Err(OrderError::WrongLength); }
+        let mut position = vec![None; self.nodes.len()];
+        for (index, id) in order.iter().enumerate() {
+            let slot = position.get_mut(id.0).ok_or(OrderError::UnknownNode)?;
+            if slot.replace(index).is_some() { return Err(OrderError::DuplicateNode); }
+        }
+        for edge in &self.edges {
+            let from = self.ports[edge.from.0].node.0;
+            let to = self.ports[edge.to.0].node.0;
+            if position[from] >= position[to] { return Err(OrderError::DependencyViolation); }
+        }
+        Ok(())
     }
     pub fn add_node(&mut self, kind: NodeKind) -> NodeId {
         let id = NodeId(self.nodes.len()); self.nodes.push(kind); id

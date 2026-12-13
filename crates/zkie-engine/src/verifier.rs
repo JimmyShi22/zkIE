@@ -39,6 +39,66 @@ impl<I: Eq + Hash, S, P, E> VerifierRegistry<I, S, P, E> {
     }
 }
 
+
+/// Verifier-owned fixed order for the restricted all-active case. The caller
+/// must select a reviewed graph, order and node verification implementation;
+/// structure/coverage alone does not establish proof soundness.
+pub struct AllActivePlan<'g> {
+    graph: &'g zkie_graph::Graph,
+    order: Vec<zkie_graph::NodeId>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum PlanError<E> {
+    Order(zkie_graph::OrderError),
+    Claim(zkie_graph::ClaimCollectionError),
+    UnknownNodeProof(zkie_graph::NodeId),
+    DuplicateNodeProof(zkie_graph::NodeId),
+    MissingNodeProof(zkie_graph::NodeId),
+    NodeRejected { node: zkie_graph::NodeId, source: E },
+}
+
+impl<'g> AllActivePlan<'g> {
+    pub fn new(graph: &'g zkie_graph::Graph, order: Vec<zkie_graph::NodeId>) -> Result<Self, zkie_graph::OrderError> {
+        graph.validate_verifier_order(&order)?;
+        Ok(Self { graph, order })
+    }
+
+    /// Inputs are untrusted. Reject missing, extra, duplicate and inactive
+    /// claims/proofs before invoking any node. The verifier-owned callback must
+    /// check its actual node relation and all relevant claim/terminal bindings.
+    /// Every callback sees the same immutable claims. Context aggregation and
+    /// protocol-specific transcript replay are intentionally not selected here.
+    pub fn verify<S, P, X, Y, C, E>(
+        &self, expected_statement: &S,
+        node_proofs: impl IntoIterator<Item = (zkie_graph::NodeId, P)>,
+        claims: impl IntoIterator<Item = (zkie_graph::Edge, zkie_graph::Claim<X, Y>)>,
+        context: &mut C,
+        mut verify_node: impl FnMut(zkie_graph::NodeId, zkie_graph::NodeKind, &S, &P,
+            &HashMap<zkie_graph::Edge, zkie_graph::Claim<X, Y>>, &mut C) -> Result<(), E>,
+    ) -> Result<(), PlanError<E>> {
+        let mut proofs = HashMap::new();
+        for (node, proof) in node_proofs {
+            if self.graph.node_kind(node).is_none() { return Err(PlanError::UnknownNodeProof(node)); }
+            if proofs.insert(node, proof).is_some() { return Err(PlanError::DuplicateNodeProof(node)); }
+        }
+        for node in &self.order {
+            if !proofs.contains_key(node) { return Err(PlanError::MissingNodeProof(*node)); }
+        }
+        let mut collected = zkie_graph::AllActiveClaims::new(self.graph)
+            .map_err(|e| PlanError::Order(zkie_graph::OrderError::Graph(e)))?;
+        for (edge, claim) in claims { collected.insert(edge, claim).map_err(PlanError::Claim)?; }
+        let claims = collected.complete().map_err(PlanError::Claim)?;
+        for node in &self.order {
+            let kind = self.graph.node_kind(*node).expect("validated immutable graph");
+            let proof = proofs.get(node).expect("proofs checked above");
+            verify_node(*node, kind, expected_statement, proof, &claims, context)
+                .map_err(|source| PlanError::NodeRejected { node: *node, source })?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +198,53 @@ mod tests {
         let mut registry = VerifierRegistry::default();
         registry.register(1_u8, Box::new(PublicRelation)).unwrap();
         assert_eq!(registry.verify(&1, &statement, &proof), Err(DispatchError::Rejected("terminal")));
+    }
+
+
+    // Public arithmetic fixture checks scheduling and propagation, not a
+    // cryptographic proof, trusted graph registration, or hidden witness.
+    #[test]
+    fn all_active_plan_checks_coverage_order_and_verifier_errors() {
+        use zkie_graph::{Claim, Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, OrderError, Port};
+        let mut graph = Graph::default();
+        let input = graph.add_node(NodeKind::Data); let op = graph.add_node(NodeKind::Op); let output = graph.add_node(NodeKind::Data);
+        let a = graph.add_port(Port { node: input, kind: EdgeKind::Claim, direction: Direction::Output }).unwrap();
+        let b = graph.add_port(Port { node: op, kind: EdgeKind::Claim, direction: Direction::Input }).unwrap();
+        let c = graph.add_port(Port { node: op, kind: EdgeKind::Claim, direction: Direction::Output }).unwrap();
+        let d = graph.add_port(Port { node: output, kind: EdgeKind::Claim, direction: Direction::Input }).unwrap();
+        let edge_in = Edge { from: a, to: b, kind: EdgeKind::Claim };
+        let edge_out = Edge { from: c, to: d, kind: EdgeKind::Claim };
+        graph.add_edge(edge_in).unwrap(); graph.add_edge(edge_out).unwrap();
+        assert!(matches!(AllActivePlan::new(&graph, vec![op, input, output]), Err(OrderError::DependencyViolation)));
+        assert!(matches!(AllActivePlan::new(&graph, vec![input, op, op]), Err(OrderError::DuplicateNode)));
+        assert!(matches!(AllActivePlan::new(&graph, vec![input, op, NodeId(99)]), Err(OrderError::UnknownNode)));
+        let plan = AllActivePlan::new(&graph, vec![input, op, output]).unwrap();
+        let proofs = vec![(input, ()), (op, ()), (output, ())];
+        let claims = vec![(edge_in, Claim { point: 0, value: 2 }), (edge_out, Claim { point: 0, value: 6 })];
+        let mut visited = Vec::new();
+        let check = |node, _kind, statement: &(i32, i32), _: &(), claims: &HashMap<Edge, Claim<i32, i32>>, visited: &mut Vec<NodeId>| -> Result<(), &'static str> {
+            visited.push(node);
+            let x = claims.get(&edge_in).ok_or("missing input")?.value;
+            let y = claims.get(&edge_out).ok_or("missing output")?.value;
+            if node == input && x != statement.0 { return Err("input"); }
+            if node == op && x * 3 != y { return Err("relation"); }
+            if node == output && y != statement.1 { return Err("output"); }
+            Ok(())
+        };
+        assert_eq!(plan.verify(&(2, 6), proofs.clone(), claims.clone(), &mut visited, check), Ok(()));
+        assert_eq!(visited, vec![input, op, output]);
+        visited.clear();
+        assert_eq!(plan.verify(&(2, 6), proofs.clone(), claims[..1].to_vec(), &mut visited, check), Err(PlanError::Claim(zkie_graph::ClaimCollectionError::MissingClaims)));
+        assert!(visited.is_empty());
+        assert_eq!(plan.verify(&(2, 6), proofs[..2].to_vec(), claims.clone(), &mut visited, check), Err(PlanError::MissingNodeProof(output)));
+        assert!(visited.is_empty());
+        let mut duplicate = proofs.clone(); duplicate.push((input, ()));
+        assert_eq!(plan.verify(&(2, 6), duplicate, claims.clone(), &mut visited, check), Err(PlanError::DuplicateNodeProof(input)));
+        let mut unknown = proofs.clone(); unknown.push((NodeId(99), ()));
+        assert_eq!(plan.verify(&(2, 6), unknown, claims.clone(), &mut visited, check), Err(PlanError::UnknownNodeProof(NodeId(99))));
+        let invalid_relation = vec![(edge_in, Claim { point: 0, value: 2 }), (edge_out, Claim { point: 0, value: 7 })];
+        assert_eq!(plan.verify(&(2, 6), proofs, invalid_relation, &mut visited, check), Err(PlanError::NodeRejected { node: op, source: "relation" }));
+        assert_eq!(visited, vec![input, op]);
     }
 
 }

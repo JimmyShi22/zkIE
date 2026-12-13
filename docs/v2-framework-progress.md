@@ -138,3 +138,13 @@ Inactive ClaimEdge 仍需由相应算子证明选择规则、绑定真实路由�
 离线锁定依赖和供应源说明见 `vendor/README.md`。旧版 vendored 源自公开 main 的精确 tree；该快照含项目本地改动，不声称等同未检查的上游发行包。
 
 隔离组件中真实 8 轮一次 Sumcheck 接 WHIR opening 后，干净 V2 接入版通过相同关系测试及错误声明、总和、消息、轮数、承诺拒绝；接入版还以独立 Lagrange 公式核对终点，检查未绑定承诺、参数、维度、上下文编码和同一承诺两次单点 opening。多次 opening 为顺序独立证明，不是批量协议。测试使用 `security_bits=32, pow_bits=10, num_variables=8`，不代表生产安全性。`cargo test --locked --offline --workspace --jobs 2 -- --test-threads=1` 在 coord 预留容量下 39 项单元/集成测试及文档测试通过；最后同 token 于 2026-12-14 07:27:42 +08:00 RELEASE。真实模型、生产参数选择、恶意 proof 解码、端到端图证明和安全审计均未完成。
+
+## 全 Active 图验证编排
+
+新增仅针对全 Active 固定图的验证编排：验证方提供经审查的图和节点顺序，构造时检查图和顺序覆盖全部节点、无重复且符合 ClaimEdge 与 TranscriptEdge 的依赖；不为互不依赖的节点自动选择 transcript 聚合方式。验证时先拒绝缺失、重复或未知节点 proof，以及缺失/重复/未知 ClaimEdge；所有节点看到同一份不可变的 Claim 集合，按预定顺序交给验证方提供的节点检查函数，任何节点错误立即传播并停止后续节点。空图拒绝。
+
+安全边界：该机制不决定哪个图或节点实现获准、不验证节点关系或终端、不认证 Claim 或挑战、不实现 Inactive；调用方必须使用经审查的固定图与验证实现，正确处理协议和上下文。公开数据的三节点测试仅用于检查调用与错误传播，不是密码学证明或多 Token 模型验证。该工作不预设 §9.3 的公开数据终止、承诺发布或 transcript 聚合策略。
+
+代码级选择（Terra 已决定）：由验证方显式提供固定节点顺序并检查两类边依赖，不按节点编号隐式决定顺序；输入须全覆盖后才开始调用验证函数。
+
+经 coord 许可预留容量运行 `cargo test --locked --offline --workspace --jobs 2 -- --test-threads=1`（600 秒上限）：40 项单元/集成测试及文档测试通过；2026-12-14 07:36:51 +08:00 同 token RELEASE。
