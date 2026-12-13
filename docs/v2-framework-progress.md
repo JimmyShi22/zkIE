@@ -90,3 +90,11 @@ accepted proof. Phase I core framework acceptance remains outstanding.
 GraphWitness 可选记录实际缺项 Compute 的节点 ID、开始/结束、耗时和成败；Hint 或已有值复用不产生 Compute 事件，非法节点不执行也不记录，失败不写入结果。事件不包含数据，观察者是受信任的调用方代码。结合执行事件新增计时提取：只接受四阶段完整、按序、成功的事件；分别保留结构检查、原生推理、Hint 准备和出证回调时间，其中已测证明部分是 Hint 准备加出证回调，不包含推理或结构检查。若有出证工作发生在这两段之外，该值不是完整证明耗时。静态承诺和验证仍须单独测量；这不是完整四项 benchmark，也不实现 OpNode 的事件。
 
 测试覆盖实际记录事件、失败、Hint 不重复计算、非法节点、事件缺失/乱序/失败拒绝以及推理与证明部分不重叠。经 coord 许可预留容量运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：21 项单元测试及文档测试通过；03:32:14 +08:00 同 token RELEASE。
+
+## 统一 Model 的四项计时调用路径
+
+Model 统一接口增加带可选观察者的证明入口，原 prove 默认走同一入口且关闭观察；Model 实现须保持开启/关闭时证明路径一致。benchmark runner 依次调用同一 Model 的 commit、独立 inference、带事件 prove 和 verify。实际测量静态承诺、独立推理和验证 wall time；集成 prove 记录总 wall time，从中扣除事件记录的本次原生推理，剩余作为证明部分（包含图检查、调度和插桩开销），避免将 prove 内推理重复计入。分别保留 prove 总时间与其内部推理时间，便于核对。独立 inference 与 prove 是两次调用，随机采样模型的输出允许不同。新建/复用标签由调用者明确提供，并非自动认证；预期声明由验证方提供，声明与输出及证明的绑定仍由实际 Model 验证实现负责。
+
+当模型调用失败、事件不完整/乱序/失败、推理时间超过 prove wall time 或 verify 返回错误时，不返回成功结果。公开测试模型验证调用顺序、两次推理次数、计时分解、错误声明拒绝及无事件拒绝；其 proof 不是密码学证明。本实现不决定 §9.3 协议，也不代表真实模型 benchmark 已验收。事件由受信任模型与观察器产生，测试不能证明任意实现计时或密码学行为诚实。
+
+经 coord 许可预留容量运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：23 项单元测试及文档测试通过；03:52:05 +08:00 同 token RELEASE。

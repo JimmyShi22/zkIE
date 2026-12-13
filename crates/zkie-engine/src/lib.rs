@@ -12,8 +12,15 @@ pub trait Model {
 
     fn commit(&self) -> Result<Self::Commitments, Self::Error>;
     fn inference(&self, input: &Self::Input) -> Result<Self::Output, Self::Error>;
-    fn prove(&self, input: &Self::Input, commitments: &Self::Commitments)
+    /// Implementations use the same proving path with or without observation.
+    /// The observer is trusted instrumentation and must not affect execution.
+    fn prove_observed(&self, input: &Self::Input, commitments: &Self::Commitments,
+        observer: Option<&mut dyn FnMut(execution::Event)>)
         -> Result<(Self::Output, Self::Proof), Self::Error>;
+    fn prove(&self, input: &Self::Input, commitments: &Self::Commitments)
+        -> Result<(Self::Output, Self::Proof), Self::Error> {
+        self.prove_observed(input, commitments, None)
+    }
     fn verify(&self, statement: &Self::Statement, commitments: &Self::Commitments,
         proof: &Self::Proof) -> Result<(), Self::Error>;
 }
@@ -23,3 +30,4 @@ pub mod verifier;
 pub mod witness;
 pub mod execution;
 pub mod timing;
+pub mod benchmark;

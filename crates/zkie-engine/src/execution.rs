@@ -164,12 +164,12 @@ mod tests {
 
         fn commit(&self) -> Result<(), Self::Error> { Ok(()) }
         fn inference(&self, input: &Self::Input) -> Result<Self::Output, Self::Error> { Ok(self.native(input).output) }
-        fn prove(&self, input: &Self::Input, _: &()) -> Result<(Self::Output, Self::Proof), Self::Error> {
-            prove_from_native_execution(&self.graph, input,
+        fn prove_observed(&self, input: &Self::Input, _: &(), observer: Option<&mut dyn FnMut(Event)>) -> Result<(Self::Output, Self::Proof), Self::Error> {
+            prove_from_native_execution_observed(&self.graph, input,
                 |input| -> Result<_, ()> { Ok(self.native(input)) },
                 |_, witness| -> Result<_, ()> {
                     Ok(witness.get(self.boundary).map_err(|_| ())?.ok_or(())?.0.clone())
-                },
+                }, observer,
             ).map_err(|_| "execution")
         }
         fn verify(&self, statement: &Self::Statement, _: &(), proof: &Self::Proof) -> Result<(), Self::Error> {
@@ -232,6 +232,42 @@ mod tests {
         assert_eq!(events.len(), 4);
         assert_eq!(events[2], Event::Started(Phase::NativeInference));
         assert!(matches!(events[3], Event::Finished { phase: Phase::NativeInference, success: false, .. }));
+    }
+
+
+    #[test]
+    fn benchmark_runs_model_and_requires_successful_independent_verification() {
+        use crate::benchmark::{self, BenchmarkError, CommitmentMode};
+        let mut graph = Graph::default();
+        let boundary = graph.add_node(NodeKind::Data);
+        let model = PublicModel { graph, boundary, calls: Cell::new(0) };
+        let input = vec![1, 4, 7];
+        let statement = (input.clone(), vec![3, 6, 9]);
+        let result = benchmark::run(&model, &input, &statement, CommitmentMode::Fresh).unwrap();
+        assert_eq!(model.calls.get(), 2); // one standalone, one inside prove
+        assert_eq!(result.standalone_output, statement.1);
+        assert_eq!(result.proved_output, statement.1);
+        assert_eq!(result.commitment_mode, CommitmentMode::Fresh);
+        assert_eq!(result.proving_excluding_inference + result.inference_inside_prove,
+                   result.prove_total_including_inference);
+        let bad = (input.clone(), vec![3, 6, 10]);
+        assert!(matches!(benchmark::run(&model, &input, &bad, CommitmentMode::Reused), Err(BenchmarkError::Model("output"))));
+    }
+
+    #[test]
+    fn benchmark_rejects_missing_phase_events_before_verification() {
+        use crate::{Model, benchmark::{self, BenchmarkError, CommitmentMode}, timing::TimingError};
+        struct SilentModel { verified: Cell<bool> }
+        impl Model for SilentModel {
+            type Input = (); type Statement = (); type Output = (); type Commitments = (); type Proof = (); type Error = ();
+            fn commit(&self) -> Result<(), ()> { Ok(()) }
+            fn inference(&self, _: &()) -> Result<(), ()> { Ok(()) }
+            fn prove_observed(&self, _: &(), _: &(), _: Option<&mut dyn FnMut(Event)>) -> Result<((), ()), ()> { Ok(((), ())) }
+            fn verify(&self, _: &(), _: &(), _: &()) -> Result<(), ()> { self.verified.set(true); Ok(()) }
+        }
+        let model = SilentModel { verified: Cell::new(false) };
+        assert!(matches!(benchmark::run(&model, &(), &(), CommitmentMode::Fresh), Err(BenchmarkError::Timing(TimingError::IncompleteOrOutOfOrder))));
+        assert!(!model.verified.get());
     }
 
 }
