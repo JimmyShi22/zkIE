@@ -51,3 +51,9 @@ accepted proof. Phase I core framework acceptance remains outstanding.
 为 Graph 增加只读节点类型查询，并新增借用固定图的 GraphWitness：构造时先检查图结构，Hint 和缺项计算只接受该图中存在的 DataNode；未知节点、OpNode 和有环图拒绝。GraphWitness 使用单次执行的 WitnessStore，不按 Claim/Transcript 证明方向推断 Compute 顺序。测试将图数据传入已有公开关系验证路径，并确认更改验证方公开数据仍会失败。NodeId 只是图内索引，不是密码学身份；该接线不认证节点内容、边上的 Claim 或证明关系，也不实现真实图执行或多 Token 证明。
 
 管理员许可预留容量后，`timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1` 通过 13 项单元测试及文档测试；02:39:17 +08:00 同 token RELEASE。无需选择 §9.3 中待研究的协议；完整验证和阶段 1 验收仍未完成。
+
+## 单次原生推理到 Hint 准备
+
+新增可供统一 Model 实现调用的执行辅助函数：先结构检查图，只调用一次原生推理，将本次结果和 Hint 交给图数据存储及出证回调。重复、无效 Hint 或推理错误会阻止出证回调；出证错误向调用者传播。测试覆盖同次 Hint 复用、仅算缺项、调用次数和失败路径。出证回调必须自身负责生成完整证明，该辅助函数既不认证 Hint，也不保证外部 Model 实现一定使用它；验证仍由独立验证器负责。
+
+离线 workspace 测试命令 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：16 项单元测试及文档测试通过；coord 许可预留容量，02:51:48 +08:00 同 token RELEASE。无密码学证明或 Model 端到端验收。
