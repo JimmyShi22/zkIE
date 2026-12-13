@@ -144,6 +144,16 @@ pub struct Claim<P, V> {
     pub value: V,
 }
 
+/// Algebraically transform `(r, v)` into `(r, scale * v)`.
+/// The caller must independently establish and bind the exact relation
+/// `target = scale * source` and the scale; this operation proves neither.
+/// It is not valid for rounded, truncated or independently quantized data.
+pub fn scale_claim_assuming_exact_relation<P: Clone, V: Clone + std::ops::Mul<Output = V>>(
+    claim: &Claim<P, V>, scale: &V,
+) -> Claim<P, V> {
+    Claim { point: claim.point.clone(), value: scale.clone() * claim.value.clone() }
+}
+
 /// Evaluates verifier-owned public data at the claim point. This is a terminal
 /// consistency check, not a proof of the preceding computation relation.
 pub fn check_public_terminal<P, V: PartialEq, E>(
@@ -255,6 +265,28 @@ mod public_multilinear_tests {
     impl Sub for F { type Output = Self; fn sub(self, rhs: Self) -> Self { F((self.0 + 17 - rhs.0) % 17) } }
     impl Mul for F { type Output = Self; fn mul(self, rhs: Self) -> Self { F((self.0 * rhs.0) % 17) } }
     impl zkie_core::multilinear::Ring for F { fn one() -> Self { F(1) } }
+    #[test]
+    fn exact_scaling_commutes_with_multilinear_evaluation() {
+        let table = [F(1), F(2), F(4), F(8)];
+        for scale in [F(0), F(1), F(3), F(16)] {
+            let scaled_table: Vec<_> = table.iter().map(|value| scale * *value).collect();
+            for point in [vec![F(0), F(0)], vec![F(1), F(1)], vec![F(2), F(3)]] {
+                let value = zkie_core::multilinear::evaluate(&table, &point).unwrap();
+                let original = Claim { point: point.clone(), value };
+                let transformed = scale_claim_assuming_exact_relation(&original, &scale);
+                assert_eq!(transformed.point, point);
+                assert_eq!(check_public_multilinear_terminal(&scaled_table, &transformed), Ok(true));
+            }
+        }
+    }
+    #[test]
+    fn scale_does_not_authorize_a_nonmatching_target() {
+        let original = Claim { point: vec![F(2), F(3)], value: F(13) };
+        let transformed = scale_claim_assuming_exact_relation(&original, &F(3));
+        let mut independently_modified_table = [F(3), F(6), F(12), F(7)];
+        independently_modified_table[0] = F(4);
+        assert_eq!(check_public_multilinear_terminal(&independently_modified_table, &transformed), Ok(false));
+    }
     #[test]
     fn evaluates_verifier_table_and_rejects_wrong_claim_or_shape() {
         let trusted = [F(1), F(2), F(4), F(8)];
