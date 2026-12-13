@@ -57,3 +57,9 @@ accepted proof. Phase I core framework acceptance remains outstanding.
 新增可供统一 Model 实现调用的执行辅助函数：先结构检查图，只调用一次原生推理，将本次结果和 Hint 交给图数据存储及出证回调。重复、无效 Hint 或推理错误会阻止出证回调；出证错误向调用者传播。测试覆盖同次 Hint 复用、仅算缺项、调用次数和失败路径。出证回调必须自身负责生成完整证明，该辅助函数既不认证 Hint，也不保证外部 Model 实现一定使用它；验证仍由独立验证器负责。
 
 离线 workspace 测试命令 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：16 项单元测试及文档测试通过；coord 许可预留容量，02:51:48 +08:00 同 token RELEASE。无密码学证明或 Model 端到端验收。
+
+## 统一 Model 接线测试
+
+用仅限测试的公开确定性小模型实现既有 Model 接口，三项输入在同一次推理中生成、经同次 Hint 进入出证回调，再由验证方对预期输入和输出独立检查；测试错误输入与输出会拒绝，并核查证明路径只调用一次原生推理。该测试的 proof 是公开输入向量，不是密码学证明，也不是多 Token 推理或模型证明验收。没有更改 Model 公开接口或决定任何 §9.3 协议。
+
+离线 workspace 命令 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：17 项单元测试及文档测试通过；预留容量经 coord 许可，02:52:44 +08:00 同 token RELEASE。

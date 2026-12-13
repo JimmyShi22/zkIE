@@ -100,4 +100,57 @@ mod tests {
         );
         assert_eq!(result, Err(ExecutionError::Prove("prove")));
     }
+
+    // Public deterministic fixture for Model/trace/verification wiring only;
+    // the returned vector is not a cryptographic proof or private witness.
+    struct PublicModel { graph: Graph, boundary: NodeId, calls: Cell<usize> }
+    impl PublicModel {
+        fn native(&self, input: &[i64]) -> NativeExecution<Vec<i64>, Vec<i64>> {
+            self.calls.set(self.calls.get() + 1);
+            NativeExecution { output: input.iter().map(|v| v + 2).collect(), hints: vec![(self.boundary, input.to_vec())] }
+        }
+    }
+    impl crate::Model for PublicModel {
+        type Input = Vec<i64>;
+        type Statement = (Vec<i64>, Vec<i64>);
+        type Output = Vec<i64>;
+        type Commitments = ();
+        type Proof = Vec<i64>;
+        type Error = &'static str;
+
+        fn commit(&self) -> Result<(), Self::Error> { Ok(()) }
+        fn inference(&self, input: &Self::Input) -> Result<Self::Output, Self::Error> { Ok(self.native(input).output) }
+        fn prove(&self, input: &Self::Input, _: &()) -> Result<(Self::Output, Self::Proof), Self::Error> {
+            prove_from_native_execution(&self.graph, input,
+                |input| -> Result<_, ()> { Ok(self.native(input)) },
+                |_, witness| -> Result<_, ()> {
+                    Ok(witness.get(self.boundary).map_err(|_| ())?.ok_or(())?.0.clone())
+                },
+            ).map_err(|_| "execution")
+        }
+        fn verify(&self, statement: &Self::Statement, _: &(), proof: &Self::Proof) -> Result<(), Self::Error> {
+            if proof != &statement.0 { return Err("input"); }
+            let expected: Vec<_> = statement.0.iter().map(|v| v + 2).collect();
+            if expected != statement.1 { return Err("output"); }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn model_interface_reuses_one_multi_item_trace_and_verifies_public_statement() {
+        use crate::Model;
+        let mut graph = Graph::default();
+        let boundary = graph.add_node(NodeKind::Data);
+        let model = PublicModel { graph, boundary, calls: Cell::new(0) };
+        let input = vec![1, 4, 7];
+        let commitments = model.commit().unwrap();
+        let (output, proof) = model.prove(&input, &commitments).unwrap();
+        assert_eq!(model.calls.get(), 1);
+        assert_eq!(output, vec![3, 6, 9]);
+        assert_eq!(model.verify(&(input.clone(), output.clone()), &commitments, &proof), Ok(()));
+        assert_eq!(model.verify(&(vec![1, 4, 8], output.clone()), &commitments, &proof), Err("input"));
+        assert_eq!(model.verify(&(input, vec![3, 6, 10]), &commitments, &proof), Err("output"));
+        assert_eq!(model.calls.get(), 1);
+    }
+
 }
