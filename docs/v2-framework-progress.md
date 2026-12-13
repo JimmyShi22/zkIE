@@ -63,3 +63,24 @@ accepted proof. Phase I core framework acceptance remains outstanding.
 用仅限测试的公开确定性小模型实现既有 Model 接口，三项输入在同一次推理中生成、经同次 Hint 进入出证回调，再由验证方对预期输入和输出独立检查；测试错误输入与输出会拒绝，并核查证明路径只调用一次原生推理。该测试的 proof 是公开输入向量，不是密码学证明，也不是多 Token 推理或模型证明验收。没有更改 Model 公开接口或决定任何 §9.3 协议。
 
 离线 workspace 命令 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：17 项单元测试及文档测试通过；预留容量经 coord 许可，02:52:44 +08:00 同 token RELEASE。
+
+## 执行阶段可观测性
+
+可选事件记录覆盖图结构检查、原生推理、Hint 准备、出证回调的开始、结束、耗时及成败，不传递输入、Hint、Witness 或 Proof；未启用时不读取时钟、不输出。观察者由调用方提供并受信任，不应干预执行或 panic。测试验证开启与关闭的返回一致，失败后没有后续阶段事件。出证回调内的所有工作仍合在一个阶段，尚非 §2.3 的四项 benchmark，也没有节点级日志。
+
+经 coord 许可预留容量运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：19 项单元测试及文档测试通过；03:11:45 +08:00 同 token RELEASE。
+
+## §9.1 第一步验收逐项盘点
+
+| 验收项 | 当前实际状态 | 后续缺口及依赖 |
+|---|---|---|
+| 统一 Model 接口 | 四项操作抽象已定义；公开小模型测试调用 | 真实模型实现、单次轨迹复用由各实现保证，未验证完整模型 |
+| Node / Edge / Port | 图结构、节点类别、端口、边、环和部分端口规则已检查；GraphWitness 仅接受图中 DataNode | DataNode/OpNode 的完整 compute、commit、prove、verify 与 Claim 状态和实际执行尚未实现；结构合法不等于证明有效 |
+| Precision | 未实现 | 表示与误差/舍入规则需要结合 §3 和 POC 数值实验；不能将舍入当精确缩放 |
+| 可插拔机制 | Transcript、opening-verifier trait 和验证器注册框架为初步边界 | 无真实 Transcript、PCS 或协议实现，注册实现必须审查；具体协议接口可按需要完善 |
+| 多 Token 统一证明组织 | 仅有多项公开输入的接口测试 | 未实现真实多 Token 原生推理、轨迹/采样关系及统一出证和验证 |
+| 统一基准 | 未实现 | 需独立测静态承诺、推理、证明部分及验证，避免把集成 prove 中的推理重复计时 |
+| 可选节点级日志 | 已有本次执行的粗粒度阶段事件 | 尚无各 DataNode/OpNode、commit/compute/prove/verify 的节点级事件；不得记录私有 witness 或影响 transcript |
+| 完整验证职责 | 已有注册分派与公开数据的小型测试 | 真实关系覆盖、Claim 与终端绑定、挑战重建、白名单固定图及动态输入绑定尚未完成 |
+
+§9.3 中 Claim 合并、公开数据终止策略、承诺发布、Transcript 聚合/布线等仍需研究；本次不选择这些协议。可以先独立完善节点抽象、非协议性的执行与日志和 benchmark 测量边界；需要特定协议才能有意义的密码学验证保持未实现，不能用测试假件代替。这里只记录待研究范围，尚未碰到必须立即决定某一具体协议的问题。

@@ -17,6 +17,30 @@ pub enum ExecutionError<I, P, V> {
     Prove(P),
 }
 
+/// Coarse execution phases only; events contain no inputs, hints or proofs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Phase { GraphValidation, NativeInference, HintPreparation, Proving }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Event {
+    Started(Phase),
+    Finished { phase: Phase, elapsed: std::time::Duration, success: bool },
+}
+
+fn observed<T, E>(observer: &mut Option<&mut dyn FnMut(Event)>, phase: Phase,
+                  run: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+    match observer {
+        None => run(),
+        Some(sink) => {
+            sink(Event::Started(phase));
+            let started = std::time::Instant::now();
+            let result = run();
+            sink(Event::Finished { phase, elapsed: started.elapsed(), success: result.is_ok() });
+            result
+        }
+    }
+}
+
 /// Structurally validate first, invoke native inference exactly once, then
 /// pass its output and hints to the supplied proving implementation. This
 /// helper does not authenticate hints or constrain what the prover proves.
@@ -26,12 +50,32 @@ pub fn prove_from_native_execution<I, O, V, P, IE, PE>(
     inference: impl FnOnce(&I) -> Result<NativeExecution<O, V>, IE>,
     prove: impl FnOnce(&O, &mut GraphWitness<'_, V>) -> Result<P, PE>,
 ) -> Result<(O, P), ExecutionError<IE, PE, V>> {
-    let mut witness = GraphWitness::new(graph).map_err(ExecutionError::Graph)?;
-    let native = inference(input).map_err(ExecutionError::Inference)?;
-    for (node, value) in native.hints {
-        witness.insert_hint(node, value).map_err(ExecutionError::Hint)?;
-    }
-    let proof = prove(&native.output, &mut witness).map_err(ExecutionError::Prove)?;
+    prove_from_native_execution_observed(graph, input, inference, prove, None)
+}
+
+/// Like `prove_from_native_execution`, with an optional caller-owned event sink.
+/// Observer code is trusted instrumentation and must not affect execution or
+/// panic. Timings are coarse; Proving includes all work in the prover callback
+/// and must not be treated as a full benchmark breakdown.
+pub fn prove_from_native_execution_observed<I, O, V, P, IE, PE>(
+    graph: &Graph,
+    input: &I,
+    inference: impl FnOnce(&I) -> Result<NativeExecution<O, V>, IE>,
+    prove: impl FnOnce(&O, &mut GraphWitness<'_, V>) -> Result<P, PE>,
+    mut observer: Option<&mut dyn FnMut(Event)>,
+) -> Result<(O, P), ExecutionError<IE, PE, V>> {
+    let mut witness = observed(&mut observer, Phase::GraphValidation, || GraphWitness::new(graph))
+        .map_err(ExecutionError::Graph)?;
+    let native = observed(&mut observer, Phase::NativeInference, || inference(input))
+        .map_err(ExecutionError::Inference)?;
+    observed(&mut observer, Phase::HintPreparation, || {
+        for (node, value) in native.hints {
+            witness.insert_hint(node, value)?;
+        }
+        Ok::<(), InsertError<V>>(())
+    }).map_err(ExecutionError::Hint)?;
+    let proof = observed(&mut observer, Phase::Proving, || prove(&native.output, &mut witness))
+        .map_err(ExecutionError::Prove)?;
     Ok((native.output, proof))
 }
 
@@ -151,6 +195,41 @@ mod tests {
         assert_eq!(model.verify(&(vec![1, 4, 8], output.clone()), &commitments, &proof), Err("input"));
         assert_eq!(model.verify(&(input, vec![3, 6, 10]), &commitments, &proof), Err("output"));
         assert_eq!(model.calls.get(), 1);
+    }
+
+
+    #[test]
+    fn observer_reports_phases_without_changing_results() {
+        let graph = Graph::default();
+        let mut events = Vec::new();
+        let logged = prove_from_native_execution_observed(
+            &graph, &3, |x| -> Result<_, ()> { Ok(NativeExecution { output: x + 1, hints: Vec::<(NodeId, ())>::new() }) },
+            |output, _| -> Result<_, ()> { Ok(output * 2) }, Some(&mut |event| events.push(event)),
+        );
+        let plain = prove_from_native_execution(
+            &graph, &3, |x| -> Result<_, ()> { Ok(NativeExecution { output: x + 1, hints: Vec::<(NodeId, ())>::new() }) },
+            |output, _| -> Result<_, ()> { Ok(output * 2) },
+        );
+        assert_eq!(logged, plain);
+        assert_eq!(events.len(), 8);
+        for (pair, phase) in events.chunks_exact(2).zip([Phase::GraphValidation, Phase::NativeInference, Phase::HintPreparation, Phase::Proving]) {
+            assert_eq!(pair[0], Event::Started(phase));
+            assert!(matches!(pair[1], Event::Finished { phase: actual, success: true, .. } if actual == phase));
+        }
+    }
+
+    #[test]
+    fn observer_reports_failure_and_does_not_report_later_phases() {
+        let graph = Graph::default();
+        let mut events = Vec::new();
+        let result = prove_from_native_execution_observed(
+            &graph, &(), |_| -> Result<NativeExecution<(), ()>, _> { Err("inference") },
+            |_, _| -> Result<(), ()> { panic!("must not prove") }, Some(&mut |event| events.push(event)),
+        );
+        assert_eq!(result, Err(ExecutionError::Inference("inference")));
+        assert_eq!(events.len(), 4);
+        assert_eq!(events[2], Event::Started(Phase::NativeInference));
+        assert!(matches!(events[3], Event::Finished { phase: Phase::NativeInference, success: false, .. }));
     }
 
 }
