@@ -42,6 +42,13 @@ impl<K: Eq + Hash, V> WitnessStore<K, V> {
     }
 }
 
+/// Events disclose the graph-local node ID and timing, not witness values.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ComputeEvent {
+    Started(zkie_graph::NodeId),
+    Finished { node: zkie_graph::NodeId, elapsed: std::time::Duration, success: bool },
+}
+
 /// A witness store tied to one structurally valid graph and one execution.
 /// Structural validity and node membership are not proof verification.
 pub struct GraphWitness<'g, V> {
@@ -82,6 +89,26 @@ impl<'g, V> GraphWitness<'g, V> {
     ) -> Result<(&V, Origin), ComputeError<E>> {
         self.check_data_node(id).map_err(ComputeError::Node)?;
         self.store.get_or_try_compute(id, compute).map_err(ComputeError::Compute)
+    }
+
+    /// Emit events only for a real missing-data Compute, not Hint reuse.
+    /// The trusted observer must not influence execution or panic. No data is
+    /// included in events; unknown/Op nodes are rejected before invoking it.
+    pub fn get_or_try_compute_observed<E>(
+        &mut self, id: zkie_graph::NodeId, compute: impl FnOnce() -> Result<V, E>,
+        observer: Option<&mut dyn FnMut(ComputeEvent)>,
+    ) -> Result<(&V, Origin), ComputeError<E>> {
+        self.check_data_node(id).map_err(ComputeError::Node)?;
+        self.store.get_or_try_compute(id, || match observer {
+            None => compute(),
+            Some(sink) => {
+                sink(ComputeEvent::Started(id));
+                let started = std::time::Instant::now();
+                let result = compute();
+                sink(ComputeEvent::Finished { node: id, elapsed: started.elapsed(), success: result.is_ok() });
+                result
+            }
+        }).map_err(ComputeError::Compute)
     }
 
     pub fn get(&self, id: zkie_graph::NodeId) -> Result<Option<(&V, Origin)>, NodeAccessError> {
@@ -152,6 +179,31 @@ mod tests {
         let mut witness = GraphWitness::new(&graph).unwrap();
         assert_eq!(witness.insert_hint(op, 7), Err(InsertError::Node(NodeAccessError::NotDataNode, 7)));
         assert_eq!(witness.insert_hint(NodeId(9), 7), Err(InsertError::Node(NodeAccessError::UnknownNode, 7)));
+    }
+
+
+    #[test]
+    fn compute_events_cover_only_real_missing_data_and_errors() {
+        use zkie_graph::{Graph, NodeKind};
+        let mut graph = Graph::default();
+        let hint = graph.add_node(NodeKind::Data);
+        let missing = graph.add_node(NodeKind::Data);
+        let failed = graph.add_node(NodeKind::Data);
+        let op = graph.add_node(NodeKind::Op);
+        let mut witness = GraphWitness::new(&graph).unwrap();
+        witness.insert_hint(hint, 12).unwrap();
+        let mut events = Vec::new();
+        assert_eq!(witness.get_or_try_compute_observed(hint, || -> Result<i32, &str> { panic!("hint") }, Some(&mut |e| events.push(e))), Ok((&12, Origin::Hint)));
+        assert!(events.is_empty());
+        assert_eq!(witness.get_or_try_compute_observed(op, || -> Result<i32, &str> { panic!("op") }, Some(&mut |e| events.push(e))), Err(ComputeError::Node(NodeAccessError::NotDataNode)));
+        assert!(events.is_empty());
+        assert_eq!(witness.get_or_try_compute_observed(missing, || -> Result<i32, &str> { Ok(9) }, Some(&mut |e| events.push(e))), Ok((&9, Origin::Computed)));
+        assert_eq!(events[0], ComputeEvent::Started(missing));
+        assert!(matches!(events[1], ComputeEvent::Finished { node, success: true, .. } if node == missing));
+        assert_eq!(witness.get_or_try_compute_observed(failed, || -> Result<i32, &str> { Err("compute") }, Some(&mut |e| events.push(e))), Err(ComputeError::Compute("compute")));
+        assert_eq!(events[2], ComputeEvent::Started(failed));
+        assert!(matches!(events[3], ComputeEvent::Finished { node, success: false, .. } if node == failed));
+        assert_eq!(witness.get(failed), Ok(None));
     }
 
 }

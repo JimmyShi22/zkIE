@@ -22,3 +22,4 @@ pub trait Model {
 pub mod verifier;
 pub mod witness;
 pub mod execution;
+pub mod timing;

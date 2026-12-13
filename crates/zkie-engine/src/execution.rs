@@ -211,6 +211,8 @@ mod tests {
             |output, _| -> Result<_, ()> { Ok(output * 2) },
         );
         assert_eq!(logged, plain);
+        let timings = crate::timing::ExecutionTimings::from_events(&events).unwrap();
+        assert_eq!(timings.measured_proving(), timings.hint_preparation.checked_add(timings.prover_callback).ok_or(crate::timing::TimingError::Overflow));
         assert_eq!(events.len(), 8);
         for (pair, phase) in events.chunks_exact(2).zip([Phase::GraphValidation, Phase::NativeInference, Phase::HintPreparation, Phase::Proving]) {
             assert_eq!(pair[0], Event::Started(phase));
