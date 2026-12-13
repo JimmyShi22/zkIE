@@ -20,3 +20,4 @@ pub trait Model {
 
 
 pub mod verifier;
+pub mod witness;

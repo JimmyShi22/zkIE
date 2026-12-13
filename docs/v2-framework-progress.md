@@ -39,3 +39,9 @@ accepted proof. Phase I core framework acceptance remains outstanding.
 依据 v1.2 §3.1、§4 和 §5.4，只有验证方预先登记的 ProofDAG 实现可以参与验证；调用方提供预期声明，重复注册和未知 ID 拒绝。公开终端检查由验证方持有的数据求值，失败和求值错误均可拒绝。组合测试使用全部公开的简单确定性关系，分别检查声明、关系与终端；改变公开输入、关系或声明均拒绝。这是框架接线测试，不是零知识证明、PCS 打开、完整图验证或安全性证明。具体 Claim 合并、公开数据终止策略、Transcript 聚合和认证承诺绑定仍按 v1.2 §9.3 待研究；受信任注册实现必须自行完成所有必要检查，单个终端检查不能单独接受模型证明。
 
 在管理员明确许可的预留容量上运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：8 个单元测试及文档测试通过；本次验证窗口同 token 于 2026-12-14 02:20:31 +08:00 RELEASE。该切面不标记阶段 1 完成。
+
+## 单次执行的 Hint 保存与缺项计算
+
+按 v1.2 §2.1、§3.1，为单次执行提供内存中的 WitnessStore：先登记原生推理 Hint，缺失项才执行 Compute，已存项不得覆盖；失败的计算不保存结果。每个 Store 相互隔离，并记录数据来自 Hint 或计算。测试验证 Hint 不触发重复计算、重复写拒绝、失败后可重试及不同执行不共享。Store 不认证 Hint、不判断数值或计算关系，也未接入完整 Model 调度或证明；调用方须先登记所需 Hint，随后补齐缺项。
+
+管理员批准预留容量后运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：11 项单元测试及文档测试通过，02:29:06 +08:00 同 token RELEASE。此切面无需决定 §9.3 中待研究的协议，不构成阶段 1 验收。
