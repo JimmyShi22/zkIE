@@ -22,6 +22,10 @@ pub enum GraphError { InvalidNode, InvalidPort, DirectionMismatch, KindMismatch,
 #[derive(Default)]
 pub struct Graph { nodes: Vec<NodeKind>, ports: Vec<Port>, edges: Vec<Edge> }
 impl Graph {
+    /// Node IDs are local to this graph; this query does not authenticate data.
+    pub fn node_kind(&self, id: NodeId) -> Option<NodeKind> {
+        self.nodes.get(id.0).copied()
+    }
     pub fn add_node(&mut self, kind: NodeKind) -> NodeId {
         let id = NodeId(self.nodes.len()); self.nodes.push(kind); id
     }

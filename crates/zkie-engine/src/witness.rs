@@ -42,6 +42,54 @@ impl<K: Eq + Hash, V> WitnessStore<K, V> {
     }
 }
 
+/// A witness store tied to one structurally valid graph and one execution.
+/// Structural validity and node membership are not proof verification.
+pub struct GraphWitness<'g, V> {
+    graph: &'g zkie_graph::Graph,
+    store: WitnessStore<zkie_graph::NodeId, V>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum NodeAccessError { UnknownNode, NotDataNode }
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum InsertError<V> { Node(NodeAccessError, V), Duplicate(V) }
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum ComputeError<E> { Node(NodeAccessError), Compute(E) }
+
+impl<'g, V> GraphWitness<'g, V> {
+    pub fn new(graph: &'g zkie_graph::Graph) -> Result<Self, zkie_graph::GraphError> {
+        graph.validate()?;
+        Ok(Self { graph, store: WitnessStore::default() })
+    }
+
+    fn check_data_node(&self, id: zkie_graph::NodeId) -> Result<(), NodeAccessError> {
+        match self.graph.node_kind(id) {
+            None => Err(NodeAccessError::UnknownNode),
+            Some(zkie_graph::NodeKind::Op) => Err(NodeAccessError::NotDataNode),
+            Some(zkie_graph::NodeKind::Data) => Ok(()),
+        }
+    }
+
+    pub fn insert_hint(&mut self, id: zkie_graph::NodeId, value: V) -> Result<(), InsertError<V>> {
+        if let Err(error) = self.check_data_node(id) { return Err(InsertError::Node(error, value)); }
+        self.store.insert_hint(id, value).map_err(InsertError::Duplicate)
+    }
+
+    pub fn get_or_try_compute<E>(
+        &mut self, id: zkie_graph::NodeId, compute: impl FnOnce() -> Result<V, E>,
+    ) -> Result<(&V, Origin), ComputeError<E>> {
+        self.check_data_node(id).map_err(ComputeError::Node)?;
+        self.store.get_or_try_compute(id, compute).map_err(ComputeError::Compute)
+    }
+
+    pub fn get(&self, id: zkie_graph::NodeId) -> Result<Option<(&V, Origin)>, NodeAccessError> {
+        self.check_data_node(id)?;
+        Ok(self.store.get(&id))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,4 +134,24 @@ mod tests {
         assert_eq!(second.get_or_try_compute(0, || -> Result<i32, ()> { Ok(456) }), Ok((&456, Origin::Computed)));
         assert_eq!(first.get(&0), Some((&123, Origin::Hint)));
     }
+
+    #[test]
+    fn graph_witness_rejects_invalid_graph_and_node_ids() {
+        use zkie_graph::{Direction, Edge, EdgeKind, Graph, GraphError, NodeId, NodeKind, Port};
+        let mut graph = Graph::default();
+        let data = graph.add_node(NodeKind::Data); let op = graph.add_node(NodeKind::Op);
+        let a = graph.add_port(Port { node: data, kind: EdgeKind::Claim, direction: Direction::Output }).unwrap();
+        let b = graph.add_port(Port { node: op, kind: EdgeKind::Claim, direction: Direction::Input }).unwrap();
+        let c = graph.add_port(Port { node: op, kind: EdgeKind::Claim, direction: Direction::Output }).unwrap();
+        let d = graph.add_port(Port { node: data, kind: EdgeKind::Claim, direction: Direction::Input }).unwrap();
+        graph.add_edge(Edge { from: a, to: b, kind: EdgeKind::Claim }).unwrap();
+        graph.add_edge(Edge { from: c, to: d, kind: EdgeKind::Claim }).unwrap();
+        assert!(matches!(GraphWitness::<i32>::new(&graph), Err(GraphError::Cycle)));
+        let mut graph = Graph::default();
+        let op = graph.add_node(NodeKind::Op);
+        let mut witness = GraphWitness::new(&graph).unwrap();
+        assert_eq!(witness.insert_hint(op, 7), Err(InsertError::Node(NodeAccessError::NotDataNode, 7)));
+        assert_eq!(witness.insert_hint(NodeId(9), 7), Err(InsertError::Node(NodeAccessError::UnknownNode, 7)));
+    }
+
 }

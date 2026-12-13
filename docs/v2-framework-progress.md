@@ -45,3 +45,9 @@ accepted proof. Phase I core framework acceptance remains outstanding.
 按 v1.2 §2.1、§3.1，为单次执行提供内存中的 WitnessStore：先登记原生推理 Hint，缺失项才执行 Compute，已存项不得覆盖；失败的计算不保存结果。每个 Store 相互隔离，并记录数据来自 Hint 或计算。测试验证 Hint 不触发重复计算、重复写拒绝、失败后可重试及不同执行不共享。Store 不认证 Hint、不判断数值或计算关系，也未接入完整 Model 调度或证明；调用方须先登记所需 Hint，随后补齐缺项。
 
 管理员批准预留容量后运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：11 项单元测试及文档测试通过，02:29:06 +08:00 同 token RELEASE。此切面无需决定 §9.3 中待研究的协议，不构成阶段 1 验收。
+
+## 图节点与单次执行数据接线
+
+为 Graph 增加只读节点类型查询，并新增借用固定图的 GraphWitness：构造时先检查图结构，Hint 和缺项计算只接受该图中存在的 DataNode；未知节点、OpNode 和有环图拒绝。GraphWitness 使用单次执行的 WitnessStore，不按 Claim/Transcript 证明方向推断 Compute 顺序。测试将图数据传入已有公开关系验证路径，并确认更改验证方公开数据仍会失败。NodeId 只是图内索引，不是密码学身份；该接线不认证节点内容、边上的 Claim 或证明关系，也不实现真实图执行或多 Token 证明。
+
+管理员许可预留容量后，`timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1` 通过 13 项单元测试及文档测试；02:39:17 +08:00 同 token RELEASE。无需选择 §9.3 中待研究的协议；完整验证和阶段 1 验收仍未完成。
