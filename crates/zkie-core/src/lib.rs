@@ -16,8 +16,10 @@ pub trait OpeningVerifier {
     type Value;
     type Opening;
     type Error;
+    /// Verifier-owned context bound and advanced by the outer protocol.
+    type Context;
     fn verify_opening(&self, commitment: &Self::Commitment, point: &Self::Point,
-        value: &Self::Value, opening: &Self::Opening) -> Result<(), Self::Error>;
+        value: &Self::Value, opening: &Self::Opening, context: &mut Self::Context) -> Result<(), Self::Error>;
 }
 
 pub mod multilinear;

@@ -1,3 +1,7 @@
 [workspace]
-members = ["crates/zkie-core", "crates/zkie-graph", "crates/zkie-engine"]
+members = ["crates/zkie-core", "crates/zkie-graph", "crates/zkie-engine", "crates/zkie-whir"]
+exclude = ["vendor/p3-whir", "vendor/p3-merkle-tree"]
 resolver = "2"
+
+[patch.crates-io]
+p3-merkle-tree = { path = "vendor/p3-merkle-tree" }

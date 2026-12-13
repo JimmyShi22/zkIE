@@ -1,0 +1,119 @@
+use p3_field::PrimeField64;
+use zkie_core::{OpeningVerifier, Transcript};
+use zkie_graph::{Claim, CommittedKind, CommittedTerminal};
+use zkie_whir::{Backend, Commitment, Context, Opening, Parameters, Scalar};
+
+fn start(ctx: &mut Context, statement: u64, claimed: Scalar) {
+    ctx.append(b"test-statement", &statement.to_le_bytes());
+    ctx.append(b"test-sum", &claimed.as_canonical_u64().to_le_bytes());
+}
+fn absorb_round(ctx: &mut Context, round: &[Scalar; 2]) {
+    for value in round { ctx.append(b"test-round-eval", &value.as_canonical_u64().to_le_bytes()); }
+}
+fn prove_rounds(ctx: &mut Context, table: &[Scalar]) -> (Vec<[Scalar; 2]>, Vec<Scalar>, Scalar) {
+    let mut layer = table.to_vec(); let mut rounds = Vec::new(); let mut point = Vec::new();
+    while layer.len() > 1 {
+        let mut message = [Scalar::new(0), Scalar::new(0)];
+        for pair in layer.chunks_exact(2) { message[0] += pair[0]; message[1] += pair[1]; }
+        absorb_round(ctx, &message);
+        let r = ctx.challenge(b"test-sumcheck-round");
+        for i in 0..layer.len()/2 { layer[i] = layer[2*i] + r * (layer[2*i+1] - layer[2*i]); }
+        layer.truncate(layer.len()/2); point.push(r); rounds.push(message);
+    }
+    (rounds, point, layer[0])
+}
+fn verify(backend: &Backend, commitment: &Commitment, opening: &Opening,
+          statement: u64, claimed: Scalar, rounds: &[[Scalar; 2]]) -> Option<Vec<Scalar>> {
+    if rounds.len() != 8 { return None; }
+    let mut ctx = backend.context(); backend.bind_commitment(commitment, &mut ctx).ok()?;
+    start(&mut ctx, statement, claimed);
+    let mut value = claimed; let mut point = Vec::new();
+    for round in rounds {
+        if round[0] + round[1] != value { return None; }
+        absorb_round(&mut ctx, round);
+        let r = ctx.challenge(b"test-sumcheck-round");
+        value = round[0] + r * (round[1] - round[0]); point.push(r);
+    }
+    let terminal = CommittedTerminal::new(CommittedKind::Dynamic, commitment.clone());
+    terminal.verify(backend, &[Claim { point: point.clone(), value }], std::slice::from_ref(opening), &mut ctx).ok()?;
+    Some(point)
+}
+#[test]
+fn shared_context_sumcheck_and_whir_roundtrip_and_rejections() {
+    let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
+    let table: Vec<Scalar> = (0..256).map(|i| Scalar::new((i*i + 5*i + 9) as u64)).collect();
+    let claimed = table.iter().fold(Scalar::new(0), |sum, x| sum + *x);
+    let mut ctx = backend.context();
+    let (root, data) = backend.commit(&table, &mut ctx).unwrap();
+    start(&mut ctx, 4123, claimed);
+    let (rounds, point, terminal) = prove_rounds(&mut ctx, &table);
+    // Independent direct Lagrange-basis evaluator, rather than another fold.
+    let independent = table.iter().enumerate().fold(Scalar::new(0), |sum, (index, value)| {
+        let weight = point.iter().enumerate().fold(Scalar::new(1), |acc, (bit, r)| {
+            acc * if (index >> bit) & 1 == 1 { *r } else { Scalar::new(1) - *r }
+        });
+        sum + *value * weight
+    });
+    assert_eq!(terminal, independent);
+    let (opening, opened) = backend.open(data, &point, &mut ctx).unwrap();
+    assert_eq!(opened, terminal);
+    let mut unbound = backend.context();
+    assert_eq!(backend.verify_opening(&root, &point, &terminal, &opening, &mut unbound), Err(zkie_whir::Error::UnboundCommitment));
+    assert_eq!(backend.verify_opening(&root, &point[..7].to_vec(), &terminal, &opening, &mut unbound), Err(zkie_whir::Error::InvalidShape));
+    assert_eq!(verify(&backend, &root, &opening, 4123, claimed, &rounds), Some(point));
+    assert!(verify(&backend, &root, &opening, 4124, claimed, &rounds).is_none());
+    assert!(verify(&backend, &root, &opening, 4123, claimed + Scalar::new(1), &rounds).is_none());
+    let mut altered = rounds.clone(); altered[2][0] += Scalar::new(1);
+    assert!(verify(&backend, &root, &opening, 4123, claimed, &altered).is_none());
+    assert!(verify(&backend, &root, &opening, 4123, claimed, &rounds[..7]).is_none());
+    let mut other = table; other[0] += Scalar::new(1);
+    let mut other_context = backend.context();
+    let (other_root, _) = backend.commit(&other, &mut other_context).unwrap();
+    assert!(verify(&backend, &other_root, &opening, 4123, claimed, &rounds).is_none());
+}
+
+#[test]
+fn context_framing_distinguishes_different_labels_and_messages() {
+    let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
+    let mut left = backend.context(); left.append(b"a", b"bc");
+    let mut right = backend.context(); right.append(b"ab", b"c");
+    assert_ne!(left.challenge(b"point"), right.challenge(b"point"));
+    let mut left = backend.context(); left.append(b"x", b"y");
+    let mut right = backend.context();
+    assert_ne!(left.challenge(b"z"), right.challenge(b"xyz"));
+}
+
+#[test]
+fn unsupported_versions_and_bad_shapes_reject() {
+    assert!(matches!(Backend::new(Parameters { version: 2, num_variables: 8, security_bits: 32, pow_bits: 10 }), Err(zkie_whir::Error::UnsupportedVersion)));
+    assert!(matches!(Backend::new(Parameters { version: 1, num_variables: 4, security_bits: 32, pow_bits: 10 }), Err(zkie_whir::Error::InvalidParameters)));
+    let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
+    let mut ctx = backend.context();
+    assert!(matches!(backend.commit(&[Scalar::new(1)], &mut ctx), Err(zkie_whir::Error::InvalidShape)));
+}
+
+#[test]
+fn prover_data_cannot_be_opened_in_an_unbound_context() {
+    let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
+    let table = vec![Scalar::new(1); 256];
+    let mut commit_context = backend.context();
+    let (_, data) = backend.commit(&table, &mut commit_context).unwrap();
+    let mut unrelated_context = backend.context();
+    assert!(matches!(backend.open(data, &vec![Scalar::new(0); 8], &mut unrelated_context), Err(zkie_whir::Error::UnboundCommitment)));
+}
+
+#[test]
+fn same_committed_node_verifies_two_independent_openings_in_order() {
+    let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
+    let table: Vec<_> = (0..256).map(|i| Scalar::new((i * 3 + 1) as u64)).collect();
+    let mut prover = backend.context();
+    let (root, data) = backend.commit(&table, &mut prover).unwrap();
+    let p1: Vec<_> = (0..8).map(|i| Scalar::new(i + 2)).collect();
+    let p2: Vec<_> = (0..8).map(|i| Scalar::new(i + 11)).collect();
+    let (opening1, value1) = backend.open(data.clone(), &p1, &mut prover).unwrap();
+    let (opening2, value2) = backend.open(data, &p2, &mut prover).unwrap();
+    let mut verifier = backend.context(); backend.bind_commitment(&root, &mut verifier).unwrap();
+    let terminal = CommittedTerminal::new(CommittedKind::Static, root);
+    let claims = [Claim { point: p1, value: value1 }, Claim { point: p2, value: value2 }];
+    assert!(terminal.verify(&backend, &claims, &[opening1, opening2], &mut verifier).is_ok());
+}

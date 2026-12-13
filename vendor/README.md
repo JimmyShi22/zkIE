@@ -1,0 +1,3 @@
+# Vendored Plonky3 sources
+
+`p3-whir` and `p3-merkle-tree` are copied from trustless-ai/zkIE official main commit `9fc37f660029567aa75463ef544cf165bd814e6d`, under `crates/zkie-core/vendor/`. Their Git tree IDs at that commit are respectively `1bdcc05932d2cb99ae6c9c9e13944cac5dc3647f` and `fca649d3d84290065a6a3f96294a554502cfdef8`. Their package manifests identify version 0.7.0, upstream https://github.com/Plonky3/Plonky3 and license MIT OR Apache-2.0. Only excess trailing blank lines in the two CHANGELOG files were removed for `git diff --check`; executable source files remain byte-identical. They are retained as source dependencies, not as a claim that the vendored snapshot is identical to an upstream release.

@@ -328,11 +328,12 @@ impl<C> CommittedTerminal<C> {
     /// transcripts, establish upstream claims, or check graph completeness.
     pub fn verify<V: zkie_core::OpeningVerifier<Commitment = C>>(
         &self, verifier: &V, expected_claims: &[Claim<V::Point, V::Value>], openings: &[V::Opening],
+        context: &mut V::Context,
     ) -> Result<(), TerminalError<V::Error>> {
         if expected_claims.is_empty() { return Err(TerminalError::EmptyClaims); }
         if expected_claims.len() != openings.len() { return Err(TerminalError::OpeningCountMismatch); }
         for (index, (claim, opening)) in expected_claims.iter().zip(openings).enumerate() {
-            verifier.verify_opening(&self.commitment, &claim.point, &claim.value, opening)
+            verifier.verify_opening(&self.commitment, &claim.point, &claim.value, opening, context)
                 .map_err(|source| TerminalError::OpeningRejected { index, source })?;
         }
         Ok(())
@@ -356,8 +357,8 @@ mod committed_terminal_tests {
     // An actual transparent public-table check, not a cryptographic PCS.
     struct PublicTableVerifier { calls: Cell<usize> }
     impl OpeningVerifier for PublicTableVerifier {
-        type Commitment = Vec<F>; type Point = Vec<F>; type Value = F; type Opening = (); type Error = &'static str;
-        fn verify_opening(&self, table: &Vec<F>, point: &Vec<F>, value: &F, _: &()) -> Result<(), Self::Error> {
+        type Commitment = Vec<F>; type Point = Vec<F>; type Value = F; type Opening = (); type Error = &'static str; type Context = ();
+        fn verify_opening(&self, table: &Vec<F>, point: &Vec<F>, value: &F, _: &(), _: &mut ()) -> Result<(), Self::Error> {
             self.calls.set(self.calls.get() + 1);
             let expected = zkie_core::multilinear::evaluate(table, point).map_err(|_| "shape")?;
             if expected == *value { Ok(()) } else { Err("mismatch") }
@@ -371,23 +372,23 @@ mod committed_terminal_tests {
         let verifier = PublicTableVerifier { calls: Cell::new(0) };
         for kind in [CommittedKind::Static, CommittedKind::Dynamic] {
             let terminal = CommittedTerminal::new(kind, vec![F(1), F(2), F(4), F(8)]);
-            assert_eq!(terminal.verify(&verifier, &claims(), &[(), ()]), Ok(()));
+            assert_eq!(terminal.verify(&verifier, &claims(), &[(), ()], &mut ()), Ok(()));
         }
         assert_eq!(verifier.calls.get(), 4);
         let other_root = CommittedTerminal::new(CommittedKind::Static, vec![F(1), F(2), F(5), F(8)]);
-        assert_eq!(other_root.verify(&verifier, &claims(), &[(), ()]), Err(TerminalError::OpeningRejected { index: 0, source: "mismatch" }));
+        assert_eq!(other_root.verify(&verifier, &claims(), &[(), ()], &mut ()), Err(TerminalError::OpeningRejected { index: 0, source: "mismatch" }));
     }
     #[test]
     fn committed_terminal_rejects_missing_extra_or_wrong_claims_and_openings() {
         let verifier = PublicTableVerifier { calls: Cell::new(0) };
         let terminal = CommittedTerminal::new(CommittedKind::Dynamic, vec![F(1), F(2), F(4), F(8)]);
-        assert_eq!(terminal.verify(&verifier, &[], &[]), Err(TerminalError::EmptyClaims));
-        assert_eq!(terminal.verify(&verifier, &claims(), &[()]), Err(TerminalError::OpeningCountMismatch));
-        assert_eq!(terminal.verify(&verifier, &claims(), &[(), (), ()]), Err(TerminalError::OpeningCountMismatch));
+        assert_eq!(terminal.verify(&verifier, &[], &[], &mut ()), Err(TerminalError::EmptyClaims));
+        assert_eq!(terminal.verify(&verifier, &claims(), &[()], &mut ()), Err(TerminalError::OpeningCountMismatch));
+        assert_eq!(terminal.verify(&verifier, &claims(), &[(), (), ()], &mut ()), Err(TerminalError::OpeningCountMismatch));
         assert_eq!(verifier.calls.get(), 0);
         let mut wrong = claims(); wrong[1].value = F(5);
-        assert_eq!(terminal.verify(&verifier, &wrong, &[(), ()]), Err(TerminalError::OpeningRejected { index: 1, source: "mismatch" }));
+        assert_eq!(terminal.verify(&verifier, &wrong, &[(), ()], &mut ()), Err(TerminalError::OpeningRejected { index: 1, source: "mismatch" }));
         let mut wrong = claims(); wrong[0].point = vec![F(3), F(2)];
-        assert_eq!(terminal.verify(&verifier, &wrong, &[(), ()]), Err(TerminalError::OpeningRejected { index: 0, source: "mismatch" }));
+        assert_eq!(terminal.verify(&verifier, &wrong, &[(), ()], &mut ()), Err(TerminalError::OpeningRejected { index: 0, source: "mismatch" }));
     }
 }

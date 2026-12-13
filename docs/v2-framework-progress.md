@@ -128,3 +128,13 @@ Inactive ClaimEdge 仍需由相应算子证明选择规则、绑定真实路由�
 测试使用公开表直接求值充当透明验证器，验证共同承诺、多 Claim、错误根/点/值、数量错误及失败传播；这不是密码学 PCS 或真实 opening proof。下一步要形成真正承诺证明，必须有经过评审的具体 PCS/域与 Transcript，并证明承诺先于挑战、Claim 来自上游验证；这些现未实现，不能由本适配器补齐。可选路径包括采用已有经审查的 PCS 库或先验证与其兼容的最小实现；具体领域、协议与安全条件应在实际选择前依现有设计和测试证据评估，不在此设默认值。
 
 经 coord 许可预留容量运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：34 项单元测试及文档测试通过；05:11:57 +08:00 同 token RELEASE。测试验证的是适配与错误传播，尚非阶段 1 的真实证明验收。
+
+## 可替换 WHIR 组件与共享 Transcript
+
+按 Jimmy 已确认的方案 A，`OpeningVerifier` 使用关联类型传递验证方维护的上下文，Graph 不引用 WHIR 类型；承诺终端把同一上下文传入每个 opening 验证。新增独立 `zkie-whir` crate，显式配置版本、变量数和安全参数，提供 Goldilocks / 旧版 p3-whir commit、共享上下文以及 opening/verify。Prover 的 commit 与 Verifier 的 bind_commitment 在同一上下文中以相同顺序绑定承诺；接口拒绝没有在该上下文绑定过的承诺。声明、证明图身份、先后顺序及上游点和值的正确性仍由经审查的上层协议负责；上下文记录承诺存在不自动证明其在所有相关挑战之前绑定。失败的验证上下文不可作为成功状态继续使用。
+
+字节标签和消息采用长度加每 7 字节一域元素的有界编码，并为 challenge 请求与 commitment 添加固定标记；这是版本 1 的代码级编码选择，须随验证规范绑定，不代表跨版本证明可互换。参数无生产默认值；测试的 32-bit 安全参数仅供快速测试。后端不实现 proof 序列化、承诺发布、图布线、数值/舍入规则或完整 Model 证明；此次接线没有经过生产安全审计。
+
+离线锁定依赖和供应源说明见 `vendor/README.md`。旧版 vendored 源自公开 main 的精确 tree；该快照含项目本地改动，不声称等同未检查的上游发行包。
+
+隔离组件中真实 8 轮一次 Sumcheck 接 WHIR opening 后，干净 V2 接入版通过相同关系测试及错误声明、总和、消息、轮数、承诺拒绝；接入版还以独立 Lagrange 公式核对终点，检查未绑定承诺、参数、维度、上下文编码和同一承诺两次单点 opening。多次 opening 为顺序独立证明，不是批量协议。测试使用 `security_bits=32, pow_bits=10, num_variables=8`，不代表生产安全性。`cargo test --locked --offline --workspace --jobs 2 -- --test-threads=1` 在 coord 预留容量下 39 项单元/集成测试及文档测试通过；最后同 token 于 2026-12-14 07:27:42 +08:00 RELEASE。真实模型、生产参数选择、恶意 proof 解码、端到端图证明和安全审计均未完成。
