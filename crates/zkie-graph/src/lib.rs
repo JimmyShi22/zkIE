@@ -296,3 +296,98 @@ mod public_multilinear_tests {
         assert_eq!(check_public_multilinear_terminal(&trusted, &Claim { point: vec![F(2)], value: F(13) }), Err(zkie_core::multilinear::EvaluationError::InvalidTableLength));
     }
 }
+
+
+/// A committed DataNode terminal configured by the verifier. The commitment
+/// must have been bound according to the protocol before relevant challenges.
+/// Virtual nodes do not have PCS commitments and are not represented here.
+pub struct CommittedTerminal<C> {
+    pub kind: CommittedKind,
+    commitment: C,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommittedKind { Static, Dynamic }
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum TerminalError<E> {
+    EmptyClaims,
+    OpeningCountMismatch,
+    OpeningRejected { index: usize, source: E },
+}
+
+impl<C> CommittedTerminal<C> {
+    /// Construct only from a verifier-selected, protocol-bound commitment;
+    /// merely receiving a root from a proof does not make it trusted.
+    pub fn new(kind: CommittedKind, expected_commitment: C) -> Self {
+        Self { kind, commitment: expected_commitment }
+    }
+
+    /// Every expected claim comes from verifier-replayed and authenticated
+    /// upstream logic. Openings are untrusted; this function does not replay
+    /// transcripts, establish upstream claims, or check graph completeness.
+    pub fn verify<V: zkie_core::OpeningVerifier<Commitment = C>>(
+        &self, verifier: &V, expected_claims: &[Claim<V::Point, V::Value>], openings: &[V::Opening],
+    ) -> Result<(), TerminalError<V::Error>> {
+        if expected_claims.is_empty() { return Err(TerminalError::EmptyClaims); }
+        if expected_claims.len() != openings.len() { return Err(TerminalError::OpeningCountMismatch); }
+        for (index, (claim, opening)) in expected_claims.iter().zip(openings).enumerate() {
+            verifier.verify_opening(&self.commitment, &claim.point, &claim.value, opening)
+                .map_err(|source| TerminalError::OpeningRejected { index, source })?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod committed_terminal_tests {
+    use super::*;
+    use std::cell::Cell;
+    use std::ops::{Add, Mul, Sub};
+    use zkie_core::OpeningVerifier;
+
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    struct F(u32); // Test-only F_17. The "commitment" below is the public table.
+    impl Add for F { type Output = Self; fn add(self, rhs: Self) -> Self { F((self.0 + rhs.0) % 17) } }
+    impl Sub for F { type Output = Self; fn sub(self, rhs: Self) -> Self { F((self.0 + 17 - rhs.0) % 17) } }
+    impl Mul for F { type Output = Self; fn mul(self, rhs: Self) -> Self { F((self.0 * rhs.0) % 17) } }
+    impl zkie_core::multilinear::Ring for F { fn one() -> Self { F(1) } }
+
+    // An actual transparent public-table check, not a cryptographic PCS.
+    struct PublicTableVerifier { calls: Cell<usize> }
+    impl OpeningVerifier for PublicTableVerifier {
+        type Commitment = Vec<F>; type Point = Vec<F>; type Value = F; type Opening = (); type Error = &'static str;
+        fn verify_opening(&self, table: &Vec<F>, point: &Vec<F>, value: &F, _: &()) -> Result<(), Self::Error> {
+            self.calls.set(self.calls.get() + 1);
+            let expected = zkie_core::multilinear::evaluate(table, point).map_err(|_| "shape")?;
+            if expected == *value { Ok(()) } else { Err("mismatch") }
+        }
+    }
+    fn claims() -> Vec<Claim<Vec<F>, F>> {
+        vec![Claim { point: vec![F(2), F(3)], value: F(13) }, Claim { point: vec![F(0), F(1)], value: F(4) }]
+    }
+    #[test]
+    fn committed_terminal_checks_every_verifier_claim_against_the_same_expected_root() {
+        let verifier = PublicTableVerifier { calls: Cell::new(0) };
+        for kind in [CommittedKind::Static, CommittedKind::Dynamic] {
+            let terminal = CommittedTerminal::new(kind, vec![F(1), F(2), F(4), F(8)]);
+            assert_eq!(terminal.verify(&verifier, &claims(), &[(), ()]), Ok(()));
+        }
+        assert_eq!(verifier.calls.get(), 4);
+        let other_root = CommittedTerminal::new(CommittedKind::Static, vec![F(1), F(2), F(5), F(8)]);
+        assert_eq!(other_root.verify(&verifier, &claims(), &[(), ()]), Err(TerminalError::OpeningRejected { index: 0, source: "mismatch" }));
+    }
+    #[test]
+    fn committed_terminal_rejects_missing_extra_or_wrong_claims_and_openings() {
+        let verifier = PublicTableVerifier { calls: Cell::new(0) };
+        let terminal = CommittedTerminal::new(CommittedKind::Dynamic, vec![F(1), F(2), F(4), F(8)]);
+        assert_eq!(terminal.verify(&verifier, &[], &[]), Err(TerminalError::EmptyClaims));
+        assert_eq!(terminal.verify(&verifier, &claims(), &[()]), Err(TerminalError::OpeningCountMismatch));
+        assert_eq!(terminal.verify(&verifier, &claims(), &[(), (), ()]), Err(TerminalError::OpeningCountMismatch));
+        assert_eq!(verifier.calls.get(), 0);
+        let mut wrong = claims(); wrong[1].value = F(5);
+        assert_eq!(terminal.verify(&verifier, &wrong, &[(), ()]), Err(TerminalError::OpeningRejected { index: 1, source: "mismatch" }));
+        let mut wrong = claims(); wrong[0].point = vec![F(3), F(2)];
+        assert_eq!(terminal.verify(&verifier, &wrong, &[(), ()]), Err(TerminalError::OpeningRejected { index: 0, source: "mismatch" }));
+    }
+}
