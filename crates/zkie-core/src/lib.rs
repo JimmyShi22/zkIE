@@ -1,4 +1,4 @@
-//! Cryptographic component boundaries. No protocol implementation is supplied yet.
+//! Cryptographic component boundaries and reusable protocol components.
 
 /// A replaceable source of protocol challenges. Implementations must bind
 /// messages before deriving each challenge according to their protocol.
@@ -23,3 +23,5 @@ pub trait OpeningVerifier {
 }
 
 pub mod multilinear;
+
+pub mod sumcheck;

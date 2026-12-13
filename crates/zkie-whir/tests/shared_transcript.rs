@@ -117,3 +117,45 @@ fn same_committed_node_verifies_two_independent_openings_in_order() {
     let claims = [Claim { point: p1, value: value1 }, Claim { point: p2, value: value2 }];
     assert!(terminal.verify(&backend, &claims, &[opening1, opening2], &mut verifier).is_ok());
 }
+
+#[test]
+fn core_linear_sumcheck_authenticates_whir_terminal() {
+    use zkie_core::sumcheck::{self, Proof};
+    use zkie_whir::GoldilocksSumcheckField as Field;
+    fn check(backend: &Backend, root: &Commitment, opening: &Opening, statement: u64,
+             sum: Scalar, proof: &Proof<Scalar>) -> bool {
+        let mut t = backend.context();
+        if backend.bind_commitment(root, &mut t).is_err() { return false; }
+        t.append(b"test-statement", &statement.to_le_bytes());
+        let Ok(end) = sumcheck::verify::<Field, _>(8, &sum, proof, &mut t) else { return false; };
+        CommittedTerminal::new(CommittedKind::Dynamic, root.clone())
+            .verify(backend, &[Claim { point: end.point, value: end.value }],
+                    std::slice::from_ref(opening), &mut t).is_ok()
+    }
+    let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
+    let table: Vec<Scalar> = (0..256).map(|i| Scalar::new((i*i + 5*i + 9) as u64)).collect();
+    let mut t = backend.context();
+    let (root, data) = backend.commit(&table, &mut t).unwrap();
+    t.append(b"test-statement", &4123_u64.to_le_bytes());
+    let (sum, proof, end) = sumcheck::prove::<Field, _>(&table, &mut t).unwrap();
+    let direct = table.iter().enumerate().fold(Scalar::new(0), |total, (index, x)| {
+        let weight = end.point.iter().enumerate().fold(Scalar::new(1), |a, (bit, r)|
+            a * if (index >> bit) & 1 == 1 { *r } else { Scalar::new(1) - *r });
+        total + *x * weight
+    });
+    assert_eq!(end.value, direct);
+    let (opening, opened) = backend.open(data, &end.point, &mut t).unwrap();
+    assert_eq!(opened, direct);
+    assert!(check(&backend, &root, &opening, 4123, sum, &proof));
+    assert!(!check(&backend, &root, &opening, 4124, sum, &proof));
+    assert!(!check(&backend, &root, &opening, 4123, sum + Scalar::new(1), &proof));
+    let mut bad = proof.clone(); bad.rounds[2].at_zero += Scalar::new(1);
+    assert!(!check(&backend, &root, &opening, 4123, sum, &bad));
+    let mut short = proof.clone(); short.rounds.pop();
+    assert!(!check(&backend, &root, &opening, 4123, sum, &short));
+    let mut other = table.clone(); other[0] += Scalar::new(1);
+    let (other_root, _) = backend.commit(&other, &mut backend.context()).unwrap();
+    assert!(!check(&backend, &other_root, &opening, 4123, sum, &proof));
+    assert!(sumcheck::prove::<Field, _>(&[], &mut backend.context()).is_err());
+    assert!(sumcheck::verify::<Field, _>(usize::BITS as usize, &sum, &proof, &mut backend.context()).is_err());
+}

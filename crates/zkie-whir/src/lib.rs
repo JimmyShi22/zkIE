@@ -18,6 +18,21 @@ use rand::{rngs::SmallRng, SeedableRng};
 use zkie_core::{OpeningVerifier, Transcript};
 
 pub type Scalar = Goldilocks;
+
+/// Goldilocks arithmetic and canonical encoding for the Core sumcheck.
+pub struct GoldilocksSumcheckField;
+impl zkie_core::sumcheck::Field for GoldilocksSumcheckField {
+    type Element = Scalar;
+    fn zero() -> Scalar { Scalar::new(0) }
+    fn add(a: &Scalar, b: &Scalar) -> Scalar { *a + *b }
+    fn sub(a: &Scalar, b: &Scalar) -> Scalar { *a - *b }
+    fn mul(a: &Scalar, b: &Scalar) -> Scalar { *a * *b }
+    fn encode(value: &Scalar) -> Vec<u8> {
+        use p3_field::PrimeField64;
+        value.as_canonical_u64().to_le_bytes().to_vec()
+    }
+}
+
 type Ext = BinomialExtensionField<Scalar, 2>;
 type Perm = Poseidon2Goldilocks<16>;
 type Challenger = DuplexChallenger<Scalar, Perm, 16, 8>;
