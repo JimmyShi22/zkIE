@@ -18,7 +18,7 @@ pub struct Port { pub node: NodeId, pub kind: EdgeKind, pub direction: Direction
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Edge { pub from: PortId, pub to: PortId, pub kind: EdgeKind }
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum GraphError { InvalidNode, InvalidPort, DirectionMismatch, KindMismatch, InvalidClaimEndpoints, InvalidTranscriptTarget, DuplicateEdge, Cycle }
+pub enum GraphError { InvalidNode, InvalidPort, DirectionMismatch, KindMismatch, InvalidClaimEndpoints, InvalidTranscriptTarget, DuplicateTranscriptPort, DuplicateEdge, Cycle }
 #[derive(Default)]
 pub struct Graph { nodes: Vec<NodeKind>, ports: Vec<Port>, edges: Vec<Edge> }
 impl Graph {
@@ -27,6 +27,9 @@ impl Graph {
     }
     pub fn add_port(&mut self, port: Port) -> Result<PortId, GraphError> {
         if port.node.0 >= self.nodes.len() { return Err(GraphError::InvalidNode); }
+        if self.nodes[port.node.0] == NodeKind::Op && port.kind == EdgeKind::Transcript
+            && self.ports.iter().any(|p| p.node == port.node && p.kind == port.kind && p.direction == port.direction)
+        { return Err(GraphError::DuplicateTranscriptPort); }
         let id = PortId(self.ports.len()); self.ports.push(port); Ok(id)
     }
     pub fn add_edge(&mut self, edge: Edge) -> Result<(), GraphError> {
@@ -101,4 +104,27 @@ mod tests {
         let x=port(&mut g,a,EdgeKind::Claim,Direction::Output);let y=port(&mut g,b,EdgeKind::Claim,Direction::Input);
         assert_eq!(g.add_edge(Edge {from:x,to:y,kind:EdgeKind::Claim}),Err(GraphError::InvalidClaimEndpoints));
     }
+    #[test] fn op_transcript_ports_are_unique_but_allow_fan_in_and_out() {
+        let mut g = Graph::default();
+        let a = g.add_node(NodeKind::Data); let b = g.add_node(NodeKind::Data);
+        let op = g.add_node(NodeKind::Op); let downstream = g.add_node(NodeKind::Op);
+        let out_a = port(&mut g, a, EdgeKind::Transcript, Direction::Output);
+        let out_b = port(&mut g, b, EdgeKind::Transcript, Direction::Output);
+        let input = port(&mut g, op, EdgeKind::Transcript, Direction::Input);
+        let output = port(&mut g, op, EdgeKind::Transcript, Direction::Output);
+        let dst = port(&mut g, downstream, EdgeKind::Transcript, Direction::Input);
+        for from in [out_a, out_b] {
+            g.add_edge(Edge { from, to: input, kind: EdgeKind::Transcript }).unwrap();
+        }
+        g.add_edge(Edge { from: output, to: dst, kind: EdgeKind::Transcript }).unwrap();
+        let another = g.add_node(NodeKind::Op);
+        let dst2 = port(&mut g, another, EdgeKind::Transcript, Direction::Input);
+        g.add_edge(Edge { from: output, to: dst2, kind: EdgeKind::Transcript }).unwrap();
+        for direction in [Direction::Input, Direction::Output] {
+            assert_eq!(g.add_port(Port { node: op, kind: EdgeKind::Transcript, direction }),
+                       Err(GraphError::DuplicateTranscriptPort));
+        }
+        assert_eq!(g.validate(), Ok(()));
+    }
+
 }
