@@ -26,6 +26,10 @@ impl Graph {
     pub fn node_kind(&self, id: NodeId) -> Option<NodeKind> {
         self.nodes.get(id.0).copied()
     }
+    /// Returns fixed graph edges, not runtime claims or proof authentication.
+    pub fn edges(&self) -> impl Iterator<Item = Edge> + '_ {
+        self.edges.iter().copied()
+    }
     pub fn add_node(&mut self, kind: NodeKind) -> NodeId {
         let id = NodeId(self.nodes.len()); self.nodes.push(kind); id
     }
@@ -164,5 +168,67 @@ mod public_terminal_tests {
         assert_eq!(check_public_terminal(&Claim { point: 2, value: 13 }, eval), Ok(false));
         assert_eq!(check_public_terminal(&Claim { point: 3, value: 12 }, eval), Ok(false));
         assert_eq!(check_public_terminal(&Claim { point: 2, value: 12 }, |_| Err::<i64, _>("bad data")), Err("bad data"));
+    }
+}
+
+/// Collect claims for the restricted, all-active case. This only checks that
+/// every graph ClaimEdge is represented once; claims remain unauthenticated.
+/// Inactive edges require a reviewed operator-specific verification protocol
+/// and are deliberately unsupported by this collector.
+pub struct AllActiveClaims<'g, P, V> {
+    graph: &'g Graph,
+    claims: std::collections::HashMap<Edge, Claim<P, V>>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum ClaimCollectionError { NotClaimEdge, UnknownEdge, DuplicateEdge, MissingClaims }
+
+impl<'g, P, V> AllActiveClaims<'g, P, V> {
+    pub fn new(graph: &'g Graph) -> Result<Self, GraphError> {
+        graph.validate()?;
+        Ok(Self { graph, claims: std::collections::HashMap::new() })
+    }
+
+    pub fn insert(&mut self, edge: Edge, claim: Claim<P, V>) -> Result<(), ClaimCollectionError> {
+        if edge.kind != EdgeKind::Claim { return Err(ClaimCollectionError::NotClaimEdge); }
+        if !self.graph.edges().any(|existing| existing == edge) { return Err(ClaimCollectionError::UnknownEdge); }
+        match self.claims.entry(edge) {
+            std::collections::hash_map::Entry::Vacant(entry) => { entry.insert(claim); Ok(()) }
+            std::collections::hash_map::Entry::Occupied(_) => Err(ClaimCollectionError::DuplicateEdge),
+        }
+    }
+
+    /// Consume only when all fixed ClaimEdges have supplied one claim.
+    pub fn complete(self) -> Result<std::collections::HashMap<Edge, Claim<P, V>>, ClaimCollectionError> {
+        if self.graph.edges().filter(|edge| edge.kind == EdgeKind::Claim).count() != self.claims.len() {
+            return Err(ClaimCollectionError::MissingClaims);
+        }
+        Ok(self.claims)
+    }
+}
+
+#[cfg(test)]
+mod active_claim_tests {
+    use super::*;
+    #[test]
+    fn requires_exact_all_active_claim_edges_without_authenticating_values() {
+        let mut graph = Graph::default();
+        let data = graph.add_node(NodeKind::Data); let op = graph.add_node(NodeKind::Op);
+        let claim_out = graph.add_port(Port { node: data, kind: EdgeKind::Claim, direction: Direction::Output }).unwrap();
+        let claim_in = graph.add_port(Port { node: op, kind: EdgeKind::Claim, direction: Direction::Input }).unwrap();
+        let transcript_out = graph.add_port(Port { node: data, kind: EdgeKind::Transcript, direction: Direction::Output }).unwrap();
+        let transcript_in = graph.add_port(Port { node: op, kind: EdgeKind::Transcript, direction: Direction::Input }).unwrap();
+        let claim_edge = Edge { from: claim_out, to: claim_in, kind: EdgeKind::Claim };
+        let transcript_edge = Edge { from: transcript_out, to: transcript_in, kind: EdgeKind::Transcript };
+        graph.add_edge(claim_edge).unwrap(); graph.add_edge(transcript_edge).unwrap();
+        assert_eq!(AllActiveClaims::<i32, i32>::new(&graph).unwrap().complete(), Err(ClaimCollectionError::MissingClaims));
+        let mut set = AllActiveClaims::new(&graph).unwrap();
+        assert_eq!(set.insert(transcript_edge, Claim { point: 1, value: 3 }), Err(ClaimCollectionError::NotClaimEdge));
+        let unknown = Edge { from: PortId(999), to: claim_in, kind: EdgeKind::Claim };
+        assert_eq!(set.insert(unknown, Claim { point: 1, value: 3 }), Err(ClaimCollectionError::UnknownEdge));
+        assert_eq!(set.insert(claim_edge, Claim { point: 1, value: 3 }), Ok(()));
+        assert_eq!(set.insert(claim_edge, Claim { point: 2, value: 4 }), Err(ClaimCollectionError::DuplicateEdge));
+        let entries = set.complete().unwrap();
+        assert_eq!(entries.get(&claim_edge), Some(&Claim { point: 1, value: 3 }));
     }
 }

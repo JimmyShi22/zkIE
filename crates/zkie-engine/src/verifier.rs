@@ -119,4 +119,25 @@ mod tests {
         assert_eq!(registry.verify(&1, &different_public_data, &proof), Err(DispatchError::Rejected("terminal")));
     }
 
+
+    #[test]
+    fn complete_claim_coverage_is_not_terminal_authentication() {
+        use zkie_graph::{AllActiveClaims, Claim, Direction, Edge, EdgeKind, Graph, NodeKind, Port};
+        let mut graph = Graph::default();
+        let data = graph.add_node(NodeKind::Data); let op = graph.add_node(NodeKind::Op);
+        let from = graph.add_port(Port { node: data, kind: EdgeKind::Claim, direction: Direction::Output }).unwrap();
+        let to = graph.add_port(Port { node: op, kind: EdgeKind::Claim, direction: Direction::Input }).unwrap();
+        let edge = Edge { from, to, kind: EdgeKind::Claim }; graph.add_edge(edge).unwrap();
+        let mut claims = AllActiveClaims::new(&graph).unwrap();
+        claims.insert(edge, Claim { point: 2, value: 7 }).unwrap();
+        let claim = claims.complete().unwrap().remove(&edge).unwrap();
+        // Coverage alone accepts this claim; a separately reviewed verifier
+        // still has to check both its relation and trusted public terminal.
+        let proof = PublicProof { claim, output: 9 };
+        let statement = PublicStatement { coefficients: [2, 3], expected_output: 9 };
+        let mut registry = VerifierRegistry::default();
+        registry.register(1_u8, Box::new(PublicRelation)).unwrap();
+        assert_eq!(registry.verify(&1, &statement, &proof), Err(DispatchError::Rejected("terminal")));
+    }
+
 }

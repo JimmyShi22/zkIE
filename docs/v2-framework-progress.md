@@ -98,3 +98,11 @@ Model 统一接口增加带可选观察者的证明入口，原 prove 默认走�
 当模型调用失败、事件不完整/乱序/失败、推理时间超过 prove wall time 或 verify 返回错误时，不返回成功结果。公开测试模型验证调用顺序、两次推理次数、计时分解、错误声明拒绝及无事件拒绝；其 proof 不是密码学证明。本实现不决定 §9.3 协议，也不代表真实模型 benchmark 已验收。事件由受信任模型与观察器产生，测试不能证明任意实现计时或密码学行为诚实。
 
 经 coord 许可预留容量运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：23 项单元测试及文档测试通过；03:52:05 +08:00 同 token RELEASE。
+
+## 全 Active ClaimEdge 的结构收集和插桩回归
+
+提供限定于全 Active 情况的 Claim 收集器：验证固定图结构后，每条 ClaimEdge 恰收一个 Claim，缺失、重复、未知边和 TranscriptEdge 均拒绝。收集器只检查覆盖，不认证 Claim 的值、计算关系或终端；测试明确展示覆盖完整但公开终端不匹配时仍由独立验证器拒绝。它不实现 Inactive：合法断开必须由相应算子关系及验证实现证明，不能因静态许可或没有 Claim 就接受。多 Token 下分支可否整体断开也仍待具体算子和协议实现，不在本次作决定。
+
+补充同一公开 Model 输入分别调用 prove 和 prove_observed 的回归，核对返回值一致且可独立验证；这只能验证该测试实现，不保证任意实现或观察者无副作用。观察者为受信任插桩，不改变协议、输入及输出是 Model 实现的职责。
+
+经 coord 许可预留容量运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：26 项单元测试及文档测试通过；04:11:53 +08:00 同 token RELEASE。本次没有真实密码学证明或多 Token 模型验证。

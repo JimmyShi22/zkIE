@@ -270,4 +270,21 @@ mod tests {
         assert!(!model.verified.get());
     }
 
+
+    #[test]
+    fn model_proof_and_output_match_with_observation_enabled() {
+        use crate::Model;
+        let mut graph = Graph::default();
+        let boundary = graph.add_node(NodeKind::Data);
+        let model = PublicModel { graph, boundary, calls: Cell::new(0) };
+        let input = vec![2, 5];
+        let plain = model.prove(&input, &()).unwrap();
+        let mut events = Vec::new();
+        let observed = model.prove_observed(&input, &(), Some(&mut |event| events.push(event))).unwrap();
+        assert_eq!(observed, plain);
+        assert_eq!(model.calls.get(), 2);
+        assert!(crate::timing::ExecutionTimings::from_events(&events).is_ok());
+        assert_eq!(model.verify(&(input, observed.0.clone()), &(), &observed.1), Ok(()));
+    }
+
 }
