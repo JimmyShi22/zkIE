@@ -17,3 +17,6 @@ pub trait Model {
     fn verify(&self, statement: &Self::Statement, commitments: &Self::Commitments,
         proof: &Self::Proof) -> Result<(), Self::Error>;
 }
+
+
+pub mod verifier;

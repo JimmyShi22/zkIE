@@ -128,3 +128,37 @@ mod tests {
     }
 
 }
+
+/// A claim is only a statement about an evaluation; it is not authenticated.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Claim<P, V> {
+    pub point: P,
+    pub value: V,
+}
+
+/// Evaluates verifier-owned public data at the claim point. This is a terminal
+/// consistency check, not a proof of the preceding computation relation.
+pub fn check_public_terminal<P, V: PartialEq, E>(
+    claim: &Claim<P, V>,
+    evaluate_trusted_data: impl FnOnce(&P) -> Result<V, E>,
+) -> Result<bool, E> {
+    Ok(evaluate_trusted_data(&claim.point)? == claim.value)
+}
+
+#[cfg(test)]
+mod public_terminal_tests {
+    use super::*;
+
+    // The coefficients belong to the verifier, never to the supplied claim.
+    #[test]
+    fn terminal_checks_claim_against_caller_owned_public_data() {
+        let coefficients = [2_i64, 3, 1];
+        let eval = |x: &i64| -> Result<i64, ()> {
+            Ok(coefficients.iter().rev().fold(0, |acc, c| acc * x + c))
+        };
+        assert_eq!(check_public_terminal(&Claim { point: 2, value: 12 }, eval), Ok(true));
+        assert_eq!(check_public_terminal(&Claim { point: 2, value: 13 }, eval), Ok(false));
+        assert_eq!(check_public_terminal(&Claim { point: 3, value: 12 }, eval), Ok(false));
+        assert_eq!(check_public_terminal(&Claim { point: 2, value: 12 }, |_| Err::<i64, _>("bad data")), Err("bad data"));
+    }
+}

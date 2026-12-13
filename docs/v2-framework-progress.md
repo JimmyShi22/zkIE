@@ -33,3 +33,9 @@ accepted proof. Phase I core framework acceptance remains outstanding.
 ## Transcript 端口结构约束
 
 依据 v1.2 §4.3 和 §5.3，算子最多各有一个 Transcript 输入和输出端口，每个端口可连多条边；这不实现 Transcript 聚合，也不认证挑战或证明关系。新增测试同时覆盖多入、多出和重复端口拒绝。命令 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1` 在测试机通过：5 个图结构测试通过，其他 crate 和文档测试通过。管理员明确许可单任务使用预留容量，并确认同 token 于 2026-12-14 02:09:55 +08:00 RELEASE。
+
+## 验证方信任边界：公开数据的小型组合检查
+
+依据 v1.2 §3.1、§4 和 §5.4，只有验证方预先登记的 ProofDAG 实现可以参与验证；调用方提供预期声明，重复注册和未知 ID 拒绝。公开终端检查由验证方持有的数据求值，失败和求值错误均可拒绝。组合测试使用全部公开的简单确定性关系，分别检查声明、关系与终端；改变公开输入、关系或声明均拒绝。这是框架接线测试，不是零知识证明、PCS 打开、完整图验证或安全性证明。具体 Claim 合并、公开数据终止策略、Transcript 聚合和认证承诺绑定仍按 v1.2 §9.3 待研究；受信任注册实现必须自行完成所有必要检查，单个终端检查不能单独接受模型证明。
+
+在管理员明确许可的预留容量上运行 `timeout 180 cargo test --workspace --offline --jobs 1 -- --test-threads=1`：8 个单元测试及文档测试通过；本次验证窗口同 token 于 2026-12-14 02:20:31 +08:00 RELEASE。该切面不标记阶段 1 完成。
