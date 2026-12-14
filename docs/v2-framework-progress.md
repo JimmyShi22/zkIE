@@ -293,3 +293,7 @@ Graph 增加携带 Type/Subtype/Precision 的 `OpNode` 接口；`ConfiguredMul` 
 ### 串行计算 DAG 切片
 
 Engine `serial::execute` 检查调用者固定的图顺序后逐节点调度，并传播节点错误。Mul 和 AddMul 共用这一计算调度与 `ConfiguredMul`；后者的加法中间结果被保留作本次证明 Hint，不重复计算加法。测试包含缺节点、节点失败和两个 Model 的真实计算／证明回归。此切片只将计算调度移入 Engine；证明归约、承诺和证明期边验证仍由模型组装，结构顺序检查也不是证明安全性检查。
+
+### 原生浮点 Model 单次轨迹
+
+`NativeFloatMul::prove` 通过统一 Model 和 Engine 执行一次原生 f64 推理，保留该次输入 Hint 和输出，随后才精确转换并调用现有域 Mul 证明。测试通过实际 Model 入口检查原生推理只执行一次、Inference→Hint→Proving 顺序，以及验证和错误输出拒绝。内层域 Model 仍执行自己的域计算；不是第二次 f64 原生推理。当前验证方持有公开输入、输出和可信权重承诺；精确网格之外拒绝，未证明一般浮点执行，也尚未将整个证明 DAG 的调度移出 Model。

@@ -285,3 +285,6 @@ pub mod public_linear_lookup;
 
 /// Public exactly representable dyadic conversion experiment.
 pub mod exact_dyadic_lookup;
+
+// Restricted native-first float Model.
+pub mod native_float_model;
