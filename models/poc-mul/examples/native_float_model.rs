@@ -9,7 +9,7 @@ fn check(){
  let prover=NativeFloatMul::new(p,weights.clone()).unwrap();let verifier=NativeFloatMul::new(p,weights.clone()).unwrap();
  let committed=prover.commit().unwrap();let trusted=verifier.commit().unwrap();let mut events=Vec::new();
  let (output,proof)=prover.prove_observed(&input,&committed,Some(&mut |e|events.push(e))).unwrap();
- assert_eq!(prover.native_calls(),1);assert_eq!(verifier.native_calls(),0);
+ assert_eq!(prover.native_calls(),1);assert_eq!(prover.field_forward_calls(),0);assert_eq!(verifier.native_calls(),0);
  assert_eq!(events.iter().filter(|e|matches!(e,Event::Started(Phase::NativeInference))).count(),1);
  let pos=|phase|events.iter().position(|e|matches!(e,Event::Started(p) if *p==phase)).unwrap();
  assert!(pos(Phase::NativeInference)<pos(Phase::HintPreparation));assert!(pos(Phase::HintPreparation)<pos(Phase::Proving));

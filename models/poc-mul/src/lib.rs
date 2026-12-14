@@ -71,6 +71,7 @@ pub struct MulModel {
     input_node: NodeId,
     compute: (Graph,Vec<NodeId>,Vec<NodeId>),
     proof_plan: zkie_engine::fixed_mul::Plan,
+    field_native_calls: std::cell::Cell<usize>,
 }
 pub struct ModelCommitments { weight_root: Commitment, weight_data: Option<zkie_core::pcs::whir::ProverData> }
 impl ModelCommitments {
@@ -97,9 +98,10 @@ impl MulModel {
         let backend = Backend::new(params).map_err(|_| "backend")?;
         let mut graph = Graph::default();
         let input_node = graph.add_node(NodeKind::Data);
-        Ok(Self { backend, weights, graph, input_node, compute:compute_graph(false),proof_plan:proof_plan(zkie_engine::fixed_mul::Mode::Mul)? })
+        Ok(Self { backend, weights, graph, input_node, compute:compute_graph(false),proof_plan:proof_plan(zkie_engine::fixed_mul::Mode::Mul)?, field_native_calls:std::cell::Cell::new(0) })
     }
     fn native(&self, input: &[Scalar]) -> Result<zkie_engine::execution::NativeExecution<Vec<Scalar>, Vec<Scalar>>, &'static str> {
+        self.field_native_calls.set(self.field_native_calls.get()+1);
         let weights = self.weights.as_ref().ok_or("no prover weights")?;
         if input.len() != weights.len() { return Err("input shape"); }
         Ok(zkie_engine::execution::NativeExecution {
@@ -107,6 +109,13 @@ impl MulModel {
             hints: vec![(self.input_node,input.to_vec())],
         })
     }
+    /// Consume the captured native boundary; no field forward pass is run.
+    pub(crate) fn prove_from_boundary(&self,input:&[Scalar],output:&[Scalar],commitments:&ModelCommitments)->Result<ModelProof,&'static str>{
+        let weights=self.weights.as_ref().ok_or("no prover weights")?;
+        let data=commitments.weight_data.as_ref().ok_or("no prover commitment data")?;
+        zkie_engine::fixed_mul::prove(&self.backend,&self.proof_plan,weights,&commitments.weight_root,data,&[input],input,output)
+    }
+    pub(crate) fn field_native_calls(&self)->usize{self.field_native_calls.get()}
 }
 impl zkie_engine::Model for MulModel {
     type Input=Vec<Scalar>; type Output=Vec<Scalar>; type Statement=ModelStatement;

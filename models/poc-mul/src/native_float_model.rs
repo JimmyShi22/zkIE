@@ -28,6 +28,7 @@ impl NativeFloatMul {
         Ok(NativeExecution{output:input.iter().zip(&self.weights).map(|(x,w)|x*w).collect(),hints:vec![(self.input_node,input.to_vec())]})
     }
     pub fn native_calls(&self)->usize{self.native_calls.get()}
+    pub fn field_forward_calls(&self)->usize{self.inner.field_native_calls()}
 }
 impl Model for NativeFloatMul {
     type Input=Vec<f64>;type Output=Vec<f64>;type Statement=Statement;
@@ -38,9 +39,7 @@ impl Model for NativeFloatMul {
         prove_from_native_execution_observed(&self.graph,input,|x|self.native(x),|out,witness|->Result<ModelProof,&'static str>{
             let x=witness.get(self.input_node).map_err(|_|"hint")?.ok_or("hint")?.0;
             let qx=convert(x,4.0,7)?;let qout=convert(out,16.0,49)?;
-            let (actual,proof)=self.inner.prove(&qx,c)?;
-            if actual!=qout{return Err("trace relation");}
-            Ok(proof)
+            self.inner.prove_from_boundary(&qx,&qout,c)
         },observer).map_err(|_|"native proof")
     }
     fn verify(&self,statement:&Self::Statement,c:&Self::Commitments,proof:&Self::Proof)->Result<(),Self::Error>{
