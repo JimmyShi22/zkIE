@@ -613,6 +613,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "zkie-poc-mul"
+version = "0.1.0"
+dependencies = [
+ "p3-field",
+ "zkie-core",
+ "zkie-engine",
+ "zkie-graph",
+ "zkie-whir",
+]
+
+[[package]]
 name = "zkie-whir"
 version = "0.1.0"
 dependencies = [

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/zkie-core", "crates/zkie-graph", "crates/zkie-engine", "crates/zkie-whir"]
+members = ["crates/zkie-core", "crates/zkie-graph", "crates/zkie-engine", "crates/zkie-whir", "models/poc-mul"]
 exclude = ["vendor/p3-whir", "vendor/p3-merkle-tree"]
 resolver = "2"
 
