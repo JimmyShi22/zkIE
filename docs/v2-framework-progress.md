@@ -287,3 +287,5 @@ WHIR/Goldilocks 适配从独立 crate 迁入 `zkie-core::pcs::whir`；抽象接�
 Core 新增与后端无关的 opening prover 接口，WHIR 实现沿用原有调用。Graph DataNode 的 Static/Dynamic 通过验证方预期承诺验证实际 opening；Virtual 比较上游已验证 claim 的点和值，不单独认证上游。Precision 当前只是调用方负责绑定的非零比例元数据，不定义舍入或验证缩放关系。真实 WHIR 测试覆盖两类承诺节点和 Virtual 正反例；尚未由通用 Engine 调度这些节点。
 
 Mul 和 AddMul 的实际 verifier 已通过 DataNode 认证各自的静态权重与动态输入 opening；原有模型关系与 transcript 未改。此步骤没有把 Prover 编排或通用串行图执行迁入 Engine。
+
+Graph 增加携带 Type/Subtype/Precision 的 `OpNode` 接口；`ConfiguredMul` 的 compute/prove/verify 委托既有 Mul 关系和 cubic Sumcheck。真实 WHIR 测试继续独立验证两个终点。此接口本身不认证终点或构成调度器；Model 尚未以配置节点实例全面接入 Engine。

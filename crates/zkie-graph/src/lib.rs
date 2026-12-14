@@ -505,3 +505,6 @@ pub mod mul_node;
 
 /// Executable data-terminal operations, independent of a concrete PCS.
 pub mod data_node;
+
+/// Executable operator contract and reviewed subtypes.
+pub mod op_node;
