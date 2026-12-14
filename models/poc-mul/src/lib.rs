@@ -148,3 +148,91 @@ impl zkie_engine::Model for MulModel {
         if verify(&self.backend,&expected,&proof.reduction,[&proof.openings[0],&proof.openings[1]],proof.inputs.clone(),proof.output.clone()) {Ok(())} else {Err("verification")}
     }
 }
+
+/// Fixed `(a+b)*weight` field POC, using the same Model interface.
+pub mod add_mul {
+    use super::{bind_and_sample, eval, F, ModelCommitments};
+    use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
+    use zkie_engine::{execution::{Event, NativeExecution, prove_from_native_execution_observed}, Model};
+    use zkie_graph::{Graph, NodeId, NodeKind};
+    use zkie_whir::{Backend, Commitment, Opening, Parameters, Scalar};
+
+    pub struct AddMulModel {
+        backend: Backend,
+        weights: Option<Vec<Scalar>>,
+        graph: Graph,
+        nodes: [NodeId; 3],
+    }
+    /// Verifier-owned, externally authenticated input roots and public output.
+    pub struct Statement { pub input_roots: [Commitment; 2], pub output: Vec<Scalar> }
+    pub struct Proof {
+        reduction: mul_reduction::Proof<Scalar>,
+        intermediate: Scalar,
+        values: [Scalar; 3], // weight, a, b
+        openings: [Opening; 3],
+    }
+    impl AddMulModel {
+        pub fn new_prover(params: Parameters, weights: Vec<Scalar>) -> Result<Self, &'static str> {
+            if weights.len()!=256 {return Err("shape");}
+            Self::new(params,Some(weights))
+        }
+        pub fn new_verifier(params: Parameters) -> Result<Self, &'static str> {Self::new(params,None)}
+        fn new(params: Parameters, weights: Option<Vec<Scalar>>) -> Result<Self, &'static str> {
+            if params.num_variables!=8 {return Err("shape");}
+            let backend=Backend::new(params).map_err(|_|"backend")?;
+            let mut graph=Graph::default();
+            let nodes=[graph.add_node(NodeKind::Data),graph.add_node(NodeKind::Data),graph.add_node(NodeKind::Data)];
+            Ok(Self{backend,weights,graph,nodes})
+        }
+        fn native(&self, input: &[Vec<Scalar>;2]) -> Result<NativeExecution<Vec<Scalar>,Vec<Scalar>>, &'static str> {
+            let weights=self.weights.as_ref().ok_or("no prover weights")?;
+            if input.iter().any(|x|x.len()!=weights.len()) {return Err("input shape");}
+            let sum:Vec<_>=input[0].iter().zip(&input[1]).map(|(a,b)|*a+*b).collect();
+            let output=sum.iter().zip(weights).map(|(x,w)|*x**w).collect();
+            Ok(NativeExecution{output,hints:vec![(self.nodes[0],input[0].clone()),(self.nodes[1],input[1].clone()),(self.nodes[2],sum)]})
+        }
+    }
+    impl Model for AddMulModel {
+        type Input=[Vec<Scalar>;2]; type Output=Vec<Scalar>; type Statement=Statement;
+        type Commitments=ModelCommitments; type Proof=Proof; type Error=&'static str;
+        fn commit(&self)->Result<ModelCommitments,Self::Error> {
+            let weights=self.weights.as_ref().ok_or("no prover weights")?;
+            let (weight_root,weight_data)=self.backend.commit(weights,&mut self.backend.context()).map_err(|_|"commit")?;
+            Ok(ModelCommitments{weight_root,weight_data:Some(weight_data)})
+        }
+        fn inference(&self,input:&Self::Input)->Result<Self::Output,Self::Error>{Ok(self.native(input)?.output)}
+        fn prove_observed(&self,input:&Self::Input,committed:&ModelCommitments,observer:Option<&mut dyn FnMut(Event)>)->Result<(Self::Output,Proof),Self::Error>{
+            prove_from_native_execution_observed(&self.graph,input,|input|self.native(input),|output,witness|->Result<Proof,&'static str>{
+                let weights=self.weights.as_ref().ok_or("no prover weights")?;
+                let weight_data=committed.weight_data.as_ref().ok_or("no prover commitment data")?;
+                let a=witness.get(self.nodes[0]).map_err(|_|"hint")?.ok_or("missing a")?.0;
+                let b=witness.get(self.nodes[1]).map_err(|_|"hint")?.ok_or("missing b")?.0;
+                let sum=witness.get(self.nodes[2]).map_err(|_|"hint")?.ok_or("missing sum")?.0;
+                let mut ctx=self.backend.context();
+                self.backend.bind_commitment(&committed.weight_root,&mut ctx).map_err(|_|"bind")?;
+                let (_,da)=self.backend.commit(a,&mut ctx).map_err(|_|"commit a")?;
+                let (_,db)=self.backend.commit(b,&mut ctx).map_err(|_|"commit b")?;
+                ctx.append(b"zkie-add-mul-model-v1",b"");
+                let point=bind_and_sample(&mut ctx,output);
+                let (value,reduction,end)=mul_reduction::prove::<F,_>(sum,weights,&point,&mut ctx).map_err(|_|"reduce")?;
+                if value!=eval(output,&point){return Err("output");}
+                let (ow,vw)=self.backend.open(weight_data.clone(),&end.claim.point,&mut ctx).map_err(|_|"open weight")?;
+                let (oa,va)=self.backend.open(da,&end.claim.point,&mut ctx).map_err(|_|"open a")?;
+                let (ob,vb)=self.backend.open(db,&end.claim.point,&mut ctx).map_err(|_|"open b")?;
+                Ok(Proof{reduction,intermediate:end.left,values:[vw,va,vb],openings:[ow,oa,ob]})
+            },observer).map_err(|_|"prove")
+        }
+        fn verify(&self,statement:&Statement,committed:&ModelCommitments,proof:&Proof)->Result<(),Self::Error>{
+            if statement.output.len()!=256{return Err("output shape");}
+            let roots=[&committed.weight_root,&statement.input_roots[0],&statement.input_roots[1]];
+            let mut ctx=self.backend.context();
+            for root in roots {self.backend.bind_commitment(root,&mut ctx).map_err(|_|"bind")?;}
+            ctx.append(b"zkie-add-mul-model-v1",b"");
+            let point=bind_and_sample(&mut ctx,&statement.output);
+            let end=mul_reduction::verify::<F,_>(&point,&eval(&statement.output,&point),&proof.reduction,&mut ctx).map_err(|_|"reduction")?;
+            if end.claim!=end.weight*proof.intermediate*proof.values[0] || proof.intermediate!=proof.values[1]+proof.values[2] {return Err("relation");}
+            for i in 0..3 {self.backend.verify_opening(roots[i],&end.point,&proof.values[i],&proof.openings[i],&mut ctx).map_err(|_|"opening")?;}
+            Ok(())
+        }
+    }
+}

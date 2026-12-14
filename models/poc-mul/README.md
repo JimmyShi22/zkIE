@@ -13,3 +13,9 @@ output; it does not receive the prover's commitment data or witnesses. The
 example computes the expected input commitment itself to demonstrate that
 boundary. How these commitments are authenticated or published is outside this
 POC. Proofs are currently in-memory objects, with no defined transport encoding.
+
+The `add_mul::AddMulModel` variant exposes the fixed field relation
+`output = (a + b) * weight` through the same Model interface. Its verifier
+requires the trusted weight commitment, both trusted input commitments in
+order, and the public output. It does not define how these are published, or
+verify floating-point inference, Lookup, token generation, or a general graph.
