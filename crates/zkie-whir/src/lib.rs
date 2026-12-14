@@ -36,6 +36,9 @@ impl zkie_core::sumcheck::Field for GoldilocksSumcheckField {
 impl zkie_core::product_sumcheck::ProductField for GoldilocksSumcheckField {
     fn inverse_two() -> Scalar { Scalar::new(2).inverse() }
 }
+impl zkie_core::mul_reduction::CubicField for GoldilocksSumcheckField {
+    fn inverse_six() -> Scalar { Scalar::new(6).inverse() }
+}
 type Ext = BinomialExtensionField<Scalar, 2>;
 type Perm = Poseidon2Goldilocks<16>;
 type Challenger = DuplexChallenger<Scalar, Perm, 16, 8>;

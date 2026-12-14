@@ -206,3 +206,54 @@ fn product_sumcheck_two_authenticated_whir_terminals() {
     assert!(product_sumcheck::prove::<Field, _>(&[], &[], &mut backend.context()).is_err());
     assert!(product_sumcheck::verify::<Field, _>(usize::BITS as usize, &sum, &proof, &mut backend.context()).is_err());
 }
+
+#[test]
+fn elementwise_mul_output_reduces_to_two_authenticated_inputs() {
+    use zkie_core::mul_reduction::{self, Proof};
+    use zkie_whir::GoldilocksSumcheckField as F;
+    fn check(backend:&Backend, roots:[&Commitment;2], openings:[&Opening;2], values:[Scalar;2],
+             output_point:&[Scalar], output:Scalar, proof:&Proof<Scalar>) -> bool {
+        let mut ctx=backend.context();
+        for root in roots { if backend.bind_commitment(root,&mut ctx).is_err() {return false;} }
+        ctx.append(b"mul-fixture-statement", b"test-v1");
+        let Ok(end)=mul_reduction::verify::<F,_>(output_point,&output,proof,&mut ctx) else {return false;};
+        for i in 0..2 {
+            if backend.verify_opening(roots[i],&end.point,&values[i],openings[i],&mut ctx).is_err() {return false;}
+        }
+        end.claim == end.weight*values[0]*values[1]
+    }
+    let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
+    let a:Vec<_>=(0..256).map(|i|Scalar::new((i*3+2) as u64)).collect();
+    let b:Vec<_>=(0..256).map(|i|Scalar::new((i*i+7) as u64)).collect();
+    let point:Vec<_>=(0..8).map(|i|Scalar::new(i+3)).collect();
+    let direct=|table:&[Scalar],p:&[Scalar]| table.iter().enumerate().fold(Scalar::new(0),|s,(i,v)|{
+        let w=p.iter().enumerate().fold(Scalar::new(1),|w,(bit,x)| w*if (i>>bit)&1==1 {*x} else {Scalar::new(1)-*x});
+        s+*v*w
+    });
+    let product:Vec<_>=a.iter().zip(&b).map(|(x,y)|*x**y).collect();
+    let output=direct(&product,&point);
+    let mut ctx=backend.context();
+    let (ra,da)=backend.commit(&a,&mut ctx).unwrap();
+    let (rb,db)=backend.commit(&b,&mut ctx).unwrap();
+    ctx.append(b"mul-fixture-statement",b"test-v1");
+    let (claimed,proof,end)=mul_reduction::prove::<F,_>(&a,&b,&point,&mut ctx).unwrap();
+    assert_eq!(claimed,output);
+    assert_eq!(end.left,direct(&a,&end.claim.point)); assert_eq!(end.right,direct(&b,&end.claim.point));
+    assert_eq!(end.claim.weight,mul_reduction::equality::<F>(&point,&end.claim.point).unwrap());
+    let (oa,va)=backend.open(da,&end.claim.point,&mut ctx).unwrap();
+    let (ob,vb)=backend.open(db,&end.claim.point,&mut ctx).unwrap();
+    assert_eq!((va,vb),(end.left,end.right));
+    assert!(check(&backend,[&ra,&rb],[&oa,&ob],[va,vb],&point,output,&proof));
+    assert!(!check(&backend,[&ra,&rb],[&oa,&ob],[va,vb],&point,output+Scalar::new(1),&proof));
+    let mut altered_point=point.clone(); altered_point[0]+=Scalar::new(1);
+    assert!(!check(&backend,[&ra,&rb],[&oa,&ob],[va,vb],&altered_point,output,&proof));
+    let mut wrong=proof.clone(); wrong.rounds[2].values[3]+=Scalar::new(1);
+    assert!(!check(&backend,[&ra,&rb],[&oa,&ob],[va,vb],&point,output,&wrong));
+    let mut short=proof.clone(); short.rounds.pop();
+    assert!(!check(&backend,[&ra,&rb],[&oa,&ob],[va,vb],&point,output,&short));
+    assert!(!check(&backend,[&ra,&rb],[&oa,&ob],[va+Scalar::new(1),vb],&point,output,&proof));
+    let mut other=b.clone();other[0]+=Scalar::new(1);
+    let (other_root,_)=backend.commit(&other,&mut backend.context()).unwrap();
+    assert!(!check(&backend,[&ra,&other_root],[&oa,&ob],[va,vb],&point,output,&proof));
+    assert!(mul_reduction::prove::<F,_>(&a,&b[..8],&point,&mut backend.context()).is_err());
+}
