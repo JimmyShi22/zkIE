@@ -89,3 +89,91 @@ fn fixed_multiplication_graph_verifies_real_openings_and_public_output() {
     let mut wrong_proof=proof.clone(); wrong_proof.rounds[1].values[2]+=Scalar::new(1);
     assert!(!verify(&backend,&statement,&wrong_proof,[&oa,&ob],inputs,out));
 }
+
+// This field-valued test model exercises the common Model API; it does not
+// establish a float-to-field conversion or a general commitment publication.
+struct MulModel {
+    backend: Backend,
+    weights: Vec<Scalar>,
+    graph: Graph,
+    input_node: NodeId,
+    native_calls: std::cell::Cell<usize>,
+}
+struct ModelCommitments { weight_root: Commitment, weight_data: zkie_whir::ProverData }
+struct ModelStatement { input_root: Commitment, output: Vec<Scalar> }
+struct ModelProof {
+    reduction: mul_reduction::Proof<Scalar>,
+    openings: [Opening; 2],
+    inputs: [C; 2],
+    output: C,
+}
+impl MulModel {
+    fn native(&self, input: &[Scalar]) -> Result<zkie_engine::execution::NativeExecution<Vec<Scalar>, Vec<Scalar>>, &'static str> {
+        if input.len() != self.weights.len() { return Err("input shape"); }
+        self.native_calls.set(self.native_calls.get()+1);
+        Ok(zkie_engine::execution::NativeExecution {
+            output: self.weights.iter().zip(input).map(|(a,b)| *a * *b).collect(),
+            hints: vec![(self.input_node,input.to_vec())],
+        })
+    }
+}
+impl zkie_engine::Model for MulModel {
+    type Input=Vec<Scalar>; type Output=Vec<Scalar>; type Statement=ModelStatement;
+    type Commitments=ModelCommitments; type Proof=ModelProof; type Error=&'static str;
+    fn commit(&self) -> Result<Self::Commitments,Self::Error> {
+        let (weight_root,weight_data)=self.backend.commit(&self.weights,&mut self.backend.context()).map_err(|_|"commit")?;
+        Ok(ModelCommitments{weight_root,weight_data})
+    }
+    fn inference(&self,input:&Self::Input)->Result<Self::Output,Self::Error> {Ok(self.native(input)?.output)}
+    fn prove_observed(&self,input:&Self::Input, commitments:&Self::Commitments,
+        observer:Option<&mut dyn FnMut(zkie_engine::execution::Event)>) -> Result<(Self::Output,Self::Proof),Self::Error> {
+        zkie_engine::execution::prove_from_native_execution_observed(&self.graph,input,
+            |input| self.native(input),
+            |output,witness| -> Result<ModelProof,&'static str> {
+                let input=witness.get(self.input_node).map_err(|_|"hint")?.ok_or("missing hint")?.0;
+                let mut ctx=self.backend.context();
+                self.backend.bind_commitment(&commitments.weight_root,&mut ctx).map_err(|_|"bind")?;
+                let (_,data)=self.backend.commit(input,&mut ctx).map_err(|_|"input commit")?;
+                let point=bind_and_sample(&mut ctx,output);
+                let (value,reduction,end)=mul_reduction::prove::<F,_>(&self.weights,input,&point,&mut ctx).map_err(|_|"reduce")?;
+                if value!=eval(output,&point) {return Err("output");}
+                let (oa,va)=self.backend.open(commitments.weight_data.clone(),&end.claim.point,&mut ctx).map_err(|_|"open weight")?;
+                let (ob,vb)=self.backend.open(data,&end.claim.point,&mut ctx).map_err(|_|"open input")?;
+                Ok(ModelProof { reduction, openings:[oa,ob], inputs:[
+                    Claim{point:end.claim.point.clone(),value:va},Claim{point:end.claim.point.clone(),value:vb}],
+                    output:Claim{point,value} })
+            },observer).map_err(|_|"prove")
+    }
+    fn verify(&self, statement:&Self::Statement, commitments:&Self::Commitments, proof:&Self::Proof)->Result<(),Self::Error> {
+        let expected=Statement{roots:[&commitments.weight_root,&statement.input_root],output:&statement.output};
+        if verify(&self.backend,&expected,&proof.reduction,[&proof.openings[0],&proof.openings[1]],proof.inputs.clone(),proof.output.clone()) {Ok(())} else {Err("verification")}
+    }
+}
+#[test]
+fn unified_model_proves_multiple_elements_from_one_native_trace() {
+    use zkie_engine::Model;
+    let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
+    let weights:Vec<_>=(0..256).map(|i|Scalar::new((i*3+2) as u64)).collect();
+    let input:Vec<_>=(0..256).map(|i|Scalar::new((i*i+7) as u64)).collect();
+    let mut graph=Graph::default(); let input_node=graph.add_node(NodeKind::Data);
+    let model=MulModel{backend,weights,graph,input_node,native_calls:std::cell::Cell::new(0)};
+    let committed=model.commit().unwrap();
+    // Simulate a verifier which obtained the correct input commitment through
+    // a trusted channel; do not take its expected root from the proof.
+    let mut ctx=model.backend.context(); model.backend.bind_commitment(&committed.weight_root,&mut ctx).unwrap();
+    let (input_root,_)=model.backend.commit(&input,&mut ctx).unwrap();
+    let mut events=Vec::new();
+    let (output,proof)=model.prove_observed(&input,&committed,Some(&mut |event|events.push(event))).unwrap();
+    assert_eq!(model.native_calls.get(),1);
+    assert_eq!(output,model.weights.iter().zip(&input).map(|(a,b)|*a**b).collect::<Vec<_>>());
+    assert!(zkie_engine::timing::ExecutionTimings::from_events(&events).is_ok());
+    let statement=ModelStatement{input_root:input_root.clone(),output:output.clone()};
+    assert_eq!(model.verify(&statement,&committed,&proof),Ok(()));
+    let mut wrong_output=output; wrong_output[7]+=Scalar::new(1);
+    assert!(model.verify(&ModelStatement{input_root,output:wrong_output},&committed,&proof).is_err());
+    let mut other=input.clone(); other[0]+=Scalar::new(1);
+    let mut ctx=model.backend.context(); model.backend.bind_commitment(&committed.weight_root,&mut ctx).unwrap();
+    let (wrong_root,_)=model.backend.commit(&other,&mut ctx).unwrap();
+    assert!(model.verify(&ModelStatement{input_root:wrong_root,output:statement.output.clone()},&committed,&proof).is_err());
+    assert_eq!(model.native_calls.get(),1);
+}
