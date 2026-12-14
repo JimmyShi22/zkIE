@@ -30,5 +30,38 @@ layer calls, each with expected heads, shape, float32 dtype, causal masking, and
 valid probability rows. If the runtime uses another attention path, sampling
 fails rather than substituting recomputed scores. It saves the original tensor
 pairs and a manifest; raw masked positions are not mixed into the unmasked
-score ranges. This script has only undergone static inspection until a
-coordinator-approved run confirms it against the installed library.
+score ranges. The entry was exercised with the installed library on the recorded 16-token
+sample and the eight cases below; other library versions remain unverified.
+
+## Multiple fixed inputs and lengths
+
+The calibration driver uses two separately labelled, pinned token sources: an
+existing 512-token generated sequence, and text from the pinned model snapshot's
+model card, encoded by its pinned tokenizer. It takes each source's first 16,
+32, 64 and 128 tokens. Prefixes of the same source are related observations,
+not independent natural-language samples; the model card is not a corpus.
+Neither source is random synthetic numeric data.
+
+Under a coordinator grant with an existing environment containing `tokenizers`,
+`transformers`, `torch`, `numpy` and `safetensors`, run (paths are supplied by
+the operator and are not embedded in the research data):
+
+```sh
+PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
+  /path/to/python -B research/gpt2-attention/multi_capture.py \
+  --snapshot /path/to/snapshots/607a30d783dfa663caf39e06633721c8d4cfcd7e \
+  --tokens512 /path/to/frozen_tokens_512_i32.bin \
+  --output-dir /path/to/NEW_TASK_OWNED_OUTPUT_DIR --threads 2
+```
+
+The generated sequence must hash to
+`c1faf43c893763e30998f5a7a47795c6e19bfc2cd46c7875cd21a0c453b855d9`;
+the driver independently checks the model card and tokenizer hashes, and the
+existing capture checks model and configuration hashes. The output index pins
+scripts, input, token and array hashes, identifies source and token counts, and
+records the first 32 coordinates and values outside the *candidate* range
+`[-16, 0]`. Complete unmodified captured score and probability tensors are kept
+in each case's NPZ, so every candidate outlier can be independently inspected.
+Maxima and subtraction in the analysis are post-hoc descriptions of captured
+scores, not claims that the native model's Max/Sub operations were captured.
+The observed score ranges do not establish a universal model bound or proof.
