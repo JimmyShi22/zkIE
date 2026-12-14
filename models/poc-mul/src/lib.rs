@@ -242,3 +242,6 @@ pub mod dot_product;
 
 /// Transparent, verifier-owned intermediate linear-to-lookup POC.
 pub mod public_linear_lookup;
+
+/// Public exactly representable dyadic conversion experiment.
+pub mod exact_dyadic_lookup;
