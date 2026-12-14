@@ -499,3 +499,6 @@ mod product_terminal_tests {
 }
 
 pub mod public_lookup;
+
+/// Reviewed elementwise multiplication reduction; terminal authentication is separate.
+pub mod mul_node;

@@ -50,7 +50,7 @@ fn verify<'a>(backend: &Backend, s: &Statement<'a>, proof: &'a mul_reduction::Pr
             if node==op {
                 let NodeProof::Mul(proof)=proof else {return Err(());};
                 if out.point!=output_point || out.value!=eval(expected.output,&output_point) {return Err(());}
-                let end=mul_reduction::verify::<F,_>(&out.point,&out.value,proof,ctx).map_err(|_|())?;
+                let end=zkie_graph::mul_node::MulNode::verify::<F,_>(&out.point,&out.value,proof,ctx).map_err(|_|())?;
                 if a.point!=end.point || b.point!=end.point || end.claim!=end.weight*a.value*b.value {return Err(());}
                 Ok(())
             } else if node==nodes[0] || node==nodes[1] {
@@ -108,7 +108,7 @@ impl MulModel {
         let weights = self.weights.as_ref().ok_or("no prover weights")?;
         if input.len() != weights.len() { return Err("input shape"); }
         Ok(zkie_engine::execution::NativeExecution {
-            output: weights.iter().zip(input).map(|(a,b)| *a * *b).collect(),
+            output: zkie_graph::mul_node::MulNode::compute::<F>(weights,input).map_err(|_|"mul shape")?,
             hints: vec![(self.input_node,input.to_vec())],
         })
     }
@@ -134,7 +134,7 @@ impl zkie_engine::Model for MulModel {
                 self.backend.bind_commitment(&commitments.weight_root,&mut ctx).map_err(|_|"bind")?;
                 let (_,data)=self.backend.commit(input,&mut ctx).map_err(|_|"input commit")?;
                 let point=bind_and_sample(&mut ctx,output);
-                let (value,reduction,end)=mul_reduction::prove::<F,_>(weights,input,&point,&mut ctx).map_err(|_|"reduce")?;
+                let (value,reduction,end)=zkie_graph::mul_node::MulNode::prove::<F,_>(weights,input,&point,&mut ctx).map_err(|_|"reduce")?;
                 if value!=eval(output,&point) {return Err("output");}
                 let (oa,va)=self.backend.open(weight_data.clone(),&end.claim.point,&mut ctx).map_err(|_|"open weight")?;
                 let (ob,vb)=self.backend.open(data,&end.claim.point,&mut ctx).map_err(|_|"open input")?;
@@ -188,7 +188,7 @@ pub mod add_mul {
             let weights=self.weights.as_ref().ok_or("no prover weights")?;
             if input.iter().any(|x|x.len()!=weights.len()) {return Err("input shape");}
             let sum:Vec<_>=input[0].iter().zip(&input[1]).map(|(a,b)|*a+*b).collect();
-            let output=sum.iter().zip(weights).map(|(x,w)|*x**w).collect();
+            let output=zkie_graph::mul_node::MulNode::compute::<F>(&sum,weights).map_err(|_|"mul shape")?;
             Ok(NativeExecution{output,hints:vec![(self.nodes[0],input[0].clone()),(self.nodes[1],input[1].clone()),(self.nodes[2],sum)]})
         }
     }
@@ -214,7 +214,7 @@ pub mod add_mul {
                 let (_,db)=self.backend.commit(b,&mut ctx).map_err(|_|"commit b")?;
                 ctx.append(b"zkie-add-mul-model-v1",b"");
                 let point=bind_and_sample(&mut ctx,output);
-                let (value,reduction,end)=mul_reduction::prove::<F,_>(sum,weights,&point,&mut ctx).map_err(|_|"reduce")?;
+                let (value,reduction,end)=zkie_graph::mul_node::MulNode::prove::<F,_>(sum,weights,&point,&mut ctx).map_err(|_|"reduce")?;
                 if value!=eval(output,&point){return Err("output");}
                 let (ow,vw)=self.backend.open(weight_data.clone(),&end.claim.point,&mut ctx).map_err(|_|"open weight")?;
                 let (oa,va)=self.backend.open(da,&end.claim.point,&mut ctx).map_err(|_|"open a")?;
@@ -229,7 +229,7 @@ pub mod add_mul {
             for root in roots {self.backend.bind_commitment(root,&mut ctx).map_err(|_|"bind")?;}
             ctx.append(b"zkie-add-mul-model-v1",b"");
             let point=bind_and_sample(&mut ctx,&statement.output);
-            let end=mul_reduction::verify::<F,_>(&point,&eval(&statement.output,&point),&proof.reduction,&mut ctx).map_err(|_|"reduction")?;
+            let end=zkie_graph::mul_node::MulNode::verify::<F,_>(&point,&eval(&statement.output,&point),&proof.reduction,&mut ctx).map_err(|_|"reduction")?;
             if end.claim!=end.weight*proof.intermediate*proof.values[0] || proof.intermediate!=proof.values[1]+proof.values[2] {return Err("relation");}
             for i in 0..3 {self.backend.verify_opening(roots[i],&end.point,&proof.values[i],&proof.openings[i],&mut ctx).map_err(|_|"opening")?;}
             Ok(())
