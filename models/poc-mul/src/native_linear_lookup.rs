@@ -21,6 +21,13 @@ fn quantize(values:&[f64], scale:f64, max:u64)->Result<Vec<u64>, &'static str> {
  values.iter().map(|&v| { let x=v*scale; if !v.is_finite()||v<0.0||!x.is_finite()||x.fract()!=0.0||x>max as f64 {return Err("outside exact grid");} Ok(x as u64) }).collect()
 }
 fn table()->Vec<u64>{(0..N).map(|i|if i<VALID {(i*i) as u64}else{0}).collect()}
+// Observability wraps the existing operation only; it never inspects values or transcript state.
+fn observe_node<T, E>(enabled:bool, kind:&str, label:&str, phase:&str, run:impl FnOnce()->Result<T,E>)->Result<T,E>{
+ let started=if enabled {Some(std::time::Instant::now())} else {None};
+ let result=run();
+ if let Some(started)=started {eprintln!("node={label} kind={kind} phase={phase} elapsed_s={:.6} ok={}",started.elapsed().as_secs_f64(),result.is_ok());}
+ result
+}
 fn dispatch<C>(p:&Program<C,&'static str>,s:&mut C,phase:Phase,log:bool)->Result<(),&'static str>{
  zkie_engine::serial::execute(p.graph(),p.order(),|id,kind|{
   let started=if log {Some(std::time::Instant::now())} else {None};
@@ -84,8 +91,8 @@ impl NativeLinearLookup {
  fn native(&self,input:&[f64])->Result<NativeExecution<Output,Vec<f64>>,&'static str>{
   if input.len()!=N||input.iter().any(|v|!v.is_finite()){return Err("native input");}
   self.calls.set(self.calls.get()+1);
-  let middle:Vec<_>=input.iter().zip(&self.weights).map(|(x,w)| x+w).collect();
-  let values:Vec<_>=middle.iter().map(|v|v*v).collect();
+  let middle:Vec<_>=observe_node(self.node_logs,"ModelOp","NativeAdd","Inference",|| Ok::<_,&'static str>(input.iter().zip(&self.weights).map(|(x,w)| x+w).collect()))?;
+  let values:Vec<_>=observe_node(self.node_logs,"ModelOp","NativeSquare","Inference",|| Ok::<_,&'static str>(middle.iter().map(|v|v*v).collect()))?;
   Ok(NativeExecution{output:Output{middle:middle.clone(),values},hints:vec![(self.nodes[0],input.to_vec()),(self.nodes[1],middle)]})
  }
  fn fixed(&self,output:&Output)->Result<(Vec<u64>,Vec<u64>),&'static str>{Ok((quantize(&output.middle,4.0,14)?,quantize(&output.values,16.0,196)?))}
@@ -98,8 +105,8 @@ impl NativeLinearLookup {
 impl Model for NativeLinearLookup {
  type Input=Vec<f64>;type Output=Output;type Statement=Statement;type Commitments=Commitments;type Proof=Proof;type Error=&'static str;
  fn commit(&self)->Result<Commitments,Self::Error>{
-  let (weight,weight_data)=self.backend.commit(&field(&quantize(&self.weights,4.0,7)?),&mut self.backend.context()).map_err(|_|"weight commit")?;
-  let (table,_)=self.backend.commit(&field(&table()),&mut self.backend.context()).map_err(|_|"table commit")?;
+  let (weight,weight_data)=observe_node(self.node_logs,"StaticDataNode","Weight","Commit",|| self.backend.commit(&field(&quantize(&self.weights,4.0,7)?),&mut self.backend.context()).map_err(|_|"weight commit"))?;
+  let (table,_)=observe_node(self.node_logs,"StaticDataNode","LookupTable","Commit",|| self.backend.commit(&field(&table()),&mut self.backend.context()).map_err(|_|"table commit"))?;
   Ok(Commitments{weight,table,weight_data:Some(weight_data)})
  }
  fn inference(&self,input:&Vec<f64>)->Result<Output,Self::Error>{Ok(self.native(input)?.output)}
@@ -159,6 +166,8 @@ mod tests {
   let (o1,p1)=plain.prove(&input,&c1).unwrap();let (o2,p2)=logged.prove(&input,&c2).unwrap();
   assert_eq!(o1,o2);let stmt=Statement{input,output:o1};
   assert!(plain.verify(&stmt,&c1,&p1).is_ok());assert!(logged.verify(&stmt,&c2,&p2).is_ok());
+  // Both settings accept each other's proof under the same static commitments.
+  assert!(plain.verify(&stmt,&c2,&p2).is_ok());assert!(logged.verify(&stmt,&c1,&p1).is_ok());
   assert_eq!(plain.native_calls(),1);assert_eq!(logged.native_calls(),1);
  }
  #[test]
