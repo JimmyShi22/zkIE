@@ -519,3 +519,5 @@ pub mod add_node;
 
 /// Reviewed arithmetic proof nodes with authenticated terminal obligations.
 pub mod arithmetic_program;
+
+pub mod composable;

@@ -12,41 +12,55 @@ fn eval(table: &[Scalar], point: &[Scalar]) -> Scalar {
         sum + *value * weight
     })
 }
-// The Model specifies the reviewed proof graph; the engine validates its
-// fixed topology and executes the configured operator/data nodes in order.
-fn proof_plan(add:bool)->Result<zkie_graph::arithmetic_program::Plan,&'static str>{
-    use zkie_graph::arithmetic_program::{NodeSpec as N,Plan,Wire};
+// The verifier independently constructs these reviewed POC graphs.
+// Roots and output remain verifier-owned; there is no general routing policy.
+fn proof_plan(add:bool)->Result<zkie_graph::composable::Plan,&'static str>{
+    use zkie_graph::composable::{Add,Mul,Plan,Relation,Terminal,Virtual};
     use zkie_graph::executable::Slot;
-    let (w,a,b,mid)=(Slot(0),Slot(1),Slot(2),Slot(3));
-    if add {
-        Plan::new(vec![N::Mul{weight:w,input:mid,weight_root:0,weight_left:false},N::Terminal{slot:w,root:0},
-            N::Virtual{slot:mid},N::Add{output:mid,left:a,right:b},N::Terminal{slot:a,root:1},N::Terminal{slot:b,root:2}],
-            vec![Wire{from:0,to:1,slot:w},Wire{from:0,to:2,slot:mid},Wire{from:2,to:3,slot:mid},
-            Wire{from:3,to:4,slot:a},Wire{from:3,to:5,slot:b}],vec![w,a,b],Some(b"zkie-add-mul-model-v1"))
+    let (w,a,b,mid,out,add_out)=(Slot(0),Slot(1),Slot(2),Slot(3),Slot(4),Slot(5));
+    let nodes:Vec<Box<dyn Relation>>=if add {
+        vec![Box::new(Mul{out,left:mid,right:w}),Box::new(Virtual{out:mid,upstream:add_out}),
+            Box::new(Add{out:add_out,left:a,right:b}),Box::new(Terminal{slot:w}),
+            Box::new(Terminal{slot:a}),Box::new(Terminal{slot:b})]
     } else {
-        Plan::new(vec![N::Mul{weight:w,input:a,weight_root:0,weight_left:true},N::Terminal{slot:w,root:0},N::Terminal{slot:a,root:1}],
-            vec![Wire{from:0,to:1,slot:w},Wire{from:0,to:2,slot:a}],vec![w,a],None)
-    }
+        vec![Box::new(Mul{out,left:w,right:a}),Box::new(Terminal{slot:w}),Box::new(Terminal{slot:a})]
+    };
+    Plan::new(nodes,out,if add{vec![(out,add_out)]}else{vec![]})
 }
 fn execute_compute(add:bool,weights:&[Scalar],inputs:&[&[Scalar]])->Result<(Vec<Scalar>,Option<Vec<Scalar>>),&'static str>{
-    use zkie_graph::arithmetic_program::{ComputePlan,ComputeSpec as N,Wire};
-    use zkie_graph::executable::{Phase,Slot};
-    let (w,a,b,mid,out)=(Slot(0),Slot(1),Slot(2),Slot(3),Slot(4));
-    let (plan,bindings,intermediate)=if add {
-        if inputs.len()!=2{return Err("input");}
-        (ComputePlan::new(vec![N::Data{slot:w},N::Data{slot:a},N::Data{slot:b},N::Add{left:a,right:b,output:mid},
-            N::Data{slot:mid},N::Mul{left:mid,right:w,output:out},N::Data{slot:out}],
-            vec![Wire{from:1,to:3,slot:a},Wire{from:2,to:3,slot:b},Wire{from:3,to:4,slot:mid},
-            Wire{from:4,to:5,slot:mid},Wire{from:0,to:5,slot:w},Wire{from:5,to:6,slot:out}])?,
-            vec![(w,weights),(a,inputs[0]),(b,inputs[1])],Some(mid))
-    } else {
-        if inputs.len()!=1{return Err("input");}
-        (ComputePlan::new(vec![N::Data{slot:w},N::Data{slot:a},N::Mul{left:a,right:w,output:out},N::Data{slot:out}],
-            vec![Wire{from:0,to:2,slot:w},Wire{from:1,to:2,slot:a},Wire{from:2,to:3,slot:out}])?,
-            vec![(w,weights),(a,inputs[0])],None)
-    };
-    zkie_graph::arithmetic_program::compute(&plan,&bindings,out,intermediate,|p,s|
-        zkie_engine::serial::execute_program(p,Phase::Compute,s).map_err(|_|"compute traversal"))
+    use zkie_graph::executable::Slot;
+    if inputs.len()!=if add{2}else{1}{return Err("input");}
+    let mut hints=vec![(Slot(0),weights),(Slot(1),inputs[0])];
+    if add{hints.push((Slot(2),inputs[1]));}
+    let mut values=proof_plan(add)?.compute(&hints,|p,s,phase|zkie_engine::serial::execute_program(p,phase,s).map_err(|_|"compute traversal"))?;
+    let mid=if add {Some(values.remove(&Slot(3)).ok_or("missing sum")?)}else{None};
+    Ok((values.remove(&Slot(4)).ok_or("missing output")?,mid))
+}
+fn prove_model(backend:&Backend,add:bool,weights:&[Scalar],weight_root:&Commitment,
+    weight_data:&zkie_core::pcs::whir::ProverData,inputs:&[&[Scalar]],mid:Option<&[Scalar]>,output:&[Scalar])->Result<zkie_graph::composable::Proof,&'static str>{
+    use std::collections::HashMap;
+    use zkie_graph::{composable::Witness,executable::Slot};
+    if inputs.len()!=if add{2}else{1}{return Err("input");}
+    let mut roots=HashMap::from([(Slot(0),weight_root.clone())]);let mut opening_data=HashMap::from([(Slot(0),weight_data.clone())]);
+    let mut hints=vec![(Slot(0),weights),(Slot(1),inputs[0]),(Slot(4),output)];
+    for (i,input) in inputs.iter().enumerate(){
+        let slot=Slot(i+1);let (root,data)=backend.commit(input,&mut backend.context()).map_err(|_|"commit input")?;
+        roots.insert(slot,root);opening_data.insert(slot,data);
+        if i>0{hints.push((slot,*input));}
+    }
+    if let Some(mid)=mid{if !add{return Err("unexpected sum");}hints.push((Slot(3),mid));}
+    let plan=proof_plan(add)?;
+    let values=plan.compute(&hints,|p,s,phase|zkie_engine::serial::execute_program(p,phase,s).map_err(|_|"compute traversal"))?;
+    let witness=Witness{tables:values.iter().map(|(slot,value)|(*slot,value.as_slice())).collect(),openings:opening_data};
+    plan.prove(backend,&roots,witness,output,|p,s,phase|zkie_engine::serial::execute_program(p,phase,s).map_err(|_|"proof traversal"))
+}
+fn verify_model(backend:&Backend,add:bool,weight:&Commitment,inputs:&[&Commitment],output:&[Scalar],proof:&zkie_graph::composable::Proof)->Result<(),&'static str>{
+    use std::collections::HashMap;
+    use zkie_graph::executable::Slot;
+    if inputs.len()!=if add{2}else{1}{return Err("input roots");}
+    let mut roots=HashMap::from([(Slot(0),weight.clone())]);
+    for (i,input) in inputs.iter().enumerate(){roots.insert(Slot(i+1),(*input).clone());}
+    proof_plan(add)?.verify(backend,&roots,output,proof,|p,s,phase|zkie_engine::serial::execute_program(p,phase,s).map_err(|_|"verify traversal"))
 }
 
 // This field-valued test model exercises the common Model API; it does not
@@ -56,7 +70,6 @@ pub struct MulModel {
     weights: Option<Vec<Scalar>>,
     graph: Graph,
     input_node: NodeId,
-    proof_plan: zkie_graph::arithmetic_program::Plan,
     field_native_calls: std::cell::Cell<usize>,
 }
 pub struct ModelCommitments { weight_root: Commitment, weight_data: Option<zkie_core::pcs::whir::ProverData> }
@@ -67,7 +80,7 @@ impl ModelCommitments {
 }
 /// Both values are selected by the verifier, not accepted from a proof.
 pub struct ModelStatement { pub input_root: Commitment, pub output: Vec<Scalar> }
-pub type ModelProof = zkie_graph::arithmetic_program::Proof;
+pub type ModelProof = zkie_graph::composable::Proof;
 
 impl MulModel {
     /// Prover instance. This POC accepts exactly 256 field elements.
@@ -84,7 +97,7 @@ impl MulModel {
         let backend = Backend::new(params).map_err(|_| "backend")?;
         let mut graph = Graph::default();
         let input_node = graph.add_node(NodeKind::Data);
-        Ok(Self { backend, weights, graph, input_node, proof_plan:proof_plan(false)?, field_native_calls:std::cell::Cell::new(0) })
+        Ok(Self { backend, weights, graph, input_node, field_native_calls:std::cell::Cell::new(0) })
     }
     fn native(&self, input: &[Scalar]) -> Result<zkie_engine::execution::NativeExecution<Vec<Scalar>, Vec<Scalar>>, &'static str> {
         self.field_native_calls.set(self.field_native_calls.get()+1);
@@ -99,7 +112,7 @@ impl MulModel {
     pub(crate) fn prove_from_boundary(&self,input:&[Scalar],output:&[Scalar],commitments:&ModelCommitments)->Result<ModelProof,&'static str>{
         let weights=self.weights.as_ref().ok_or("no prover weights")?;
         let data=commitments.weight_data.as_ref().ok_or("no prover commitment data")?;
-        zkie_graph::arithmetic_program::prove(&self.backend,&self.proof_plan,weights,&commitments.weight_root,data,&[input],input,output,|p,s|zkie_engine::serial::execute_program(p,zkie_graph::executable::Phase::Prove,s).map_err(|_|"proof traversal"))
+        prove_model(&self.backend,false,weights,&commitments.weight_root,data,&[input],None,output)
     }
     pub(crate) fn field_native_calls(&self)->usize{self.field_native_calls.get()}
 }
@@ -120,17 +133,17 @@ impl zkie_engine::Model for MulModel {
                 let weights = self.weights.as_ref().ok_or("no prover weights")?;
                 let weight_data = commitments.weight_data.as_ref().ok_or("no prover commitment data")?;
                 let input=witness.get(self.input_node).map_err(|_|"hint")?.ok_or("missing hint")?.0;
-                zkie_graph::arithmetic_program::prove(&self.backend,&self.proof_plan,weights,&commitments.weight_root,weight_data,&[input],input,output,|p,s|zkie_engine::serial::execute_program(p,zkie_graph::executable::Phase::Prove,s).map_err(|_|"proof traversal"))
+                prove_model(&self.backend,false,weights,&commitments.weight_root,weight_data,&[input],None,output)
             },observer).map_err(|_|"prove")
     }
     fn verify(&self, statement:&Self::Statement, commitments:&Self::Commitments, proof:&Self::Proof)->Result<(),Self::Error> {
-        zkie_graph::arithmetic_program::verify(&self.backend,&self.proof_plan,&commitments.weight_root,&[&statement.input_root],&statement.output,proof,|p,s|zkie_engine::serial::execute_program(p,zkie_graph::executable::Phase::Verify,s).map_err(|_|"verify traversal"))
+        verify_model(&self.backend,false,&commitments.weight_root,&[&statement.input_root],&statement.output,proof)
     }
 }
 
 /// Fixed `(a+b)*weight` field POC, using the same Model interface.
 pub mod add_mul {
-    use super::{ModelCommitments, execute_compute, proof_plan};
+    use super::{ModelCommitments, execute_compute, prove_model, verify_model};
     use zkie_engine::{execution::{Event, NativeExecution, prove_from_native_execution_observed}, Model};
     use zkie_graph::{Graph, NodeId, NodeKind};
     use zkie_core::pcs::whir::{Backend, Commitment, Parameters, Scalar};
@@ -140,11 +153,10 @@ pub mod add_mul {
         weights: Option<Vec<Scalar>>,
         graph: Graph,
         nodes: [NodeId; 3],
-            proof_plan: zkie_graph::arithmetic_program::Plan,
     }
     /// Verifier-owned, externally authenticated input roots and public output.
     pub struct Statement { pub input_roots: [Commitment; 2], pub output: Vec<Scalar> }
-    pub type Proof = zkie_graph::arithmetic_program::Proof;
+    pub type Proof = zkie_graph::composable::Proof;
     impl AddMulModel {
         pub fn new_prover(params: Parameters, weights: Vec<Scalar>) -> Result<Self, &'static str> {
             if weights.len()!=256 {return Err("shape");}
@@ -156,7 +168,7 @@ pub mod add_mul {
             let backend=Backend::new(params).map_err(|_|"backend")?;
             let mut graph=Graph::default();
             let nodes=[graph.add_node(NodeKind::Data),graph.add_node(NodeKind::Data),graph.add_node(NodeKind::Data)];
-            Ok(Self{backend,weights,graph,nodes,proof_plan:proof_plan(true)?})
+            Ok(Self{backend,weights,graph,nodes})
         }
         fn native(&self, input: &[Vec<Scalar>;2]) -> Result<NativeExecution<Vec<Scalar>,Vec<Scalar>>, &'static str> {
             let weights=self.weights.as_ref().ok_or("no prover weights")?;
@@ -182,11 +194,11 @@ pub mod add_mul {
                 let a=witness.get(self.nodes[0]).map_err(|_|"hint")?.ok_or("missing a")?.0;
                 let b=witness.get(self.nodes[1]).map_err(|_|"hint")?.ok_or("missing b")?.0;
                 let sum=witness.get(self.nodes[2]).map_err(|_|"hint")?.ok_or("missing sum")?.0;
-                zkie_graph::arithmetic_program::prove(&self.backend,&self.proof_plan,weights,&committed.weight_root,weight_data,&[a,b],sum,output,|p,s|zkie_engine::serial::execute_program(p,zkie_graph::executable::Phase::Prove,s).map_err(|_|"proof traversal"))
+                prove_model(&self.backend,true,weights,&committed.weight_root,weight_data,&[a,b],Some(sum),output)
             },observer).map_err(|_|"prove")
         }
         fn verify(&self,statement:&Statement,committed:&ModelCommitments,proof:&Proof)->Result<(),Self::Error>{
-            zkie_graph::arithmetic_program::verify(&self.backend,&self.proof_plan,&committed.weight_root,&[&statement.input_roots[0],&statement.input_roots[1]],&statement.output,proof,|p,s|zkie_engine::serial::execute_program(p,zkie_graph::executable::Phase::Verify,s).map_err(|_|"verify traversal"))
+            verify_model(&self.backend,true,&committed.weight_root,&[&statement.input_roots[0],&statement.input_roots[1]],&statement.output,proof)
         }
     }
 }

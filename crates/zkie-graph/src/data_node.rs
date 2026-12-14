@@ -18,6 +18,11 @@ impl<C> DataNode<C> {
         if (kind==DataKind::Virtual) != root.is_none() {return Err(Error::KindMismatch);}
         Ok(Self{kind,precision,expected_root:root})
     }
+    /// Forward an unverified claim unchanged; authentication remains with the producer and terminals.
+    pub fn forward_virtual<P:Clone,V:Clone>(&self,claim:&Claim<P,V>)->Result<Claim<P,V>,Error<()>> {
+        if self.kind != DataKind::Virtual { return Err(Error::KindMismatch); }
+        Ok(claim.clone())
+    }
     /// A virtual node only propagates an existing claim; the engine must bind
     /// it to the already-verified producer and consumer relations.
     pub fn prove<P>(&self,pcs:&P,data:Option<P::ProverData>,claim:&Claim<P::Point,P::Value>,
