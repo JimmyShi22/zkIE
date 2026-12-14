@@ -172,3 +172,9 @@ impl OpeningVerifier for Backend {
         Ok(())
     }
 }
+
+impl crate::OpeningProver for Backend {
+    type ProverData = ProverData;
+    fn prove_opening(&self, data: ProverData, point: &Vec<Scalar>, context: &mut Context)
+        -> Result<(Opening, Scalar), Error> { self.open(data, point, context) }
+}

@@ -281,3 +281,7 @@ WHIR/Goldilocks 适配从独立 crate 迁入 `zkie-core::pcs::whir`；抽象接�
 ### 先浮点、后量化的轨迹样例
 
 `native_float_trace` 先执行一次原生 f64 逐元素乘法并保存本次输入、权重与输出，再对四分之一网格精确量化，使用已有 Mul Model / WHIR 验证域关系；测试记录 `native → quantize → prove → verify` 和原生调用恰好一次。当前 Mul Model 内部仍执行一次域运算，不是重复原生浮点推理；这只是样例级编排，尚未证明 Engine 已自动接管轨迹。输入与参考为公开，拒绝非网格和 NaN；只覆盖精确网格，不证明一般 IEEE-754 运算、通用量化或隐私。
+
+### DataNode 终点小切片
+
+Core 新增与后端无关的 opening prover 接口，WHIR 实现沿用原有调用。Graph DataNode 的 Static/Dynamic 通过验证方预期承诺验证实际 opening；Virtual 比较上游已验证 claim 的点和值，不单独认证上游。Precision 当前只是调用方负责绑定的非零比例元数据，不定义舍入或验证缩放关系。真实 WHIR 测试覆盖两类承诺节点和 Virtual 正反例；尚未由通用 Engine 调度这些节点。

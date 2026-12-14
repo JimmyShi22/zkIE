@@ -32,3 +32,11 @@ pub mod mul_reduction;
 
 /// Polynomial commitment backends.
 pub mod pcs;
+
+/// Opening prover paired with an OpeningVerifier. The caller must bind the
+/// commitment and statement before deriving the opening point.
+pub trait OpeningProver: OpeningVerifier {
+    type ProverData;
+    fn prove_opening(&self, data: Self::ProverData, point: &Self::Point, context: &mut Self::Context)
+        -> Result<(Self::Opening, Self::Value), Self::Error>;
+}
