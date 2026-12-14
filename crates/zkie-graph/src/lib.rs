@@ -25,6 +25,8 @@ pub enum OrderError { Graph(GraphError), EmptyGraph, WrongLength, UnknownNode, D
 pub struct Graph { nodes: Vec<NodeKind>, ports: Vec<Port>, edges: Vec<Edge> }
 impl Graph {
     /// Node IDs are local to this graph; this query does not authenticate data.
+    /// Read an immutable port from a verifier-owned graph.
+    pub fn port(&self, id: PortId) -> Option<Port> { self.ports.get(id.0).copied() }
     pub fn node_kind(&self, id: NodeId) -> Option<NodeKind> {
         self.nodes.get(id.0).copied()
     }

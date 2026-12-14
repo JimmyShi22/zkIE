@@ -34,3 +34,6 @@ pub mod benchmark;
 
 /// Restricted sequential execution over a caller-configured graph.
 pub mod serial;
+
+/// Two explicitly reviewed fixed Mul proof graphs.
+pub mod fixed_mul;

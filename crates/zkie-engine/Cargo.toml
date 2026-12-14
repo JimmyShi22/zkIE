@@ -5,4 +5,5 @@ edition = "2021"
 license = "Apache-2.0"
 
 [dependencies]
+zkie-core = { path = "../zkie-core" }
 zkie-graph = { path = "../zkie-graph" }

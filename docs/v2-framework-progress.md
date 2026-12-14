@@ -297,3 +297,9 @@ Engine `serial::execute` 检查调用者固定的图顺序后逐节点调度，�
 ### 原生浮点 Model 单次轨迹
 
 `NativeFloatMul::prove` 通过统一 Model 和 Engine 执行一次原生 f64 推理，保留该次输入 Hint 和输出，随后才精确转换并调用现有域 Mul 证明。测试通过实际 Model 入口检查原生推理只执行一次、Inference→Hint→Proving 顺序，以及验证和错误输出拒绝。内层域 Model 仍执行自己的域计算；不是第二次 f64 原生推理。当前验证方持有公开输入、输出和可信权重承诺；精确网格之外拒绝，未证明一般浮点执行，也尚未将整个证明 DAG 的调度移出 Model。
+
+### 固定证明图串行接线
+
+Mul、AddMul 的 Model 分别构造并持有固定证明图；Engine 校验节点顺序、类型和所有预期 Claim 边，再串行调用相同的 `ConfiguredMul` 归约和 Static/Dynamic `DataNode` opening。验证方使用自己持有的图、权重和输入承诺及输出，两个算子间的加法中间 claim 与各输入 opening 必须一致。证明期的承诺、归约和终点验证已从 Model 移到 Engine 的受限 `fixed_mul` 路径；只支持这两个人工审查的固定图，不是任意 DAG 的自动布线、批量或通用协议。Virtual DataNode 已有独立正反例，但这个固定 AddMul 路径仍在 Op 检查中验证线性中间 claim，尚未用 Virtual 节点调度。
+
+原生浮点 Model 从统一 `prove` 入口运行一次 f64 inference、保留轨迹后进行精确网格转换并调用上述路径；事件测试检查 inference、Hint、Proving 顺序及原生调用次数。内部仍执行域计算，不证明一般浮点运算；验证方持有公开输入和可信权重承诺。既有测试参数仅供实验，公共终点与图路由等尚未定的通用协议未由该固定路径确定。
