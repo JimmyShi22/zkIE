@@ -277,3 +277,7 @@ WHIR/Goldilocks 适配从独立 crate 迁入 `zkie-core::pcs::whir`；抽象接�
 ### 可复用 Mul 节点切片
 
 `zkie-graph::mul_node::MulNode` 复用既有有限域逐元素乘法与 cubic Sumcheck 归约；Mul 和 AddMul 模型均调用该节点的 compute/prove/verify。归约返回的终点仍须由调用方检查乘积并用验证方预期承诺认证，不能把该节点视为完整图证明。本切片尚未实现通用可执行 DataNode、Engine 串行 DAG 执行或先浮点后量化轨迹。
+
+### 先浮点、后量化的轨迹样例
+
+`native_float_trace` 先执行一次原生 f64 逐元素乘法并保存本次输入、权重与输出，再对四分之一网格精确量化，使用已有 Mul Model / WHIR 验证域关系；测试记录 `native → quantize → prove → verify` 和原生调用恰好一次。当前 Mul Model 内部仍执行一次域运算，不是重复原生浮点推理；这只是样例级编排，尚未证明 Engine 已自动接管轨迹。输入与参考为公开，拒绝非网格和 NaN；只覆盖精确网格，不证明一般 IEEE-754 运算、通用量化或隐私。
