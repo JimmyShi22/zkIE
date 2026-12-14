@@ -169,11 +169,9 @@ fn product_sumcheck_two_authenticated_whir_terminals() {
         let mut t = backend.context();
         for root in roots { if backend.bind_commitment(root, &mut t).is_err() { return false; } }
         t.append(b"test-product-statement", &statement.to_le_bytes());
-        let Ok(end) = product_sumcheck::verify::<Field, _>(8, &sum, proof, &mut t) else { return false; };
-        for i in 0..2 {
-            if backend.verify_opening(roots[i], &end.point, &values[i], openings[i], &mut t).is_err() { return false; }
-        }
-        values[0] * values[1] == end.product
+        zkie_graph::verify_product_sumcheck_terminals::<Field, _>(
+            backend, roots, &sum, 8, proof, [&values[0], &values[1]], openings, &mut t,
+        ).is_ok()
     }
     let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
     let a: Vec<_> = (0..256).map(|i| Scalar::new((3*i + 7) as u64)).collect();

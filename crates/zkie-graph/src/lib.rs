@@ -412,3 +412,88 @@ mod committed_terminal_tests {
         assert_eq!(terminal.verify(&verifier, &wrong, &[(), ()], &mut ()), Err(TerminalError::OpeningRejected { index: 0, source: "mismatch" }));
     }
 }
+
+
+/// Fail-closed verification of one product-sum reduction and both terminal
+/// openings. This is a component boundary, not a graph or model verifier.
+/// The caller must select and bind both expected commitments, their roles,
+/// the application statement and protocol/field configuration in `context`
+/// before invoking this function. `expected_sum` is verifier-owned. The same
+/// context is advanced through sumcheck and the two ordered openings; discard
+/// it on failure. Neither commitment publication nor graph routing is implied.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ProductTerminalError<E> {
+    Reduction(zkie_core::product_sumcheck::Error),
+    Opening { index: usize, source: E },
+    ProductMismatch,
+}
+
+pub fn verify_product_sumcheck_terminals<F, V>(
+    verifier: &V,
+    expected_commitments: [&V::Commitment; 2],
+    expected_sum: &F::Element,
+    variables: usize,
+    proof: &zkie_core::product_sumcheck::Proof<F::Element>,
+    terminal_values: [&F::Element; 2],
+    openings: [&V::Opening; 2],
+    context: &mut V::Context,
+) -> Result<(), ProductTerminalError<V::Error>>
+where
+    F: zkie_core::product_sumcheck::ProductField,
+    V: zkie_core::OpeningVerifier<Point = Vec<F::Element>, Value = F::Element>,
+    V::Context: zkie_core::Transcript<Challenge = F::Element>,
+{
+    let terminal = zkie_core::product_sumcheck::verify::<F, _>(variables, expected_sum, proof, context)
+        .map_err(ProductTerminalError::Reduction)?;
+    for index in 0..2 {
+        verifier.verify_opening(expected_commitments[index], &terminal.point, terminal_values[index], openings[index], context)
+            .map_err(|source| ProductTerminalError::Opening { index, source })?;
+    }
+    if F::mul(terminal_values[0], terminal_values[1]) != terminal.product {
+        return Err(ProductTerminalError::ProductMismatch);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod product_terminal_tests {
+    use super::*;
+    use std::cell::Cell;
+    use zkie_core::{OpeningVerifier, Transcript};
+    struct F;
+    impl zkie_core::sumcheck::Field for F {
+        type Element = u32;
+        fn zero() -> u32 { 0 }
+        fn add(a: &u32,b: &u32) -> u32 { (a+b)%17 }
+        fn sub(a: &u32,b: &u32) -> u32 { (a+17-b)%17 }
+        fn mul(a: &u32,b: &u32) -> u32 { (a*b)%17 }
+        fn encode(a: &u32) -> Vec<u8> { a.to_le_bytes().to_vec() }
+    }
+    impl zkie_core::product_sumcheck::ProductField for F { fn inverse_two() -> u32 { 9 } }
+    struct TestContext;
+    impl Transcript for TestContext {
+        type Challenge = u32;
+        fn append(&mut self, _: &[u8], _: &[u8]) {}
+        fn challenge(&mut self, _: &[u8]) -> u32 { 2 }
+    }
+    struct Open(Cell<usize>);
+    impl OpeningVerifier for Open {
+        type Commitment = u32; type Point = Vec<u32>; type Value = u32;
+        type Opening = (); type Error = (); type Context = TestContext;
+        fn verify_opening(&self, commitment: &u32, point: &Vec<u32>, value: &u32, _: &(), _: &mut TestContext) -> Result<(), ()> {
+            self.0.set(self.0.get()+1);
+            if point.is_empty() && commitment == value { Ok(()) } else { Err(()) }
+        }
+    }
+    #[test]
+    fn requires_both_openings_and_their_product() {
+        let v = Open(Cell::new(0));
+        let proof = zkie_core::product_sumcheck::Proof { rounds: vec![] };
+        let check = |sum, right| verify_product_sumcheck_terminals::<F,_>(&v, [&2,&right], &sum, 0, &proof, [&2,&3], [&(),&()], &mut TestContext);
+        assert_eq!(check(6,3), Ok(()));
+        assert_eq!(v.0.get(),2);
+        assert_eq!(check(7,3), Err(ProductTerminalError::ProductMismatch));
+        assert_eq!(check(6,4), Err(ProductTerminalError::Opening { index: 1, source: () }));
+        assert_eq!(v.0.get(),6);
+    }
+}
