@@ -257,3 +257,7 @@ Graph 提供透明的精确整数对成员检查：验证方外部认证完整�
 ### PCS 后端归属调整
 
 WHIR/Goldilocks 适配从独立 crate 迁入 `zkie-core::pcs::whir`；抽象接口仍在 Core，Core 不依赖 Graph、Engine 或 Model。组合测试移到 Model 层；后端实现除 crate 引用路径外保持一致，参数、消息与 transcript 顺序不变。Cargo.lock 仅调整 workspace 包和直接依赖归属，第三方锁定版本不变。本次不更改 vendor、证明协议或生产参数。
+
+### 官方 PCS 依赖
+
+按 Jimmy 的决定，Core PCS 使用 crates.io 官方 `p3-whir` 与 `p3-merkle-tree` 0.7.0，移除旧 vendor 及 workspace 全局覆盖。锁文件记录官方 registry 与校验和，其他锁定包不变；此前隔离测试确认当前工作区不需要旧 vendor 辅助方法。本次不改变证明关系、参数或 transcript。

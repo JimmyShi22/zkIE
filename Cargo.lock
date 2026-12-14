@@ -267,6 +267,8 @@ dependencies = [
 [[package]]
 name = "p3-merkle-tree"
 version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1508ed6e0211a8375ffdcd08746d81841526fe36140d985acd81b4bfe4103649"
 dependencies = [
  "itertools",
  "p3-commit",
@@ -382,6 +384,8 @@ dependencies = [
 [[package]]
 name = "p3-whir"
 version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19d0c89feb3f7abbcbecef24f80ef7fc77f8f1abee626e484e2c412cdce90811"
 dependencies = [
  "hashbrown",
  "itertools",
