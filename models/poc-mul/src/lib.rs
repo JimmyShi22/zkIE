@@ -3,7 +3,7 @@
 //! Not a floating-point model, token proof, or production security claim.
 use p3_field::PrimeField64;
 use std::collections::HashMap;
-use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
+use zkie_core::{mul_reduction, Transcript};
 use zkie_engine::verifier::AllActivePlan;
 use zkie_graph::{Claim, Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port};
 use zkie_core::pcs::whir::{Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, Parameters, Scalar};
@@ -56,7 +56,7 @@ fn verify<'a>(backend: &Backend, s: &Statement<'a>, proof: &'a mul_reduction::Pr
             } else if node==nodes[0] || node==nodes[1] {
                 let NodeProof::Input(opening)=proof else {return Err(());};
                 let i=usize::from(node==nodes[1]); let c=if i==0 {a} else {b};
-                backend.verify_opening(expected.roots[i],&c.point,&c.value,opening,ctx).map_err(|_|())
+                zkie_graph::data_node::DataNode::new(if i==0 {zkie_graph::DataKind::Static} else {zkie_graph::DataKind::Dynamic},zkie_graph::data_node::Precision::new(1).ok_or(())?,Some(expected.roots[i].clone())).map_err(|_|())?.verify_committed(backend,c,opening,ctx).map_err(|_|())
             } else if node==nodes[2] {
                 if !matches!(proof,NodeProof::Output) || out.point!=output_point || out.value!=eval(expected.output,&out.point) {return Err(());}
                 Ok(())
@@ -152,7 +152,7 @@ impl zkie_engine::Model for MulModel {
 /// Fixed `(a+b)*weight` field POC, using the same Model interface.
 pub mod add_mul {
     use super::{bind_and_sample, eval, F, ModelCommitments};
-    use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
+    use zkie_core::{mul_reduction, Transcript};
     use zkie_engine::{execution::{Event, NativeExecution, prove_from_native_execution_observed}, Model};
     use zkie_graph::{Graph, NodeId, NodeKind};
     use zkie_core::pcs::whir::{Backend, Commitment, Opening, Parameters, Scalar};
@@ -231,7 +231,10 @@ pub mod add_mul {
             let point=bind_and_sample(&mut ctx,&statement.output);
             let end=zkie_graph::mul_node::MulNode::verify::<F,_>(&point,&eval(&statement.output,&point),&proof.reduction,&mut ctx).map_err(|_|"reduction")?;
             if end.claim!=end.weight*proof.intermediate*proof.values[0] || proof.intermediate!=proof.values[1]+proof.values[2] {return Err("relation");}
-            for i in 0..3 {self.backend.verify_opening(roots[i],&end.point,&proof.values[i],&proof.openings[i],&mut ctx).map_err(|_|"opening")?;}
+            for i in 0..3 {
+                let node=zkie_graph::data_node::DataNode::new(if i==0 {zkie_graph::DataKind::Static} else {zkie_graph::DataKind::Dynamic},zkie_graph::data_node::Precision::new(1).ok_or("precision")?,Some(roots[i].clone())).map_err(|_|"node")?;
+                node.verify_committed(&self.backend,&zkie_graph::Claim{point:end.point.clone(),value:proof.values[i]},&proof.openings[i],&mut ctx).map_err(|_|"opening")?;
+            }
             Ok(())
         }
     }

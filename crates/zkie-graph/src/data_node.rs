@@ -32,6 +32,12 @@ impl<C> DataNode<C> {
             }
         }
     }
+    /// Authenticate a committed terminal against this verifier-owned root.
+    pub fn verify_committed<V>(&self,pcs:&V,claim:&Claim<V::Point,V::Value>,opening:&V::Opening,context:&mut V::Context)->Result<(),Error<V::Error>>
+    where V:OpeningVerifier<Commitment=C> {
+        if self.kind==DataKind::Virtual {return Err(Error::KindMismatch);}
+        pcs.verify_opening(self.expected_root.as_ref().ok_or(Error::MissingRoot)?,&claim.point,&claim.value,opening,context).map_err(Error::Backend)
+    }
     pub fn verify<V>(&self,pcs:&V,claim:&Claim<V::Point,V::Value>,proof:&DataProof<V::Opening>,
                      verified_upstream:Option<&Claim<V::Point,V::Value>>,context:&mut V::Context)->Result<(),Error<V::Error>>
     where V:OpeningVerifier<Commitment=C>, V::Point:PartialEq,V::Value:PartialEq {
