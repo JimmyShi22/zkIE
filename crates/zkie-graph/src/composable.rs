@@ -52,6 +52,30 @@ impl Relation for Add {
 }
 impl Add {fn apply(&self,s:&mut State<'_>,c:C,a:Scalar,b:Scalar)->Result<(),&'static str>{let ca=C{point:c.point.clone(),value:a};let cb=C{point:c.point.clone(),value:b};crate::add_node::AddNode::verify::<F>(&c,&ca,&cb).map_err(|_|"add relation")?;bind_pair(s.transcript()?,self.left,a);bind_pair(s.transcript()?,self.right,b);s.put(self.left,ca)?;s.put(self.right,cb)}}
 
+/// Exact elementwise subtraction in Goldilocks. This is a field relation;
+/// signed interpretation, integer range and absence of wraparound require
+/// separate authenticated checks and are not established by this node.
+pub struct Sub {pub out:Slot,pub left:Slot,pub right:Slot}
+impl Relation for Sub {
+ fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out} fn inputs(&self)->Vec<Slot>{vec![self.left,self.right]}
+ fn bind(&self,c:&mut Context){c.append(b"node-type",b"sub-field-v1");}
+ fn compute(&self,s:&mut ComputeState)->Result<(),&'static str>{
+  let a=s.input(self.left)?;let b=s.input(self.right)?;
+  if a.len()!=b.len(){return Err("sub shape");}
+  let out=a.iter().zip(b).map(|(x,y)|*x-*y).collect();s.output(self.out,out)
+ }
+ fn prove(&self,s:&mut State<'_>)->Result<Item,&'static str>{let c=s.take(self.out)?;let a=eval(s.table(self.left)?,&c.point)?;let b=eval(s.table(self.right)?,&c.point)?;self.apply(s,c,a,b)?;Ok(Rc::new((a,b)))}
+ fn verify(&self,s:&mut State<'_>,p:&dyn Any)->Result<(),&'static str>{let &(a,b)=p.downcast_ref::<(Scalar,Scalar)>().ok_or("sub proof")?;let c=s.take(self.out)?;self.apply(s,c,a,b)}
+}
+impl Sub {
+ fn apply(&self,s:&mut State<'_>,c:C,a:Scalar,b:Scalar)->Result<(),&'static str>{
+  if c.value!=a-b{return Err("sub relation");}
+  bind_pair(s.transcript()?,self.left,a);bind_pair(s.transcript()?,self.right,b);
+  s.put(self.left,C{point:c.point.clone(),value:a})?;
+  s.put(self.right,C{point:c.point,value:b})
+ }
+}
+
 pub struct Mul {pub out:Slot,pub left:Slot,pub right:Slot}
 struct MulProof {proof:mul_reduction::Proof<Scalar>,left:Scalar,right:Scalar}
 impl Relation for Mul {
@@ -452,5 +476,52 @@ mod broadcast_sum_tests {
   proof.items[2]=Some(saved);
   proof.items.pop();
   assert!(plan().verify(&backend,&roots,&output,&proof,drive).is_err());
+ }
+}
+
+#[cfg(test)]
+mod sub_relation_tests {
+ use super::*;
+ use zkie_core::pcs::whir::Parameters;
+
+ fn drive<'a>(p:&Program<State<'a>,&'static str>,s:&mut State<'a>,phase:Phase)->Result<(),&'static str>{
+  for &id in p.order(){p.run_node(id,phase,s).map_err(|_|"dispatch")?;}Ok(())
+ }
+ fn compute(p:&Program<ComputeState,&'static str>,s:&mut ComputeState,phase:Phase)->Result<(),&'static str>{
+  for &id in p.order(){p.run_node(id,phase,s).map_err(|_|"dispatch")?;}Ok(())
+ }
+ fn plan(swap:bool)->Plan{
+  Plan::new(vec![Box::new(Sub{out:Slot(0),left:if swap {Slot(2)} else {Slot(1)},right:if swap {Slot(1)} else {Slot(2)}}),
+   Box::new(Terminal{slot:Slot(1)}),Box::new(Terminal{slot:Slot(2)})],Slot(0),vec![]).unwrap()
+ }
+ #[test]
+ fn field_subtraction_binds_ordered_inputs_and_output_to_whir_terminals(){
+  let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
+  let left:Vec<_>=(0..256).map(Scalar::new).collect();
+  // Includes negative integer differences, represented as field elements;
+  // this is not a proof of signed interpretation or no modular wraparound.
+  let right:Vec<_>=(0..256).map(|i|Scalar::new(255-i)).collect();
+  let output:Vec<_>=left.iter().zip(&right).map(|(a,b)|*a-*b).collect();
+  let (left_root,left_data)=backend.commit(&left,&mut backend.context()).unwrap();
+  let (right_root,right_data)=backend.commit(&right,&mut backend.context()).unwrap();
+  let roots=HashMap::from([(Slot(1),left_root),(Slot(2),right_root)]);
+  let openings=HashMap::from([(Slot(1),left_data),(Slot(2),right_data)]);
+  let p=plan(false);let tables=p.compute(&[(Slot(1),&left),(Slot(2),&right)],compute).unwrap();
+  assert_eq!(tables[&Slot(0)],output);
+  let witness=Witness{tables:tables.iter().map(|(s,t)|(*s,t.as_slice())).collect(),openings};
+  let mut proof=p.prove(&backend,&roots,witness,&output,drive).unwrap();
+  plan(false).verify(&backend,&roots,&output,&proof,drive).unwrap();
+  let mut wrong_output=output.clone();wrong_output[0]+=Scalar::new(1);
+  assert!(plan(false).verify(&backend,&roots,&wrong_output,&proof,drive).is_err());
+  let mut wrong_roots=roots.clone();wrong_roots.insert(Slot(1),roots[&Slot(2)].clone());
+  assert!(plan(false).verify(&backend,&wrong_roots,&output,&proof,drive).is_err());
+  assert!(plan(true).verify(&backend,&roots,&output,&proof,drive).is_err());
+  let saved=proof.items[0].take().unwrap();
+  let &(a,b)=saved.downcast_ref::<(Scalar,Scalar)>().unwrap();
+  proof.items[0]=Some(Rc::new((a+Scalar::new(1),b)));
+  assert!(plan(false).verify(&backend,&roots,&output,&proof,drive).is_err());
+  proof.items[0]=Some(saved);
+  proof.items.pop();
+  assert!(plan(false).verify(&backend,&roots,&output,&proof,drive).is_err());
  }
 }
