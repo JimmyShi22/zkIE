@@ -159,3 +159,52 @@ fn core_linear_sumcheck_authenticates_whir_terminal() {
     assert!(sumcheck::prove::<Field, _>(&[], &mut backend.context()).is_err());
     assert!(sumcheck::verify::<Field, _>(usize::BITS as usize, &sum, &proof, &mut backend.context()).is_err());
 }
+
+#[test]
+fn product_sumcheck_two_authenticated_whir_terminals() {
+    use zkie_core::product_sumcheck::{self, Proof};
+    use zkie_whir::GoldilocksSumcheckField as Field;
+    fn check(backend: &Backend, roots: [&Commitment; 2], openings: [&Opening; 2],
+             values: [Scalar; 2], statement: u64, sum: Scalar, proof: &Proof<Scalar>) -> bool {
+        let mut t = backend.context();
+        for root in roots { if backend.bind_commitment(root, &mut t).is_err() { return false; } }
+        t.append(b"test-product-statement", &statement.to_le_bytes());
+        let Ok(end) = product_sumcheck::verify::<Field, _>(8, &sum, proof, &mut t) else { return false; };
+        for i in 0..2 {
+            if backend.verify_opening(roots[i], &end.point, &values[i], openings[i], &mut t).is_err() { return false; }
+        }
+        values[0] * values[1] == end.product
+    }
+    let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
+    let a: Vec<_> = (0..256).map(|i| Scalar::new((3*i + 7) as u64)).collect();
+    let b: Vec<_> = (0..256).map(|i| Scalar::new((i*i + 2) as u64)).collect();
+    let mut t = backend.context();
+    let (ra, da) = backend.commit(&a, &mut t).unwrap();
+    let (rb, db) = backend.commit(&b, &mut t).unwrap();
+    t.append(b"test-product-statement", &517_u64.to_le_bytes());
+    let (sum, proof, end) = product_sumcheck::prove::<Field, _>(&a, &b, &mut t).unwrap();
+    let expected = a.iter().zip(&b).fold(Scalar::new(0), |s, (x,y)| s + *x * *y);
+    assert_eq!(sum, expected);
+    let direct = |table: &[Scalar]| table.iter().enumerate().fold(Scalar::new(0), |s,(index,x)| {
+        let w = end.claim.point.iter().enumerate().fold(Scalar::new(1), |v,(bit,r)|
+            v * if (index >> bit) & 1 == 1 { *r } else { Scalar::new(1) - *r }); s + *x * w
+    });
+    assert_eq!(end.left, direct(&a)); assert_eq!(end.right, direct(&b));
+    let (oa, va) = backend.open(da, &end.claim.point, &mut t).unwrap();
+    let (ob, vb) = backend.open(db, &end.claim.point, &mut t).unwrap();
+    assert_eq!((va,vb), (end.left,end.right));
+    assert!(check(&backend, [&ra,&rb], [&oa,&ob], [va,vb], 517, sum, &proof));
+    assert!(!check(&backend, [&ra,&rb], [&oa,&ob], [va,vb], 518, sum, &proof));
+    assert!(!check(&backend, [&ra,&rb], [&oa,&ob], [va,vb], 517, sum + Scalar::new(1), &proof));
+    let mut bad = proof.clone(); bad.rounds[2].two += Scalar::new(1);
+    assert!(!check(&backend, [&ra,&rb], [&oa,&ob], [va,vb], 517, sum, &bad));
+    let mut short = proof.clone(); short.rounds.pop();
+    assert!(!check(&backend, [&ra,&rb], [&oa,&ob], [va,vb], 517, sum, &short));
+    assert!(!check(&backend, [&ra,&rb], [&oa,&ob], [va + Scalar::new(1),vb], 517, sum, &proof));
+    let mut changed = b.clone(); changed[0] += Scalar::new(1);
+    let (other, _) = backend.commit(&changed, &mut backend.context()).unwrap();
+    assert!(!check(&backend, [&ra,&other], [&oa,&ob], [va,vb], 517, sum, &proof));
+    assert!(product_sumcheck::prove::<Field, _>(&a, &b[..8], &mut backend.context()).is_err());
+    assert!(product_sumcheck::prove::<Field, _>(&[], &[], &mut backend.context()).is_err());
+    assert!(product_sumcheck::verify::<Field, _>(usize::BITS as usize, &sum, &proof, &mut backend.context()).is_err());
+}

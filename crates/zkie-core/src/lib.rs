@@ -25,3 +25,5 @@ pub trait OpeningVerifier {
 pub mod multilinear;
 
 pub mod sumcheck;
+
+pub mod product_sumcheck;
