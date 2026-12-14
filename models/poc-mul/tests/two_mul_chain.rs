@@ -3,7 +3,7 @@
 //! This does not define generic graph routing or commitment publication.
 use p3_field::PrimeField64;
 use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
-use zkie_whir::{Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, Parameters, Scalar};
+use zkie_core::pcs::whir::{Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, Parameters, Scalar};
 
 struct Proof {
     second: mul_reduction::Proof<Scalar>,

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
 use zkie_engine::verifier::AllActivePlan;
 use zkie_graph::{Claim, Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port};
-use zkie_whir::{Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, Parameters, Scalar};
+use zkie_core::pcs::whir::{Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, Parameters, Scalar};
 
 type C = Claim<Vec<Scalar>, Scalar>;
 struct Statement<'a> { roots: [&'a Commitment; 2], output: &'a [Scalar] }
@@ -99,7 +99,7 @@ struct MulModel {
     input_node: NodeId,
     native_calls: std::cell::Cell<usize>,
 }
-struct ModelCommitments { weight_root: Commitment, weight_data: zkie_whir::ProverData }
+struct ModelCommitments { weight_root: Commitment, weight_data: zkie_core::pcs::whir::ProverData }
 struct ModelStatement { input_root: Commitment, output: Vec<Scalar> }
 struct ModelProof {
     reduction: mul_reduction::Proof<Scalar>,

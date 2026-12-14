@@ -1,6 +1,6 @@
 use zkie_engine::Model;
 use zkie_poc_mul::{ModelCommitments, ModelStatement, MulModel};
-use zkie_whir::{Backend, Parameters, Scalar};
+use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 
 fn main() {
     let params=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};

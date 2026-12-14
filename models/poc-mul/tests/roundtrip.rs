@@ -1,6 +1,6 @@
 use zkie_engine::Model;
 use zkie_poc_mul::{ModelCommitments, ModelStatement, MulModel};
-use zkie_whir::{Backend, Parameters, Scalar};
+use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 
 #[test]
 fn separate_verifier_checks_trusted_statement_and_real_proof() {

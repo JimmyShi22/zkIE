@@ -29,3 +29,6 @@ pub mod sumcheck;
 pub mod product_sumcheck;
 
 pub mod mul_reduction;
+
+/// Polynomial commitment backends.
+pub mod pcs;

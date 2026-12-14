@@ -253,3 +253,7 @@ Graph 提供透明的精确整数对成员检查：验证方外部认证完整�
 `models/poc-mul/examples/logup_transparent.rs` 是固定可信表上的透明实验：验证方自持表及有序索引，所有查询值和计数均完整公开。按顺序绑定表、索引与三列 WHIR 承诺后才采样 alpha/beta，验证方从公开列重算分数叶并检查 LogUp 有理和；再在完整列进入 transcript 后采样共同求值点，分别打开查询索引、查询值和计数三个承诺并对照公开列的求值。计数由验证方按索引重算；分母为零、非规范 padding、超界及空输入直接拒绝。表以位置定义唯一输出，重复查询按次数累计。这个实验对列与分数叶做全量检查，没有 GKR/fractional sumcheck 的压缩叶认证，不隐藏索引或值，不是零知识或私有 Lookup，也未规定生产表发布、路由、数值或安全参数；WHIR 参数仅供测试。
 
 离线复现：`cargo test --locked --offline -p zkie-poc-mul --example logup_transparent -- --test-threads=1`（需按本机配置已有的锁定依赖）。样例将量化整数表和独立公开索引 oracle 对照，测试重复索引、乱序、错行、同形错表、计数篡改、非法 padding 和越界；概率性检查与密码后端尚未审计。
+
+### PCS 后端归属调整
+
+WHIR/Goldilocks 适配从独立 crate 迁入 `zkie-core::pcs::whir`；抽象接口仍在 Core，Core 不依赖 Graph、Engine 或 Model。组合测试移到 Model 层；后端实现除 crate 引用路径外保持一致，参数、消息与 transcript 顺序不变。Cargo.lock 仅调整 workspace 包和直接依赖归属，第三方锁定版本不变。本次不更改 vendor、证明协议或生产参数。

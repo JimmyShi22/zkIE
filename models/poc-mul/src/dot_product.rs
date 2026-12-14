@@ -2,7 +2,7 @@
 //! The verifier must independently select/authenticate both expected roots and
 //! the claimed sum. Test parameters are not production security parameters.
 use zkie_core::{product_sumcheck, Transcript};
-use zkie_whir::{Backend, Commitment, GoldilocksSumcheckField, Opening, Scalar};
+use zkie_core::pcs::whir::{Backend, Commitment, GoldilocksSumcheckField, Opening, Scalar};
 
 const VARIABLES: usize = 8;
 const LENGTH: usize = 1 << VARIABLES;
@@ -47,7 +47,7 @@ pub fn verify(backend: &Backend, expected_roots: [&Commitment; 2], expected_sum:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use zkie_whir::Parameters;
+    use zkie_core::pcs::whir::Parameters;
 
     #[test]
     fn independent_statement_and_authenticated_terminals() {
@@ -128,7 +128,7 @@ pub fn verify_linear_rows(backend: &Backend, expected_input: &Commitment, expect
 #[cfg(test)]
 mod linear_tests {
     use super::*;
-    use zkie_whir::Parameters;
+    use zkie_core::pcs::whir::Parameters;
 
     #[test]
     fn shared_input_and_verifier_owned_row_order() {

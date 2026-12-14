@@ -2,7 +2,7 @@
 //! No GKR, zero knowledge, production encoding or private lookup claim.
 use p3_field::{Field, PrimeField64};
 use zkie_core::{OpeningVerifier, Transcript};
-use zkie_whir::{Backend, Commitment, Opening, Parameters, Scalar};
+use zkie_core::pcs::whir::{Backend, Commitment, Opening, Parameters, Scalar};
 
 const N: usize = 256;
 const BITS: usize = 8;

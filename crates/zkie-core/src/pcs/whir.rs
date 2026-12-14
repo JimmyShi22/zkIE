@@ -15,13 +15,13 @@ use p3_whir::fiat_shamir::domain_separator::DomainSeparator;
 use p3_whir::parameters::{FoldingFactor, ProtocolParameters, SecurityAssumption, WhirConfig};
 use p3_whir::pcs::prover::WhirProver;
 use rand::{rngs::SmallRng, SeedableRng};
-use zkie_core::{OpeningVerifier, Transcript};
+use crate::{OpeningVerifier, Transcript};
 
 pub type Scalar = Goldilocks;
 
 /// Goldilocks arithmetic and canonical encoding for the Core sumcheck.
 pub struct GoldilocksSumcheckField;
-impl zkie_core::sumcheck::Field for GoldilocksSumcheckField {
+impl crate::sumcheck::Field for GoldilocksSumcheckField {
     type Element = Scalar;
     fn zero() -> Scalar { Scalar::new(0) }
     fn add(a: &Scalar, b: &Scalar) -> Scalar { *a + *b }
@@ -33,10 +33,10 @@ impl zkie_core::sumcheck::Field for GoldilocksSumcheckField {
     }
 }
 
-impl zkie_core::product_sumcheck::ProductField for GoldilocksSumcheckField {
+impl crate::product_sumcheck::ProductField for GoldilocksSumcheckField {
     fn inverse_two() -> Scalar { Scalar::new(2).inverse() }
 }
-impl zkie_core::mul_reduction::CubicField for GoldilocksSumcheckField {
+impl crate::mul_reduction::CubicField for GoldilocksSumcheckField {
     fn inverse_six() -> Scalar { Scalar::new(6).inverse() }
 }
 type Ext = BinomialExtensionField<Scalar, 2>;

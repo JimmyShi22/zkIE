@@ -1,7 +1,7 @@
 use p3_field::PrimeField64;
 use zkie_core::{OpeningVerifier, Transcript};
 use zkie_graph::{Claim, CommittedKind, CommittedTerminal};
-use zkie_whir::{Backend, Commitment, Context, Opening, Parameters, Scalar};
+use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, Scalar};
 
 fn start(ctx: &mut Context, statement: u64, claimed: Scalar) {
     ctx.append(b"test-statement", &statement.to_le_bytes());
@@ -58,8 +58,8 @@ fn shared_context_sumcheck_and_whir_roundtrip_and_rejections() {
     let (opening, opened) = backend.open(data, &point, &mut ctx).unwrap();
     assert_eq!(opened, terminal);
     let mut unbound = backend.context();
-    assert_eq!(backend.verify_opening(&root, &point, &terminal, &opening, &mut unbound), Err(zkie_whir::Error::UnboundCommitment));
-    assert_eq!(backend.verify_opening(&root, &point[..7].to_vec(), &terminal, &opening, &mut unbound), Err(zkie_whir::Error::InvalidShape));
+    assert_eq!(backend.verify_opening(&root, &point, &terminal, &opening, &mut unbound), Err(zkie_core::pcs::whir::Error::UnboundCommitment));
+    assert_eq!(backend.verify_opening(&root, &point[..7].to_vec(), &terminal, &opening, &mut unbound), Err(zkie_core::pcs::whir::Error::InvalidShape));
     assert_eq!(verify(&backend, &root, &opening, 4123, claimed, &rounds), Some(point));
     assert!(verify(&backend, &root, &opening, 4124, claimed, &rounds).is_none());
     assert!(verify(&backend, &root, &opening, 4123, claimed + Scalar::new(1), &rounds).is_none());
@@ -85,11 +85,11 @@ fn context_framing_distinguishes_different_labels_and_messages() {
 
 #[test]
 fn unsupported_versions_and_bad_shapes_reject() {
-    assert!(matches!(Backend::new(Parameters { version: 2, num_variables: 8, security_bits: 32, pow_bits: 10 }), Err(zkie_whir::Error::UnsupportedVersion)));
-    assert!(matches!(Backend::new(Parameters { version: 1, num_variables: 4, security_bits: 32, pow_bits: 10 }), Err(zkie_whir::Error::InvalidParameters)));
+    assert!(matches!(Backend::new(Parameters { version: 2, num_variables: 8, security_bits: 32, pow_bits: 10 }), Err(zkie_core::pcs::whir::Error::UnsupportedVersion)));
+    assert!(matches!(Backend::new(Parameters { version: 1, num_variables: 4, security_bits: 32, pow_bits: 10 }), Err(zkie_core::pcs::whir::Error::InvalidParameters)));
     let backend = Backend::new(Parameters { version: 1, num_variables: 8, security_bits: 32, pow_bits: 10 }).unwrap();
     let mut ctx = backend.context();
-    assert!(matches!(backend.commit(&[Scalar::new(1)], &mut ctx), Err(zkie_whir::Error::InvalidShape)));
+    assert!(matches!(backend.commit(&[Scalar::new(1)], &mut ctx), Err(zkie_core::pcs::whir::Error::InvalidShape)));
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn prover_data_cannot_be_opened_in_an_unbound_context() {
     let mut commit_context = backend.context();
     let (_, data) = backend.commit(&table, &mut commit_context).unwrap();
     let mut unrelated_context = backend.context();
-    assert!(matches!(backend.open(data, &vec![Scalar::new(0); 8], &mut unrelated_context), Err(zkie_whir::Error::UnboundCommitment)));
+    assert!(matches!(backend.open(data, &vec![Scalar::new(0); 8], &mut unrelated_context), Err(zkie_core::pcs::whir::Error::UnboundCommitment)));
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn same_committed_node_verifies_two_independent_openings_in_order() {
 #[test]
 fn core_linear_sumcheck_authenticates_whir_terminal() {
     use zkie_core::sumcheck::{self, Proof};
-    use zkie_whir::GoldilocksSumcheckField as Field;
+    use zkie_core::pcs::whir::GoldilocksSumcheckField as Field;
     fn check(backend: &Backend, root: &Commitment, opening: &Opening, statement: u64,
              sum: Scalar, proof: &Proof<Scalar>) -> bool {
         let mut t = backend.context();
@@ -163,7 +163,7 @@ fn core_linear_sumcheck_authenticates_whir_terminal() {
 #[test]
 fn product_sumcheck_two_authenticated_whir_terminals() {
     use zkie_core::product_sumcheck::{self, Proof};
-    use zkie_whir::GoldilocksSumcheckField as Field;
+    use zkie_core::pcs::whir::GoldilocksSumcheckField as Field;
     fn check(backend: &Backend, roots: [&Commitment; 2], openings: [&Opening; 2],
              values: [Scalar; 2], statement: u64, sum: Scalar, proof: &Proof<Scalar>) -> bool {
         let mut t = backend.context();
@@ -210,7 +210,7 @@ fn product_sumcheck_two_authenticated_whir_terminals() {
 #[test]
 fn elementwise_mul_output_reduces_to_two_authenticated_inputs() {
     use zkie_core::mul_reduction::{self, Proof};
-    use zkie_whir::GoldilocksSumcheckField as F;
+    use zkie_core::pcs::whir::GoldilocksSumcheckField as F;
     fn check(backend:&Backend, roots:[&Commitment;2], openings:[&Opening;2], values:[Scalar;2],
              output_point:&[Scalar], output:Scalar, proof:&Proof<Scalar>) -> bool {
         let mut ctx=backend.context();

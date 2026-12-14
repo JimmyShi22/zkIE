@@ -8,5 +8,4 @@ license = "Apache-2.0"
 zkie-core = { path = "../../crates/zkie-core" }
 zkie-graph = { path = "../../crates/zkie-graph" }
 zkie-engine = { path = "../../crates/zkie-engine" }
-zkie-whir = { path = "../../crates/zkie-whir" }
 p3-field = "=0.7.0"

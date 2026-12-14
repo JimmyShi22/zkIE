@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
 use zkie_engine::verifier::AllActivePlan;
 use zkie_graph::{Claim, Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port};
-use zkie_whir::{Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, Parameters, Scalar};
+use zkie_core::pcs::whir::{Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, Parameters, Scalar};
 
 type C = Claim<Vec<Scalar>, Scalar>;
 struct Statement<'a> { roots: [&'a Commitment; 2], output: &'a [Scalar] }
@@ -73,7 +73,7 @@ pub struct MulModel {
     graph: Graph,
     input_node: NodeId,
 }
-pub struct ModelCommitments { weight_root: Commitment, weight_data: Option<zkie_whir::ProverData> }
+pub struct ModelCommitments { weight_root: Commitment, weight_data: Option<zkie_core::pcs::whir::ProverData> }
 impl ModelCommitments {
     /// The root must be obtained and authenticated outside this POC.
     pub fn from_trusted_weight(weight_root: Commitment) -> Self { Self { weight_root, weight_data: None } }
@@ -155,7 +155,7 @@ pub mod add_mul {
     use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
     use zkie_engine::{execution::{Event, NativeExecution, prove_from_native_execution_observed}, Model};
     use zkie_graph::{Graph, NodeId, NodeKind};
-    use zkie_whir::{Backend, Commitment, Opening, Parameters, Scalar};
+    use zkie_core::pcs::whir::{Backend, Commitment, Opening, Parameters, Scalar};
 
     pub struct AddMulModel {
         backend: Backend,
