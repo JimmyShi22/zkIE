@@ -73,3 +73,69 @@ mod tests {
         assert_eq!(i64::MAX.checked_add(1),None);
     }
 }
+
+/// Indexed, verifier-owned public function. Each valid integer index has
+/// exactly one output; padded storage entries are not automatically valid.
+/// This transparent oracle is not a private-input lookup proof.
+pub struct IndexedPublicTable<'a> {
+    entries: &'a [i64],
+    valid_len: usize,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum IndexedLookupError {
+    InvalidTableShape,
+    EmptyQueries,
+    LengthMismatch,
+    InvalidIndex { query: usize },
+    WrongValue { query: usize },
+}
+
+impl<'a> IndexedPublicTable<'a> {
+    /// The caller authenticates the exact table, valid length and index
+    /// encoding. A nonempty prefix is valid; the remaining rows are padding.
+    pub fn new(entries: &'a [i64], valid_len: usize) -> Result<Self, IndexedLookupError> {
+        if valid_len == 0 || valid_len > entries.len() { return Err(IndexedLookupError::InvalidTableShape); }
+        Ok(Self { entries, valid_len })
+    }
+
+    /// Verify `outputs[i] == entries[indices[i]]` at every query. Repeated
+    /// indices are allowed. Exact integer indices are verifier-owned; neither
+    /// their origin nor a private proof is authenticated by this check.
+    pub fn verify(&self, indices: &[usize], outputs: &[i64]) -> Result<(), IndexedLookupError> {
+        if indices.is_empty() { return Err(IndexedLookupError::EmptyQueries); }
+        if indices.len() != outputs.len() { return Err(IndexedLookupError::LengthMismatch); }
+        for (query, (&index, &output)) in indices.iter().zip(outputs).enumerate() {
+            if index >= self.valid_len { return Err(IndexedLookupError::InvalidIndex { query }); }
+            if self.entries[index] != output { return Err(IndexedLookupError::WrongValue { query }); }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod indexed_tests {
+    use super::*;
+    #[test]
+    fn unique_mapping_repeats_and_rejects_wrong_rows_or_padding() {
+        let table=IndexedPublicTable::new(&[11,-4,7,99],3).unwrap();
+        assert_eq!(table.verify(&[2,0,2,1],&[7,11,7,-4]),Ok(()));
+        assert_eq!(table.verify(&[2,2],&[7,11]),Err(IndexedLookupError::WrongValue{query:1}));
+        assert_eq!(table.verify(&[3],&[99]),Err(IndexedLookupError::InvalidIndex{query:0}));
+        assert_eq!(table.verify(&[usize::MAX],&[0]),Err(IndexedLookupError::InvalidIndex{query:0}));
+        assert_eq!(table.verify(&[1],&[]),Err(IndexedLookupError::LengthMismatch));
+        assert_eq!(table.verify(&[],&[]),Err(IndexedLookupError::EmptyQueries));
+        assert!(matches!(IndexedPublicTable::new(&[1],0),Err(IndexedLookupError::InvalidTableShape)));
+        assert!(matches!(IndexedPublicTable::new(&[1],2),Err(IndexedLookupError::InvalidTableShape)));
+    }
+    #[test]
+    fn trusted_table_rejects_outputs_from_same_shape_wrong_table() {
+        let trusted=IndexedPublicTable::new(&[10,20,30,0],3).unwrap();
+        let wrong=[10,21,30,0];
+        let indices=[1,0,1];
+        let wrong_outputs: Vec<_>=indices.iter().map(|&i|wrong[i]).collect();
+        assert_eq!(trusted.verify(&indices,&wrong_outputs),Err(IndexedLookupError::WrongValue{query:0}));
+        // Passing `wrong` as the trusted table would change the statement;
+        // this oracle cannot authenticate table identity on its own.
+    }
+}
