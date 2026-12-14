@@ -289,3 +289,7 @@ Core 新增与后端无关的 opening prover 接口，WHIR 实现沿用原有调
 Mul 和 AddMul 的实际 verifier 已通过 DataNode 认证各自的静态权重与动态输入 opening；原有模型关系与 transcript 未改。此步骤没有把 Prover 编排或通用串行图执行迁入 Engine。
 
 Graph 增加携带 Type/Subtype/Precision 的 `OpNode` 接口；`ConfiguredMul` 的 compute/prove/verify 委托既有 Mul 关系和 cubic Sumcheck。真实 WHIR 测试继续独立验证两个终点。此接口本身不认证终点或构成调度器；Model 尚未以配置节点实例全面接入 Engine。
+
+### 串行计算 DAG 切片
+
+Engine `serial::execute` 检查调用者固定的图顺序后逐节点调度，并传播节点错误。Mul 和 AddMul 共用这一计算调度与 `ConfiguredMul`；后者的加法中间结果被保留作本次证明 Hint，不重复计算加法。测试包含缺节点、节点失败和两个 Model 的真实计算／证明回归。此切片只将计算调度移入 Engine；证明归约、承诺和证明期边验证仍由模型组装，结构顺序检查也不是证明安全性检查。

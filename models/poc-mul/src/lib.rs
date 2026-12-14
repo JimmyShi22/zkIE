@@ -65,6 +65,41 @@ fn verify<'a>(backend: &Backend, s: &Statement<'a>, proof: &'a mul_reduction::Pr
 }
 
 
+// Fixed computation graphs; structural dispatch is not proof acceptance.
+fn compute_graph(add:bool)->(Graph,Vec<NodeId>,Vec<NodeId>){
+    let mut g=Graph::default();
+    let w=g.add_node(NodeKind::Data);let a=g.add_node(NodeKind::Data);
+    let b=if add {Some(g.add_node(NodeKind::Data))} else {None};
+    let plus=if add {Some(g.add_node(NodeKind::Op))} else {None};
+    let mid=if add {Some(g.add_node(NodeKind::Data))} else {None};
+    let mul=g.add_node(NodeKind::Op);let out=g.add_node(NodeKind::Data);
+    fn edge(g:&mut Graph,from:NodeId,to:NodeId){
+        let a=g.add_port(Port{node:from,kind:EdgeKind::Claim,direction:Direction::Output}).unwrap();
+        let b=g.add_port(Port{node:to,kind:EdgeKind::Claim,direction:Direction::Input}).unwrap();
+        g.add_edge(Edge{from:a,to:b,kind:EdgeKind::Claim}).unwrap();
+    }
+    if let (Some(b),Some(plus),Some(mid))=(b,plus,mid) {edge(&mut g,a,plus);edge(&mut g,b,plus);edge(&mut g,plus,mid);edge(&mut g,mid,mul);} else {edge(&mut g,a,mul);}
+    edge(&mut g,w,mul);edge(&mut g,mul,out);
+    let mut order=vec![w,a];if let (Some(b),Some(plus),Some(mid))=(b,plus,mid){order.extend([b,plus,mid]);}order.extend([mul,out]);
+    let ops=if let Some(plus)=plus {vec![plus,mul]} else {vec![mul]};(g,order,ops)
+}
+fn execute_compute(graph:&Graph,order:&[NodeId],ops:&[NodeId],weights:&[Scalar],inputs:&[&[Scalar]])->Result<(Vec<Scalar>,Option<Vec<Scalar>>),&'static str>{
+    let mut intermediate:Option<Vec<Scalar>>=None;let mut output=None;
+    zkie_engine::serial::execute(graph,order,|id,kind|->Result<(),&'static str>{
+        if kind==NodeKind::Op {
+            if ops.len()==2 && id==ops[0] {intermediate=Some(inputs[0].iter().zip(inputs[1]).map(|(a,b)|*a+*b).collect());}
+            else if id==*ops.last().ok_or("missing op")? {
+                let left=if ops.len()==2 {intermediate.as_deref().ok_or("missing add")?} else {inputs[0]};
+                use zkie_graph::op_node::OpNode;
+                let mul=zkie_graph::mul_node::ConfiguredMul::new(zkie_graph::data_node::Precision::new(1).ok_or("precision")?);
+                output=Some(<zkie_graph::mul_node::ConfiguredMul as OpNode<F,Context>>::compute(&mul,left,weights).map_err(|_|"mul shape")?);
+            } else {return Err("unexpected op");}
+        }
+        Ok(())
+    }).map_err(|_|"graph compute")?;
+    Ok((output.ok_or("missing output")?,intermediate))
+}
+
 // This field-valued test model exercises the common Model API; it does not
 // establish a float-to-field conversion or a general commitment publication.
 pub struct MulModel {
@@ -72,6 +107,7 @@ pub struct MulModel {
     weights: Option<Vec<Scalar>>,
     graph: Graph,
     input_node: NodeId,
+    compute: (Graph,Vec<NodeId>,Vec<NodeId>),
 }
 pub struct ModelCommitments { weight_root: Commitment, weight_data: Option<zkie_core::pcs::whir::ProverData> }
 impl ModelCommitments {
@@ -102,13 +138,13 @@ impl MulModel {
         let backend = Backend::new(params).map_err(|_| "backend")?;
         let mut graph = Graph::default();
         let input_node = graph.add_node(NodeKind::Data);
-        Ok(Self { backend, weights, graph, input_node })
+        Ok(Self { backend, weights, graph, input_node, compute:compute_graph(false) })
     }
     fn native(&self, input: &[Scalar]) -> Result<zkie_engine::execution::NativeExecution<Vec<Scalar>, Vec<Scalar>>, &'static str> {
         let weights = self.weights.as_ref().ok_or("no prover weights")?;
         if input.len() != weights.len() { return Err("input shape"); }
         Ok(zkie_engine::execution::NativeExecution {
-            output: zkie_graph::mul_node::MulNode::compute::<F>(weights,input).map_err(|_|"mul shape")?,
+            output: execute_compute(&self.compute.0,&self.compute.1,&self.compute.2,weights,&[input])?.0,
             hints: vec![(self.input_node,input.to_vec())],
         })
     }
@@ -151,7 +187,7 @@ impl zkie_engine::Model for MulModel {
 
 /// Fixed `(a+b)*weight` field POC, using the same Model interface.
 pub mod add_mul {
-    use super::{bind_and_sample, eval, F, ModelCommitments};
+    use super::{bind_and_sample, eval, F, ModelCommitments, compute_graph, execute_compute};
     use zkie_core::{mul_reduction, Transcript};
     use zkie_engine::{execution::{Event, NativeExecution, prove_from_native_execution_observed}, Model};
     use zkie_graph::{Graph, NodeId, NodeKind};
@@ -162,6 +198,7 @@ pub mod add_mul {
         weights: Option<Vec<Scalar>>,
         graph: Graph,
         nodes: [NodeId; 3],
+        compute: (Graph,Vec<NodeId>,Vec<NodeId>),
     }
     /// Verifier-owned, externally authenticated input roots and public output.
     pub struct Statement { pub input_roots: [Commitment; 2], pub output: Vec<Scalar> }
@@ -182,13 +219,13 @@ pub mod add_mul {
             let backend=Backend::new(params).map_err(|_|"backend")?;
             let mut graph=Graph::default();
             let nodes=[graph.add_node(NodeKind::Data),graph.add_node(NodeKind::Data),graph.add_node(NodeKind::Data)];
-            Ok(Self{backend,weights,graph,nodes})
+            Ok(Self{backend,weights,graph,nodes,compute:compute_graph(true)})
         }
         fn native(&self, input: &[Vec<Scalar>;2]) -> Result<NativeExecution<Vec<Scalar>,Vec<Scalar>>, &'static str> {
             let weights=self.weights.as_ref().ok_or("no prover weights")?;
             if input.iter().any(|x|x.len()!=weights.len()) {return Err("input shape");}
-            let sum:Vec<_>=input[0].iter().zip(&input[1]).map(|(a,b)|*a+*b).collect();
-            let output=zkie_graph::mul_node::MulNode::compute::<F>(&sum,weights).map_err(|_|"mul shape")?;
+            let (output,sum)=execute_compute(&self.compute.0,&self.compute.1,&self.compute.2,weights,&[&input[0],&input[1]])?;
+            let sum=sum.ok_or("missing add hint")?;
             Ok(NativeExecution{output,hints:vec![(self.nodes[0],input[0].clone()),(self.nodes[1],input[1].clone()),(self.nodes[2],sum)]})
         }
     }

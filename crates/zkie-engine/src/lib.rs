@@ -31,3 +31,6 @@ pub mod witness;
 pub mod execution;
 pub mod timing;
 pub mod benchmark;
+
+/// Restricted sequential execution over a caller-configured graph.
+pub mod serial;
