@@ -63,6 +63,40 @@ impl Relation for Mul {
 }
 impl Mul {fn apply(&self,s:&mut State<'_>,end:mul_reduction::Terminal<Scalar>,left:Scalar,right:Scalar)->Result<(),&'static str>{if end.claim!=end.weight*left*right{return Err("mul terminal");}bind_pair(s.transcript()?,self.left,left);bind_pair(s.transcript()?,self.right,right);s.put(self.left,C{point:end.point.clone(),value:left})?;s.put(self.right,C{point:end.point,value:right})}}
 
+/// Sum a 256-element field vector and broadcast the result to all positions.
+/// This proves a Goldilocks relation only: it does not establish an integer
+/// range, absence of wraparound, or a floating-point rounding relation.
+pub struct BroadcastSum { pub out: Slot, pub input: Slot }
+struct BroadcastSumProof { reduction: zkie_core::sumcheck::Proof<Scalar> }
+impl Relation for BroadcastSum {
+ fn kind(&self)->NodeKind{NodeKind::Op}
+ fn output(&self)->Slot{self.out}
+ fn inputs(&self)->Vec<Slot>{vec![self.input]}
+ fn bind(&self,c:&mut Context){c.append(b"node-type",b"broadcast-field-sum-256-v1");}
+ fn compute(&self,s:&mut ComputeState)->Result<(),&'static str>{
+  let input=s.input(self.input)?;
+  if input.len()!=256{return Err("sum shape");}
+  let sum=input.iter().fold(Scalar::new(0),|a,x|a+*x);
+  s.output(self.out,vec![sum;256])
+ }
+ fn prove(&self,s:&mut State<'_>)->Result<Item,&'static str>{
+  let claim=s.take(self.out)?;
+  let input=s.table(self.input)?.to_vec();
+  if input.len()!=256||claim.point.len()!=8{return Err("sum shape");}
+  let (sum,reduction,end)=zkie_core::sumcheck::prove::<F,Context>(&input,s.transcript()?).map_err(|_|"sum prove")?;
+  if sum!=claim.value{return Err("sum output");}
+  s.put(self.input,C{point:end.point,value:end.value})?;
+  Ok(Rc::new(BroadcastSumProof{reduction}))
+ }
+ fn verify(&self,s:&mut State<'_>,proof:&dyn Any)->Result<(),&'static str>{
+  let p=proof.downcast_ref::<BroadcastSumProof>().ok_or("sum proof")?;
+  let claim=s.take(self.out)?;
+  if claim.point.len()!=8{return Err("sum shape");}
+  let end=zkie_core::sumcheck::verify::<F,Context>(8,&claim.value,&p.reduction,s.transcript()?).map_err(|_|"sum verify")?;
+  s.put(self.input,C{point:end.point,value:end.value})
+ }
+}
+
 /// Single-use virtual edge; no commitment is created or claimed here.
 pub struct Virtual {pub out:Slot,pub upstream:Slot}
 impl Relation for Virtual {
@@ -368,5 +402,55 @@ mod transcript_handoff_tests {
   assert!(wrong.handoff.is_some());
   assert!(wrong.ctx.is_none());
   assert!(wrong.bad);
+ }
+}
+
+#[cfg(test)]
+mod broadcast_sum_tests {
+ use super::*;
+ use zkie_core::pcs::whir::Parameters;
+
+ fn drive<'a>(p:&Program<State<'a>,&'static str>,s:&mut State<'a>,phase:Phase)->Result<(),&'static str>{
+  for &id in p.order(){p.run_node(id,phase,s).map_err(|_|"dispatch")?;}Ok(())
+ }
+ fn compute(p:&Program<ComputeState,&'static str>,s:&mut ComputeState,phase:Phase)->Result<(),&'static str>{
+  for &id in p.order(){p.run_node(id,phase,s).map_err(|_|"dispatch")?;}Ok(())
+ }
+ fn plan()->Plan{
+  Plan::new(vec![Box::new(Add{out:Slot(0),left:Slot(1),right:Slot(3)}),
+   Box::new(Virtual{out:Slot(1),upstream:Slot(4)}),
+   Box::new(BroadcastSum{out:Slot(4),input:Slot(2)}),
+   Box::new(Terminal{slot:Slot(2)}),Box::new(Terminal{slot:Slot(3)})],
+   Slot(0),vec![(Slot(0),Slot(4))]).unwrap()
+ }
+ #[test]
+ fn broadcast_sum_authenticates_terminal_and_rejects_invalid_proofs(){
+  let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
+  let input:Vec<_>=(0..256).map(Scalar::new).collect();
+  let offset:Vec<_>=(0..256).map(|i|Scalar::new(i+1)).collect();
+  let sum=input.iter().fold(Scalar::new(0),|a,v|a+*v);
+  let output:Vec<_>=offset.iter().map(|v|sum+*v).collect();
+  let (root,data)=backend.commit(&input,&mut backend.context()).unwrap();
+  let (offset_root,offset_data)=backend.commit(&offset,&mut backend.context()).unwrap();
+  let roots=HashMap::from([(Slot(2),root),(Slot(3),offset_root)]);
+  let openings=HashMap::from([(Slot(2),data),(Slot(3),offset_data)]);
+  let p=plan();let tables=p.compute(&[(Slot(2),&input),(Slot(3),&offset)],compute).unwrap();
+  assert_eq!(tables[&Slot(0)],output);assert!(tables[&Slot(1)].iter().all(|v|*v==sum));
+  let witness=Witness{tables:tables.iter().map(|(s,t)|(*s,t.as_slice())).collect(),openings};
+  let mut proof=p.prove(&backend,&roots,witness,&output,drive).unwrap();
+  plan().verify(&backend,&roots,&output,&proof,drive).unwrap();
+  let mut wrong_output=output.clone();wrong_output[0]+=Scalar::new(1);
+  assert!(plan().verify(&backend,&roots,&wrong_output,&proof,drive).is_err());
+  let (wrong_root,_)=backend.commit(&offset,&mut backend.context()).unwrap();
+  let mut wrong_roots=roots.clone();wrong_roots.insert(Slot(2),wrong_root);
+  assert!(plan().verify(&backend,&wrong_roots,&output,&proof,drive).is_err());
+  let saved=proof.items[2].take().unwrap();
+  let original=saved.downcast_ref::<BroadcastSumProof>().unwrap();
+  let mut bad=original.reduction.clone();bad.rounds[0].at_zero+=Scalar::new(1);
+  proof.items[2]=Some(Rc::new(BroadcastSumProof{reduction:bad}));
+  assert!(plan().verify(&backend,&roots,&output,&proof,drive).is_err());
+  proof.items[2]=Some(saved);
+  proof.items.pop();
+  assert!(plan().verify(&backend,&roots,&output,&proof,drive).is_err());
  }
 }
