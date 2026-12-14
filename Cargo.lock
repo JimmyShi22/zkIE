@@ -629,5 +629,6 @@ dependencies = [
  "p3-whir",
  "rand",
  "zkie-core",
+ "zkie-engine",
  "zkie-graph",
 ]

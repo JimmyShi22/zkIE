@@ -21,3 +21,4 @@ rand = "=0.10.3"
 
 [dev-dependencies]
 zkie-graph = { path = "../zkie-graph" }
+zkie-engine = { path = "../zkie-engine" }
