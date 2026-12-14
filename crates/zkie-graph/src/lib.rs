@@ -510,3 +510,12 @@ pub mod data_node;
 
 /// Executable operator contract and reviewed subtypes.
 pub mod op_node;
+
+/// Caller-configured executable graph nodes.
+pub mod executable;
+
+/// Exact addition node and its linear evaluation relation.
+pub mod add_node;
+
+/// Reviewed arithmetic proof nodes with authenticated terminal obligations.
+pub mod arithmetic_program;
