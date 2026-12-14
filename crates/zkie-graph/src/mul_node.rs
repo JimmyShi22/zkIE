@@ -20,20 +20,3 @@ impl MulNode {
         mul_reduction::verify::<F,T>(point,value,proof,context)
     }
 }
-
-/// Configuration keeps precision metadata with the executable node; the
-/// caller remains responsible for binding and validating scale relations.
-pub struct ConfiguredMul { precision: crate::data_node::Precision }
-impl ConfiguredMul { pub fn new(precision:crate::data_node::Precision)->Self{Self{precision}} }
-impl<F:CubicField,T:Transcript<Challenge=F::Element>> crate::op_node::OpNode<F,T> for ConfiguredMul {
-    type Error=mul_reduction::Error;
-    type Proof=mul_reduction::Proof<F::Element>;
-    type ProverTerminal=mul_reduction::ProverTerminal<F::Element>;
-    type VerifierTerminal=mul_reduction::Terminal<F::Element>;
-    fn op_type(&self)->crate::op_node::OpType{crate::op_node::OpType::Mul}
-    fn subtype(&self)->crate::op_node::OpSubtype{crate::op_node::OpSubtype::CubicSumcheckV1}
-    fn precision(&self)->crate::data_node::Precision{self.precision}
-    fn compute(&self,a:&[F::Element],b:&[F::Element])->Result<Vec<F::Element>,Self::Error>{MulNode::compute::<F>(a,b)}
-    fn prove(&self,a:&[F::Element],b:&[F::Element],point:&[F::Element],context:&mut T)->Result<(F::Element,Self::Proof,Self::ProverTerminal),Self::Error>{MulNode::prove::<F,T>(a,b,point,context)}
-    fn verify(&self,point:&[F::Element],value:&F::Element,proof:&Self::Proof,context:&mut T)->Result<Self::VerifierTerminal,Self::Error>{MulNode::verify::<F,T>(point,value,proof,context)}
-}

@@ -7,13 +7,13 @@
 use crate::{EdgeKind, Graph, NodeId, NodeKind, OrderError, PortId};
 use std::collections::HashMap;
 
-/// One node implementation supplies each phase. Context is owned by the
-/// caller, so neither graph dispatch nor the engine knows the operator, proof,
-/// commitment backend, model, or witness representation.
 /// Shared logical value/claim selected by the verifier-owned program.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct Slot(pub usize);
 
+/// Generic dispatch adapter for graph execution, not a second operator relation.
+/// Node implementations own their mathematical and proof semantics; context is
+/// owned by the caller, so dispatch does not know the operator or backend.
 pub trait ExecutableNode<C> {
     type Error;
     fn kind(&self) -> NodeKind;

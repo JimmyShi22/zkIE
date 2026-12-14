@@ -1,5 +1,7 @@
-//! Restricted verifier-configured, single-consumer proof trees. This is a POC,
+//! Restricted verifier-configured proof trees with shared committed terminals. This is a POC,
 //! not a general claim aggregation, routing, serialization, or privacy scheme.
+//! V2 binds each terminal opening role and index and stores a list of openings;
+//! it is intentionally incompatible with the earlier V1 proof/transcript.
 use std::{any::Any, collections::{HashMap, HashSet}, rc::Rc};
 use crate::{Claim,Direction,Edge,EdgeKind,Graph,NodeKind,Port,PortId};
 use crate::executable::{ExecutableNode,Phase,Program,Slot};
@@ -24,11 +26,11 @@ pub trait Relation: Any {
 }
 /// Prover-only tables and opening data never enter the verifier's state.
 pub struct Witness<'a>{pub tables:HashMap<Slot,&'a [Scalar]>,pub openings:HashMap<Slot,ProverData>}
-pub struct State<'a>{pub backend:&'a Backend,ctx:Option<Context>,handoff:Option<Context>,target:Option<usize>,claims:HashMap<Slot,C>,roots:&'a HashMap<Slot,Commitment>,witness:Option<Witness<'a>>,proof:Vec<Option<Item>>,cursor:usize,bad:bool,active:Option<(Slot,Vec<Slot>)>}
+pub struct State<'a>{pub backend:&'a Backend,ctx:Option<Context>,handoff:Option<Context>,target:Option<usize>,claims:HashMap<Slot,Vec<C>>,shared_terminals:HashSet<Slot>,roots:&'a HashMap<Slot,Commitment>,witness:Option<Witness<'a>>,proof:Vec<Option<Item>>,cursor:usize,bad:bool,active:Option<(Slot,Vec<Slot>)>}
 impl State<'_>{
  pub fn transcript(&mut self)->Result<&mut Context,&'static str>{self.ctx.as_mut().ok_or("no transcript ownership")}
- pub fn take(&mut self,slot:Slot)->Result<C,&'static str>{if self.active.as_ref().map(|x|x.0)!=Some(slot){return Err("wrong output port");}self.claims.remove(&slot).ok_or("missing claim")}
- pub fn put(&mut self,slot:Slot,claim:C)->Result<(),&'static str>{if !self.active.as_ref().is_some_and(|x|x.1.contains(&slot)){return Err("wrong input port");}if self.claims.insert(slot,claim).is_some(){Err("duplicate claim")}else{Ok(())}}
+ pub fn take(&mut self,slot:Slot)->Result<C,&'static str>{if self.active.as_ref().map(|x|x.0)!=Some(slot){return Err("wrong output port");}{let mut claims=self.claims.remove(&slot).ok_or("missing claim")?;if claims.len()!=1{return Err("multiple nonterminal claims");}Ok(claims.remove(0))}}
+ pub fn put(&mut self,slot:Slot,claim:C)->Result<(),&'static str>{if !self.active.as_ref().is_some_and(|x|x.1.contains(&slot)){return Err("wrong input port");}let claims=self.claims.entry(slot).or_default();if !claims.is_empty()&&!self.shared_terminals.contains(&slot){return Err("duplicate claim");}claims.push(claim);Ok(())}
  pub fn table(&self,slot:Slot)->Result<&[Scalar],&'static str>{self.witness.as_ref().and_then(|w|w.tables.get(&slot).copied()).ok_or("missing witness")}
 }
 fn bind_slot(ctx:&mut Context,label:&'static [u8],slot:Slot){ctx.append(label,&(slot.0 as u64).to_le_bytes());}
@@ -76,8 +78,19 @@ impl Relation for Terminal {
  fn kind(&self)->NodeKind{NodeKind::Data} fn output(&self)->Slot{self.slot} fn inputs(&self)->Vec<Slot>{vec![]}
  fn bind(&self,c:&mut Context){c.append(b"node-type",b"whir-terminal-v1");}
  fn compute(&self,_:&mut ComputeState)->Result<(),&'static str>{Err("missing terminal hint")}
- fn prove(&self,s:&mut State<'_>)->Result<Item,&'static str>{let c=s.take(self.slot)?;let root=s.roots.get(&self.slot).ok_or("root")?.clone();let data=s.witness.as_mut().ok_or("witness")?.openings.remove(&self.slot).ok_or("opening data")?;let n=DataNode::new(DataKind::Dynamic,Precision::new(1).unwrap(),Some(root)).map_err(|_|"node")?;let backend=s.backend;let DataProof::Opening(p)=n.prove(backend,Some(data),&c,s.transcript()?).map_err(|_|"opening")? else{return Err("opening")};Ok(Rc::new(p))}
- fn verify(&self,s:&mut State<'_>,p:&dyn Any)->Result<(),&'static str>{let c=s.take(self.slot)?;let n=DataNode::new(DataKind::Dynamic,Precision::new(1).unwrap(),Some(s.roots.get(&self.slot).ok_or("root")?.clone())).map_err(|_|"node")?;let backend=s.backend;n.verify_committed(backend,&c,p.downcast_ref::<Opening>().ok_or("opening proof")?,s.transcript()?).map_err(|_|"opening")}
+ fn prove(&self,s:&mut State<'_>)->Result<Item,&'static str>{
+  let claims=s.claims.remove(&self.slot).ok_or("missing terminal claims")?;if claims.is_empty(){return Err("empty terminal claims");}
+  let root=s.roots.get(&self.slot).ok_or("root")?.clone();let data=s.witness.as_mut().ok_or("witness")?.openings.remove(&self.slot).ok_or("opening data")?;
+  let n=DataNode::new(DataKind::Dynamic,Precision::new(1).unwrap(),Some(root)).map_err(|_|"node")?;let backend=s.backend;let mut proofs=Vec::with_capacity(claims.len());
+  for (i,c) in claims.iter().enumerate(){bind_slot(s.transcript()?,b"terminal-slot",self.slot);s.transcript()?.append(b"terminal-opening-index",&(i as u64).to_le_bytes());let DataProof::Opening(p)=n.prove(backend,Some(data.clone()),c,s.transcript()?).map_err(|_|"opening")? else{return Err("opening")};proofs.push(p);}
+  Ok(Rc::new(proofs))
+ }
+ fn verify(&self,s:&mut State<'_>,p:&dyn Any)->Result<(),&'static str>{
+  let claims=s.claims.remove(&self.slot).ok_or("missing terminal claims")?;let proofs=p.downcast_ref::<Vec<Opening>>().ok_or("opening proofs")?;
+  if claims.is_empty()||claims.len()!=proofs.len(){return Err("opening count");}
+  let n=DataNode::new(DataKind::Dynamic,Precision::new(1).unwrap(),Some(s.roots.get(&self.slot).ok_or("root")?.clone())).map_err(|_|"node")?;let backend=s.backend;
+  for (i,(c,p)) in claims.iter().zip(proofs).enumerate(){bind_slot(s.transcript()?,b"terminal-slot",self.slot);s.transcript()?.append(b"terminal-opening-index",&(i as u64).to_le_bytes());n.verify_committed(backend,c,p,s.transcript()?).map_err(|_|"opening")?;}Ok(())
+ }
 }
 /// Per-node restricted computation state. A hint is already present before
 /// dispatch and causes that node to be skipped; a node cannot replace it.
@@ -133,13 +146,16 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
  }
 }
 
-fn check_transition(before:&HashMap<Slot,C>,after:&HashMap<Slot,C>,node:&dyn Relation)->Result<(),&'static str>{
- let mut keys:HashSet<_>=before.keys().copied().collect();if !keys.remove(&node.output()){return Err("output missing");}for child in node.inputs(){if !keys.insert(child){return Err("child already pending");}}
- if keys!=after.keys().copied().collect(){return Err("claim coverage");}for (k,v) in before {if *k!=node.output()&&after.get(k)!=Some(v){return Err("unrelated claim changed");}}Ok(())
+fn check_transition(before:&HashMap<Slot,Vec<C>>,after:&HashMap<Slot,Vec<C>>,node:&dyn Relation)->Result<(),&'static str>{
+ let mut expected:HashMap<Slot,usize>=before.iter().map(|(k,v)|(*k,v.len())).collect();
+ if expected.remove(&node.output()).is_none(){return Err("output missing");}
+ for child in node.inputs(){*expected.entry(child).or_default()+=1;}
+ if expected.len()!=after.len()||expected.iter().any(|(k,n)|after.get(k).map(Vec::len)!=Some(*n)){return Err("claim coverage");}
+ for (k,v) in before {if *k!=node.output()&&after.get(k).is_none_or(|x|!x.starts_with(v)){return Err("unrelated claim changed");}}Ok(())
 }
 
-/// Constructs a reviewed, explicitly ordered proof tree. Fan-out, disconnected
-/// claims, and missing terminals are rejected, rather than aggregated.
+/// Constructs a reviewed, explicitly ordered proof tree. Only committed terminals may be shared; each claim receives an independent
+/// opening. Intermediate fan-out and missing terminals are rejected.
 pub struct Plan {nodes:Vec<Rc<dyn Relation>>,root:Slot,links:Vec<(Slot,Slot)>}
 impl Plan {
  /// Execute the same configured nodes in the opposite direction. Existing
@@ -166,11 +182,15 @@ impl Plan {
  /// Caller supplies the exact operator transcript chain. There is no transcript
  /// aggregation or forking, and an omitted/extra/reordered edge is rejected.
  pub fn new(nodes:Vec<Box<dyn Relation>>,root:Slot,links:Vec<(Slot,Slot)>)->Result<Self,&'static str>{
-  let mut available=HashSet::new();available.insert(root);
+  let terminals:HashSet<_>=nodes.iter().filter(|n|(&***n as &dyn Any).is::<Terminal>()).map(|n|n.output()).collect();
+  let mut available=HashMap::new();available.insert(root,1usize);
+  let mut seen=HashSet::new();
   for n in &nodes{
-   if !available.remove(&n.output()){return Err("missing or repeated output");}
+   if !seen.insert(n.output()){return Err("duplicate node output");}
+   let count=available.remove(&n.output()).ok_or("missing output")?;
+   if count!=1&&!terminals.contains(&n.output()){return Err("nonterminal fan out");}
    if n.inputs().is_empty()&&!(&**n as &dyn Any).is::<Terminal>(){return Err("untrusted terminal");}
-   for slot in n.inputs(){if !available.insert(slot){return Err("fan out");}}
+   for slot in n.inputs(){let count=available.entry(slot).or_insert(0);*count+=1;if *count>1&&!terminals.contains(&slot){return Err("nonterminal fan out");}}
   }
   if !available.is_empty()||nodes.is_empty(){return Err("unclosed claims");}
   let ops:Vec<_>=nodes.iter().filter(|n|n.kind()==NodeKind::Op).map(|n|n.output()).collect();
@@ -188,7 +208,7 @@ impl Plan {
  }
  fn start<'a>(self,backend:&'a Backend,roots:&'a HashMap<Slot,Commitment>,output:&[Scalar],witness:Option<Witness<'a>>)->Result<(Program<State<'a>,&'static str>,State<'a>),&'static str>{
   if output.len()!=256{return Err("shape");}
-  let mut ctx=backend.context();ctx.append(b"composable-tree-v1",b"");
+  let mut ctx=backend.context();ctx.append(b"composable-tree-v2",b"");
   let mut expected_roots=HashSet::new();let mut graph=Graph::default();
   let ids:Vec<_>=self.nodes.iter().map(|n|graph.add_node(n.kind())).collect();let mut ports=vec![Vec::new();ids.len()];
   for (i,n) in self.nodes.iter().enumerate(){
@@ -212,7 +232,8 @@ impl Plan {
   if expected_roots.len()!=roots.len()||!expected_roots.iter().all(|s|roots.contains_key(s)){return Err("roots");}
   for n in &self.nodes {if n.inputs().is_empty(){let slot=n.output();bind_slot(&mut ctx,b"root-slot",slot);backend.bind_commitment(&roots[&slot],&mut ctx).map_err(|_|"bind root")?;}}
   ctx.append(b"output-length",&(output.len() as u64).to_le_bytes());for v in output{ctx.append(b"output-value",&F::encode(v));}
-  let point:Vec<_>=(0..8).map(|_|ctx.challenge(b"output-point")).collect();let claim=C{value:eval(output,&point)?,point};let mut claims=HashMap::new();claims.insert(self.root,claim);
+  let point:Vec<_>=(0..8).map(|_|ctx.challenge(b"output-point")).collect();let claim=C{value:eval(output,&point)?,point};let mut claims=HashMap::new();claims.insert(self.root,vec![claim]);
+  let shared_terminals:HashSet<_>=self.nodes.iter().filter(|n|n.inputs().is_empty()).map(|n|n.output()).collect();
   // All operator relations first, then a fixed sequential PCS-opening tail.
   // Virtual nodes do not touch the transcript.
   let mut schedule:Vec<usize>=(0..self.nodes.len()).filter(|&i|!self.nodes[i].inputs().is_empty()).collect();
@@ -235,8 +256,117 @@ impl Plan {
    (ids[i],Box::new(Adapter{index:positions[i],rel,ports:ports[i].clone(),transcript,next:next_by_index[i]}) as Box<dyn ExecutableNode<State<'a>,Error=&'static str>>)
   }).collect();
   let p=Program::new(graph,order,entries).map_err(|_|"program")?;
-  Ok((p,State{backend,ctx:None,handoff:Some(ctx),target:Some(first),claims,roots,witness,proof:Vec::new(),cursor:0,bad:false,active:None}))
+  Ok((p,State{backend,ctx:None,handoff:Some(ctx),target:Some(first),claims,shared_terminals,roots,witness,proof:Vec::new(),cursor:0,bad:false,active:None}))
  }
 }
 
 pub struct Proof {items:Vec<Option<Item>>}
+
+#[cfg(test)]
+mod shared_terminal_tests {
+ use super::*;
+ use std::{cell::RefCell, rc::Rc};
+ use crate::executable::Phase;
+ use zkie_core::pcs::whir::Parameters;
+
+ fn drive<'a>(p:&Program<State<'a>,&'static str>,s:&mut State<'a>,phase:Phase)->Result<(),&'static str>{
+  for &id in p.order(){p.run_node(id,phase,s).map_err(|_|"dispatch")?;}Ok(())
+ }
+ fn compute(p:&Program<ComputeState,&'static str>,s:&mut ComputeState,phase:Phase)->Result<(),&'static str>{
+  for &id in p.order(){p.run_node(id,phase,s).map_err(|_|"dispatch")?;}Ok(())
+ }
+ // Observe the actual claims produced by the existing Mul relation without
+ // changing its mathematics, challenges, or proof.
+ struct ObservedMul { node:Mul, points:Rc<RefCell<Vec<Vec<Scalar>>>>, mutate:u8 }
+ impl Relation for ObservedMul {
+  fn kind(&self)->NodeKind{self.node.kind()} fn output(&self)->Slot{self.node.output()} fn inputs(&self)->Vec<Slot>{self.node.inputs()}
+  fn bind(&self,c:&mut Context){self.node.bind(c)} fn compute(&self,s:&mut ComputeState)->Result<(),&'static str>{self.node.compute(s)}
+  fn prove(&self,s:&mut State<'_>)->Result<Item,&'static str>{let p=self.node.prove(s)?;self.points.borrow_mut().push(s.claims[&Slot(3)].last().ok_or("claim")?.point.clone());Ok(p)}
+  fn verify(&self,s:&mut State<'_>,p:&dyn Any)->Result<(),&'static str>{self.node.verify(s,p)?;let claim=s.claims.get_mut(&self.node.left).and_then(|v|v.last_mut()).ok_or("claim")?;if self.mutate==1{claim.value+=Scalar::new(1);}if self.mutate==2{claim.point[0]+=Scalar::new(1);}self.points.borrow_mut().push(claim.point.clone());Ok(())}
+ }
+ fn plan(points:Rc<RefCell<Vec<Vec<Scalar>>>>)->Plan{plan_with(points,0,false)}
+ fn plan_with(points:Rc<RefCell<Vec<Vec<Scalar>>>>,mutate:u8,wrong_branch:bool)->Plan{
+  let nodes:Vec<Box<dyn Relation>>=vec![
+   Box::new(Add{out:Slot(0),left:Slot(1),right:Slot(2)}),
+   Box::new(Virtual{out:Slot(1),upstream:Slot(6)}),
+   Box::new(ObservedMul{node:Mul{out:Slot(6),left:Slot(3),right:Slot(4)},points:points.clone(),mutate:0}),
+   Box::new(Virtual{out:Slot(2),upstream:Slot(7)}),
+   Box::new(ObservedMul{node:Mul{out:Slot(7),left:if wrong_branch {Slot(4)} else {Slot(3)},right:Slot(5)},points,mutate}),
+   Box::new(Terminal{slot:Slot(3)}),Box::new(Terminal{slot:Slot(4)}),Box::new(Terminal{slot:Slot(5)})];
+  Plan::new(nodes,Slot(0),vec![(Slot(0),Slot(6)),(Slot(6),Slot(7))]).unwrap()
+ }
+ #[test]
+ fn shared_committed_node_has_two_independently_authenticated_claims(){
+  let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
+  let table=|n:u64| (0..256).map(|i|Scalar::new(n+i)).collect::<Vec<_>>();
+  let a=table(1);let b=table(2);let c=table(3);
+  let output:Vec<_>=a.iter().zip(&b).zip(&c).map(|((x,y),z)|*x**y+*x**z).collect();
+  let mut roots=HashMap::new();let mut openings=HashMap::new();
+  for (slot,t) in [(Slot(3),&a),(Slot(4),&b),(Slot(5),&c)]{let (root,data)=backend.commit(t,&mut backend.context()).unwrap();roots.insert(slot,root);openings.insert(slot,data);}
+  let points=Rc::new(RefCell::new(Vec::new()));let p=plan(points.clone());
+  let tables=p.compute(&[(Slot(0),&output),(Slot(3),&a),(Slot(4),&b),(Slot(5),&c)],compute).unwrap();
+  let witness=Witness{tables:tables.iter().map(|(s,t)|(*s,t.as_slice())).collect(),openings};
+  let mut proof=p.prove(&backend,&roots,witness,&output,drive).unwrap();
+  let seen=points.borrow();assert_eq!(seen.len(),2);assert_ne!(seen[0],seen[1]);drop(seen);
+  let verifier_points=Rc::new(RefCell::new(Vec::new()));
+  plan(verifier_points.clone()).verify(&backend,&roots,&output,&proof,drive).unwrap();
+  assert_eq!(*points.borrow(),*verifier_points.borrow());
+  let (wrong,_)=backend.commit(&b,&mut backend.context()).unwrap();let mut wrong_roots=roots.clone();wrong_roots.insert(Slot(3),wrong);
+  assert!(plan(Rc::new(RefCell::new(Vec::new()))).verify(&backend,&wrong_roots,&output,&proof,drive).is_err());
+  // Each branch claim is individually authenticated at its own point.
+  for mutation in [1,2] {
+   assert!(plan_with(Rc::new(RefCell::new(Vec::new())),mutation,false).verify(&backend,&roots,&output,&proof,drive).is_err());
+  }
+  // A different verifier-owned branch wiring is a different statement.
+  assert!(plan_with(Rc::new(RefCell::new(Vec::new())),0,true).verify(&backend,&roots,&output,&proof,drive).is_err());
+  // The single shared terminal's two openings cannot be reordered or omitted.
+  let shared=proof.items[5].as_mut().unwrap();let values=Rc::get_mut(shared).unwrap().downcast_mut::<Vec<Opening>>().unwrap();assert_eq!(values.len(),2);values.swap(0,1);
+  assert!(plan(Rc::new(RefCell::new(Vec::new()))).verify(&backend,&roots,&output,&proof,drive).is_err());
+  // Even if a caller ignores dispatch errors, the final completeness check
+  // must reject the failed terminal opening.
+  fn ignore_errors<'a>(p:&Program<State<'a>,&'static str>,s:&mut State<'a>,phase:Phase)->Result<(),&'static str> {
+   for &id in p.order(){let _=p.run_node(id,phase,s);}Ok(())
+  }
+  assert!(plan(Rc::new(RefCell::new(Vec::new()))).verify(&backend,&roots,&output,&proof,ignore_errors).is_err());
+  let shared=proof.items[5].as_mut().unwrap();let values=Rc::get_mut(shared).unwrap().downcast_mut::<Vec<Opening>>().unwrap();values.pop();
+  assert!(plan(Rc::new(RefCell::new(Vec::new()))).verify(&backend,&roots,&output,&proof,drive).is_err());
+ }
+}
+
+#[cfg(test)]
+mod transcript_handoff_tests {
+ use super::*;
+ use zkie_core::pcs::whir::Parameters;
+
+ fn state<'a>(backend:&'a Backend,roots:&'a HashMap<Slot,Commitment>)->State<'a>{
+  State{backend,ctx:Some(backend.context()),handoff:None,target:None,claims:HashMap::new(),shared_terminals:HashSet::new(),roots,witness:None,proof:Vec::new(),cursor:0,bad:false,active:None}
+ }
+ fn adapter(index:usize,next:Option<usize>)->Adapter{
+  Adapter{index,rel:Rc::new(Add{out:Slot(index),left:Slot(10),right:Slot(11)}),ports:Vec::new(),transcript:true,next}
+ }
+ #[test]
+ fn edge_handoff_is_required_and_only_target_can_receive_it(){
+  let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
+  let roots=HashMap::new();let mut s=state(&backend,&roots);
+  s.transcript().unwrap().append(b"upstream-message",b"bound-before-challenge");
+  adapter(0,Some(1)).leave(&mut s).unwrap();
+  s.cursor=1;
+  let exact_handoff=s.handoff.take().unwrap();
+  assert_eq!(adapter(1,None).enter(&mut s),Err("transcript missing"));
+  assert!(s.ctx.is_none());
+  s.handoff=Some(exact_handoff);
+  adapter(1,None).enter(&mut s).unwrap();
+  let actual=s.transcript().unwrap().challenge(b"downstream");
+  let mut independently_replayed=backend.context();
+  independently_replayed.append(b"upstream-message",b"bound-before-challenge");
+  assert_eq!(actual,independently_replayed.challenge(b"downstream"));
+
+  let mut wrong=state(&backend,&roots);
+  adapter(0,Some(1)).leave(&mut wrong).unwrap();
+  wrong.cursor=2;
+  assert_eq!(adapter(2,None).enter(&mut wrong),Err("transcript edge"));
+  assert!(wrong.handoff.is_some());
+  assert!(wrong.ctx.is_none());
+  assert!(wrong.bad);
+ }
+}

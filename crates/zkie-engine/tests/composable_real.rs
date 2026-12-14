@@ -116,7 +116,7 @@ impl zkie_engine::Model for TreeModel {
  let mut nodes:Vec<Box<dyn Relation>>=vec![];let mut next=1;skeleton(&expr,Slot(0),&mut next,&mut nodes);
  let ops:Vec<_>=nodes.iter().filter(|n|n.kind()==NodeKind::Op).map(|n|n.output()).collect();
  assert!(Plan::new(nodes,Slot(0),vec![(ops[1],ops[0])]).is_err());
- let nodes:Vec<Box<dyn Relation>>=vec![Box::new(Add{out:Slot(0),left:Slot(1),right:Slot(1)}),Box::new(Terminal{slot:Slot(1)})];
+ let nodes:Vec<Box<dyn Relation>>=vec![Box::new(Add{out:Slot(0),left:Slot(1),right:Slot(1)}),Box::new(Virtual{out:Slot(1),upstream:Slot(2)}),Box::new(Terminal{slot:Slot(2)})];
  assert!(Plan::new(nodes,Slot(0),vec![]).is_err());
 }
 

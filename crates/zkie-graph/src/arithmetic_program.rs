@@ -4,8 +4,7 @@ use std::collections::HashMap;
 use crate::{Claim,DataKind,Direction,Edge,EdgeKind,Graph,NodeId,NodeKind,Port,PortId};
 use crate::data_node::{DataNode,DataProof,Precision};
 use crate::executable::{ExecutableNode,Program,Slot};
-use crate::mul_node::ConfiguredMul;
-use crate::op_node::OpNode;
+use crate::mul_node::MulNode;
 use zkie_core::{mul_reduction,sumcheck::Field,Transcript};
 use zkie_core::pcs::whir::{Backend,Commitment,Context,GoldilocksSumcheckField as F,Opening,ProverData,Scalar};
 
@@ -121,8 +120,7 @@ impl<'a> ExecutableNode<State<'a>> for MulProofNode {
   let w=*s.tables.get(&self.weight).ok_or("weight witness")?;
   let x=*s.tables.get(&self.input).ok_or("input witness")?;
   let (left,right)=if self.weight_left {(w,x)} else {(x,w)};
-  let mul=ConfiguredMul::new(Precision::new(1).ok_or("precision")?);
-  let (value,proof,end)=<ConfiguredMul as OpNode<F,Context>>::prove(&mul,left,right,&s.output_point,&mut s.ctx).map_err(|_|"reduce")?;
+  let (value,proof,end)=MulNode::prove::<F,Context>(left,right,&s.output_point,&mut s.ctx).map_err(|_|"reduce")?;
   if value!=eval(s.output,&s.output_point){return Err("output");}
   let (weight,mid)=if self.weight_left {(end.left,end.right)}else{(end.right,end.left)};
   put_claim(s,self.weight,Claim{point:end.claim.point.clone(),value:weight})?;
@@ -132,8 +130,7 @@ impl<'a> ExecutableNode<State<'a>> for MulProofNode {
  fn verify(&self,s:&mut State<'a>)->Result<(),Self::Error>{
   s.advance(self.base.id)?;
   let p=s.supplied.ok_or("proof")?;
-  let mul=ConfiguredMul::new(Precision::new(1).ok_or("precision")?);
-  let end=<ConfiguredMul as OpNode<F,Context>>::verify(&mul,&s.output_point,&eval(s.output,&s.output_point),&p.reduction,&mut s.ctx).map_err(|_|"reduce")?;
+  let end=MulNode::verify::<F,Context>(&s.output_point,&eval(s.output,&s.output_point),&p.reduction,&mut s.ctx).map_err(|_|"reduce")?;
   let weight=*p.values.get(self.root).ok_or("weight value")?;
   if end.claim!=end.weight*p.intermediate*weight{return Err("relation");}
   put_claim(s,self.weight,Claim{point:end.point.clone(),value:weight})?;
@@ -372,8 +369,7 @@ compute_only!(ComputeAdd,NodeKind::Op,|n:&ComputeAdd,s:&mut ComputeState|{
 });
 compute_only!(ComputeMul,NodeKind::Op,|n:&ComputeMul,s:&mut ComputeState|{
  let a=s.tables.get(&n.left).ok_or("left")?;let b=s.tables.get(&n.right).ok_or("right")?;
- let op=ConfiguredMul::new(Precision::new(1).ok_or("precision")?);
- let out=<ConfiguredMul as OpNode<F,Context>>::compute(&op,a,b).map_err(|_|"mul")?;
+ let out=MulNode::compute::<F>(a,b).map_err(|_|"mul")?;
  if s.tables.contains_key(&n.output){return Err("overwrite");}
  s.tables.insert(n.output,out);Ok(())
 });
