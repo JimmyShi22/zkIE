@@ -58,7 +58,7 @@ type RawProof = <Pcs as MultilinearPcs<Ext, Challenger>>::Proof;
 pub struct Parameters { pub version: u32, pub num_variables: usize, pub security_bits: usize, pub pow_bits: usize }
 #[derive(Debug, Eq, PartialEq)]
 pub enum Error { UnsupportedVersion, InvalidParameters, InvalidShape, ContextMismatch, UnboundCommitment, OpeningRejected, ValueMismatch }
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Commitment(RawCommitment);
 /// Cloning retains the committed prover data for separate single-point
 /// openings. It may be expensive; no batched opening claim is made.

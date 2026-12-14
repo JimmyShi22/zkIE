@@ -214,3 +214,6 @@ pub mod exact_dyadic_lookup;
 
 // Restricted native-first float Model.
 pub mod native_float_model;
+
+/// Transparent native-float linear/lookup Model; exact-grid POC only.
+pub mod native_linear_lookup;
