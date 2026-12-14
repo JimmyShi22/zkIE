@@ -497,3 +497,5 @@ mod product_terminal_tests {
         assert_eq!(v.0.get(),6);
     }
 }
+
+pub mod public_lookup;
