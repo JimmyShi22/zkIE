@@ -236,3 +236,6 @@ pub mod add_mul {
         }
     }
 }
+
+/// Fixed-size, independently verifiable Goldilocks dot-product component.
+pub mod dot_product;
