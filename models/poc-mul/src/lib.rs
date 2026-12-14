@@ -239,3 +239,6 @@ pub mod add_mul {
 
 /// Fixed-size, independently verifiable Goldilocks dot-product component.
 pub mod dot_product;
+
+/// Transparent, verifier-owned intermediate linear-to-lookup POC.
+pub mod public_linear_lookup;
