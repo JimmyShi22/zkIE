@@ -1,5 +1,5 @@
 use zkie_core::pcs::whir::Parameters;
-use zkie_engine::Model;
+use zkie_engine::LegacyModel;
 use zkie_poc_mul::exact_dyadic_lookup::{ExactDyadicLookup,PublicStatement};
 fn main(){check();println!("exact dyadic public-input linear-to-square lookup verified; test parameters only");}
 fn check(){

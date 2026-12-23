@@ -17,3 +17,5 @@ p3-sumcheck = "=0.7.0"
 p3-symmetric = "=0.7.0"
 p3-whir = "=0.7.0"
 rand = "=0.10.3"
+
+serde = { version = "=1.0.229", features = ["derive"] }

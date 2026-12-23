@@ -5,9 +5,9 @@ use crate::{sumcheck::Field, Transcript};
 
 /// A field of characteristic other than two; inverse_two must equal 1/2.
 pub trait ProductField: Field { fn inverse_two() -> Self::Element; }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Round<E> { pub zero: E, pub one: E, pub two: E }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Proof<E> { pub rounds: Vec<Round<E>> }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Terminal<E> { pub point: Vec<E>, pub product: E }

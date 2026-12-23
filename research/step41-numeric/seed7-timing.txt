@@ -1,0 +1,11 @@
+node layernorm1 9736 ns
+node qkv 13108 ns
+node causal_attention 15817 ns
+node output_projection 3505 ns
+node residual1 3492 ns
+node layernorm2 4622 ns
+node expansion 23056 ns
+node gelu 8862 ns
+node mlp_projection 6063 ns
+node residual2 3956 ns
+inference 191928 ns

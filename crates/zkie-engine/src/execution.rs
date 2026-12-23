@@ -145,7 +145,7 @@ mod tests {
         assert_eq!(result, Err(ExecutionError::Prove("prove")));
     }
 
-    // Public deterministic fixture for Model/trace/verification wiring only;
+    // Public deterministic fixture for LegacyModel/trace/verification wiring only;
     // the returned vector is not a cryptographic proof or private witness.
     struct PublicModel { graph: Graph, boundary: NodeId, calls: Cell<usize> }
     impl PublicModel {
@@ -154,7 +154,7 @@ mod tests {
             NativeExecution { output: input.iter().map(|v| v + 2).collect(), hints: vec![(self.boundary, input.to_vec())] }
         }
     }
-    impl crate::Model for PublicModel {
+    impl crate::LegacyModel for PublicModel {
         type Input = Vec<i64>;
         type Statement = (Vec<i64>, Vec<i64>);
         type Output = Vec<i64>;
@@ -182,7 +182,7 @@ mod tests {
 
     #[test]
     fn model_interface_reuses_one_multi_item_trace_and_verifies_public_statement() {
-        use crate::Model;
+        use crate::LegacyModel;
         let mut graph = Graph::default();
         let boundary = graph.add_node(NodeKind::Data);
         let model = PublicModel { graph, boundary, calls: Cell::new(0) };
@@ -256,9 +256,9 @@ mod tests {
 
     #[test]
     fn benchmark_rejects_missing_phase_events_before_verification() {
-        use crate::{Model, benchmark::{self, BenchmarkError, CommitmentMode}, timing::TimingError};
+        use crate::{LegacyModel, benchmark::{self, BenchmarkError, CommitmentMode}, timing::TimingError};
         struct SilentModel { verified: Cell<bool> }
-        impl Model for SilentModel {
+        impl LegacyModel for SilentModel {
             type Input = (); type Statement = (); type Output = (); type Commitments = (); type Proof = (); type Error = ();
             fn commit(&self) -> Result<(), ()> { Ok(()) }
             fn inference(&self, _: &()) -> Result<(), ()> { Ok(()) }
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn model_proof_and_output_match_with_observation_enabled() {
-        use crate::Model;
+        use crate::LegacyModel;
         let mut graph = Graph::default();
         let boundary = graph.add_node(NodeKind::Data);
         let model = PublicModel { graph, boundary, calls: Cell::new(0) };

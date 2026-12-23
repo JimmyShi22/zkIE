@@ -40,3 +40,6 @@ pub trait OpeningProver: OpeningVerifier {
     fn prove_opening(&self, data: Self::ProverData, point: &Self::Point, context: &mut Self::Context)
         -> Result<(Self::Opening, Self::Value), Self::Error>;
 }
+
+/// Reusable proof protocol implementations.
+pub mod protocols;

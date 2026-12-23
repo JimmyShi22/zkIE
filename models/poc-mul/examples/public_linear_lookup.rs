@@ -1,6 +1,6 @@
 //! Public-intermediate POC: real WHIR input openings, transparent fixed table.
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
-use zkie_engine::Model;
+use zkie_engine::LegacyModel;
 use zkie_poc_mul::public_linear_lookup::{PublicLinearLookup, Statement};
 fn params()->Parameters { Parameters {version:1,num_variables:8,security_bits:32,pow_bits:10} }
 fn check() {

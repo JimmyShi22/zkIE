@@ -1,4 +1,4 @@
-use zkie_engine::Model;
+use zkie_engine::LegacyModel;
 use zkie_poc_mul::{ModelCommitments, ModelStatement, MulModel};
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 

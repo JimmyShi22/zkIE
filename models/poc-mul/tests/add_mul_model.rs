@@ -1,4 +1,4 @@
-use zkie_engine::{execution::{Event, Phase}, Model};
+use zkie_engine::{execution::{Event, Phase}, LegacyModel};
 use zkie_poc_mul::{add_mul::{AddMulModel, Statement}, ModelCommitments};
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 

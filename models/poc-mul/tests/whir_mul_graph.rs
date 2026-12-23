@@ -1,5 +1,5 @@
 //! Fixed test graph, with verifier-owned public output and input commitments.
-//! Not a general graph protocol or a private-output Model proof.
+//! Not a general graph protocol or a private-output LegacyModel proof.
 use p3_field::PrimeField64;
 use std::collections::HashMap;
 use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
@@ -90,7 +90,7 @@ fn fixed_multiplication_graph_verifies_real_openings_and_public_output() {
     assert!(!verify(&backend,&statement,&wrong_proof,[&oa,&ob],inputs,out));
 }
 
-// This field-valued test model exercises the common Model API; it does not
+// This field-valued test model exercises the common LegacyModel API; it does not
 // establish a float-to-field conversion or a general commitment publication.
 struct MulModel {
     backend: Backend,
@@ -117,7 +117,7 @@ impl MulModel {
         })
     }
 }
-impl zkie_engine::Model for MulModel {
+impl zkie_engine::LegacyModel for MulModel {
     type Input=Vec<Scalar>; type Output=Vec<Scalar>; type Statement=ModelStatement;
     type Commitments=ModelCommitments; type Proof=ModelProof; type Error=&'static str;
     fn commit(&self) -> Result<Self::Commitments,Self::Error> {
@@ -151,7 +151,7 @@ impl zkie_engine::Model for MulModel {
 }
 #[test]
 fn unified_model_proves_multiple_elements_from_one_native_trace() {
-    use zkie_engine::Model;
+    use zkie_engine::LegacyModel;
     let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
     let weights:Vec<_>=(0..256).map(|i|Scalar::new((i*3+2) as u64)).collect();
     let input:Vec<_>=(0..256).map(|i|Scalar::new((i*i+7) as u64)).collect();

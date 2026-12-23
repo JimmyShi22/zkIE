@@ -1,0 +1,5 @@
+8c96042182ee613769b4e96d61c889a5a122dc00abb6d5cd3103c44f8ca16b9e  research/step41-rne/check_division.py
+138364746ff0dbf705b524cc5a5eb414839927460a15497cffd84fe6058ba44d  research/step41-rne/reference-results.txt
+c23e04648f0228d70f648467bcfe16f6e16556f21abd94ab671c6a7900821b50  research/step41-rne/component-timing.txt
+268a2bc6923eff87f6903dc4c227921374028060e8404b27bd0bea9d603f6e4b  crates/zkie-graph/examples/variable_rne_rows.rs
+c07a46bd02f7deb2103b14dd259baaa1264128e87ab1a0a96694b6797328db0e  research/step41-rne/graph-results.txt

@@ -1,5 +1,5 @@
 //! Extraction of non-overlapping timings from a successful execution.
-//! This is not yet the complete four-metric Model benchmark.
+//! This is not yet the complete four-metric LegacyModel benchmark.
 use crate::execution::{Event, Phase};
 use std::time::Duration;
 

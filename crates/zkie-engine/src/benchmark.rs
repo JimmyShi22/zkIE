@@ -1,6 +1,6 @@
-//! Four wall-clock boundaries using the common Model contract. This runner
+//! Four wall-clock boundaries using the common LegacyModel contract. This runner
 //! measures the supplied implementation; it does not certify its soundness.
-use crate::{execution::Event, timing::{ExecutionTimings, TimingError}, Model};
+use crate::{execution::Event, timing::{ExecutionTimings, TimingError}, LegacyModel};
 use std::time::{Duration, Instant};
 
 /// Explicit operator-supplied label; it is not inferred from a commitment.
@@ -26,10 +26,10 @@ pub struct BenchmarkResult<O> {
 pub enum BenchmarkError<E> { Model(E), Timing(TimingError), InferenceExceedsProve }
 
 /// The expected statement belongs to the verifier. Successful return means
-/// only that this Model implementation accepted it; its security is external
+/// only that this LegacyModel implementation accepted it; its security is external
 /// to this timing harness. Standalone and prove-internal inference are separate
 /// invocations and may produce different outputs for stochastic models.
-pub fn run<M: Model>(
+pub fn run<M: LegacyModel>(
     model: &M, input: &M::Input, expected_statement: &M::Statement,
     commitment_mode: CommitmentMode,
 ) -> Result<BenchmarkResult<M::Output>, BenchmarkError<M::Error>> {

@@ -1,0 +1,25 @@
+   Compiling zkie-graph v0.1.0 (<workspace>/crates/zkie-graph)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+   --> crates/zkie-graph/src/arithmetic_program.rs:450:4
+    |
+450 |    drop(check);
+    |    ^^^^^-----^
+    |         |
+    |         argument has type `{closure@crates/zkie-graph/src/arithmetic_program.rs:436:14: 436:24}`
+    |
+    = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+    |
+450 -    drop(check);
+450 +    let _ = check;
+    |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.43s
+     Running unittests src/lib.rs (<target>/debug/deps/zkie_graph-58ce4a0a24314549)
+
+running 2 tests
+test composable::shared_virtual_dag_tests::shared_virtual_claims_merge_and_still_close ... ok
+test composable::shared_virtual_dag_tests::shared_virtual_intermediate_reduces_each_claim_and_roundtrips ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 63 filtered out; finished in 0.51s

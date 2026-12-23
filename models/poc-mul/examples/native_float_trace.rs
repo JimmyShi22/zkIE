@@ -3,7 +3,7 @@
 //! The resulting field proof does not prove IEEE-754 semantics in general.
 use std::cell::{Cell, RefCell};
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
-use zkie_engine::Model;
+use zkie_engine::LegacyModel;
 use zkie_poc_mul::{ModelCommitments, ModelStatement, MulModel};
 
 fn exact(values: &[f64], scale: f64, max: u64) -> Result<Vec<Scalar>, &'static str> {

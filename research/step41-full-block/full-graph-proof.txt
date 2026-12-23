@@ -1,0 +1,66 @@
+   Compiling zkie-poc-mul v0.1.0 (<workspace>/models/poc-mul)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.99s
+     Running tests/v13_full_block_graph.rs (<target>/debug/deps/v13_full_block_graph-8a74136d1ab793fa)
+
+running 1 test
+commit_all_terminals=63.277805ms
+compute=5.941463ms
+node phase=prove id=8 elapsed=17.820190924s
+node phase=prove id=23 elapsed=23.084233257s
+node phase=prove id=30 elapsed=18.056018326s
+test full_graph_proof_roundtrip has been running for over 60 seconds
+node phase=prove id=44 elapsed=19.352640736s
+node phase=prove id=49 elapsed=18.641481446s
+node phase=prove id=54 elapsed=8.866230666s
+node phase=prove id=58 elapsed=18.636680459s
+node phase=prove id=70 elapsed=19.223447444s
+node phase=prove id=83 elapsed=18.213131642s
+node phase=prove id=94 elapsed=18.479604872s
+node phase=prove id=104 elapsed=19.108393977s
+node phase=prove id=115 elapsed=15.967515394s
+node phase=prove id=120 elapsed=8.884728367s
+node phase=prove id=127 elapsed=8.091877009s
+node phase=prove id=149 elapsed=18.065588382s
+node phase=prove id=162 elapsed=18.201766901s
+node phase=prove id=177 elapsed=18.70872412s
+node phase=prove id=187 elapsed=9.885011002s
+node phase=prove id=195 elapsed=18.549509981s
+node phase=prove id=207 elapsed=19.585424285s
+node phase=prove id=212 elapsed=17.911629226s
+node phase=prove id=217 elapsed=9.035644791s
+node phase=prove id=222 elapsed=17.132339277s
+node phase=prove id=233 elapsed=18.932669015s
+node phase=prove id=220 elapsed=450.453756ms
+prove=399.738984793s
+node phase=verify id=8 elapsed=2.195602337s
+node phase=verify id=23 elapsed=2.682537567s
+node phase=verify id=30 elapsed=2.194865131s
+node phase=verify id=44 elapsed=2.197294985s
+node phase=verify id=49 elapsed=2.195584514s
+node phase=verify id=54 elapsed=1.11299644s
+node phase=verify id=58 elapsed=2.19705182s
+node phase=verify id=70 elapsed=2.198532012s
+node phase=verify id=83 elapsed=2.195837963s
+node phase=verify id=94 elapsed=2.194662298s
+node phase=verify id=104 elapsed=2.197320322s
+node phase=verify id=115 elapsed=2.062574147s
+node phase=verify id=120 elapsed=1.007702231s
+node phase=verify id=127 elapsed=1.009322739s
+node phase=verify id=149 elapsed=2.195208762s
+node phase=verify id=162 elapsed=2.198077568s
+node phase=verify id=177 elapsed=2.198507432s
+node phase=verify id=187 elapsed=1.113794344s
+node phase=verify id=195 elapsed=2.197411173s
+node phase=verify id=207 elapsed=2.197469569s
+node phase=verify id=212 elapsed=2.193800043s
+node phase=verify id=217 elapsed=1.115495787s
+node phase=verify id=222 elapsed=2.1935219s
+node phase=verify id=233 elapsed=2.197915542s
+verify=47.704595809s
+proof_bytes=63442490
+test full_graph_proof_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 501.36s
+
+whole_command_wall_seconds 502.369
+children_peak_rss_kib 403040

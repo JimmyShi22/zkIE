@@ -1,0 +1,10 @@
+   Compiling zkie-engine v0.1.0 (<workspace>/crates/zkie-engine)
+   Compiling zkie-poc-mul v0.1.0 (<workspace>/models/poc-mul)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.62s
+     Running tests/v13_block_q8_gelu.rs (<target>/debug/deps/v13_block_q8_gelu-2f3458437828bd28)
+
+running 2 tests
+test actual_generated_rows_match ... ok
+test actual_rows_component_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.42s

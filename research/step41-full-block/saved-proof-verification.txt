@@ -1,0 +1,1 @@
+saved_proof_verified elapsed=47.531261766s

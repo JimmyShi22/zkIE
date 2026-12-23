@@ -4,8 +4,8 @@ use crate::{product_sumcheck::ProductField, Transcript};
 
 /// Characteristic must be neither two nor three; inverse_six is 1/6.
 pub trait CubicField: ProductField { fn inverse_six() -> Self::Element; }
-#[derive(Clone,Debug,PartialEq,Eq)] pub struct Round<E> { pub values: [E;4] }
-#[derive(Clone,Debug,PartialEq,Eq)] pub struct Proof<E> { pub rounds: Vec<Round<E>> }
+#[derive(Clone,Debug,PartialEq,Eq,serde::Serialize,serde::Deserialize)] pub struct Round<E> { pub values: [E;4] }
+#[derive(Clone,Debug,PartialEq,Eq,serde::Serialize,serde::Deserialize)] pub struct Proof<E> { pub rounds: Vec<Round<E>> }
 #[derive(Clone,Debug,PartialEq,Eq)] pub struct Terminal<E> { pub point: Vec<E>, pub claim: E, pub weight: E }
 #[derive(Clone,Debug,PartialEq,Eq)] pub struct ProverTerminal<E> { pub claim: Terminal<E>, pub left: E, pub right: E }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)] pub enum Error { InvalidShape, DimensionTooLarge, WrongRounds, RoundMismatch(usize) }

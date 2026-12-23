@@ -34,6 +34,81 @@ impl Graph {
     pub fn edges(&self) -> impl Iterator<Item = Edge> + '_ {
         self.edges.iter().copied()
     }
+    /// Versioned, deterministic encoding of this exact graph structure.
+    pub fn canonical_topology(&self)->Vec<u8>{
+        let mut b=b"zkie-graph-topology-v1".to_vec();
+        b.extend((self.nodes.len() as u64).to_le_bytes());
+        for n in &self.nodes {b.push(match n {NodeKind::Data=>0,NodeKind::Op=>1});}
+        b.extend((self.ports.len() as u64).to_le_bytes());
+        for p in &self.ports {
+            b.extend((p.node.0 as u64).to_le_bytes());
+            b.push(match p.kind {EdgeKind::Claim=>0,EdgeKind::Transcript=>1});
+            b.push(match p.direction {Direction::Input=>0,Direction::Output=>1});
+        }
+        b.extend((self.edges.len() as u64).to_le_bytes());
+        for e in &self.edges {
+            b.extend((e.from.0 as u64).to_le_bytes());
+            b.extend((e.to.0 as u64).to_le_bytes());
+            b.push(match e.kind {EdgeKind::Claim=>0,EdgeKind::Transcript=>1});
+        }
+        b
+    }
+    /// Require one declared contract per Claim port, with matching node IDs.
+    /// This checks coverage only; constraints must authenticate values.
+    pub fn validate_numeric_ports(&self,spec:&numeric_contract::CompiledSpec)->Result<(),numeric_contract::Error>{
+        spec.id()?;
+        if spec.approved_graph!=self.canonical_topology() {return Err(numeric_contract::Error::Topology);}
+        let expected: Vec<_>=self.ports.iter().enumerate()
+            .filter(|(_,p)|p.kind==EdgeKind::Claim)
+            .map(|(i,p)|(p.node.0 as u64,i as u64)).collect();
+        if expected.len()!=spec.ports.len() ||
+           expected.iter().any(|id| !spec.ports.iter().any(|p|(p.node,p.port)==*id)) {
+            return Err(numeric_contract::Error::PortCoverage);
+        }
+        for edge in self.edges.iter().filter(|e|e.kind==EdgeKind::Claim) {
+            let a=spec.ports.iter().find(|p|p.port==edge.from.0 as u64).ok_or(numeric_contract::Error::PortCoverage)?;
+            let b=spec.ports.iter().find(|p|p.port==edge.to.0 as u64).ok_or(numeric_contract::Error::PortCoverage)?;
+            // Conversion constraints have not yet been implemented. Do not
+            // interpret a rounded conversion as an exact Claim edge.
+            if a.conversion!=numeric_contract::Conversion::Identity || b.conversion!=numeric_contract::Conversion::Identity ||
+               a.fraction_bits!=b.fraction_bits || a.zero_point!=b.zero_point ||
+               a.total_bits!=b.total_bits || a.min!=b.min || a.max!=b.max {
+                return Err(numeric_contract::Error::InvalidConversion);
+            }
+        }
+        Ok(())
+    }
+    /// Build a committed-boundary proof graph: every Claim flows from its
+    /// operator to the Static or Dynamic data node authenticating it.
+    /// This orients the graph only; nodes must still generate and close every
+    /// actual Claim. The returned map preserves port identity for contracts.
+    pub fn committed_claim_orientation(&self)->Result<(Graph,std::collections::HashMap<PortId,PortId>,Vec<NodeId>),GraphError>{
+        self.validate()?;
+        let mut out=Graph::default();for &n in &self.nodes {out.add_node(n);}
+        let mut map=std::collections::HashMap::new();
+        for e in &self.edges {
+            let a=self.ports[e.from.0];let b=self.ports[e.to.0];
+            let (from,to)=if e.kind==EdgeKind::Claim {
+                match (self.nodes[a.node.0],self.nodes[b.node.0]) {
+                    (NodeKind::Op,NodeKind::Data)=>(e.from,e.to),
+                    (NodeKind::Data,NodeKind::Op)=>(e.to,e.from),
+                    _=>return Err(GraphError::InvalidClaimEndpoints),
+                }
+            } else {(e.from,e.to)};
+            let mut convert=|old:PortId,direction:Direction|->Result<PortId,GraphError>{
+                if let Some(&id)=map.get(&old){if out.port(id).ok_or(GraphError::InvalidPort)?.direction!=direction{return Err(GraphError::DirectionMismatch);}return Ok(id);}
+                let p=self.ports[old.0];let id=out.add_port(Port{node:p.node,kind:p.kind,direction})?;map.insert(old,id);Ok(id)
+            };
+            let x=convert(from,Direction::Output)?;let y=convert(to,Direction::Input)?;
+            out.add_edge(Edge{from:x,to:y,kind:e.kind})?;
+        }
+        for (i,p) in self.ports.iter().enumerate(){let old=PortId(i);if !map.contains_key(&old){let id=out.add_port(*p)?;map.insert(old,id);}}
+        out.validate()?;let mut degree=vec![0usize;out.nodes.len()];let mut next=vec![Vec::new();out.nodes.len()];
+        for edge in &out.edges {let a=out.ports[edge.from.0].node.0;let b=out.ports[edge.to.0].node.0;degree[b]+=1;next[a].push(b);}
+        let mut queue:VecDeque<_>=degree.iter().enumerate().filter_map(|(i,d)|(*d==0).then_some(i)).collect();let mut order=Vec::new();
+        while let Some(i)=queue.pop_front(){order.push(NodeId(i));for &j in &next[i]{degree[j]-=1;if degree[j]==0{queue.push_back(j);}}}
+        out.validate_verifier_order(&order).map_err(|_|GraphError::Cycle)?;Ok((out,map,order))
+    }
     /// Validate a verifier-selected fixed order against both edge types.
     /// This does not establish that transcript wiring is cryptographically sound.
     pub fn validate_verifier_order(&self, order: &[NodeId]) -> Result<(), OrderError> {
@@ -518,3 +593,94 @@ pub mod add_node;
 pub mod arithmetic_program;
 
 pub mod composable;
+pub mod builder;
+pub mod dot_product;
+pub mod numeric_bounds;
+
+pub mod softmax_integer;
+
+pub mod numeric_contract;
+
+#[path = "relations/range8.rs"]
+pub mod range8_research;
+pub use range8_research as range8;
+
+#[path = "relations/logup.rs"]
+pub mod logup_research;
+pub use logup_research as logup;
+
+#[path = "relations/linear_relation.rs"]
+pub mod linear_research;
+pub use linear_research as linear_relation;
+
+#[path = "relations/product_relation.rs"]
+pub mod product_research;
+pub use product_research as product_relation;
+
+#[path = "relations/rne512.rs"]
+pub mod rne512_research;
+pub use rne512_research as rne512;
+
+#[path = "relations/rescale_exp.rs"]
+pub mod rescale_exp_research;
+pub use rescale_exp_research as rescale_exp;
+
+#[path = "relations/maximum.rs"]
+pub mod max_research;
+pub use max_research as maximum;
+
+#[path = "relations/maximum_exp.rs"]
+pub mod max_exp_research;
+pub use max_exp_research as maximum_exp;
+
+#[path = "relations/normalize.rs"]
+pub mod normalize_research;
+pub use normalize_research as normalize;
+
+#[path = "relations/softmax_proof.rs"]
+pub mod softmax_proof_research;
+pub use softmax_proof_research as softmax_proof;
+
+#[path = "relations/dot_relation.rs"]
+pub mod dot_research;
+pub use dot_research as dot_relation;
+
+#[path = "relations/exp_tail.rs"]
+pub mod exp_tail_research;
+pub use exp_tail_research as exp_tail;
+
+#[path = "relations/product512.rs"]
+pub mod product512_research;
+pub use product512_research as product512;
+#[path = "relations/linear512.rs"]
+pub mod linear512_research;
+pub use linear512_research as linear512;
+#[path = "relations/link512.rs"]
+pub mod link512_research;
+pub use link512_research as link512;
+
+pub mod transcript_router;
+
+pub mod claim_audit;
+
+#[path = "relations/rounded_division.rs"]
+pub mod variable_rne_research;
+pub use variable_rne_research as rounded_division;
+
+#[path = "relations/integer_sqrt.rs"]
+pub mod isqrt_research;
+pub use isqrt_research as integer_sqrt;
+
+#[path = "relations/exp_q8.rs"]
+pub mod q8_exp_research;
+pub use q8_exp_research as exp_q8;
+
+#[path = "relations/gelu_q8.rs"]
+pub mod q8_gelu_research;
+pub use q8_gelu_research as gelu_q8;
+
+#[path = "relations/pair_max.rs"]
+pub mod pair_max_research;
+pub use pair_max_research as pair_max;
+
+pub mod claim_merge;

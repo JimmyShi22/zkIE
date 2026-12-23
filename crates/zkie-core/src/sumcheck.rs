@@ -14,9 +14,9 @@ pub trait Field {
     fn mul(a: &Self::Element, b: &Self::Element) -> Self::Element;
     fn encode(value: &Self::Element) -> Vec<u8>;
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Round<E> { pub at_zero: E, pub at_one: E }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Proof<E> { pub rounds: Vec<Round<E>> }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Terminal<E> { pub point: Vec<E>, pub value: E }

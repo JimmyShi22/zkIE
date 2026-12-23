@@ -1,0 +1,22 @@
+
+running 1 test
+test full_model_four_phases_and_rejection ... model_commit=110.614887ms
+model_inference=183.893353ms
+model_prove=399.79292728s
+model_verify=47.64019004s
+model_proof_bytes=63442503
+
+thread 'full_model_four_phases_and_rejection' (3432311) panicked at models/poc-mul/tests/v13_full_block_model.rs:42:103:
+called `Result::unwrap()` on an `Err` value: "opening decode"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    full_model_four_phases_and_rejection
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 513.74s
+
+test_process_wall_seconds 513.744
+test_process_peak_rss_kib 443284

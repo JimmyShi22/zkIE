@@ -58,15 +58,16 @@ type RawProof = <Pcs as MultilinearPcs<Ext, Challenger>>::Proof;
 pub struct Parameters { pub version: u32, pub num_variables: usize, pub security_bits: usize, pub pow_bits: usize }
 #[derive(Debug, Eq, PartialEq)]
 pub enum Error { UnsupportedVersion, InvalidParameters, InvalidShape, ContextMismatch, UnboundCommitment, OpeningRejected, ValueMismatch }
-#[derive(Clone, PartialEq)]
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Commitment(RawCommitment);
 /// Cloning retains the committed prover data for separate single-point
 /// openings. It may be expensive; no batched opening claim is made.
 #[derive(Clone)]
 pub struct ProverData { data: RawData, commitment: RawCommitment }
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Opening(RawProof);
-pub struct Backend { pcs: Pcs, permutation: Perm, protocol: OpeningProtocol, params: Parameters }
-pub struct Context { challenger: Challenger, params: Parameters, bound_commitments: Vec<RawCommitment> }
+pub struct Backend { pcs: Pcs, permutation: Perm, protocol: OpeningProtocol, params: Parameters, binding: Vec<u8> }
+pub struct Context { challenger: Challenger, params: Parameters, binding: Vec<u8>, bound_commitments: Vec<RawCommitment> }
 
 // Length framing is required: arbitrary byte labels/messages become injective
 // sequences of field elements, using <=7 bytes per limb (< Goldilocks prime).
@@ -111,19 +112,27 @@ impl Backend {
         let schedule: PointSchedule = std::iter::once(OpeningBatch::new(vec![0], Vec::new())).collect();
         let protocol = OpeningProtocol::new(vec![TableSpec::new(TableShape::new(params.num_variables, 1), schedule)])
             .pad_to_min_num_variables(folding.at_round(0));
-        Ok(Self { pcs, permutation, protocol, params })
+        Ok(Self { pcs, permutation, protocol, params, binding: Vec::new() })
+    }
+    /// Bind every component transcript to an application-owned statement
+    /// before any per-component challenge. The caller must authenticate and
+    /// canonically encode the complete statement and all required roots.
+    pub fn new_bound(params:Parameters,binding:Vec<u8>)->Result<Self,Error> {
+        if binding.is_empty(){return Err(Error::InvalidParameters);}
+        let mut backend=Self::new(params)?;backend.binding=binding;Ok(backend)
     }
     pub fn context(&self) -> Context {
         let mut challenger = Challenger::new(self.permutation.clone());
         let mut domain = DomainSeparator::new(vec![]);
         self.pcs.add_domain_separator::<8>(&mut domain);
         domain.observe_domain_separator(&mut challenger);
-        let mut context = Context { challenger, params: self.params, bound_commitments: Vec::new() };
+        let mut context = Context { challenger, params: self.params, binding:self.binding.clone(), bound_commitments: Vec::new() };
         context.append(b"zkie-whir-backend-version", &self.params.version.to_le_bytes());
+        if !self.binding.is_empty(){context.append(b"zkie-global-statement-v1",&self.binding);}
         context
     }
     fn check_context(&self, context: &Context) -> Result<(), Error> {
-        if context.params != self.params { Err(Error::ContextMismatch) } else { Ok(()) }
+        if context.params != self.params || context.binding!=self.binding { Err(Error::ContextMismatch) } else { Ok(()) }
     }
     /// Caller must bind the public statement and protocol metadata in the same
     /// context at the protocol-specified points, before sampling challenges.

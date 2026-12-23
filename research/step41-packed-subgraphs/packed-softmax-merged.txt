@@ -1,0 +1,18 @@
+   Compiling zkie-graph v0.1.0 (<workspace>/crates/zkie-graph)
+   Compiling zkie-engine v0.1.0 (<workspace>/crates/zkie-engine)
+   Compiling zkie-poc-mul v0.1.0 (<workspace>/models/poc-mul)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.09s
+     Running tests/v13_packed_softmax_graph.rs (<target>/debug/deps/v13_packed_softmax_graph-d145d5288c273f30)
+
+running 1 test
+compute=947.949µs; numerical trace matches six causal rows
+prove=51.580070398s
+verify=6.292686916s
+proof_bytes=8399567
+test real_block_causal_softmax_graph_merged has been running for over 60 seconds
+test real_block_causal_softmax_graph_merged ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 67.16s
+
+whole_command_wall_seconds 72.274
+children_peak_rss_kib 537960

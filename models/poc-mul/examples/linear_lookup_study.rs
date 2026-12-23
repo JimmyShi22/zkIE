@@ -1,4 +1,4 @@
-//! Numeric study only: no proof, Model implementation or production rounding.
+//! Numeric study only: no proof, LegacyModel implementation or production rounding.
 //! Native calculation is tanh(x+y); inputs are a fixed, exhaustive grid.
 #[derive(Clone, Copy, Debug)]
 enum Rounding { NearestAway, TowardZero }

@@ -37,6 +37,15 @@ impl<C> DataNode<C> {
             }
         }
     }
+    /// Open a committed data node and return its authenticated evaluation.
+    /// The verifier must still check the returned opening against this root.
+    pub fn open<P>(&self,pcs:&P,data:P::ProverData,point:&P::Point,context:&mut P::Context)
+        ->Result<(P::Opening,P::Value),Error<P::Error>>
+    where P:OpeningProver<Commitment=C> {
+        if self.kind==DataKind::Virtual {return Err(Error::KindMismatch);}
+        if self.expected_root.is_none(){return Err(Error::MissingRoot);}
+        pcs.prove_opening(data,point,context).map_err(Error::Backend)
+    }
     /// Authenticate a committed terminal against this verifier-owned root.
     pub fn verify_committed<V>(&self,pcs:&V,claim:&Claim<V::Point,V::Value>,opening:&V::Opening,context:&mut V::Context)->Result<(),Error<V::Error>>
     where V:OpeningVerifier<Commitment=C> {
@@ -58,4 +67,21 @@ impl<C> DataNode<C> {
             _=>Err(Error::KindMismatch),
         }
     }
+}
+
+/// Research-component adapter: use the same DataNode opening boundary for
+/// both static and dynamic WHIR commitments.
+pub fn whir_open(b:&zkie_core::pcs::whir::Backend,kind:DataKind,root:&zkie_core::pcs::whir::Commitment,
+ data:zkie_core::pcs::whir::ProverData,point:&Vec<zkie_core::pcs::whir::Scalar>,
+ ctx:&mut zkie_core::pcs::whir::Context)->Result<(zkie_core::pcs::whir::Opening,zkie_core::pcs::whir::Scalar),&'static str>{
+ let node=DataNode::new(kind,Precision::new(1).unwrap(),Some(root.clone())).map_err(|_|"data node")?;
+ node.open(b,data,point,ctx).map_err(|_|"data opening")
+}
+pub fn whir_verify(b:&zkie_core::pcs::whir::Backend,kind:DataKind,root:&zkie_core::pcs::whir::Commitment,
+ point:&Vec<zkie_core::pcs::whir::Scalar>,value:&zkie_core::pcs::whir::Scalar,
+ opening:&zkie_core::pcs::whir::Opening,ctx:&mut zkie_core::pcs::whir::Context)->Result<(),&'static str>{
+ let node=DataNode::new(kind,Precision::new(1).unwrap(),Some(root.clone())).map_err(|_|"data node")?;
+ let claim=crate::Claim{point:point.clone(),value:*value};
+ node.verify_committed(b,&claim,opening,ctx).map_err(|_|"data opening")?;
+ crate::claim_audit::record(root,point,*value);Ok(())
 }

@@ -1,0 +1,10 @@
+
+running 1 test
+component compute=130.164µs column_commit=31.034023ms prove=17.456003046s verify=2.186408195s
+component proof_bytes=2911136
+test variable_rne_research::tests::variable_denominator_rne_component_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 46 filtered out; finished in 22.12s
+
+wall_seconds 22.117207
+peak_rss_kib 16212

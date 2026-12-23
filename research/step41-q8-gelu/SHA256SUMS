@@ -1,0 +1,5 @@
+7f326d290f4b3ef35315162bf92bc19c0ded4f6c9eb67cfefd03fac270e279de  research/step41-q8-gelu/check_gelu.py
+9a97fe9e779a600b18197f07909a4faebc5a52b19780eb9706bf136d7b0a3cb9  research/step41-q8-gelu/reference-results.txt
+b90dcbd91628a41c66443cd132d65abee56cbd1022221182a9de4e5c7724c2ae  research/step41-q8-gelu/component-results.txt
+1c1dc9a6dc2bcd9c46703ea09c9f3de61cb0069a2a156466d93328d4095b997f  research/step41-q8-gelu/block-results.txt
+0076df1bd7d6d47004de9f40c3ab4a40c8348c5769e6b2fe0067072d57327dfb  research/step41-q8-gelu/graph-results.txt

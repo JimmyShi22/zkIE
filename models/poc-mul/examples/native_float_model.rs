@@ -1,7 +1,7 @@
 use zkie_core::pcs::whir::Parameters;
-use zkie_engine::{Model,execution::{Event,Phase}};
+use zkie_engine::{LegacyModel,execution::{Event,Phase}};
 use zkie_poc_mul::native_float_model::{NativeFloatMul,Statement};
-fn main(){check();println!("native-float Model: one native trace, exact witness, verified; public inputs and test parameters");}
+fn main(){check();println!("native-float LegacyModel: one native trace, exact witness, verified; public inputs and test parameters");}
 fn check(){
  let p=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};
  let weights:Vec<_>=(0..256).map(|i|((i/8)%8) as f64/4.0).collect();

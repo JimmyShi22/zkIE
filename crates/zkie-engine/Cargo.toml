@@ -7,3 +7,4 @@ license = "Apache-2.0"
 [dependencies]
 zkie-core = { path = "../zkie-core" }
 zkie-graph = { path = "../zkie-graph" }
+memmap2 = "=0.9.11"

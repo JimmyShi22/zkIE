@@ -1,7 +1,10 @@
-> **V2 reset:** This branch preserves project history and the historical benchmark
-> record below. The previous implementation was removed from this branch; the
-> V2 framework has not yet been implemented. For the earlier working tree, see
-> the official main baseline `9fc37f660029567aa75463ef544cf165bd814e6d`.
+> **V2 experimental workspace:** The current branch contains a deterministic
+> integer proof graph and a reduced fixed-Q8 GPT-2 block candidate. It is not
+> a production release or a real-size GPT-2 implementation. See
+> [V2 workspace architecture](docs/v13-workspace.md) and
+> [Step 4.1 evidence](research/step41-full-block/RESULTS.md).
+> The material below preserves the earlier implementation and benchmark history;
+> its architecture and performance claims are historical, not V2 claims.
 
 <div align="center">
     <img width="3265" height="994" alt="e89e95aa8ed6a99833394682c6632cb7" src="https://github.com/user-attachments/assets/9ed2ab1a-aab5-4133-a5e2-5bcbdad0ffea" />
