@@ -1,5 +1,5 @@
-//! LayerNorm subgraph over an existing deterministic block forward trace.
-//! This is not the complete Transformer Model.
+//  LayerNorm subgraph over an existing deterministic block forward trace.
+//  This is not the complete Transformer Model.
 use std::collections::HashMap;
 use zkie_core::pcs::whir::{Backend,Parameters,Scalar};
 use zkie_graph::{composable as c,executable::Slot};

@@ -1,4 +1,4 @@
-//! Full block graph research tests; Model acceptance is tested separately.
+//  Full block graph research tests; Model acceptance is tested separately.
 use std::collections::HashMap;
 use zkie_core::pcs::whir::Scalar;
 use zkie_graph::composable as c;

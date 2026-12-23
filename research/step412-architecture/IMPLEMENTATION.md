@@ -38,3 +38,8 @@ versioning and acceptance. No weakening of their current checks is intended.
 All configurations remain experimental. The full block uses fixed reduced Q8
 dimensions and 32-bit research security; the result does not establish native
 FP32 equivalence, production security or a general bound for alternate shapes.
+
+The extracted protocols retain their existing WHIR/Goldilocks-specific types.
+They are usable without Graph, but are not yet a backend-generic PCS protocol
+API. The Engine's native-Hint execution helpers are retained only for legacy
+research; deterministic Models use request-bound integer contexts.

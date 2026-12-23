@@ -1,5 +1,5 @@
-//! Small causal Softmax graph over genuine deterministic block scores.
-//! This is a subgraph experiment, not an end-to-end Transformer Model.
+//  Small causal Softmax graph over genuine deterministic block scores.
+//  This is a subgraph experiment, not an end-to-end Transformer Model.
 use std::collections::HashMap;
 use zkie_core::pcs::whir::{Backend,Parameters,Scalar};
 use zkie_graph::{NodeKind,composable::{self as c,Relation},executable::Slot};

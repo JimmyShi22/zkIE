@@ -1,3 +1,2 @@
-// Compatibility for the historical test entry point.
-#[path = "../../gpt2-block/tests/v13_packed_softmax_graph.rs"]
-mod retained;
+// Historical test entry point; retains exact test names.
+include!("../../gpt2-block/tests/v13_packed_softmax_graph.rs");
