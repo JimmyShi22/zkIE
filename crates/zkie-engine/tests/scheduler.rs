@@ -39,3 +39,21 @@ fn observed_dispatch_reports_each_node_without_changing_execution(){
  assert_eq!(phases,[Phase::Compute]);assert_eq!(events.len(),1);
  assert_eq!(events[0].phase,"inference");assert_eq!(events[0].node,id.0 as u64);
 }
+
+struct FailingNode;
+impl ExecutableNode<()> for FailingNode {
+ type Error=&'static str;
+ fn kind(&self)->NodeKind{NodeKind::Data}
+ fn compute(&self,_:&mut ())->Result<(),Self::Error>{Ok(())}
+ fn prove(&self,_:&mut ())->Result<(),Self::Error>{Err("node failure")}
+ fn verify(&self,_:&mut ())->Result<(),Self::Error>{Err("node failure")}
+}
+#[test]
+fn observed_dispatch_reports_and_propagates_node_failure(){
+ let mut graph=Graph::default();let id=graph.add_node(NodeKind::Data);
+ let program=Program::new(graph,vec![id],vec![(id,Box::new(FailingNode))]).unwrap();
+ let mut events=Vec::new();
+ let result=serial::execute_program_observed(&program,Phase::Prove,&mut (),|event|events.push(event));
+ assert!(result.is_err());
+ assert_eq!(events.len(),1);assert_eq!(events[0].phase,"prove");assert_eq!(events[0].node,id.0 as u64);
+}
