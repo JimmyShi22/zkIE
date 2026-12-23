@@ -11,3 +11,6 @@ pub mod serial;
 pub mod integer_context;
 
 pub mod storage;
+
+/// Execution strategy boundary for graph programs.
+pub mod scheduler;

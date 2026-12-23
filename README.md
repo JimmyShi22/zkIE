@@ -2,7 +2,8 @@
 > integer proof graph and a reduced fixed-Q8 GPT-2 block candidate. It is not
 > a production release or a real-size GPT-2 implementation. See
 > [V2 workspace architecture](docs/v13-workspace.md) and
-> [Step 4.1 evidence](research/step41-full-block/RESULTS.md).
+> [Step 4.1 evidence](research/step41-full-block/RESULTS.md), and
+> [Step 4.1.2 architecture audit](research/step412-architecture/PLAN.md).
 > The material below preserves the earlier implementation and benchmark history;
 > its architecture and performance claims are historical, not V2 claims.
 

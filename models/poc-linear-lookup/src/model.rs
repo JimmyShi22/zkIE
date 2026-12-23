@@ -126,7 +126,7 @@ struct VerifyState {backends:std::collections::HashMap<usize,Backend>,a:Commitme
 fn audit_data(s:&VerifyState,id:usize,incoming:&[usize])->Result<(),&'static str>{
  if incoming.is_empty(){return Ok(());}
  let root=match id {0=>&s.a,1=>&s.b,2=>&s.table,4=>&s.index,6=>&s.output,_=>return Err("unknown claim boundary")};
- for op in incoming {if !zkie_graph::claim_audit::observed(*op,root)?{return Err("missing authenticated claim");}}Ok(())
+ zkie_graph::claim_audit::require_observed(incoming,root)
 }
 fn verify_linear(s:&mut VerifyState)->Result<(),&'static str>{let backend=s.backends.get(&3).ok_or("transcript route")?;linear::verify(backend,&affine(&s.a,&s.b,&s.index),&s.linear)}
 fn verify_lookup(s:&mut VerifyState)->Result<(),&'static str>{let backend=s.backends.get(&5).ok_or("transcript route")?;

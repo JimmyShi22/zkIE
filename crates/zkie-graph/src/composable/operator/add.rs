@@ -1,3 +1,5 @@
+use super::*;
+
 /// Exact elementwise linear relation; both child values are bound before any
 /// later node can draw challenges.
 pub struct Add {pub out:Slot,pub left:Slot,pub right:Slot}

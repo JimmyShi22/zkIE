@@ -1,3 +1,5 @@
+use super::*;
+
 /// Single-use virtual edge; no commitment is created or claimed here.
 pub struct Virtual {pub out:Slot,pub upstream:Slot}
 impl Relation for Virtual {

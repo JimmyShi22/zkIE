@@ -1,7 +1,9 @@
+use super::*;
+
 /// Bounded signed nearest-even integer division with positive denominator.
 pub struct DivRne {pub out:Slot,pub numerator:Slot,pub denominator:Slot}
 #[derive(serde::Serialize,serde::Deserialize)]
-struct DivRneProof{roots:crate::rounded_division::Roots,component:crate::rounded_division::Proof,
+pub(super) struct DivRneProof{roots:crate::rounded_division::Roots,component:crate::rounded_division::Proof,
  numerator_open:Opening,denominator_open:Opening,output_open:Opening,numerator_value:Scalar,denominator_value:Scalar}
 impl Relation for DivRne {
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out}

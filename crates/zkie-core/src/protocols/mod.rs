@@ -1,1 +1,9 @@
 pub mod logup_indexed;
+
+pub mod affine;
+pub mod pointwise_product;
+pub mod range;
+pub mod multipoint;
+pub mod opening;
+pub mod dot_product;
+pub mod vector_projection;

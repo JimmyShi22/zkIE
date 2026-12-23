@@ -1,28 +1,3 @@
-use zkie_graph::isqrt_research as square;
-use zkie_poc_mul::v13_block_numeric::run;
-
-#[test]
-fn sampled_block_roots_fit_component(){
- for seed in 0..100 {
-  let trace=run(seed).unwrap();
-  let mut values=vec![0i64;256];
-  for (i,w) in trace.square_roots.iter().enumerate(){values[i]=i64::try_from(w.radicand).unwrap();}
-  let computed=square::compute(&values).unwrap();
-  for (i,w) in trace.square_roots.iter().enumerate(){
-   assert_eq!(i128::from(computed.columns[square::ROOT_COLUMN][i]),w.root);
-  }
- }
-}
-
-#[test]
-fn recorded_block_roots_have_component_proof(){
- use zkie_core::pcs::whir::{Backend,Parameters};
- let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
- let trace=run(7).unwrap();let mut values=vec![0i64;256];
- for (i,w) in trace.square_roots.iter().enumerate(){values[i]=i64::try_from(w.radicand).unwrap();}
- let witness=square::compute(&values).unwrap();
- for (i,w) in trace.square_roots.iter().enumerate(){assert_eq!(i128::from(witness.columns[square::ROOT_COLUMN][i]),w.root);}
- let (roots,data)=square::commit_witness(&backend,&witness).unwrap();
- let proof=square::prove(&backend,&roots,&data,&witness).unwrap();
- square::verify(&backend,&roots,&proof).unwrap();
-}
+// Compatibility for the historical test entry point.
+#[path = "../../gpt2-block/tests/v13_block_isqrt.rs"]
+mod retained;

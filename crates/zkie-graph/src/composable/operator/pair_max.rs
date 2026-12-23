@@ -1,7 +1,9 @@
+use super::*;
+
 /// Signed lane-wise maximum within the component's fixed integer range.
 pub struct PairMax{pub out:Slot,pub left:Slot,pub right:Slot}
 #[derive(serde::Serialize,serde::Deserialize)]
-struct PairMaxProof{roots:crate::pair_max::Roots,component:crate::pair_max::Proof,
+pub(super) struct PairMaxProof{roots:crate::pair_max::Roots,component:crate::pair_max::Proof,
  left_open:Opening,right_open:Opening,output_open:Opening,left_value:Scalar,right_value:Scalar}
 impl Relation for PairMax{
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out}

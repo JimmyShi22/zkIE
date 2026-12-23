@@ -1,0 +1,31 @@
+use std::cell::Cell;
+use zkie_engine::{scheduler::{Scheduler,Sequential},serial};
+use zkie_graph::{Graph,NodeKind};
+use zkie_graph::executable::{DispatchError,ExecutableNode,Phase,Program};
+
+struct Node;
+impl ExecutableNode<Vec<Phase>> for Node {
+ type Error=();
+ fn kind(&self)->NodeKind{NodeKind::Data}
+ fn compute(&self,c:&mut Vec<Phase>)->Result<(),()>{c.push(Phase::Compute);Ok(())}
+ fn prove(&self,c:&mut Vec<Phase>)->Result<(),()>{c.push(Phase::Prove);Ok(())}
+ fn verify(&self,c:&mut Vec<Phase>)->Result<(),()>{c.push(Phase::Verify);Ok(())}
+}
+struct CountingScheduler(Cell<usize>);
+impl Scheduler<Vec<Phase>,()> for CountingScheduler {
+ fn execute(&self,p:&Program<Vec<Phase>,()>,phase:Phase,c:&mut Vec<Phase>)->Result<(),serial::Error<DispatchError<()>>>{
+  self.0.set(self.0.get()+1);Sequential.execute(p,phase,c)
+ }
+}
+fn drive<S:Scheduler<Vec<Phase>,()>>(strategy:&S,p:&Program<Vec<Phase>,()>,context:&mut Vec<Phase>){
+ for phase in [Phase::Compute,Phase::Prove,Phase::Verify] {strategy.execute(p,phase,context).unwrap();}
+}
+#[test]
+fn external_strategy_drives_the_same_generic_program(){
+ let mut graph=Graph::default();let id=graph.add_node(NodeKind::Data);
+ let program=Program::new(graph,vec![id],vec![(id,Box::new(Node))]).unwrap();
+ let scheduler=CountingScheduler(Cell::new(0));let mut phases=Vec::new();
+ drive(&scheduler,&program,&mut phases);
+ assert_eq!(scheduler.0.get(),3);
+ assert_eq!(phases,[Phase::Compute,Phase::Prove,Phase::Verify]);
+}

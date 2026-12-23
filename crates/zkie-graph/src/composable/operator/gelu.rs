@@ -1,11 +1,13 @@
+use super::*;
+
 /// Experimental fixed-Q8 GELU graph relation. The two table commitments are
 /// verifier-owned node configuration. This does not establish whole-model bounds.
 pub struct Gelu {pub out:Slot,pub input:Slot,pub table_a:Commitment,pub table_b:Commitment,table_slots:Option<(Slot,Slot)>}
 #[derive(serde::Serialize,serde::Deserialize)]
-struct GeluProof {input_root:Commitment,output_root:Commitment,input_open:Opening,output_open:Opening,
+pub(super) struct GeluProof {input_root:Commitment,pub(super) output_root:Commitment,input_open:Opening,output_open:Opening,
  input_value:Scalar,component:crate::gelu_q8::Proof,table_openings:Vec<(Opening,Scalar)>}
-fn signed_field(x:i64)->Scalar{if x>=0{Scalar::new(x as u64)}else{Scalar::new(0)-Scalar::new(x.unsigned_abs())}}
-fn to_signed(v:Scalar)->i64{
+pub(super) fn signed_field(x:i64)->Scalar{if x>=0{Scalar::new(x as u64)}else{Scalar::new(0)-Scalar::new(x.unsigned_abs())}}
+pub(super) fn to_signed(v:Scalar)->i64{
  use p3_field::PrimeField64;
  let n=v.as_canonical_u64();const P:u64=18446744069414584321;
  if n>P/2 {(i128::from(n)-i128::from(P)) as i64}else{n as i64}

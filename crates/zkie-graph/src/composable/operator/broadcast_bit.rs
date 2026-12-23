@@ -1,3 +1,5 @@
+use super::*;
+
 /// Replicate the selected half of a 256-lane table along one index bit.
 pub struct BroadcastBit{pub out:Slot,pub input:Slot,bit:u8,value:bool}
 impl BroadcastBit{

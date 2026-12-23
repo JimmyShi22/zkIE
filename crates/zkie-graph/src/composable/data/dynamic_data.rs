@@ -1,3 +1,5 @@
+use super::*;
+
 /// A leaf is authenticated only by the verifier-owned matching commitment.
 pub struct Terminal {pub slot:Slot}
 impl Relation for Terminal {

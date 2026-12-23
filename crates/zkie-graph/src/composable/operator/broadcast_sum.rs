@@ -1,9 +1,11 @@
+use super::*;
+
 /// Sum a 256-element field vector and broadcast the result to all positions.
 /// This proves a Goldilocks relation only: it does not establish an integer
 /// range, absence of wraparound, or a floating-point rounding relation.
 pub struct BroadcastSum { pub out: Slot, pub input: Slot }
 #[derive(serde::Serialize,serde::Deserialize)]
-struct BroadcastSumProof { reduction: zkie_core::sumcheck::Proof<Scalar> }
+pub(super) struct BroadcastSumProof { pub(super) reduction: zkie_core::sumcheck::Proof<Scalar> }
 impl Relation for BroadcastSum {
  fn kind(&self)->NodeKind{NodeKind::Op}
  fn output(&self)->Slot{self.out}

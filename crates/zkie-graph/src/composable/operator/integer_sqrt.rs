@@ -1,8 +1,10 @@
+use super::*;
+
 /// Bounded integer floor-root relation; input and output are authenticated at
 /// the routed point. Its component ranges are narrower than general LayerNorm.
 pub struct ISqrt {pub out:Slot,pub input:Slot}
 #[derive(serde::Serialize,serde::Deserialize)]
-struct ISqrtProof{roots:crate::integer_sqrt::Roots,component:crate::integer_sqrt::Proof,
+pub(super) struct ISqrtProof{roots:crate::integer_sqrt::Roots,component:crate::integer_sqrt::Proof,
  input_open:Opening,output_open:Opening,input_value:Scalar}
 impl Relation for ISqrt {
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out} fn inputs(&self)->Vec<Slot>{vec![self.input]}

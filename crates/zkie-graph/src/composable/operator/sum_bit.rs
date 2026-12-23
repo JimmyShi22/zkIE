@@ -1,3 +1,5 @@
+use super::*;
+
 /// Sum the two values differing at a fixed index bit and broadcast the sum.
 /// Both resulting claims are routed independently to the same upstream slot.
 pub struct SumBit{pub out:Slot,pub input:Slot,bit:u8}

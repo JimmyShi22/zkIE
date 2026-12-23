@@ -1,3 +1,5 @@
+use super::*;
+
 /// Exact elementwise subtraction in Goldilocks. This is a field relation;
 /// signed interpretation, integer range and absence of wraparound require
 /// separate authenticated checks and are not established by this node.

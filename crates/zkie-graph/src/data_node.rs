@@ -85,3 +85,17 @@ pub fn whir_verify(b:&zkie_core::pcs::whir::Backend,kind:DataKind,root:&zkie_cor
  node.verify_committed(b,&claim,opening,ctx).map_err(|_|"data opening")?;
  crate::claim_audit::record(root,point,*value);Ok(())
 }
+
+// Shared adapter keeps graph opening audits outside reusable Core protocols.
+use zkie_core::protocols::opening::{OpeningBoundary,OpeningRole};
+use zkie_core::pcs::whir::{Backend,Commitment,Context,Opening,ProverData,Scalar};
+pub(crate) struct GraphBoundary;
+fn kind(role:OpeningRole)->DataKind{match role{OpeningRole::Static=>DataKind::Static,OpeningRole::Dynamic=>DataKind::Dynamic}}
+impl OpeningBoundary for GraphBoundary {
+ fn open(&self,b:&Backend,role:OpeningRole,root:&Commitment,data:ProverData,p:&Vec<Scalar>,ctx:&mut Context)->Result<(Opening,Scalar),&'static str>{
+  whir_open(b,kind(role),root,data,p,ctx)
+ }
+ fn verify(&self,b:&Backend,role:OpeningRole,root:&Commitment,p:&Vec<Scalar>,value:&Scalar,opening:&Opening,ctx:&mut Context)->Result<(),&'static str>{
+  whir_verify(b,kind(role),root,p,value,opening,ctx)
+ }
+}

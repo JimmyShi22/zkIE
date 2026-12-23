@@ -21,7 +21,7 @@ pub fn execute<E>(graph:&Graph,order:&[NodeId],mut node:impl FnMut(NodeId,NodeKi
 /// Dispatch a reviewed executable graph. A node failure stops the traversal;
 /// this function does not itself authenticate claims or define a protocol.
 pub fn execute_program<C, E>(program: &zkie_graph::executable::Program<C, E>, phase: zkie_graph::executable::Phase, context: &mut C) -> Result<(), Error<zkie_graph::executable::DispatchError<E>>> {
-    execute(program.graph(), program.order(), |id, _| program.run_node(id, phase, context))
+    crate::scheduler::Scheduler::execute(&crate::scheduler::Sequential, program, phase, context)
 }
 
 #[cfg(test)]

@@ -1,6 +1,8 @@
+use super::*;
+
 pub struct Mul {pub out:Slot,pub left:Slot,pub right:Slot}
 #[derive(serde::Serialize,serde::Deserialize)]
-struct MulProof {proof:mul_reduction::Proof<Scalar>,left:Scalar,right:Scalar}
+pub(super) struct MulProof {proof:mul_reduction::Proof<Scalar>,left:Scalar,right:Scalar}
 impl Relation for Mul {
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out} fn inputs(&self)->Vec<Slot>{vec![self.left,self.right]}
  fn numeric_version(&self)->Option<&'static [u8]>{Some(b"mul-cubic-v1")}

@@ -275,7 +275,7 @@ impl<'a> zkie_graph::executable::ExecutableNode<VerifyState<'a>> for VerifyNode 
   (self.action)(s)?;
   if self.kind==zkie_graph::NodeKind::Data {
    if !self.incoming.is_empty(){let root=s.root_for(self.id).ok_or("unknown claim boundary")?;
-    for op in &self.incoming {if !zkie_graph::claim_audit::observed(*op,root)? {return Err("missing authenticated claim");}}}
+    zkie_graph::claim_audit::require_observed(&self.incoming,root)?;}
   } Ok(())
  }
 }

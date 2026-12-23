@@ -1,3 +1,5 @@
+use super::*;
+
 /// Verifier-owned static committed terminal. It opens every pending claim.
 pub struct StaticTerminal{pub slot:Slot}
 impl Relation for StaticTerminal {

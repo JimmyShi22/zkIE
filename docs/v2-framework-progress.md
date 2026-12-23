@@ -303,3 +303,11 @@ Engine `serial::execute` 检查调用者固定的图顺序后逐节点调度，�
 Mul、AddMul 的 Model 分别构造并持有固定证明图；Engine 校验节点顺序、类型和所有预期 Claim 边，再串行调用相同的 `ConfiguredMul` 归约和 Static/Dynamic `DataNode` opening。验证方使用自己持有的图、权重和输入承诺及输出，两个算子间的加法中间 claim 与各输入 opening 必须一致。证明期的承诺、归约和终点验证已从 Model 移到 Engine 的受限 `fixed_mul` 路径；只支持这两个人工审查的固定图，不是任意 DAG 的自动布线、批量或通用协议。Virtual DataNode 已有独立正反例，但这个固定 AddMul 路径仍在 Op 检查中验证线性中间 claim，尚未用 Virtual 节点调度。
 
 原生浮点 Model 从统一 `prove` 入口运行一次 f64 inference、保留轨迹后进行精确网格转换并调用上述路径；事件测试检查 inference、Hint、Proving 顺序及原生调用次数。内部仍执行域计算，不证明一般浮点运算；验证方持有公开输入和可信权重承诺。既有测试参数仅供实验，公共终点与图路由等尚未定的通用协议未由该固定路径确定。
+
+### Phase I Step 4.1.2 — architecture responsibilities (in progress)
+
+Baseline `fd4a0ef6`. Audit and acceptance plan:
+[`research/step412-architecture/PLAN.md`](../research/step412-architecture/PLAN.md).
+Keep existing proof semantics and compatibility; full-model regression, independent
+saved-proof verification and same-configuration performance comparison are required
+before acceptance. Step 4.2 is not part of this work.

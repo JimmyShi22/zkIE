@@ -1,3 +1,5 @@
+use super::*;
+
 /// 256-lane bit-coordinate permutation. Each input bit position takes one
 /// output index bit, optionally inverted. The verifier owns this mapping.
 pub struct BitPermute {pub out:Slot,pub input:Slot,source:[u8;8],flip:u8}

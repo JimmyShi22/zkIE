@@ -1,8 +1,10 @@
+use super::*;
+
 /// Uniform Boolean guard with a dynamically inactive input edge. The guard is
 /// proven constant and its opened claim must still route to its own producer.
 pub struct GuardedSelect{pub out:Slot,pub guard:Slot,pub left:Slot,pub right:Slot}
 #[derive(serde::Serialize,serde::Deserialize)]
-struct GuardProof{root:Commitment,bit:u8,constant:crate::linear_relation::Proof,opening:Opening}
+pub(super) struct GuardProof{root:Commitment,pub(super) bit:u8,constant:crate::linear_relation::Proof,opening:Opening}
 impl GuardedSelect{
  fn constant_statement(root:&Commitment,bit:u8)->crate::linear_relation::Statement{
   crate::linear_relation::Statement{roots:vec![root.clone()],coefficients:vec![Scalar::new(1)],constant:Scalar::new(0)-Scalar::new(bit as u64)}

@@ -1,19 +1,10 @@
 //! Graph adapter for the fixed-size indexed lookup protocol.
-use crate::{DataKind,data_node::{whir_open,whir_verify}};
-use zkie_core::pcs::whir::{Backend,Commitment,Context,Opening,ProverData,Scalar};
-use zkie_core::protocols::logup_indexed::{self as core,OpeningBoundary,OpeningRole};
+use crate::data_node::GraphBoundary;
+use zkie_core::pcs::whir::{Backend,Scalar};
+#[cfg(test)] use zkie_core::pcs::whir::{Commitment,ProverData};
+use zkie_core::protocols::logup_indexed as core;
 pub use zkie_core::protocols::logup_indexed::{Proof,Roots,Data};
 
-struct GraphBoundary;
-fn kind(role:OpeningRole)->DataKind{match role{OpeningRole::Static=>DataKind::Static,OpeningRole::Dynamic=>DataKind::Dynamic}}
-impl OpeningBoundary for GraphBoundary {
- fn open(&self,b:&Backend,role:OpeningRole,root:&Commitment,data:ProverData,p:&Vec<Scalar>,ctx:&mut Context)->Result<(Opening,Scalar),&'static str>{
-  whir_open(b,kind(role),root,data,p,ctx)
- }
- fn verify(&self,b:&Backend,role:OpeningRole,root:&Commitment,p:&Vec<Scalar>,value:&Scalar,opening:&Opening,ctx:&mut Context)->Result<(),&'static str>{
-  whir_verify(b,kind(role),root,p,value,opening,ctx)
- }
-}
 pub fn prove(b:&Backend,roots:&Roots,data:&Data,indices:&[u8],values:&[Scalar],table:&[Scalar])->Result<Proof,&'static str>{
  core::prove(&GraphBoundary,b,roots,data,indices,values,table)
 }

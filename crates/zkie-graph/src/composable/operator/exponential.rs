@@ -1,8 +1,10 @@
+use super::*;
+
 /// Experimental fixed-Q8 exponential relation. The table commitment is
 /// verifier-owned configuration; causal masks and maximum selection are separate.
 pub struct Q8Exp {pub out:Slot,pub input:Slot,pub table:Commitment,table_slot:Option<Slot>}
 #[derive(serde::Serialize,serde::Deserialize)]
-struct Q8ExpProof{input_root:Commitment,output_root:Commitment,input_open:Opening,output_open:Opening,
+pub(super) struct Q8ExpProof{pub(super) input_root:Commitment,output_root:Commitment,input_open:Opening,output_open:Opening,
  input_value:Scalar,component:crate::exp_q8::Proof,table_openings:Vec<(Opening,Scalar)>}
 impl Q8Exp {
  pub fn new(backend:&Backend,out:Slot,input:Slot)->Result<Self,&'static str>{

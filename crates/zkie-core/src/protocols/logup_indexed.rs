@@ -5,13 +5,7 @@ use crate::{Transcript,mul_reduction,product_sumcheck,sumcheck};
 
 use crate::pcs::whir::{Backend,Commitment,Context,GoldilocksSumcheckField as F,Opening,ProverData,Scalar};
 
-/// The outer layer supplies authenticated static and dynamic opening boundaries.
-#[derive(Clone, Copy)]
-pub enum OpeningRole { Static, Dynamic }
-pub trait OpeningBoundary {
- fn open(&self,backend:&Backend,role:OpeningRole,root:&Commitment,data:ProverData,point:&Vec<Scalar>,ctx:&mut Context)->Result<(Opening,Scalar),&'static str>;
- fn verify(&self,backend:&Backend,role:OpeningRole,root:&Commitment,point:&Vec<Scalar>,value:&Scalar,opening:&Opening,ctx:&mut Context)->Result<(),&'static str>;
-}
+pub use super::opening::{OpeningBoundary,OpeningRole};
 
 type MulProof=mul_reduction::Proof<Scalar>;
 type SumProof=sumcheck::Proof<Scalar>;

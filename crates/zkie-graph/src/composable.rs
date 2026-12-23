@@ -14,23 +14,66 @@ use zkie_core::pcs::whir::{Backend,Commitment,Context,GoldilocksSumcheckField as
 // These files share one module so relation proof types and the existing wire
 // encoding remain unchanged. Public access continues through composable.
 include!("composable/state.rs");
-include!("composable/operator/add.rs");
-include!("composable/operator/subtract.rs");
-include!("composable/operator/multiply.rs");
-include!("composable/operator/broadcast_sum.rs");
-include!("composable/operator/static_opening.rs");
-include!("composable/operator/gelu.rs");
-include!("composable/operator/exponential.rs");
-include!("composable/operator/integer_sqrt.rs");
-include!("composable/operator/rounded_division.rs");
-include!("composable/operator/bit_permutation.rs");
-include!("composable/operator/sum_bit.rs");
-include!("composable/operator/broadcast_bit.rs");
-include!("composable/operator/pair_max.rs");
-include!("composable/operator/guarded_select.rs");
-include!("composable/data/virtual_data.rs");
-include!("composable/data/dynamic_data.rs");
-include!("composable/data/static_data.rs");
+#[path = "composable/operator/add.rs"]
+mod add;
+pub use add::Add;
+#[path = "composable/operator/subtract.rs"]
+mod subtract;
+pub use subtract::Sub;
+#[path = "composable/operator/multiply.rs"]
+mod multiply;
+pub use multiply::Mul;
+use multiply::MulProof;
+#[path = "composable/operator/broadcast_sum.rs"]
+mod broadcast_sum;
+pub use broadcast_sum::BroadcastSum;
+use broadcast_sum::BroadcastSumProof;
+#[path = "composable/operator/static_opening.rs"]
+mod static_opening;
+use static_opening::{prove_static_port,verify_static_port};
+#[path = "composable/operator/gelu.rs"]
+mod gelu;
+pub use gelu::Gelu;
+use gelu::GeluProof;
+use gelu::{signed_field,to_signed};
+#[path = "composable/operator/exponential.rs"]
+mod exponential;
+pub use exponential::Q8Exp;
+use exponential::Q8ExpProof;
+#[path = "composable/operator/integer_sqrt.rs"]
+mod integer_sqrt;
+pub use integer_sqrt::ISqrt;
+use integer_sqrt::ISqrtProof;
+#[path = "composable/operator/rounded_division.rs"]
+mod rounded_division;
+pub use rounded_division::DivRne;
+use rounded_division::DivRneProof;
+#[path = "composable/operator/bit_permutation.rs"]
+mod bit_permutation;
+pub use bit_permutation::BitPermute;
+#[path = "composable/operator/sum_bit.rs"]
+mod sum_bit;
+pub use sum_bit::SumBit;
+#[path = "composable/operator/broadcast_bit.rs"]
+mod broadcast_bit;
+pub use broadcast_bit::BroadcastBit;
+#[path = "composable/operator/pair_max.rs"]
+mod pair_max;
+pub use pair_max::PairMax;
+use pair_max::PairMaxProof;
+#[path = "composable/operator/guarded_select.rs"]
+mod guarded_select;
+pub use guarded_select::GuardedSelect;
+use guarded_select::GuardProof;
+#[path = "composable/data/virtual_data.rs"]
+mod virtual_data;
+pub use virtual_data::Virtual;
+#[path = "composable/data/dynamic_data.rs"]
+mod dynamic_data;
+pub use dynamic_data::Terminal;
+#[path = "composable/data/static_data.rs"]
+mod static_data;
+pub use static_data::StaticTerminal;
 include!("composable/execution.rs");
 include!("composable/plan.rs");
 include!("composable/serialization.rs");
