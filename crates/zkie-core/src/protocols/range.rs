@@ -1,10 +1,10 @@
 //! Experimental signed offset range argument for a committed 256-element vector.
 //! This is not integrated into a numeric Model and has not been audited.
-use crate::{Transcript,mul_reduction};
+use crate::Transcript;
+use super::boolean::{self,BooleanProof};
 use super::opening::{OpeningBoundary,OpeningRole};
-use crate::pcs::whir::{Backend,Commitment,Context,GoldilocksSumcheckField as F,Opening,ProverData,Scalar};
+use crate::pcs::whir::{Backend,Commitment,Context,Opening,ProverData,Scalar};
 
-type Reduction=mul_reduction::Proof<Scalar>;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
     bit_roots:Vec<Commitment>,
@@ -14,8 +14,6 @@ pub struct Proof {
     bit_openings:Vec<Opening>,
     boolean:Vec<BooleanProof>,
 }
-#[derive(serde::Serialize, serde::Deserialize)]
-struct BooleanProof {reduction:Reduction,bit_value:Scalar,bit_opening:Opening}
 impl Proof {
  #[doc(hidden)] pub fn research_shift_bit(&mut self,index:usize,delta:Scalar){ self.bit_values[index]+=delta; }
  #[doc(hidden)] pub fn research_shift_boolean(&mut self,index:usize,delta:Scalar){ self.boolean[index].bit_value+=delta; }
@@ -45,13 +43,21 @@ fn point(ctx:&mut Context,label:&'static [u8])->Vec<Scalar>{
     (0..8).map(|_|ctx.challenge(label)).collect()
 }
 
-pub fn prove(boundary:&impl OpeningBoundary,backend:&Backend,expected:&Commitment,opening_data:ProverData,values:&[i64],min:i64,width:u8)->Result<Proof,&'static str>{
+/// Construct offset bit planes. This computation is not itself a proof;
+/// callers must verify Booleanity and recomposition against the commitment.
+pub fn decompose(values:&[i64],min:i64,width:u8)->Result<Vec<Vec<Scalar>>,&'static str>{
     checked_bounds(min,width)?;
-    if values.len()!=256{return Err("shape");}
     let offsets:Vec<u64>=values.iter().map(|&x|i128::from(x)-i128::from(min))
         .map(|x|if x>=0 && x<(1i128<<width) {Ok(x as u64)} else {Err("out of range")})
         .collect::<Result<_,_>>()?;
     let planes:Vec<Vec<Scalar>>=(0..width).map(|i|offsets.iter().map(|x|Scalar::new((x>>i)&1)).collect()).collect();
+    Ok(planes)
+}
+
+pub fn prove(boundary:&impl OpeningBoundary,backend:&Backend,expected:&Commitment,opening_data:ProverData,values:&[i64],min:i64,width:u8)->Result<Proof,&'static str>{
+    checked_bounds(min,width)?;
+    if values.len()!=256{return Err("shape");}
+    let planes=decompose(values,min,width)?;
     let mut roots=Vec::new();let mut data=Vec::new();
     for p in &planes {
         let (r,d)=backend.commit(p,&mut backend.context()).map_err(|_|"commit bit")?;
@@ -69,13 +75,7 @@ pub fn prove(boundary:&impl OpeningBoundary,backend:&Backend,expected:&Commitmen
     if value!=signed(min)+total{return Err("recomposition");}
     let mut boolean=Vec::new();
     for ((plane,d),root) in planes.iter().zip(&data).zip(&roots) {
-        let r=point(&mut ctx,b"boolean-point");
-        let minus:Vec<_>=plane.iter().map(|x|*x-Scalar::new(1)).collect();
-        let (sum,reduction,end)=mul_reduction::prove::<F,Context>(plane,&minus,&r,&mut ctx).map_err(|_|"boolean reduction")?;
-        if sum!=Scalar::new(0){return Err("not boolean");}
-        let (bit_opening,bit_value)=boundary.open(backend,OpeningRole::Dynamic,root,d.clone(),&end.claim.point,&mut ctx).map_err(|_|"open boolean")?;
-        if end.left!=bit_value || end.right!=bit_value-Scalar::new(1) {return Err("boolean binding");}
-        boolean.push(BooleanProof{reduction,bit_value,bit_opening});
+        boolean.push(boolean::prove(boundary,backend,&mut ctx,plane,d,root)?);
     }
     Ok(Proof{bit_roots:roots,value,value_opening,bit_values,bit_openings,boolean})
 }
@@ -92,10 +92,7 @@ pub fn verify(boundary:&impl OpeningBoundary,backend:&Backend,expected:&Commitme
     let total=proof.bit_values.iter().enumerate().fold(Scalar::new(0),|a,(i,v)|a+*v*Scalar::new(1u64<<i));
     if proof.value!=signed(min)+total{return Err("recomposition");}
     for (root,b) in proof.bit_roots.iter().zip(&proof.boolean) {
-        let r=point(&mut ctx,b"boolean-point");
-        let end=mul_reduction::verify::<F,Context>(&r,&Scalar::new(0),&b.reduction,&mut ctx).map_err(|_|"boolean reduction")?;
-        boundary.verify(backend,OpeningRole::Dynamic,root,&end.point,&b.bit_value,&b.bit_opening,&mut ctx).map_err(|_|"boolean opening")?;
-        if end.claim!=end.weight*b.bit_value*(b.bit_value-Scalar::new(1)){return Err("boolean terminal");}
+        boolean::verify(boundary,backend,&mut ctx,root,b)?;
     }
     Ok(())
 }

@@ -18,12 +18,13 @@ pub struct Report<O,P,C>{pub times:PhaseTimes,pub output:O,pub proof:P,pub commi
 pub enum Error<E>{Model(E),MissingContext,OutputMismatch}
 
 /// The caller supplies its expected statement, public commitment projection,
-/// and a verifier built from approved configuration. The helper measures the
+/// and a separately constructed verifier with an independently approved graph.
+/// The helper measures the
 /// actual Model interface; successful return is not a security certification.
-pub fn run<M,V,P>(prover:&M,input:&M::Input,expected:&M::Statement,
- verifier_for:V,publicize:P)->Result<Report<M::Output,M::Proof,M::Commitments>,Error<M::Error>>
+pub fn run<M,N,P>(prover:&M,verifier:&N,input:&M::Input,expected:&M::Statement,
+ publicize:P)->Result<Report<M::Output,M::Proof,M::Commitments>,Error<M::Error>>
 where M:Model,M::Output:PartialEq,
- V:FnOnce(&M::Commitments)->Result<M,M::Error>,
+ N:Model<Statement=M::Statement,Commitments=M::Commitments,Proof=M::Proof,Error=M::Error>,
  P:FnOnce(&M::Commitments)->M::Commitments {
  let started=Instant::now();
  let commitments=prover.commit().map_err(Error::Model)?;
@@ -37,7 +38,6 @@ where M:Model,M::Output:PartialEq,
  let (output,proof)=prover.prove(input,&commitments,Some(&context)).map_err(Error::Model)?;
  let proving_with_context=started.elapsed();
  if output!=inferred{return Err(Error::OutputMismatch);}
- let verifier=verifier_for(&commitments).map_err(Error::Model)?;
  let public=publicize(&commitments);
  let started=Instant::now();
  verifier.verify(expected,&public,&proof).map_err(Error::Model)?;
