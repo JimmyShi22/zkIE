@@ -104,7 +104,7 @@ impl Commitments{
   self.roots.insert(second,first);Ok(())
  }
 }
-#[derive(Clone,Debug)] pub struct NodeTiming{pub phase:&'static str,pub node:u64,pub nanos:u128}
+pub use zkie_engine::timing::NodeTiming;
 pub struct Block{backend:Backend,params:Parameters,config:crate::config::BlockConfig,seed:u64,approved:Option<ProofDagId>,timings:std::cell::RefCell<Vec<NodeTiming>>,calls:std::cell::Cell<usize>}
 impl Block{
  pub fn new(seed:u64,params:Parameters)->Result<Self,&'static str>{
@@ -126,10 +126,8 @@ impl Block{
  pub fn timings(&self)->Vec<NodeTiming>{self.timings.borrow().clone()}
  pub fn clear_timings(&self){self.timings.borrow_mut().clear();}
  fn drive<C>(&self,p:&zkie_graph::executable::Program<C,&'static str>,s:&mut C,phase:zkie_graph::executable::Phase)->Result<(),&'static str>{
-  let label=match phase{zkie_graph::executable::Phase::Compute=>"inference",zkie_graph::executable::Phase::Prove=>"prove",zkie_graph::executable::Phase::Verify=>"verify"};
-  zkie_engine::serial::execute(p.graph(),p.order(),|id,_|{
-   let t=std::time::Instant::now();let result=p.run_node(id,phase,s);
-   self.timings.borrow_mut().push(NodeTiming{phase:label,node:id.0 as u64,nanos:t.elapsed().as_nanos()});result
+  zkie_engine::serial::execute_program_observed(p,phase,s,|event|{
+   self.timings.borrow_mut().push(event);
   }).map_err(|_|"graph traversal")
  }
  fn check(&self,input:&Input,c:&Commitments)->Result<(),&'static str>{

@@ -75,3 +75,17 @@ mod fail_closed_program_tests {
         assert_eq!(execute_program(&p,Phase::Verify,&mut ()),Err(Error::Node{node:id,source:DispatchError::Node(())}));
     }
 }
+
+/// Sequential dispatch with per-node observations; the callback is
+/// instrumentation only and receives timings for successes and failures.
+pub fn execute_program_observed<C,E>(
+ program:&zkie_graph::executable::Program<C,E>,phase:zkie_graph::executable::Phase,
+ context:&mut C,mut observe:impl FnMut(crate::timing::NodeTiming),
+)->Result<(),Error<zkie_graph::executable::DispatchError<E>>>{
+ use zkie_graph::executable::Phase;
+ let label=match phase{Phase::Compute=>"inference",Phase::Prove=>"prove",Phase::Verify=>"verify"};
+ execute(program.graph(),program.order(),|id,_|{
+  let (result,event)=crate::timing::measure_node(label,id.0 as u64,||program.run_node(id,phase,context));
+  observe(event);result
+ })
+}

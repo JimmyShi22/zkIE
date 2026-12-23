@@ -29,3 +29,13 @@ fn external_strategy_drives_the_same_generic_program(){
  assert_eq!(scheduler.0.get(),3);
  assert_eq!(phases,[Phase::Compute,Phase::Prove,Phase::Verify]);
 }
+
+#[test]
+fn observed_dispatch_reports_each_node_without_changing_execution(){
+ let mut graph=Graph::default();let id=graph.add_node(NodeKind::Data);
+ let program=Program::new(graph,vec![id],vec![(id,Box::new(Node))]).unwrap();
+ let mut phases=Vec::new();let mut events=Vec::new();
+ serial::execute_program_observed(&program,Phase::Compute,&mut phases,|event|events.push(event)).unwrap();
+ assert_eq!(phases,[Phase::Compute]);assert_eq!(events.len(),1);
+ assert_eq!(events[0].phase,"inference");assert_eq!(events[0].node,id.0 as u64);
+}

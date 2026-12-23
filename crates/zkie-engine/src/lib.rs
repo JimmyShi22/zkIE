@@ -14,3 +14,6 @@ pub mod storage;
 
 /// Execution strategy boundary for graph programs.
 pub mod scheduler;
+
+/// Four-phase timing for deterministic Models.
+pub mod integer_benchmark;
