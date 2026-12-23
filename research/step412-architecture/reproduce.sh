@@ -15,7 +15,7 @@ cat "$build_log"
 binary=$(sed -n 's/.*Executable tests\/v13_full_block_model.rs (\(.*\))/\1/p' "$build_log" | tail -1)
 test -n "$binary" && test -x "$binary"
 proof=${ZKIE_RESEARCH_PROOF_PATH:-/tmp/zkie-step412-proof.bin}
-ZKIE_RESEARCH_PROOF_PATH="$proof" /usr/bin/time -f 'whole_test_wall_seconds=%e\npeak_rss_kib=%M\ntest_exit=%x' \
+ZKIE_RESEARCH_PROOF_PATH="$proof" python3 research/step412-architecture/measure.py \
  "${runner[@]}" "$binary" full_model_four_phases_and_rejection --exact --nocapture --test-threads=1
 "${runner[@]}" cargo run --locked --offline -p zkie-gpt2-block --example gpt2_step41_verify_saved -- \
  "$proof" 7 4f0a2113d4c86f6012f097a94b7ce1b6890afeab87ed63476688f1a31a82d2e1
