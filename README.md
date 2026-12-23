@@ -3,7 +3,9 @@
 > a production release or a real-size GPT-2 implementation. See
 > [V2 workspace architecture](docs/v13-workspace.md) and
 > [Step 4.1 evidence](research/step41-full-block/RESULTS.md), and
-> [Step 4.1.2 architecture audit](research/step412-architecture/PLAN.md).
+> [Step 4.1.2 architecture audit](research/step412-architecture/PLAN.md),
+> [results](research/step412-architecture/RESULTS.md), and
+> [V2 model guide](docs/v13-adding-model.md).
 > The material below preserves the earlier implementation and benchmark history;
 > its architecture and performance claims are historical, not V2 claims.
 

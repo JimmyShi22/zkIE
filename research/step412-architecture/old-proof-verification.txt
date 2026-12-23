@@ -1,0 +1,5 @@
+    Blocking waiting for file lock on package cache
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.71s
+     Running `<path> <path> 7 4f0a2113d4c86f6012f097a94b7ce1b6890afeab87ed63476688f1a31a82d2e1`
+saved_proof_verified elapsed=47.503660911s

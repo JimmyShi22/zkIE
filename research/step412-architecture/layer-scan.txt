@@ -1,0 +1,2 @@
+no model names in engine source
+no higher-layer imports in core

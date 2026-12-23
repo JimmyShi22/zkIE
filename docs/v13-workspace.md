@@ -5,7 +5,7 @@ owns node relations, claim execution, numeric propagation and reusable packed
 builders; Engine owns the common deterministic Model contract and generic
 execution. No GPT-2-specific branch is added to Engine.
 
-- `crates/zkie-core`: field, transcript, PCS, sumcheck and reusable fixed-size indexed lookup, affine, range/Boolean, pointwise product, dot product, vector projection and multipoint reduction protocols. Core takes a caller-owned opening boundary and has no Graph, Engine or model dependency.
+- `crates/zkie-core`: field, transcript, PCS, sumcheck and reusable fixed-size indexed lookup, affine, range/bit decomposition, Boolean, pointwise product, dot product, vector projection and multipoint reduction protocols. Core takes a caller-owned opening boundary and has no Graph, Engine or model dependency.
 - `crates/zkie-graph`: DataNodes, per-relation OpNodes, execution, claim
   routing, proof serialization, static numeric propagation and packed builders.
 - `crates/zkie-engine`: `Model`, request-bound contexts, a generic scheduler boundary, sequential execution and read-only mapped storage. The mapping caller must guarantee the backing file stays immutable; the reduced generated-weight model does not yet load weights from files.
@@ -46,3 +46,5 @@ The full block's owning crate now contains the complete tests and examples.
 Historical `poc-mul` entry points are retained as compatibility forwards.
 See [the Step 4.1.2 audit](../research/step412-architecture/PLAN.md) and its
 implementation record for the actual boundaries and remaining limitations.
+
+For a new deterministic Model, see [the V2 model guide](v13-adding-model.md).

@@ -304,10 +304,19 @@ Mul、AddMul 的 Model 分别构造并持有固定证明图；Engine 校验节�
 
 原生浮点 Model 从统一 `prove` 入口运行一次 f64 inference、保留轨迹后进行精确网格转换并调用上述路径；事件测试检查 inference、Hint、Proving 顺序及原生调用次数。内部仍执行域计算，不证明一般浮点运算；验证方持有公开输入和可信权重承诺。既有测试参数仅供实验，公共终点与图路由等尚未定的通用协议未由该固定路径确定。
 
-### Phase I Step 4.1.2 — architecture responsibilities (in progress)
+### Phase I Step 4.1.2 — architecture responsibilities (review candidate)
 
 Baseline `fd4a0ef6`. Audit and acceptance plan:
 [`research/step412-architecture/PLAN.md`](../research/step412-architecture/PLAN.md).
 Keep existing proof semantics and compatibility; full-model regression, independent
 saved-proof verification and same-configuration performance comparison are required
 before acceptance. Step 4.2 is not part of this work.
+
+| Step 4.1.2 stage | Deliverable | Status |
+| --- | --- | --- |
+| a: responsibility audit | Core/Graph/Engine/Models and each relation family audited | Complete |
+| b: reusable Core protocols | Affine, range/Boolean, product, dot, vector projection and multipoint; legacy domains retained | Implemented; fixed WHIR/Goldilocks versions remain |
+| c: Graph | Operator/data modules, Graph-owned binding and claim routing | Implemented; plan/state/serialization retain shared scope |
+| d: Engine and models | Generic scheduler, timing and integer Model benchmark; model-owned tests/examples | Implemented; older POC orchestration remains |
+| e: regression | Full workspace, block proof, independent-process verification and same-scope comparison | See `research/step412-architecture/RESULTS.md` and final handoff |
+| f: delivery | Normal fast-forward to the existing review branch; no merge | Awaiting Review after push |

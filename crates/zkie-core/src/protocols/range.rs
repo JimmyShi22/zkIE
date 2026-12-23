@@ -1,5 +1,5 @@
 //! Experimental signed offset range argument for a committed 256-element vector.
-//! This is not integrated into a numeric Model and has not been audited.
+//! This component alone does not establish a complete numeric Model and has not been audited.
 use crate::Transcript;
 use super::boolean::{self,BooleanProof};
 use super::opening::{OpeningBoundary,OpeningRole};

@@ -5,7 +5,7 @@ opening boundary is caller-owned. Graph's DataNode adapter retains its existing
 Static/Dynamic roles and opening audit. The affine and pointwise product
 implementations share one implementation across the 256- and 512-row variants:
 the variants retain their original challenge labels, dimensions and proof
-field order. Range/bit decomposition, dot product, row projection and
+field order. Range/bit decomposition, reusable Boolean proof, dot product, row projection and
 multipoint reduction have separate Core implementations. The multipoint
 protocol returns a pending evaluation; Graph must still route or authenticate it.
 
@@ -43,3 +43,14 @@ The extracted protocols retain their existing WHIR/Goldilocks-specific types.
 They are usable without Graph, but are not yet a backend-generic PCS protocol
 API. The Engine's native-Hint execution helpers are retained only for legacy
 research; deterministic Models use request-bound integer contexts.
+
+The standalone Boolean primitive requires the caller to domain-separate and
+bind the statement and commitment; the existing range protocol retains its
+original transcript domain and opening order.
+
+Engine also supplies generic node timing and a deterministic Model benchmark.
+The caller passes a separately configured, approved verifier and its expected
+statement; the benchmark supplies a matching request-bound context. A Model
+may still recompute inside Prove, so that interval is named proving_with_context.
+The block owns its per-instance event buffer. The current graph uses Rc-based
+relations; the scheduler interface alone does not make it thread-safe or GPU-ready.

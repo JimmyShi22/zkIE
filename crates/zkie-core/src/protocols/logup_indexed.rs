@@ -1,4 +1,4 @@
-//! Experimental fixed-size indexed lookup argument, not Model integration.
+//! Experimental fixed-size indexed lookup argument; the caller supplies Model integration.
 //! Research parameters only; no privacy or production-security claim.
 use p3_field::Field;
 use crate::{Transcript,mul_reduction,product_sumcheck,sumcheck};

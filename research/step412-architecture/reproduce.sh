@@ -20,3 +20,7 @@ ZKIE_RESEARCH_PROOF_PATH="$proof" python3 research/step412-architecture/measure.
 "${runner[@]}" cargo run --locked --offline -p zkie-gpt2-block --example gpt2_step41_verify_saved -- \
  "$proof" 7 4f0a2113d4c86f6012f097a94b7ce1b6890afeab87ed63476688f1a31a82d2e1
 sha256sum "$proof" "$proof.statement"
+# Independent integer replay for generated and independent inputs.
+"${runner[@]}" cargo build --locked --offline -p zkie-gpt2-block --example gpt2_step41_full_graph_rows
+"${runner[@]}" python3 research/step41-numeric/reference.py \
+ "${CARGO_TARGET_DIR:-target}/debug/examples/gpt2_step41_full_graph_rows" --seeds 20

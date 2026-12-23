@@ -1,6 +1,6 @@
 # Step 4.1.2 architecture plan and baseline audit
 
-Status: in progress. Baseline: fd4a0ef6fa3f64f8085a2f77943686feae36983c.
+Status: implementation source validated; exact report-tree results are in the delivery handoff. Baseline: fd4a0ef6fa3f64f8085a2f77943686feae36983c.
 Do not treat this plan as acceptance; preserve proof encodings, transcript labels,
 existing checks, research evidence and the validated fixed model configuration.
 
@@ -47,3 +47,14 @@ lanes, experimental 32-bit security; Proof 63,471,114 bytes, Prove 399.275 s,
 Verify 47.714 s, peak RSS 592,280 KiB. These are single runs, not statistical
 performance guarantees. Earlier failure and subsequent passing logs remain in
 `research/step411-refactor`.
+
+## Stage status
+
+| Step 4.1.2 stage | Deliverable | Status |
+| --- | --- | --- |
+| a: responsibility audit | Core/Graph/Engine/Models and each relation family audited | Complete |
+| b: reusable Core protocols | Affine, range/Boolean, product, dot, vector projection and multipoint; legacy domains retained | Implemented; fixed WHIR/Goldilocks versions remain |
+| c: Graph | Operator/data modules, Graph-owned binding and claim routing | Implemented; plan/state/serialization retain shared scope |
+| d: Engine and models | Generic scheduler, timing and integer Model benchmark; model-owned tests/examples | Implemented; older POC orchestration remains |
+| e: regression | Full workspace, block proof, independent-process verification and same-scope comparison | See `research/step412-architecture/RESULTS.md` and final handoff |
+| f: delivery | Normal fast-forward to the existing review branch; no merge | Awaiting Review after push |

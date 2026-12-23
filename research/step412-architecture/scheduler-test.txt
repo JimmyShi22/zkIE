@@ -1,0 +1,10 @@
+   Compiling zkie-engine v0.1.0 (<path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.70s
+     Running tests/scheduler.rs (<path>)
+
+running 3 tests
+test observed_dispatch_reports_and_propagates_node_failure ... ok
+test external_strategy_drives_the_same_generic_program ... ok
+test observed_dispatch_reports_each_node_without_changing_execution ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
