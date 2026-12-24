@@ -12,6 +12,7 @@ pub(super) fn commit_model(&self)->Result<Commitments,&'static str>{
   let (spec,dag)=numeric_spec(&self.backend,self.params,self.seed,self.config,&roots)?;
   let (plan,compiled_slots,_,root)=try_build_configured(&self.backend,Some(&spec),self.config)?;
   if slots!=compiled_slots{return Err("compiled slots");}
+  plan.prepare_compute()?;
   self.prepared.replace(Some(std::rc::Rc::new(PreparedExecution{roots:roots.clone(),spec:spec.clone(),dag,
    plan,slots:compiled_slots,root,values:entries})));
   Ok(Commitments{roots,data:Some(data),spec,dag})

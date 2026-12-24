@@ -27,7 +27,7 @@ proof relations. The arithmetic Model supplies independently tested alternative
 fixed-point configurations. Metadata or a statistical error bound is not a
 proof of an unsupported conversion.
 
-A Block caches its already compiled plan and static inputs after Commit. A
+A Block caches its already compiled plan, validated Compute program and static inputs after Commit. A
 cache entry is reused only when the full frozen spec, all static commitment
 roots and graph identity equal the previously validated entry; the request
 input is still checked every time. A mismatch triggers the complete original

@@ -270,5 +270,15 @@ mod prepared_tests {
   assert!(m.check(&input,&altered).is_err());
   let third=m.check(&input,&c).unwrap();
   assert!(std::rc::Rc::ptr_eq(&first,&third));
+  let mut different=input.clone();
+  different.0[0][0]=if different.0[0][0]==32{31}else{different.0[0][0]+1};
+  for x in [&input,&different] {
+   let ctx=m.inference(x,&c).unwrap();let key=m.request_key(x,&c).unwrap();
+   let (actual,_)=ctx.for_request(&key).unwrap();
+   let wide:Vec<Vec<i128>>=x.0.iter().map(|r|r.iter().map(|&v|i128::from(v)).collect()).collect();
+   let trace=crate::numeric::run_with_input(7,&wide).unwrap();
+   let expected=&trace.stages.iter().find(|s|s.0=="output").unwrap().1;
+   for row in 0..3 {for feature in 0..4 {assert_eq!(actual.0[(row<<4)|feature],expected[row][feature] as i64);}}
+  }
  }
 }

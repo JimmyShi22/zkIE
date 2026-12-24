@@ -4,7 +4,7 @@ use super::*;
 /// transcript-bound. Optional inactive edges require a reviewed relation that
 /// verifies their condition; arbitrary conditional routing is not implemented.
 #[derive(Clone)]
-pub struct Plan {nodes:Vec<Rc<dyn Relation>>,root:Slot,links:Vec<(Slot,Slot)>,numeric_id:Option<crate::numeric_contract::ProofDagId>,numeric_spec:Option<crate::numeric_contract::CompiledSpec>,merge:bool,inactive:bool}
+pub struct Plan {nodes:Vec<Rc<dyn Relation>>,root:Slot,links:Vec<(Slot,Slot)>,numeric_id:Option<crate::numeric_contract::ProofDagId>,numeric_spec:Option<crate::numeric_contract::CompiledSpec>,merge:bool,inactive:bool,compute_program:std::cell::OnceCell<Rc<Program<ComputeState,&'static str>>>}
 impl Plan {
  /// Opt in to experimental batching of claims at operator outputs. This
  /// changes the transcript; an already compiled numeric plan is rejected.
@@ -27,7 +27,10 @@ impl Plan {
   }
   self.compute_impl(inputs,drive)
  }
- fn compute_impl(&self,inputs:&[(Slot,&[Scalar])],drive:impl FnOnce(&Program<ComputeState,&'static str>,&mut ComputeState,Phase)->Result<(),&'static str>)->Result<HashMap<Slot,Vec<Scalar>>,&'static str>{
+ /// Compile and validate the reusable Compute program once for this plan.
+ pub fn prepare_compute(&self)->Result<(),&'static str>{let _=self.compute_program()?;Ok(())}
+ fn compute_program(&self)->Result<Rc<Program<ComputeState,&'static str>>,&'static str>{
+  if let Some(p)=self.compute_program.get(){return Ok(p.clone());}
   let mut graph=Graph::default();let ids:Vec<_>=self.nodes.iter().map(|n|graph.add_node(n.kind())).collect();let mut ports=vec![Vec::new();ids.len()];
   for (i,n) in self.nodes.iter().enumerate(){for child in n.inputs(){
    let j=self.nodes.iter().position(|x|x.output()==child).ok_or("child")?;
@@ -37,7 +40,11 @@ impl Plan {
   }}
   let order:Vec<_>=ids.iter().rev().copied().collect();
   let entries=self.nodes.iter().enumerate().map(|(i,n)|(ids[i],Box::new(ComputeNode{index:ids.len()-1-i,rel:n.clone(),ports:ports[i].clone()}) as Box<dyn ExecutableNode<ComputeState,Error=&'static str>>)).collect();
-  let p=Program::new(graph,order,entries).map_err(|_|"compute program")?;
+  let p=Rc::new(Program::new(graph,order,entries).map_err(|_|"compute program")?);
+  self.compute_program.set(p.clone()).map_err(|_|"compute program already prepared")?;Ok(p)
+ }
+ fn compute_impl(&self,inputs:&[(Slot,&[Scalar])],drive:impl FnOnce(&Program<ComputeState,&'static str>,&mut ComputeState,Phase)->Result<(),&'static str>)->Result<HashMap<Slot,Vec<Scalar>>,&'static str>{
+  let p=self.compute_program()?;
   let mut state=ComputeState{tables:HashMap::new(),active:None,cursor:0,bad:false};
   for &(slot,table) in inputs {
    if table.len()!=256||!self.nodes.iter().any(|n|n.output()==slot)||state.tables.insert(slot,table.to_vec()).is_some(){return Err("invalid terminal");}
@@ -62,7 +69,7 @@ impl Plan {
   let ops:Vec<_>=nodes.iter().filter(|n|n.kind()==NodeKind::Op).map(|n|n.output()).collect();
   let expected:Vec<_>=ops.windows(2).map(|w|(w[0],w[1])).collect();
   if ops.is_empty()||links!=expected{return Err("transcript chain");}
-  Ok(Self{nodes:nodes.into_iter().map(Rc::from).collect(),root,links,numeric_id:None,numeric_spec:None,merge:false,inactive:false})
+  Ok(Self{nodes:nodes.into_iter().map(Rc::from).collect(),root,links,numeric_id:None,numeric_spec:None,merge:false,inactive:false,compute_program:std::cell::OnceCell::new()})
  }
  /// Canonical structural descriptor; relation implementation identifiers
  /// remain separately verifier-reviewed and transcript-bound by each relation.
