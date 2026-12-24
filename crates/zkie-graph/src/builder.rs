@@ -24,12 +24,16 @@ impl Builder{
    2=>Box::new(c::Mul{out,left:a,right:b}),3=>Box::new(c::PairMax{out,left:a,right:b}),
    4=>Box::new(c::DivRne{out,numerator:a,denominator:b}),_=>unreachable!()})
  }
- pub fn broadcast(&mut self,a:Slot,bit:u8,value:bool)->Slot{let input=self.edge(a);let out=self.slot();
-  self.add(Box::new(c::BroadcastBit::new(out,input,bit,value).expect("bit")))}
- pub fn sum(&mut self,a:Slot,bit:u8)->Slot{let input=self.edge(a);let out=self.slot();
-  self.add(Box::new(c::SumBit::new(out,input,bit).expect("bit")))}
- pub fn permute(&mut self,a:Slot,source:[u8;8])->Slot{let input=self.edge(a);let out=self.slot();
-  self.add(Box::new(c::BitPermute::new(out,input,source,0).expect("permutation")))}
+ pub fn broadcast(&mut self,a:Slot,bit:u8,value:bool)->Result<Slot,&'static str>{
+  if !self.kind.contains_key(&a){return Err("unknown slot");} if bit>=8{return Err("bit");}
+  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::BroadcastBit::new(out,input,bit,value)?)))}
+ pub fn sum(&mut self,a:Slot,bit:u8)->Result<Slot,&'static str>{
+  if !self.kind.contains_key(&a){return Err("unknown slot");} if bit>=8{return Err("bit");}
+  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::SumBit::new(out,input,bit)?)))}
+ pub fn permute(&mut self,a:Slot,source:[u8;8])->Result<Slot,&'static str>{
+  if !self.kind.contains_key(&a){return Err("unknown slot");}
+  let mut seen=[false;8];for &bit in &source{if bit>=8||seen[bit as usize]{return Err("permutation");}seen[bit as usize]=true;}
+  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::BitPermute::new(out,input,source,0)?)))}
  /// Canonical layout: features in bits 0..3 and rows in bits 4..5.
  pub fn layernorm(&mut self,x:Slot,gamma:Slot,beta:Slot,four:Slot,q:Slot,epsilon:Slot)->Result<Slot,&'static str>{
   self.layernorm_with_feature_bits(x,gamma,beta,four,q,epsilon,2)
@@ -38,9 +42,9 @@ impl Builder{
  pub fn layernorm_with_feature_bits(&mut self,x:Slot,gamma:Slot,beta:Slot,count:Slot,q:Slot,epsilon:Slot,feature_bits:u8)->Result<Slot,&'static str>{
   if !(1..=8).contains(&feature_bits){return Err("feature bits");}
   if [x,gamma,beta,count,q,epsilon].iter().any(|s|!self.kind.contains_key(s)){return Err("unknown slot");}
-  let mut sum=x;for bit in 0..feature_bits{sum=self.sum(sum,bit);}
+  let mut sum=x;for bit in 0..feature_bits{sum=self.sum(sum,bit)?;}
   let mean=self.div(sum,count);let delta=self.sub(x,mean);
-  let square=self.mul(delta,delta);let mut variance_sum=square;for bit in 0..feature_bits{variance_sum=self.sum(variance_sum,bit);}
+  let square=self.mul(delta,delta);let mut variance_sum=square;for bit in 0..feature_bits{variance_sum=self.sum(variance_sum,bit)?;}
   let var=self.div(variance_sum,count);let rad=self.add_op(var,epsilon);let sd=self.sqrt(rad);
   let numerator=self.mul(delta,q);let norm=self.div(numerator,sd);let num=self.mul(norm,gamma);
   let affine=self.div(num,q);Ok(self.add_op(affine,beta))
@@ -50,15 +54,15 @@ impl Builder{
   if [x,w,bias,q].iter().any(|s|!self.kind.contains_key(s)){return Err("unknown slot");}
   let packed=match (input_bits,output_bits){
    (2,2)=>x,
-   (2,4)|(4,2)=>self.permute(x,[0,1,2,3,6,7,4,5]),
+   (2,4)|(4,2)=>self.permute(x,[0,1,2,3,6,7,4,5])?,
    _=>return Err("unsupported linear dimensions"),
   };
-  let mut sum=self.mul(packed,w);for bit in 0..input_bits{sum=self.sum(sum,bit);}
+  let mut sum=self.mul(packed,w);for bit in 0..input_bits{sum=self.sum(sum,bit)?;}
   let rounded=self.div(sum,q);let biased=self.add_op(rounded,bias);
   Ok(match (input_bits,output_bits){
-   (2,2)=>self.permute(biased,[2,3,0,1,4,5,6,7]),
-   (2,4)=>self.permute(biased,[6,7,0,1,2,3,4,5]),
-   (4,2)=>self.permute(biased,[2,3,6,7,0,1,4,5]),
+   (2,2)=>self.permute(biased,[2,3,0,1,4,5,6,7])?,
+   (2,4)=>self.permute(biased,[6,7,0,1,2,3,4,5])?,
+   (4,2)=>self.permute(biased,[2,3,6,7,0,1,4,5])?,
    _=>return Err("unsupported linear dimensions"),
   })
  }
@@ -73,11 +77,11 @@ impl Builder{
   if !(1..=8).contains(&key_bits){return Err("key bits");}
   if b.num_variables()!=8{return Err("unsupported lookup dimensions");}
   if [Some(x),Some(mask),Some(q),table].into_iter().flatten().any(|s|!self.kind.contains_key(&s)){return Err("unknown slot");}
-  let mut base=x;for bit in 0..key_bits{base=self.broadcast(base,bit,false);}
+  let mut base=x;for bit in 0..key_bits{base=self.broadcast(base,bit,false)?;}
   let diff=self.sub(x,base);let selected=self.mul(mask,diff);let masked=self.add_op(base,selected);
-  let mut max=masked;for bit in 0..key_bits{let a=self.broadcast(max,bit,false);let z=self.broadcast(max,bit,true);max=self.max(a,z);}
+  let mut max=masked;for bit in 0..key_bits{let a=self.broadcast(max,bit,false)?;let z=self.broadcast(max,bit,true)?;max=self.max(a,z);}
   let centered=self.sub(masked,max);let e=if let Some(t)=table{self.exp_with_table(centered,b,t)?}else{self.exp(centered,b)?};let terms=self.mul(e,mask);
-  let mut total=terms;for bit in 0..key_bits{total=self.sum(total,bit);}
+  let mut total=terms;for bit in 0..key_bits{total=self.sum(total,bit)?;}
   let num=self.mul(terms,q);Ok(self.div(num,total))
  }
  pub fn sqrt(&mut self,a:Slot)->Slot{let input=self.edge(a);let out=self.slot();self.add(Box::new(c::ISqrt{out,input}))}

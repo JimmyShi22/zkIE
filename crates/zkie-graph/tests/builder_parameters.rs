@@ -39,3 +39,16 @@ fn unsupported_linear_layout_returns_error(){
  assert!(matches!(g.linear(x,w,b,q,3,2),Err("unsupported linear dimensions")));
  assert!(matches!(g.linear(zkie_graph::executable::Slot(9999),w,b,q,2,2),Err("unknown slot")));
 }
+
+#[test]
+fn invalid_primitive_layouts_return_errors_before_building(){
+ let mut g=Builder::new();let x=g.terminal();let missing=zkie_graph::executable::Slot(9999);
+ assert!(matches!(g.sum(x,8),Err("bit")));
+ assert!(matches!(g.broadcast(x,8,false),Err("bit")));
+ assert!(matches!(g.permute(x,[0,1,2,3,4,5,6,6]),Err("permutation")));
+ assert!(matches!(g.permute(x,[0,1,2,3,4,5,6,8]),Err("permutation")));
+ assert!(matches!(g.sum(missing,0),Err("unknown slot")));
+ assert!(matches!(g.broadcast(missing,0,false),Err("unknown slot")));
+ assert!(matches!(g.permute(missing,[0,1,2,3,4,5,6,7]),Err("unknown slot")));
+ let y=g.sum(x,0).unwrap();assert!(g.finish(y,true).is_ok());
+}

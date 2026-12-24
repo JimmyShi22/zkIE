@@ -48,13 +48,13 @@ pub fn try_build(b:&Backend,spec:Option<&zkie_graph::numeric_contract::CompiledS
  let q=g.linear(ln1,t("wq"),t("bq"),t("q"),2,2)?;stages.insert("q",q);
  let k=g.linear(ln1,t("wk"),t("bk"),t("q"),2,2)?;stages.insert("k",k);
  let v=g.linear(ln1,t("wv"),t("bv"),t("q"),2,2)?;stages.insert("v",v);
- let qp=g.permute(q,[0,1,4,5,2,3,6,7]);let prod=g.mul(qp,k);let sum=g.sum(prod,0);
+ let qp=g.permute(q,[0,1,4,5,2,3,6,7])?;let prod=g.mul(qp,k);let sum=g.sum(prod,0)?;
  let scale=g.sqrt(t("scale_rad"));let score=g.div(sum,scale);
- let soft_scores=g.permute(score,[5,4,2,3,0,1,6,7]);stages.insert("scores",soft_scores);
+ let soft_scores=g.permute(score,[5,4,2,3,0,1,6,7])?;stages.insert("scores",soft_scores);
  let probs=g.softmax_with_table(soft_scores,t("mask"),t("q"),b,t("exp_lut"))?;stages.insert("probabilities",probs);
- let attp=g.permute(probs,[4,5,2,3,1,0,6,7]);let pv=g.mul(attp,v);
- let v0=g.sum(pv,4);let v1=g.sum(v0,5);let att=g.div(v1,t("q"));
- let att=g.permute(att,[0,1,4,5,2,3,6,7]);stages.insert("attention",att);
+ let attp=g.permute(probs,[4,5,2,3,1,0,6,7])?;let pv=g.mul(attp,v);
+ let v0=g.sum(pv,4)?;let v1=g.sum(v0,5)?;let att=g.div(v1,t("q"));
+ let att=g.permute(att,[0,1,4,5,2,3,6,7])?;stages.insert("attention",att);
  let proj=g.linear(att,t("wo"),t("bo"),t("q"),2,2)?;stages.insert("projection",proj);
  let res1=g.add_op(x,proj);stages.insert("residual1",res1);
  let ln2=g.layernorm(res1,t("g2"),t("n2"),t("four"),t("q"),t("epsilon"))?;stages.insert("layernorm2",ln2);

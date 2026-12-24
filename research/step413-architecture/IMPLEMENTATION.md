@@ -43,7 +43,7 @@ specialized to their original lengths. The Core protocol boundary still uses
 WHIR/Goldilocks types. Graph's composable state, execution, plan and
 serialization use Rust modules rather than textual include. Reusable builders
 still support a limited selection of packed layouts; unsupported Linear
-dimensions return an error. Extending relations, layouts or precision settings
+dimensions return an error. Broadcast, reduction and bit-permutation builders reject invalid bit positions, permutations and unknown input slots. Low-level arithmetic and square-root builder methods still assume valid existing slots; callers must validate graph references before invoking them. Extending relations, layouts or precision settings
 requires actual compatible computation and proof implementations.
 
 This is a reduced research model with experimental security settings. It does
