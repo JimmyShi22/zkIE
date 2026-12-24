@@ -25,7 +25,7 @@ pub enum OrderError {
     DuplicateNode,
     DependencyViolation,
 }
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Graph {
     nodes: Vec<NodeKind>,
     ports: Vec<Port>,

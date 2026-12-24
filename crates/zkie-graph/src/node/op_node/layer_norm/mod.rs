@@ -218,13 +218,28 @@ impl LayerNorm {
         }
         out
     }
-    fn coverage(&self, specs: &[CompiledSpec]) -> Result<Coverage, &'static str> {
+    fn coverage(
+        &self,
+        specs: &[CompiledSpec],
+        completed: &[Kind],
+    ) -> Result<Coverage, &'static str> {
         let kinds = self.kinds();
-        if specs.len() != kinds.len() {
+        if specs.len() != kinds.len() || completed != kinds {
             return Err("tensor coverage shape");
         }
+        let mut ports = [false; 6];
+        let mut output_chunks = vec![false; self.layout.chunks];
         for (i, kind) in kinds.into_iter().enumerate() {
             let built = self.plan(kind, Some(&specs[i]))?;
+            let positions = built.plan.numeric_port_slots()?;
+            if !built
+                .plan
+                .numeric_nodes()?
+                .iter()
+                .any(|(slot, inputs, _)| *slot == built.root && !inputs.is_empty())
+            {
+                return Err("tensor output coverage");
+            }
             let mut expected = std::collections::BTreeSet::new();
             match kind {
                 Kind::Mean => {
@@ -262,8 +277,35 @@ impl LayerNorm {
             {
                 return Err("tensor terminal coverage");
             }
+            for (name, slot) in &built.slots {
+                if !positions.iter().any(|(_, _, candidate)| candidate == slot) {
+                    return Err("tensor terminal port coverage");
+                }
+                if name.starts_with('x') {
+                    ports[0] = true;
+                }
+                if name == "a" {
+                    ports[1] = true;
+                }
+                if name == "b" {
+                    ports[2] = true;
+                }
+                if name.starts_with("gamma") {
+                    ports[3] = true;
+                }
+                if name.starts_with("beta") {
+                    ports[4] = true;
+                }
+            }
+            if let Kind::Output(chunk) = kind {
+                output_chunks[chunk] = true;
+            }
         }
-        Ok(Coverage { ports: [true; 6] })
+        ports[5] = output_chunks.iter().all(|covered| *covered);
+        if ports.iter().any(|covered| !covered) {
+            return Err("tensor port coverage");
+        }
+        Ok(Coverage { ports })
     }
     pub fn kinds(&self) -> Vec<Kind> {
         let mut v = vec![Kind::Mean, Kind::Scale];

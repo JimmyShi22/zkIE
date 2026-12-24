@@ -107,6 +107,42 @@ impl Relation for Rescale {
         }
         result
     }
+    fn validate_numeric_instance(
+        &self,
+        config: &crate::node::config::NodeConfig,
+    ) -> Result<(), &'static str> {
+        use crate::node::config::Parameter;
+        use crate::numeric::bounds::Bound;
+        self.validate()?;
+        let fixed = |name: &str| -> Result<Bound, &'static str> {
+            match config.parameters.iter().find(|(key, _)| key == name) {
+                Some((
+                    _,
+                    Parameter::Fixed {
+                        fraction_bits,
+                        min,
+                        max,
+                        ..
+                    },
+                )) => Ok(Bound {
+                    lo: i128::from(*min),
+                    hi: i128::from(*max),
+                    frac: *fraction_bits,
+                }),
+                _ => Err("rescale numeric parameter"),
+            }
+        };
+        let input = fixed("input-0")?;
+        let output = fixed("output")?;
+        if input.frac != self.source_fraction_bits || output.frac != self.target_fraction_bits {
+            return Err("rescale port precision");
+        }
+        let derived = self.infer_numeric_bounds(&[input], false)?;
+        if output.lo > derived.lo || output.hi < derived.hi {
+            return Err("rescale output range");
+        }
+        Ok(())
+    }
     fn bind(&self, ctx: &mut Context) {
         ctx.append(b"node-type", b"rescale-v1");
         ctx.append(b"config", &self.numeric_configuration());
@@ -235,5 +271,61 @@ impl Relation for Rescale {
                 self.apply_up(state, claim, proof.value, shift)
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::node::config::{NodeConfig, Parameter};
+    use crate::numeric::contract::Rounding;
+
+    fn fixed(frac: u8, min: i64, max: i64) -> Parameter {
+        Parameter::Fixed {
+            total_bits: 16,
+            fraction_bits: frac,
+            min,
+            max,
+            rounding: Rounding::Exact,
+        }
+    }
+
+    #[test]
+    fn frozen_instance_rejects_wrong_precision_and_ranges() {
+        let node = Rescale {
+            out: Slot(1),
+            input: Slot(0),
+            source_fraction_bits: 12,
+            target_fraction_bits: 8,
+            conversion: Conversion::FloorDown(FloorConfig {
+                shift: 4,
+                numerator_min: -1024,
+                numerator_bits: 11,
+                quotient_min: -64,
+                quotient_bits: 7,
+            }),
+        };
+        let mut config = NodeConfig {
+            instance: 1,
+            relation: "rescale-v1".into(),
+            parameters: vec![
+                ("input-0".into(), fixed(12, -1024, 1023)),
+                ("output".into(), fixed(8, -64, 63)),
+            ],
+        };
+        assert!(node.validate_numeric_instance(&config).is_ok());
+        config.parameters[0].1 = fixed(11, -1024, 1023);
+        assert_eq!(
+            node.validate_numeric_instance(&config),
+            Err("rescale port precision")
+        );
+        config.parameters[0].1 = fixed(12, -1025, 1023);
+        assert!(node.validate_numeric_instance(&config).is_err());
+        config.parameters[0].1 = fixed(12, -1024, 1023);
+        config.parameters[1].1 = fixed(8, -63, 63);
+        assert_eq!(
+            node.validate_numeric_instance(&config),
+            Err("rescale output range")
+        );
     }
 }

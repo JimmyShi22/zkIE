@@ -22,6 +22,7 @@ impl LayerNorm {
         if [specs.len(), expected.len(), proofs.len()] != [kinds.len(); 3] {
             return Err("tensor shape");
         }
+        let mut completed = Vec::new();
         for (i, kind) in kinds.into_iter().enumerate() {
             let built = self.plan(kind, Some(&specs[i]))?;
             let roots = roots(&built.slots, dynamic_roots, static_roots)?;
@@ -31,7 +32,8 @@ impl LayerNorm {
                 .verify(b, &roots, &expected[i], &proof, |p, s, phase| {
                     drive(kind, p, s, phase)
                 })?;
+            completed.push(kind);
         }
-        self.coverage(specs)
+        self.coverage(specs, &completed)
     }
 }

@@ -27,44 +27,48 @@ impl LayerNorm {
         }
         // Subproof transcripts are independent after the common, authenticated
         // inputs are fixed. Each worker builds and closes a complete internal plan.
-        let out = std::thread::scope(|scope| -> Result<Vec<Vec<u8>>, &'static str> {
+        let out = std::thread::scope(|scope| -> Result<Vec<(Kind, Vec<u8>)>, &'static str> {
             let mut workers = Vec::new();
             let drive = &drive;
             for (i, kind) in kinds.into_iter().enumerate() {
-                workers.push(scope.spawn(move || -> Result<Vec<u8>, &'static str> {
-                    let built = self.plan(kind, Some(&specs[i]))?;
-                    if tables[i].get(&built.root) != Some(&expected[i]) {
-                        return Err("tensor output");
-                    }
-                    let roots = roots(&built.slots, dynamic_roots, static_roots)?;
-                    let mut openings = std::collections::HashMap::new();
-                    for (name, slot) in &built.slots {
-                        openings.insert(
-                            *slot,
-                            dynamic_data
-                                .get(name)
-                                .or_else(|| static_data.get(name))
-                                .ok_or("tensor opening")?
-                                .clone(),
-                        );
-                    }
-                    let w = crate::plan::runtime::Witness {
-                        tables: tables[i].iter().map(|(s, v)| (*s, v.as_slice())).collect(),
-                        openings,
-                    };
-                    built
-                        .plan
-                        .prove(b, &roots, w, &expected[i], |p, s, phase| {
-                            drive(kind, p, s, phase)
-                        })?
-                        .to_bytes()
-                }));
+                workers.push(
+                    scope.spawn(move || -> Result<(Kind, Vec<u8>), &'static str> {
+                        let built = self.plan(kind, Some(&specs[i]))?;
+                        if tables[i].get(&built.root) != Some(&expected[i]) {
+                            return Err("tensor output");
+                        }
+                        let roots = roots(&built.slots, dynamic_roots, static_roots)?;
+                        let mut openings = std::collections::HashMap::new();
+                        for (name, slot) in &built.slots {
+                            openings.insert(
+                                *slot,
+                                dynamic_data
+                                    .get(name)
+                                    .or_else(|| static_data.get(name))
+                                    .ok_or("tensor opening")?
+                                    .clone(),
+                            );
+                        }
+                        let w = crate::plan::runtime::Witness {
+                            tables: tables[i].iter().map(|(s, v)| (*s, v.as_slice())).collect(),
+                            openings,
+                        };
+                        let proof = built
+                            .plan
+                            .prove(b, &roots, w, &expected[i], |p, s, phase| {
+                                drive(kind, p, s, phase)
+                            })?
+                            .to_bytes()?;
+                        Ok((kind, proof))
+                    }),
+                );
             }
             workers
                 .into_iter()
                 .map(|w| w.join().map_err(|_| "tensor worker panic")?)
                 .collect()
         })?;
-        Ok((out, self.coverage(specs)?))
+        let (completed, proofs): (Vec<_>, Vec<_>) = out.into_iter().unzip();
+        Ok((proofs, self.coverage(specs, &completed)?))
     }
 }

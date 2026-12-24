@@ -102,6 +102,7 @@ impl LayerNorm {
             }
         }
         let mut result = Vec::new();
+        let mut completed = Vec::new();
         for (i, kind) in kinds.into_iter().enumerate() {
             let built = self.plan(kind, Some(&specs[i]))?;
             let entries: std::collections::HashMap<_, Vec<_>> = built
@@ -132,8 +133,9 @@ impl LayerNorm {
                 return Err("tensor auxiliary constraint");
             }
             result.push(tables);
+            completed.push(kind);
         }
-        Ok((result, self.coverage(specs)?))
+        Ok((result, self.coverage(specs, &completed)?))
     }
     /// Reassemble the exact signed tensor emitted by the feature relations.
     pub fn output(

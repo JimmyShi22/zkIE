@@ -30,6 +30,13 @@ pub trait Relation: Any {
             same_input,
         )
     }
+    /// Validate operator-specific configuration against frozen instance ports.
+    fn validate_numeric_instance(
+        &self,
+        _config: &crate::node::config::NodeConfig,
+    ) -> Result<(), &'static str> {
+        Ok(())
+    }
     /// Only a reviewed relation that proves its branch condition may opt in.
     fn permits_inactive(&self) -> bool {
         false

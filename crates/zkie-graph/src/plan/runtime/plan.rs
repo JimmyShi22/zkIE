@@ -13,6 +13,7 @@ pub struct Plan {
     merge: bool,
     inactive: bool,
     compute_program: std::cell::OnceCell<Rc<Program<ComputeState, &'static str>>>,
+    proof_layout: std::cell::OnceCell<Rc<Graph>>,
 }
 impl Plan {
     /// Opt in to experimental batching of claims at operator outputs. This
@@ -67,6 +68,9 @@ impl Plan {
         if let Some(p) = self.compute_program.get() {
             return Ok(p.clone());
         }
+        // Compute reverses claim-edge direction, but derives every endpoint
+        // from the same frozen proof layout used by compile/prove/verify.
+        let layout = self.proof_graph_layout()?;
         let mut graph = Graph::default();
         let ids: Vec<_> = self
             .nodes
@@ -74,13 +78,16 @@ impl Plan {
             .map(|n| graph.add_node(n.kind()))
             .collect();
         let mut ports = vec![Vec::new(); ids.len()];
+        let mut edges = layout.edges().filter(|e| e.kind == EdgeKind::Claim);
         for (i, n) in self.nodes.iter().enumerate() {
             for child in n.inputs() {
-                let j = self
-                    .nodes
-                    .iter()
-                    .position(|x| x.output() == child)
-                    .ok_or("child")?;
+                let edge = edges.next().ok_or("missing edge")?;
+                let from = layout.port(edge.from).ok_or("port")?;
+                let to = layout.port(edge.to).ok_or("port")?;
+                let j = to.node.0;
+                if from.node != ids[i] || self.nodes.get(j).map(|x| x.output()) != Some(child) {
+                    return Err("compute layout");
+                }
                 let a = graph
                     .add_port(Port {
                         node: ids[j],
@@ -105,6 +112,9 @@ impl Plan {
                 ports[j].push((a, child));
                 ports[i].push((b, child));
             }
+        }
+        if edges.next().is_some() {
+            return Err("extra edge");
         }
         let order: Vec<_> = ids.iter().rev().copied().collect();
         let entries = self
@@ -231,11 +241,15 @@ impl Plan {
             merge: false,
             inactive: false,
             compute_program: std::cell::OnceCell::new(),
+            proof_layout: std::cell::OnceCell::new(),
         })
     }
     /// Canonical structural descriptor; relation implementation identifiers
     /// remain separately verifier-reviewed and transcript-bound by each relation.
     pub fn proof_graph_layout(&self) -> Result<Graph, &'static str> {
+        if let Some(graph) = self.proof_layout.get() {
+            return Ok((**graph).clone());
+        }
         let mut graph = Graph::default();
         let ids: Vec<_> = self
             .nodes
@@ -322,6 +336,9 @@ impl Plan {
                 })
                 .map_err(|_| "edge")?;
         }
+        self.proof_layout
+            .set(Rc::new(graph.clone()))
+            .map_err(|_| "proof layout already frozen")?;
         Ok(graph)
     }
     /// Verifier-owned slot dependencies in forward compute order.
@@ -505,6 +522,11 @@ impl Plan {
                 .iter()
                 .find(|n| n.instance == slot.0 as u64)
                 .ok_or("node configuration")?;
+            self.nodes
+                .iter()
+                .find(|n| n.output() == *slot)
+                .ok_or("node configuration")?
+                .validate_numeric_instance(cfg)?;
             for name in std::iter::once("output".to_string())
                 .chain((0..inputs.len()).map(|i| format!("input-{i}")))
             {
@@ -667,6 +689,7 @@ impl Plan {
         if s.bad
             || s.cursor != program.order().len()
             || !s.no_pending_claims()
+            || !s.trace.complete()
             || s.proof.iter().any(Option::is_some)
             || s.target.is_some()
             || s.handoff.is_none()
@@ -699,13 +722,10 @@ impl Plan {
             ctx.append(b"runtime-inactive", b"v1");
         }
         let mut expected_roots = HashSet::new();
-        let mut graph = Graph::default();
-        let ids: Vec<_> = self
-            .nodes
-            .iter()
-            .map(|n| graph.add_node(n.kind()))
-            .collect();
+        let graph = self.proof_graph_layout()?;
+        let ids: Vec<_> = (0..self.nodes.len()).map(crate::NodeId).collect();
         let mut ports = vec![Vec::new(); ids.len()];
+        let mut claim_edges = graph.edges().filter(|e| e.kind == EdgeKind::Claim);
         for (i, n) in self.nodes.iter().enumerate() {
             n.bind(&mut ctx);
             bind_slot(&mut ctx, b"node-output", n.output());
@@ -723,85 +743,26 @@ impl Plan {
                 if j <= i {
                     return Err("order");
                 }
-                let a = graph
-                    .add_port(Port {
-                        node: ids[i],
-                        kind: EdgeKind::Claim,
-                        direction: Direction::Output,
-                    })
-                    .map_err(|_| "port")?;
-                let b = graph
-                    .add_port(Port {
-                        node: ids[j],
-                        kind: EdgeKind::Claim,
-                        direction: Direction::Input,
-                    })
-                    .map_err(|_| "port")?;
-                graph
-                    .add_edge(Edge {
-                        from: a,
-                        to: b,
-                        kind: EdgeKind::Claim,
-                    })
-                    .map_err(|_| "edge")?;
-                use crate::port::{ComputeRole, NumericBinding};
-                let binding = match (n.kind(), self.nodes[j].kind()) {
-                    (NodeKind::Op, NodeKind::Data) => NumericBinding {
-                        op_port: a,
-                        data: ids[j],
-                        role: ComputeRole::Read,
-                    },
-                    (NodeKind::Data, NodeKind::Op) => NumericBinding {
-                        op_port: b,
-                        data: ids[i],
-                        role: ComputeRole::Write,
-                    },
-                    _ => return Err("numeric binding endpoint"),
-                };
-                graph
-                    .add_numeric_binding(binding)
-                    .map_err(|_| "numeric binding")?;
-                ports[i].push((a, child));
-                ports[j].push((b, child));
+                let edge = claim_edges.next().ok_or("missing edge")?;
+                if graph.port(edge.from).map(|p| p.node) != Some(ids[i])
+                    || graph.port(edge.to).map(|p| p.node) != Some(ids[j])
+                {
+                    return Err("claim layout");
+                }
+                ports[i].push((edge.from, child));
+                ports[j].push((edge.to, child));
             }
             if n.inputs().is_empty() {
                 expected_roots.insert(n.output());
             }
         }
+        if claim_edges.next().is_some() {
+            return Err("extra edge");
+        }
+        drop(claim_edges);
         for &(from, to) in &self.links {
             bind_slot(&mut ctx, b"transcript-source", from);
             bind_slot(&mut ctx, b"transcript-target", to);
-            let i = self
-                .nodes
-                .iter()
-                .position(|n| n.output() == from)
-                .ok_or("source")?;
-            let j = self
-                .nodes
-                .iter()
-                .position(|n| n.output() == to)
-                .ok_or("target")?;
-            let a = graph
-                .add_port(Port {
-                    node: ids[i],
-                    kind: EdgeKind::Transcript,
-                    direction: Direction::Output,
-                })
-                .map_err(|_| "transcript port")?;
-            let b = graph
-                .add_port(Port {
-                    node: ids[j],
-                    kind: EdgeKind::Transcript,
-                    direction: Direction::Input,
-                })
-                .map_err(|_| "transcript port")?;
-            graph
-                .add_edge(Edge {
-                    from: a,
-                    to: b,
-                    kind: EdgeKind::Transcript,
-                })
-                .map_err(|_| "transcript edge")?;
         }
         if let Some(spec) = &self.numeric_spec {
             let lanes = 1usize
