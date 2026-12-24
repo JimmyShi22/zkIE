@@ -155,3 +155,30 @@ impl Model for Arithmetic {
  fn prove_witness(&self,input:&Self::Input,c:&Self::Commitments,execution:ProvingInput<'_,Self::Output,Self::Witness>)->Result<Self::Proof,Self::Error>{self.prove_witness_model(input,c,execution)}
  fn verify(&self,statement:&Self::Statement,c:&Self::Commitments,proof:&Self::Proof)->Result<(),Self::Error>{self.verify_model(statement,c,proof)}
 }
+
+#[cfg(test)]
+mod same_data_config_tests {
+ use super::*;
+ #[test]
+ fn configuration_alone_changes_identity_and_proofs_are_not_cross_accepted(){
+  let p=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};
+  let first=FixedPrecision{total_bits:9,fraction_bits:4};
+  let second=FixedPrecision{total_bits:9,fraction_bits:3};
+  let weight=FixedPrecision{total_bits:9,fraction_bits:5};
+  let make=|input|ArithmeticConfig{add:Some(AddConfig{input}),mul:MulConfig{input,weight}};
+  let weights=vec![16u64;256];
+  let a=Arithmetic::new_with_config(p,Op::AddMul,weights.clone(),make(first)).unwrap();
+  let b=Arithmetic::new_with_config(p,Op::AddMul,weights.clone(),make(second)).unwrap();
+  let ca=a.commit().unwrap();let cb=b.commit().unwrap();
+  assert!(ca.root==cb.root,"static data and backend are identical");
+  assert_ne!(ca.dag,cb.dag,"only the numerical configuration differs");
+  let input=Input{a:vec![16;256],b:vec![8;256]};
+  let ctx=a.inference(&input,&ca).unwrap();
+  let (out,proof)=a.prove(&input,&ca,Some(&ctx)).unwrap();
+  let stmt=Statement{input,output:out};
+  let a_verifier=Arithmetic::new_verifier_with_config(p,Op::AddMul,weights.clone(),make(first),ca.dag).unwrap();
+  assert!(a_verifier.verify(&stmt,&ca.public(),&proof).is_ok());
+  let b_verifier=Arithmetic::new_verifier_with_config(p,Op::AddMul,weights,make(second),cb.dag).unwrap();
+  assert!(b_verifier.verify(&stmt,&cb.public(),&proof).is_err());
+ }
+}
