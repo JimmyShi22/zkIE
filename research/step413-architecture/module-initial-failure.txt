@@ -1,0 +1,63 @@
+   Compiling zkie-core v0.1.0 (<path>)
+   Compiling zkie-graph v0.1.0 (<path>)
+   Compiling zkie-engine v0.1.0 (<path>)
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<path>)
+error[E0624]: method `leave` is private
+  --> crates/zkie-graph/src/composable/tests.rs:89:22
+   |
+89 |   adapter(0,Some(1)).leave(&mut s).unwrap();
+   |                      ^^^^^ private method
+   |
+  ::: crates/zkie-graph/src/composable/execution.rs:35:2
+   |
+35 |  fn leave(&self,s:&mut State<'_>)->Result<(),&'static str>{
+   |  --------------------------------------------------------- private method defined here
+
+error[E0624]: method `enter` is private
+  --> crates/zkie-graph/src/composable/tests.rs:92:30
+   |
+92 |   assert_eq!(adapter(1,None).enter(&mut s),Err("transcript missing"));
+   |                              ^^^^^ private method
+   |
+  ::: crates/zkie-graph/src/composable/execution.rs:30:2
+   |
+30 |  fn enter(&self,s:&mut State<'_>)->Result<(),&'static str>{
+   |  --------------------------------------------------------- private method defined here
+
+error[E0624]: method `enter` is private
+  --> crates/zkie-graph/src/composable/tests.rs:95:19
+   |
+95 |   adapter(1,None).enter(&mut s).unwrap();
+   |                   ^^^^^ private method
+   |
+  ::: crates/zkie-graph/src/composable/execution.rs:30:2
+   |
+30 |  fn enter(&self,s:&mut State<'_>)->Result<(),&'static str>{
+   |  --------------------------------------------------------- private method defined here
+
+error[E0624]: method `leave` is private
+   --> crates/zkie-graph/src/composable/tests.rs:102:22
+    |
+102 |   adapter(0,Some(1)).leave(&mut wrong).unwrap();
+    |                      ^^^^^ private method
+    |
+   ::: crates/zkie-graph/src/composable/execution.rs:35:2
+    |
+ 35 |  fn leave(&self,s:&mut State<'_>)->Result<(),&'static str>{
+    |  --------------------------------------------------------- private method defined here
+
+error[E0624]: method `enter` is private
+   --> crates/zkie-graph/src/composable/tests.rs:104:30
+    |
+104 |   assert_eq!(adapter(2,None).enter(&mut wrong),Err("transcript edge"));
+    |                              ^^^^^ private method
+    |
+   ::: crates/zkie-graph/src/composable/execution.rs:30:2
+    |
+ 30 |  fn enter(&self,s:&mut State<'_>)->Result<(),&'static str>{
+    |  --------------------------------------------------------- private method defined here
+
+For more information about this error, try `rustc --explain E0624`.
+error: could not compile `zkie-graph` (lib test) due to 5 previous errors
+warning: build failed, waiting for other jobs to finish...

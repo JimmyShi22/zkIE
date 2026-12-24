@@ -1,0 +1,55 @@
+   Compiling zkie-core v0.1.0 (<path>)
+   Compiling zkie-graph v0.1.0 (<path>)
+   Compiling zkie-engine v0.1.0 (<path>)
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.30s
+     Running tests/composable_real.rs (<path>)
+
+running 7 tests
+test configured_plan_binds_metadata_and_rejects_legacy_injection ... ok
+test different_real_trees_and_independently_constructed_verifiers ... ok
+test missing_transcript_edges_rejected_and_shared_claim_allowed ... ok
+test substituted_virtual_witness_is_rejected_after_terminal_compute ... ok
+test terminal_only_compute_rejects_injected_intermediates ... ok
+test transcript_edge_transfers_upstream_message_into_real_downstream_challenge ... ok
+test untrusted_leaf_cannot_replace_a_committed_terminal ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.60s
+
+     Running tests/model.rs (<path>)
+
+running 1 test
+test supported_configuration_uses_common_model_and_rejects_unsupported_shapes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/builder_parameters.rs (<path>)
+
+running 3 tests
+test feature_axis_width_controls_layernorm ... ok
+test key_axis_width_controls_softmax ... ok
+test unsupported_linear_layout_returns_error ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/instance_precision.rs (<path>)
+
+running 1 test
+test independent_precision_instances_are_bound_and_execute ... FAILED
+
+failures:
+
+---- independent_precision_instances_are_bound_and_execute stdout ----
+
+thread 'independent_precision_instances_are_bound_and_execute' (3527973) panicked at models/poc-arithmetic/tests/instance_precision.rs:28:24:
+called `Result::unwrap()` on an `Err` value: "numeric port mismatch"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    independent_precision_instances_are_bound_and_execute
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p zkie-poc-arithmetic --test instance_precision`

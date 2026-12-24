@@ -1,0 +1,196 @@
+   Compiling zkie-core v0.1.0 (<temporary>/core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.92s
+     Running `<path>
+standalone Core affine, range, Boolean and product round trips verified
+zkie-core v0.1.0 (<temporary>/core)
+├── p3-challenger v0.7.0
+│   ├── p3-field v0.7.0
+│   │   ├── itertools v0.15.0
+│   │   │   └── either v1.18.0
+│   │   ├── num-bigint v0.5.1
+│   │   │   ├── num-integer v0.1.47
+│   │   │   │   └── num-traits v0.2.19
+│   │   │   │       [build-dependencies]
+│   │   │   │       └── autocfg v1.5.1
+│   │   │   └── num-traits v0.2.19 (*)
+│   │   ├── p3-maybe-rayon v0.7.0
+│   │   ├── p3-util v0.7.0
+│   │   │   ├── p3-maybe-rayon v0.7.0
+│   │   │   └── serde v1.0.229
+│   │   │       ├── serde_core v1.0.229
+│   │   │       └── serde_derive v1.0.229 (proc-macro)
+│   │   │           ├── proc-macro2 v1.0.107
+│   │   │           │   └── unicode-ident v1.0.26
+│   │   │           ├── quote v1.0.47
+│   │   │           │   └── proc-macro2 v1.0.107 (*)
+│   │   │           └── syn v3.0.6
+│   │   │               ├── proc-macro2 v1.0.107 (*)
+│   │   │               ├── quote v1.0.47 (*)
+│   │   │               └── unicode-ident v1.0.26
+│   │   ├── paste v1.0.15 (proc-macro)
+│   │   ├── rand v0.10.3
+│   │   │   ├── chacha20 v0.10.2
+│   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   ├── cpufeatures v0.3.1
+│   │   │   │   └── rand_core v0.10.1
+│   │   │   ├── getrandom v0.4.3
+│   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   ├── libc v0.2.189
+│   │   │   │   └── rand_core v0.10.1
+│   │   │   └── rand_core v0.10.1
+│   │   ├── serde v1.0.229 (*)
+│   │   └── tracing v0.1.44
+│   │       ├── pin-project-lite v0.2.17
+│   │       ├── tracing-attributes v0.1.31 (proc-macro)
+│   │       │   ├── proc-macro2 v1.0.107 (*)
+│   │       │   ├── quote v1.0.47 (*)
+│   │       │   └── syn v2.0.119
+│   │       │       ├── proc-macro2 v1.0.107 (*)
+│   │       │       ├── quote v1.0.47 (*)
+│   │       │       └── unicode-ident v1.0.26
+│   │       └── tracing-core v0.1.36
+│   ├── p3-maybe-rayon v0.7.0
+│   ├── p3-symmetric v0.7.0
+│   │   ├── itertools v0.15.0 (*)
+│   │   ├── p3-field v0.7.0 (*)
+│   │   ├── p3-util v0.7.0 (*)
+│   │   └── serde v1.0.229 (*)
+│   ├── p3-util v0.7.0 (*)
+│   └── tracing v0.1.44 (*)
+├── p3-commit v0.7.0
+│   ├── itertools v0.15.0 (*)
+│   ├── p3-dft v0.7.0
+│   │   ├── itertools v0.15.0 (*)
+│   │   ├── p3-field v0.7.0 (*)
+│   │   ├── p3-matrix v0.7.0
+│   │   │   ├── itertools v0.15.0 (*)
+│   │   │   ├── p3-field v0.7.0 (*)
+│   │   │   ├── p3-maybe-rayon v0.7.0
+│   │   │   ├── p3-util v0.7.0 (*)
+│   │   │   ├── rand v0.10.3 (*)
+│   │   │   ├── serde v1.0.229 (*)
+│   │   │   └── tracing v0.1.44 (*)
+│   │   ├── p3-maybe-rayon v0.7.0
+│   │   ├── p3-util v0.7.0 (*)
+│   │   ├── spin v0.12.3
+│   │   │   └── lock_api v0.4.14
+│   │   │       └── scopeguard v1.2.0
+│   │   └── tracing v0.1.44 (*)
+│   ├── p3-field v0.7.0 (*)
+│   ├── p3-matrix v0.7.0 (*)
+│   ├── p3-multilinear-util v0.7.0
+│   │   ├── itertools v0.15.0 (*)
+│   │   ├── p3-field v0.7.0 (*)
+│   │   ├── p3-matrix v0.7.0 (*)
+│   │   ├── p3-maybe-rayon v0.7.0
+│   │   ├── p3-util v0.7.0 (*)
+│   │   ├── rand v0.10.3 (*)
+│   │   ├── serde v1.0.229 (*)
+│   │   └── tracing v0.1.44 (*)
+│   ├── p3-util v0.7.0 (*)
+│   └── serde v1.0.229 (*)
+├── p3-dft v0.7.0 (*)
+├── p3-field v0.7.0 (*)
+├── p3-goldilocks v0.7.0
+│   ├── num-bigint v0.5.1 (*)
+│   ├── p3-dft v0.7.0 (*)
+│   ├── p3-field v0.7.0 (*)
+│   ├── p3-mds v0.7.0
+│   │   ├── p3-dft v0.7.0 (*)
+│   │   ├── p3-field v0.7.0 (*)
+│   │   ├── p3-symmetric v0.7.0 (*)
+│   │   ├── p3-util v0.7.0 (*)
+│   │   └── rand v0.10.3 (*)
+│   ├── p3-poseidon1 v0.7.0
+│   │   ├── p3-field v0.7.0 (*)
+│   │   ├── p3-mds v0.7.0 (*)
+│   │   ├── p3-symmetric v0.7.0 (*)
+│   │   └── rand v0.10.3 (*)
+│   ├── p3-poseidon2 v0.7.0
+│   │   ├── p3-field v0.7.0 (*)
+│   │   ├── p3-mds v0.7.0 (*)
+│   │   ├── p3-symmetric v0.7.0 (*)
+│   │   ├── p3-util v0.7.0 (*)
+│   │   └── rand v0.10.3 (*)
+│   ├── p3-symmetric v0.7.0 (*)
+│   ├── p3-util v0.7.0 (*)
+│   ├── paste v1.0.15 (proc-macro)
+│   ├── rand v0.10.3 (*)
+│   ├── serde v1.0.229 (*)
+│   └── spin v0.12.3 (*)
+├── p3-matrix v0.7.0 (*)
+├── p3-merkle-tree v0.7.0
+│   ├── itertools v0.15.0 (*)
+│   ├── p3-commit v0.7.0 (*)
+│   ├── p3-field v0.7.0 (*)
+│   ├── p3-matrix v0.7.0 (*)
+│   ├── p3-maybe-rayon v0.7.0
+│   ├── p3-symmetric v0.7.0 (*)
+│   ├── p3-util v0.7.0 (*)
+│   ├── rand v0.10.3 (*)
+│   ├── serde v1.0.229 (*)
+│   ├── spin v0.12.3 (*)
+│   ├── thiserror v2.0.20
+│   │   └── thiserror-impl v2.0.20 (proc-macro)
+│   │       ├── proc-macro2 v1.0.107 (*)
+│   │       ├── quote v1.0.47 (*)
+│   │       └── syn v3.0.6 (*)
+│   └── tracing v0.1.44 (*)
+├── p3-multilinear-util v0.7.0 (*)
+├── p3-sumcheck v0.7.0
+│   ├── itertools v0.15.0 (*)
+│   ├── p3-challenger v0.7.0 (*)
+│   ├── p3-commit v0.7.0 (*)
+│   ├── p3-field v0.7.0 (*)
+│   ├── p3-matrix v0.7.0 (*)
+│   ├── p3-maybe-rayon v0.7.0
+│   ├── p3-multilinear-util v0.7.0 (*)
+│   ├── p3-util v0.7.0 (*)
+│   ├── p3-zk-codes v0.7.0
+│   │   ├── itertools v0.15.0 (*)
+│   │   ├── p3-dft v0.7.0 (*)
+│   │   ├── p3-field v0.7.0 (*)
+│   │   ├── p3-matrix v0.7.0 (*)
+│   │   ├── p3-util v0.7.0 (*)
+│   │   └── rand v0.10.3 (*)
+│   ├── rand v0.10.3 (*)
+│   ├── serde v1.0.229 (*)
+│   ├── thiserror v2.0.20 (*)
+│   └── tracing v0.1.44 (*)
+├── p3-symmetric v0.7.0 (*)
+├── p3-whir v0.7.0
+│   ├── hashbrown v0.17.1
+│   │   ├── allocator-api2 v0.2.21
+│   │   ├── equivalent v1.0.2
+│   │   └── foldhash v0.2.0
+│   ├── itertools v0.15.0 (*)
+│   ├── libm v0.2.16
+│   ├── p3-challenger v0.7.0 (*)
+│   ├── p3-commit v0.7.0 (*)
+│   ├── p3-dft v0.7.0 (*)
+│   ├── p3-field v0.7.0 (*)
+│   ├── p3-matrix v0.7.0 (*)
+│   ├── p3-maybe-rayon v0.7.0
+│   ├── p3-merkle-tree v0.7.0 (*)
+│   ├── p3-multilinear-util v0.7.0 (*)
+│   ├── p3-security v0.7.0
+│   │   ├── libm v0.2.16
+│   │   ├── p3-air v0.7.0
+│   │   │   ├── p3-field v0.7.0 (*)
+│   │   │   ├── p3-matrix v0.7.0 (*)
+│   │   │   ├── serde v1.0.229 (*)
+│   │   │   └── tracing v0.1.44 (*)
+│   │   ├── p3-field v0.7.0 (*)
+│   │   ├── p3-util v0.7.0 (*)
+│   │   └── serde v1.0.229 (*)
+│   ├── p3-sumcheck v0.7.0 (*)
+│   ├── p3-symmetric v0.7.0 (*)
+│   ├── p3-util v0.7.0 (*)
+│   ├── p3-zk-codes v0.7.0 (*)
+│   ├── rand v0.10.3 (*)
+│   ├── serde v1.0.229 (*)
+│   ├── spin v0.12.3 (*)
+│   ├── thiserror v2.0.20 (*)
+│   └── tracing v0.1.44 (*)
+├── rand v0.10.3 (*)
+└── serde v1.0.229 (*)

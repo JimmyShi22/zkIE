@@ -1,0 +1,66 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<path>)
+
+running 10 tests
+test integer_context::model_tests::model_flow_reuses_only_bound_integer_compute ... ok
+test integer_context::tests::only_the_exact_request_reuses_computed_context ... ok
+test serial::extensibility_tests::a_new_node_kind_of_behavior_needs_no_engine_change ... ok
+test serial::fail_closed_program_tests::unknown_node_and_unsupported_phases_fail_closed ... ok
+test serial::tests::rejects_missing_order_and_propagates_failure ... ok
+test storage::weights::tests::maps_static_data_and_checks_slices ... ok
+test verifier::tests::all_active_plan_checks_coverage_order_and_verifier_errors ... ok
+test verifier::tests::complete_claim_coverage_is_not_terminal_authentication ... ok
+test verifier::tests::dispatch_is_whitelisted_and_uses_verifier_statement ... ok
+test verifier::tests::public_fixture_requires_statement_relation_and_terminal ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/broadcast_sum_graph.rs (<path>)
+
+running 1 test
+test engine_proves_broadcast_sum_and_rejects_wrong_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/composable_real.rs (<path>)
+
+running 6 tests
+test configured_plan_binds_metadata_and_rejects_legacy_injection ... ok
+test different_real_trees_and_independently_constructed_verifiers ... ok
+test missing_transcript_edges_rejected_and_shared_claim_allowed ... ok
+test terminal_only_compute_rejects_injected_intermediates ... ok
+test transcript_edge_transfers_upstream_message_into_real_downstream_challenge ... ok
+test untrusted_leaf_cannot_replace_a_committed_terminal ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.64s
+
+     Running tests/scheduler.rs (<path>)
+
+running 4 tests
+test custom_strategy_also_drives_observed_execution ... ok
+test external_strategy_drives_the_same_generic_program ... ok
+test observed_dispatch_reports_and_propagates_node_failure ... ok
+test observed_dispatch_reports_each_node_without_changing_execution ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/sub_real.rs (<path>)
+
+running 1 test
+test serial_engine_proves_sub_mul_graph_and_rejects_changed_statement ... FAILED
+
+failures:
+
+---- serial_engine_proves_sub_mul_graph_and_rejects_changed_statement stdout ----
+
+thread 'serial_engine_proves_sub_mul_graph_and_rejects_changed_statement' (3520667) panicked at crates/zkie-engine/tests/sub_real.rs:40:85:
+called `Result::unwrap()` on an `Err` value: "dispatch"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    serial_engine_proves_sub_mul_graph_and_rejects_changed_statement
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p zkie-engine --test sub_real`

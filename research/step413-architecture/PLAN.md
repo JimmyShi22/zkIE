@@ -13,3 +13,5 @@ Baseline: 6429025015f3f1cb823dd6e53ea914fbba26dbc0. This work retains the reduce
 | Final acceptance | Prior single-sample baseline: Prove 397.423175967 s, Verify 47.669863112 s, proof 63,471,114 B, peak 591,240 KiB. | Freeze final source, run full workspace and isolated same-scope benchmark; record counts, data hashes, old/new ProofDAGId and compatibility, exact configuration and limitations. Release coordinator grant. |
 
 Configuration changes that alter numerical semantics or Graph identity require a newly approved verifier configuration, not an automatically trusted identity. Sample extrema and static interval propagation do not themselves authenticate runtime ranges. Historical proof compatibility is tested where applicable, never purchased by dropping constraints.
+
+Implementation and measured-code acceptance are recorded in [RESULTS.md](RESULTS.md). The exact report commit is checked by a separate final workspace run before delivery.
