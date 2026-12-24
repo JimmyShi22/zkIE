@@ -4,7 +4,7 @@ use zkie_core::pcs::whir::{Backend,Commitment,ProverData,Scalar};
 use crate::{linear_research as linear,product_research as product,range8_research as range};
 const T:usize=0;const S:usize=1;const S2:usize=2;const LOW:usize=3;const HIGH:usize=4;
 const COUNT:usize=5;
-fn lanes(b:&Backend)->Result<usize,&'static str>{match b.num_variables(){8=>Ok(256),9=>Ok(512),_=>Err("shape")}}
+fn lanes(b:&Backend)->Result<usize,&'static str>{zkie_core::protocols::shape::Shape::new(b.num_variables()).map(|s|s.lanes())}
 pub const RADICAND_COLUMN:usize=T;
 pub const ROOT_COLUMN:usize=S;
 const RANGE:[(usize,i64,u8);5]=[(T,0,40),(S,0,20),(S2,0,40),(LOW,0,21),(HIGH,0,21)];
@@ -19,7 +19,7 @@ pub struct Witness{pub columns:Vec<Vec<i64>>}
 pub struct Proof{ranges:Vec<range::Proof>,linears:Vec<linear::Proof>,product:product::Proof}
 
 pub fn compute(values:&[i64])->Result<Witness,&'static str>{
- if !matches!(values.len(),256|512){return Err("shape");}
+ if zkie_core::protocols::shape::Shape::from_lanes(values.len()).is_err(){return Err("shape");}
  let mut columns=vec![Vec::with_capacity(values.len());COUNT];
  for &t in values {
   if !(0..(1i64<<40)).contains(&t){return Err("input range");}

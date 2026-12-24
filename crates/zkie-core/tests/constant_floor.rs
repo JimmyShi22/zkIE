@@ -23,3 +23,13 @@ fn signed_floor_and_batched_dimensions(){
  }
  assert!(Config{shift:30,numerator_min:-(1i64<<61),numerator_bits:62,quotient_min:-(1i64<<50),quotient_bits:51}.validate().is_err());
 }
+
+#[test]fn numerator_range_is_reused_only_when_mathematically_implied(){
+ let aligned=Config{shift:2,numerator_min:-128,numerator_bits:8,quotient_min:-32,quotient_bits:6};
+ assert_eq!(aligned.numerator_range_implied(),Ok(true));
+ let unaligned=Config{quotient_min:-64,quotient_bits:7,..aligned};assert_eq!(unaligned.numerator_range_implied(),Ok(false));
+ let b=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
+ let values:Vec<i64>=(0..256).map(|i|i as i64-128).collect();
+ for cfg in [aligned,unaligned]{let w=floor::compute(&values,cfg).unwrap();let(r,d)=floor::commit(&b,&w).unwrap();let proof=floor::prove(&Direct,&b,cfg,&r,&d,&w).unwrap();floor::verify(&Direct,&b,cfg,&r,&proof).unwrap();if cfg==aligned{assert!(floor::verify(&Direct,&b,unaligned,&r,&proof).is_err());}}
+ let mut bad=floor::compute(&values,aligned).unwrap();bad.numerator[0]=128;bad.quotient[0]=32;bad.remainder[0]=0;let(r,d)=floor::commit(&b,&bad).unwrap();assert!(floor::prove(&Direct,&b,aligned,&r,&d,&bad).is_err());
+}

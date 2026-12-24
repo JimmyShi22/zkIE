@@ -43,3 +43,5 @@ pub trait OpeningProver: OpeningVerifier {
 
 /// Reusable proof protocol implementations.
 pub mod protocols;
+
+pub mod metrics;

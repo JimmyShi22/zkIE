@@ -4,7 +4,7 @@ use zkie_core::pcs::whir::{Backend,Commitment,ProverData,Scalar};
 use crate::{linear_research as linear,product_research as product,range8_research as range};
 const A:usize=0;const B:usize=1;const D:usize=2;const FLAG:usize=3;const OTHER:usize=4;
 const ND:usize=5;const POS:usize=6;const NEG:usize=7;const Y:usize=8;const COUNT:usize=9;
-fn lanes(b:&Backend)->Result<usize,&'static str>{match b.num_variables(){8=>Ok(256),9=>Ok(512),_=>Err("shape")}}
+fn lanes(b:&Backend)->Result<usize,&'static str>{zkie_core::protocols::shape::Shape::new(b.num_variables()).map(|s|s.lanes())}
 pub const LEFT:usize=A;pub const RIGHT:usize=B;pub const OUTPUT:usize=Y;
 const RANGES:[(usize,i64,u8);5]=[(A,-(1<<30),31),(B,-(1<<30),31),(FLAG,0,1),(POS,0,31),(NEG,0,31)];
 fn signed(x:i64)->Scalar{if x>=0{Scalar::new(x as u64)}else{Scalar::new(0)-Scalar::new(x.unsigned_abs())}}
@@ -15,7 +15,7 @@ pub struct Witness{pub columns:Vec<Vec<i64>>}
 #[derive(serde::Serialize,serde::Deserialize)]
 pub struct Proof{ranges:Vec<range::Proof>,linears:Vec<linear::Proof>,products:Vec<product::Proof>}
 pub fn compute(a:&[i64],b:&[i64])->Result<Witness,&'static str>{
- if !matches!(a.len(),256|512)||b.len()!=a.len(){return Err("shape");}
+ if zkie_core::protocols::shape::Shape::from_lanes(a.len()).is_err()||b.len()!=a.len(){return Err("shape");}
  let mut columns=vec![Vec::with_capacity(a.len());COUNT];
  for (&a,&b) in a.iter().zip(b){
   if !(-(1<<30)..(1<<30)).contains(&a)||!(-(1<<30)..(1<<30)).contains(&b){return Err("input range");}

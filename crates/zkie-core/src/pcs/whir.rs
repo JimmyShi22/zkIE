@@ -139,6 +139,7 @@ impl Backend {
     /// Caller must bind the public statement and protocol metadata in the same
     /// context at the protocol-specified points, before sampling challenges.
     pub fn commit(&self, table: &[Scalar], context: &mut Context) -> Result<(Commitment, ProverData), Error> {
+        let _metric=crate::metrics::Guard::new(crate::metrics::Event::Commit);
         self.check_context(context)?;
         let len = 1_usize.checked_shl(self.params.num_variables as u32).ok_or(Error::InvalidShape)?;
         if table.len() != len { return Err(Error::InvalidShape); }
@@ -157,6 +158,7 @@ impl Backend {
         Ok(())
     }
     pub fn open(&self, data: ProverData, point: &[Scalar], context: &mut Context) -> Result<(Opening, Scalar), Error> {
+        let _metric=crate::metrics::Guard::new(crate::metrics::Event::Open);
         self.check_context(context)?;
         if point.len() != self.params.num_variables { return Err(Error::InvalidShape); }
         if !context.bound_commitments.contains(&data.commitment) { return Err(Error::UnboundCommitment); }
@@ -172,6 +174,7 @@ impl OpeningVerifier for Backend {
     type Opening = Opening; type Error = Error; type Context = Context;
     fn verify_opening(&self, commitment: &Commitment, point: &Vec<Scalar>, value: &Scalar,
                       opening: &Opening, context: &mut Context) -> Result<(), Error> {
+        let _metric=crate::metrics::Guard::new(crate::metrics::Event::VerifyOpen);
         self.check_context(context)?;
         if point.len() != self.params.num_variables { return Err(Error::InvalidShape); }
         if !context.bound_commitments.contains(&commitment.0) { return Err(Error::UnboundCommitment); }

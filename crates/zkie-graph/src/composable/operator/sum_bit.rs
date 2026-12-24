@@ -6,7 +6,7 @@ pub struct SumBit{pub out:Slot,pub input:Slot,bit:u8}
 impl SumBit{
  pub fn new(out:Slot,input:Slot,bit:u8)->Result<Self,&'static str>{if bit>=8{return Err("bit");}Ok(Self{out,input,bit})}
  fn apply(&self,s:&mut State<'_>,claim:C,a:Scalar,b:Scalar)->Result<(),&'static str>{
-  if claim.point.len()!=8||a+b!=claim.value{return Err("sum-bit relation");}
+  if self.bit as usize>=claim.point.len()||a+b!=claim.value{return Err("sum-bit relation");}
   bind_pair(s.transcript()?,self.input,a);bind_pair(s.transcript()?,self.input,b);
   let mut p=claim.point;p[self.bit as usize]=Scalar::new(0);
   s.put(self.input,C{point:p.clone(),value:a})?;p[self.bit as usize]=Scalar::new(1);
@@ -27,11 +27,11 @@ impl Relation for SumBit {
  fn numeric_configuration(&self)->Vec<u8>{vec![self.bit]}
  fn bind(&self,c:&mut Context){c.append(b"node-type",b"sum-bit-256-v1");c.append(b"bit",&[self.bit]);}
  fn compute(&self,s:&mut ComputeState)->Result<(),&'static str>{
-  let x=s.input(self.input)?;if x.len()!=256{return Err("shape");}let mask=1usize<<self.bit;
-  s.output(self.out,(0..256).map(|i|x[i&!mask]+x[i|mask]).collect())
+  let x=s.input(self.input)?;if !x.len().is_power_of_two()||((self.bit as usize)>=x.len().trailing_zeros() as usize){return Err("shape");}let mask=1usize<<self.bit;
+  s.output(self.out,(0..x.len()).map(|i|x[i&!mask]+x[i|mask]).collect())
  }
  fn prove(&self,s:&mut State<'_>)->Result<Item,&'static str>{
-  let c=s.take(self.out)?;if c.point.len()!=8{return Err("point");}let mut p=c.point.clone();
+  let c=s.take(self.out)?;if self.bit as usize>=c.point.len(){return Err("point");}let mut p=c.point.clone();
   p[self.bit as usize]=Scalar::new(0);let a=eval(s.table(self.input)?,&p)?;
   p[self.bit as usize]=Scalar::new(1);let b=eval(s.table(self.input)?,&p)?;
   self.apply(s,c,a,b)?;Ok(Rc::new((a,b)))

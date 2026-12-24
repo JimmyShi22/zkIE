@@ -9,7 +9,9 @@ pub struct Proof {output_value:Scalar,output_open:Opening,reduction:mul_reductio
                   left_value:Scalar,left_open:Opening,right_value:Scalar,right_open:Opening}
 impl Proof { #[doc(hidden)] pub fn research_shift_left_value(&mut self, delta:Scalar) { self.left_value+=delta; } }
 fn start(version:Version,b:&Backend,r:&Roots)->Result<(Context,Vec<Scalar>),&'static str>{
+ if version.variables()!=b.num_variables() || !(1..=20).contains(&version.variables()){return Err("shape");}
  let mut ctx=b.context();ctx.append(version.domain(),version.message());
+ if let Version::Variables(n)=version {ctx.append(b"variables",&(n as u64).to_le_bytes());}
  for root in [&r.left,&r.right,&r.output] {b.bind_commitment(root,&mut ctx).map_err(|_|"root")?;}
  let point=(0..version.variables()).map(|_|ctx.challenge(b"product-output-point")).collect();Ok((ctx,point))
 }
@@ -20,7 +22,8 @@ pub fn prove_static_right(boundary:&impl OpeningBoundary,version:Version,b:&Back
  prove_with_right_kind(boundary,version,b,r,d,left,right,OpeningRole::Static)
 }
 fn prove_with_right_kind(boundary:&impl OpeningBoundary,version:Version,b:&Backend,r:&Roots,d:&Data,left:&[Scalar],right:&[Scalar],right_kind:OpeningRole)->Result<Proof,&'static str>{
- if left.len()!=version.rows()||right.len()!=version.rows(){return Err("shape");}
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::ProductProve);
+ if !(1..=20).contains(&version.variables()) || version.variables()!=b.num_variables() || left.len()!=version.rows()||right.len()!=version.rows(){return Err("shape");}
  let (mut ctx,point)=start(version,b,r)?;
  let (output_open,output_value)=boundary.open(b,OpeningRole::Dynamic,&r.output,d.output.clone(),&point,&mut ctx).map_err(|_|"output")?;
  let (v,reduction,end)=mul_reduction::prove::<F,Context>(left,right,&point,&mut ctx).map_err(|_|"reduction")?;
@@ -33,6 +36,7 @@ fn prove_with_right_kind(boundary:&impl OpeningBoundary,version:Version,b:&Backe
 pub fn verify(boundary:&impl OpeningBoundary,version:Version,b:&Backend,r:&Roots,p:&Proof)->Result<(),&'static str>{verify_with_right_kind(boundary,version,b,r,p,OpeningRole::Dynamic)}
 pub fn verify_static_right(boundary:&impl OpeningBoundary,version:Version,b:&Backend,r:&Roots,p:&Proof)->Result<(),&'static str>{verify_with_right_kind(boundary,version,b,r,p,OpeningRole::Static)}
 fn verify_with_right_kind(boundary:&impl OpeningBoundary,version:Version,b:&Backend,r:&Roots,p:&Proof,right_kind:OpeningRole)->Result<(),&'static str>{
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::ProductVerify);
  let (mut ctx,point)=start(version,b,r)?;
  boundary.verify(b,OpeningRole::Dynamic,&r.output,&point,&p.output_value,&p.output_open,&mut ctx).map_err(|_|"output")?;
  let end=mul_reduction::verify::<F,Context>(&point,&p.output_value,&p.reduction,&mut ctx).map_err(|_|"reduction")?;
@@ -43,10 +47,10 @@ fn verify_with_right_kind(boundary:&impl OpeningBoundary,version:Version,b:&Back
 
 /// Legacy variants retain their exact transcript domains and dimensions.
 #[derive(Clone, Copy)]
-pub enum Version { Rows256, Rows512 }
+pub enum Version { Rows256, Rows512, Variables(usize) }
 impl Version {
- fn domain(self)->&'static [u8] {match self {Self::Rows256=>b"zkie-pointwise-product-research-v1",Self::Rows512=>b"zkie-pointwise-product-batch2-v1"}}
- fn message(self)->&'static [u8] {match self {Self::Rows256=>b"256",Self::Rows512=>b"512"}}
- fn variables(self)->usize {match self {Self::Rows256=>8,Self::Rows512=>9}}
+ fn domain(self)->&'static [u8] {match self {Self::Rows256=>b"zkie-pointwise-product-research-v1",Self::Rows512=>b"zkie-pointwise-product-batch2-v1",Self::Variables(_)=>b"zkie-pointwise-product-variable-v2"}}
+ fn message(self)->&'static [u8] {match self {Self::Rows256=>b"256",Self::Rows512=>b"512",Self::Variables(_)=>b"variable"}}
+ fn variables(self)->usize {match self {Self::Rows256=>8,Self::Rows512=>9,Self::Variables(n)=>n}}
  fn rows(self)->usize {1<<self.variables()}
 }

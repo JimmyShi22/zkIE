@@ -108,7 +108,7 @@ impl Commitments{
  pub fn dag_id(&self)->ProofDagId{self.dag}
  pub fn node_configs(&self)->&zkie_graph::node_config::FrozenNodeConfigs{&self.spec.node_configs}
  pub fn public(&self)->Self{Self{roots:self.roots.clone(),data:None,spec:self.spec.clone(),dag:self.dag}}
- #[cfg(debug_assertions)]
+ #[cfg(any(test,debug_assertions))]
  pub fn research_replace_static_root(&mut self)->Result<(),&'static str>{
   let mut entries=self.roots.iter();let (_,first)=entries.next().ok_or("static roots")?;let first=first.clone();
   let second=entries.find(|(_,root)|**root!=first).map(|(slot,_)|*slot).ok_or("different static roots")?;

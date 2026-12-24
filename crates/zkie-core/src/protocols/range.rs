@@ -58,6 +58,7 @@ pub fn decompose(values:&[i64],min:i64,width:u8)->Result<Vec<Vec<Scalar>>,&'stat
 }
 
 pub fn prove(boundary:&impl OpeningBoundary,backend:&Backend,expected:&Commitment,opening_data:ProverData,values:&[i64],min:i64,width:u8)->Result<Proof,&'static str>{
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::RangeProve);
     checked_bounds(min,width)?;
     let shape=Shape::new(backend.num_variables())?;
     if values.len()!=shape.lanes(){return Err("shape");}
@@ -84,6 +85,7 @@ pub fn prove(boundary:&impl OpeningBoundary,backend:&Backend,expected:&Commitmen
     Ok(Proof{bit_roots:roots,value,value_opening,bit_values,bit_openings,boolean})
 }
 pub fn verify(boundary:&impl OpeningBoundary,backend:&Backend,expected:&Commitment,min:i64,width:u8,proof:&Proof)->Result<(),&'static str>{
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::RangeVerify);
     checked_bounds(min,width)?;
     let count=width as usize;
     if proof.bit_roots.len()!=count || proof.bit_values.len()!=count || proof.bit_openings.len()!=count || proof.boolean.len()!=count {return Err("shape");}

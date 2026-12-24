@@ -47,6 +47,7 @@ pub fn equality<F:CubicField>(a:&[F::Element],b:&[F::Element])->Result<F::Elemen
 /// Returns the honest output MLE evaluation; verifier must supply its own claim.
 pub fn prove<F:CubicField,T:Transcript<Challenge=F::Element>>(a:&[F::Element],b:&[F::Element],out:&[F::Element],t:&mut T)
  ->Result<(F::Element,Proof<F::Element>,ProverTerminal<F::Element>),Error> {
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::MulProve);
  let len=shape(out.len())?; if a.len()!=len || b.len()!=len { return Err(Error::InvalidShape); }
  let mut weights=Vec::with_capacity(len);
  for i in 0..len {
@@ -79,6 +80,7 @@ pub fn prove<F:CubicField,T:Transcript<Challenge=F::Element>>(a:&[F::Element],b:
 /// Replays the reduction against verifier-owned output claim. Success still
 /// requires authenticating both input values and checking weight*left*right.
 pub fn verify<F:CubicField,T:Transcript<Challenge=F::Element>>(out:&[F::Element],value:&F::Element,proof:&Proof<F::Element>,t:&mut T)->Result<Terminal<F::Element>,Error> {
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::MulVerify);
  shape(out.len())?; if proof.rounds.len()!=out.len() {return Err(Error::WrongRounds);}
  start::<F,T>(out,value,t)?; let mut claim=value.clone(); let mut point=Vec::with_capacity(out.len());
  for (i,m) in proof.rounds.iter().enumerate() {

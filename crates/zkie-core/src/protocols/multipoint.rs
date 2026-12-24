@@ -35,6 +35,7 @@ fn expected(claims:&[C],coefficients:&[Scalar])->Scalar{
 fn point_for(i:usize,variables:usize)->Vec<Scalar>{(0..variables).map(|j|Scalar::new(((i>>j)&1) as u64)).collect()}
 /// The caller must route the returned claim through its producer, not accept it.
 pub fn prove(ctx:&mut Context,slot:u64,claims:&[C],table:&[Scalar])->Result<(C,Proof),&'static str>{
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::MergeProve);
  let variables=claims.first().ok_or("merge shape")?.point.len();
  if Shape::new(variables).map_err(|_|"merge table")?.lanes()!=table.len(){return Err("merge table");}
  let coefficients=bind(ctx,slot,claims)?;
@@ -46,6 +47,7 @@ pub fn prove(ctx:&mut Context,slot:u64,claims:&[C],table:&[Scalar])->Result<(C,P
 }
 /// The caller must route the returned claim through its producer, not accept it.
 pub fn verify(ctx:&mut Context,slot:u64,claims:&[C],proof:&Proof)->Result<C,&'static str>{
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::MergeVerify);
  let coefficients=bind(ctx,slot,claims)?;
  let end=product_sumcheck::verify::<F,Context>(claims[0].point.len(),&expected(claims,&coefficients),&proof.sumcheck,ctx).map_err(|_|"merge verify")?;
  if end.product!=proof.value*weight_at(claims,&coefficients,&end.point){return Err("merge terminal");}

@@ -11,3 +11,5 @@ pub mod boolean;
 pub mod shape;
 
 pub mod constant_floor;
+
+pub mod constant_divisor;

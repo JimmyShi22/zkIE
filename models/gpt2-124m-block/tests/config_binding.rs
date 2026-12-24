@@ -3,7 +3,7 @@ use zkie_engine::Model;
 use zkie_gpt2_124m_block::{batch_model::{LayerNorm,Input,Statement},model::{q8_config,q12_config}};
 #[test]
 fn q8_and_q12_instances_reject_cross_configuration_proof(){
- let p=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};
+ let p=Parameters{version:1,num_variables:9,security_bits:32,pow_bits:10};
  let gamma=vec![256;768];let beta=vec![0;768];let input=Input(vec![vec![0;768];2]);
  let q8=LayerNorm::new(gamma.clone(),beta.clone(),p,q8_config(),2).unwrap();
  let q12=LayerNorm::new(gamma.clone(),beta.clone(),p,q12_config(),2).unwrap();

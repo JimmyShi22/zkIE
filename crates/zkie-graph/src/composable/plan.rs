@@ -46,7 +46,7 @@ impl Plan {
  fn compute_impl(&self,inputs:&[(Slot,&[Scalar])],drive:impl FnOnce(&Program<ComputeState,&'static str>,&mut ComputeState,Phase)->Result<(),&'static str>)->Result<HashMap<Slot,Vec<Scalar>>,&'static str>{
   let p=self.compute_program()?;
   let lanes=inputs.first().map(|(_,table)|table.len()).ok_or("missing terminals")?;
-  if lanes!=256&&lanes!=512{return Err("unsupported shape");}
+  if zkie_core::protocols::shape::Shape::from_lanes(lanes).is_err(){return Err("unsupported shape");}
   let mut state=ComputeState{tables:HashMap::new(),active:None,cursor:0,bad:false,lanes};
   for &(slot,table) in inputs {
    if table.len()!=lanes||!self.nodes.iter().any(|n|n.output()==slot)||state.tables.insert(slot,table.to_vec()).is_some(){return Err("invalid terminal");}
@@ -201,7 +201,7 @@ impl Plan {
   if s.bad||s.cursor!=program.order().len()||!s.claims.is_empty()||s.proof.iter().any(Option::is_some)||s.target.is_some()||s.handoff.is_none(){return Err("incomplete");}Ok(())
  }
  fn start<'a>(self,backend:&'a Backend,roots:&'a HashMap<Slot,Commitment>,output:&[Scalar],witness:Option<Witness<'a>>)->Result<(Program<State<'a>,&'static str>,State<'a>),&'static str>{
-  if !matches!(backend.num_variables(),8|9)||output.len()!=(1usize<<backend.num_variables()){return Err("shape");}
+  if zkie_core::protocols::shape::Shape::new(backend.num_variables()).map(|s|s.lanes())!=Ok(output.len()){return Err("shape");}
   let mut ctx=backend.context();ctx.append(b"composable-tree-v2",b"");
   if let Some(id)=self.numeric_id {ctx.append(b"numeric-proofdag-id-v1",&id.0);}
   if self.merge {ctx.append(b"claim-merging",b"v1");}

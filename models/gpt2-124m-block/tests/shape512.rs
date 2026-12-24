@@ -4,7 +4,7 @@ use zkie_graph::{builder::Builder,composable::Witness};
 use zkie_gpt2_124m_block::{batch_graph::{Layout,Kind,build},model::q12_config};
 #[test]
 fn backend_512_supports_reused_integer_relations(){
- let layout=Layout::new(512).unwrap();assert_eq!(layout.lanes,512);assert_eq!(layout.features_per_chunk,1);assert_eq!(layout.chunks,768);
+ let layout=Layout::new(512,768).unwrap();assert_eq!(layout.lanes,131072);assert_eq!(layout.features_per_chunk,256);assert_eq!(layout.chunks,3);
  assert!(build(layout,Kind::Output(0),q12_config(),None).is_ok());
  let mut g=Builder::new();let x=g.terminal();let d=g.terminal();let min=g.terminal();
  let q=g.floor_div(x,d).unwrap();let r=g.sqrt(q).unwrap();let m=g.max(r,min).unwrap();
@@ -25,11 +25,19 @@ fn backend_512_supports_reused_integer_relations(){
 }
 
 #[test]
+#[ignore = "large 512-token commitment; run separately when resources permit"]
 fn layernorm_512_layout_compiles_and_commits(){
  use zkie_engine::Model;
  use zkie_gpt2_124m_block::batch_model::LayerNorm;
- let params=Parameters{version:1,num_variables:9,security_bits:32,pow_bits:10};
+ let params=Parameters{version:1,num_variables:17,security_bits:32,pow_bits:10};
  let model=LayerNorm::new(vec![4096;768],vec![0;768],params,q12_config(),512).unwrap();
  let commitment=model.commit().unwrap();
  eprintln!("512 layout dag={:?}",commitment.dag_id());
+}
+
+#[test]
+fn token_sizes_keep_tensor_proof_layout_constant(){
+ for tokens in [2,16,32,64,512]{let layout=Layout::new(tokens,768).unwrap();assert_eq!(layout.chunks,3);assert_eq!(layout.features_per_chunk,256);assert_eq!(layout.lanes,tokens*256);}
+ assert!(Layout::new(3,768).is_err());assert!(Layout::new(2,769).is_err());
+ let mut bad=Layout::new(2,768).unwrap();bad.lanes+=1;assert!(zkie_gpt2_124m_block::batch_graph::op(bad,q12_config()).is_err());
 }

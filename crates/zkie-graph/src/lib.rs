@@ -627,3 +627,5 @@ pub mod node_config;
 
 #[path = "relations/floor_division.rs"]
 pub mod floor_division;
+
+pub mod tensor_layernorm;

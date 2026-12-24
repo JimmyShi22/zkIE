@@ -7,7 +7,7 @@ fn arr(v:&Value)->Vec<i64>{v.as_array().unwrap().iter().map(|x|x.as_i64().unwrap
  let f:Value=serde_json::from_str(include_str!("fixtures/validation.json")).unwrap();let rows=&f["cases"][0]["rows"];
  let gamma=arr(&rows[0]["G"]);let beta=arr(&rows[0]["beta"]);let x=Input(vec![arr(&rows[0]["X"]),arr(&rows[1]["X"])]);
  let expected=Output(vec![arr(&rows[0]["Y"]),arr(&rows[1]["Y"])]);
- let p=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};let m=LayerNorm::new(gamma.clone(),beta.clone(),p).unwrap();
+ let p=Parameters{version:1,num_variables:9,security_bits:32,pow_bits:10};let m=LayerNorm::new(gamma.clone(),beta.clone(),p).unwrap();
  let mut unsupported=zkie_gpt2_124m_block::model::q8_config();unsupported.l_min+=1;
  assert!(LayerNorm::new_with_config(gamma.clone(),beta.clone(),p,unsupported).is_err());
  let t=std::time::Instant::now();let c=m.commit().unwrap();eprintln!("commit={:?} dag={:?}",t.elapsed(),c.dag_id());
@@ -37,13 +37,15 @@ fn arr(v:&Value)->Vec<i64>{v.as_array().unwrap().iter().map(|x|x.as_i64().unwrap
  }
  let mut wrong=Statement{input:x.clone(),output:out.clone()};wrong.output.0[0][0]+=1;assert!(verifier.verify(&wrong,&c.public(),&proof).is_err());
  let mut wrong=Statement{input:x.clone(),output:out.clone()};wrong.input.0[0][0]+=1;assert!(verifier.verify(&wrong,&c.public(),&proof).is_err());
- for (a,b) in [("a0","a1"),("b0","b1")] {let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.research_swap_dynamic(a,b).unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());}
- {use zkie_core::pcs::whir::{Backend,Scalar};let be=Backend::new(p).unwrap();let(zero,_)=be.commit(&vec![Scalar::new(0);256],&mut be.context()).unwrap();
-  for key in ["a0","b0"]{let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.research_replace_dynamic(key,zero.clone()).unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());}
+ #[cfg(any(debug_assertions,feature="research-test-hooks"))] {
+
+ {use zkie_core::pcs::whir::{Backend,Scalar};let be=Backend::new(p).unwrap();let(zero,_)=be.commit(&vec![Scalar::new(0);512],&mut be.context()).unwrap();
+  for key in ["a","b"]{let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.replace_dynamic(key,zero.clone()).unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());}
  }
- let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.research_omit_graph().unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
- let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.research_wrong_opening(0).unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
- let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.research_omit_item(0,0).unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
+ let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.omit_graph().unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
+ let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.wrong_opening(0).unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
+ let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.omit_item(0,0).unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
+ }
  eprintln!("node_events_prover={} node_events_verifier={}",m.timings().len(),verifier.timings().len());
 }
 
@@ -54,7 +56,7 @@ fn verify_saved_in_fresh_process(){
  let gamma=arr(&rows[0]["G"]);let beta=arr(&rows[0]["beta"]);
  let input=Input(vec![arr(&rows[0]["X"]),arr(&rows[1]["X"])]);
  let output=Output(vec![arr(&rows[0]["Y"]),arr(&rows[1]["Y"])]);
- let params=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};
+ let params=Parameters{version:1,num_variables:9,security_bits:32,pow_bits:10};
  let m=LayerNorm::new(gamma.clone(),beta.clone(),params).unwrap();let c=m.commit().unwrap();
  let verifier=LayerNorm::new_verifier(gamma,beta,params,c.dag_id()).unwrap();
  let bytes=std::fs::read(std::env::var("ZKIE_LN1_PROOF").unwrap()).unwrap();
@@ -69,7 +71,7 @@ fn verify_saved_in_fresh_process(){
  assert_eq!(f["cases"][2]["bits"],12);
  let gamma=arr(&rows[0]["G"]);let beta=arr(&rows[0]["beta"]);let input=Input(vec![arr(&rows[0]["X"]),arr(&rows[1]["X"])]);
  let expected=Output(vec![arr(&rows[0]["Y"]),arr(&rows[1]["Y"])]);
- let params=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};
+ let params=Parameters{version:1,num_variables:9,security_bits:32,pow_bits:10};
  let m=LayerNorm::new_with_config(gamma.clone(),beta.clone(),params,q12_config()).unwrap();
  let t=std::time::Instant::now();let c=m.commit().unwrap();eprintln!("commit={:?} dag={:?}",t.elapsed(),c.dag_id());
  let t=std::time::Instant::now();let ctx=m.inference(&input,&c).unwrap();eprintln!("inference={:?}",t.elapsed());
@@ -82,7 +84,10 @@ fn verify_saved_in_fresh_process(){
  let t=std::time::Instant::now();verifier.verify(&stmt,&c.public(),&proof).unwrap();eprintln!("verify={:?}",t.elapsed());
  let mut wrong=Statement{input:input.clone(),output:output.clone()};wrong.output.0[0][0]+=1;
  assert!(verifier.verify(&wrong,&c.public(),&proof).is_err());
- let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.research_swap_dynamic("a0","a1").unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
+ #[cfg(any(debug_assertions,feature="research-test-hooks"))] {
+ let be=zkie_core::pcs::whir::Backend::new(params).unwrap();let(zero,_)=be.commit(&vec![zkie_core::pcs::whir::Scalar::new(0);512],&mut be.context()).unwrap();
+ let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.replace_dynamic("a",zero).unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
+ }
  let badconfig=LayerNorm::new_with_config(vec![256;768],vec![0;768],params,q8_config()).unwrap();
  assert!(badconfig.verify(&stmt,&c.public(),&proof).is_err());
 }

@@ -52,6 +52,10 @@ use floor_division::DivFloorProof;
 mod constant_floor;
 pub use constant_floor::ConstantFloor;
 use constant_floor::ConstantFloorProof;
+#[path = "composable/operator/constant_divisor.rs"]
+mod constant_divisor;
+pub use constant_divisor::ConstantDivisor;
+use constant_divisor::ConstantDivisorProof;
 #[path = "composable/operator/rounded_division.rs"]
 mod rounded_division;
 pub use rounded_division::DivRne;

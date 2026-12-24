@@ -21,6 +21,7 @@ fn start(version:Version,b:&Backend,s:&Statement)->Result<(Context,Vec<Scalar>),
     Ok((ctx,point))
 }
 pub fn prove(boundary:&impl OpeningBoundary,version:Version,b:&Backend,s:&Statement,data:&[ProverData])->Result<Proof,&'static str>{
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::AffineProve);
     if data.len()!=s.roots.len(){return Err("shape");}
     let (mut ctx,point)=start(version,b,s)?;
     let mut openings=Vec::new();let mut values=Vec::new();
@@ -33,6 +34,7 @@ pub fn prove(boundary:&impl OpeningBoundary,version:Version,b:&Backend,s:&Statem
     Ok(Proof{values,openings})
 }
 pub fn verify(boundary:&impl OpeningBoundary,version:Version,b:&Backend,s:&Statement,p:&Proof)->Result<(),&'static str>{
+ let _metric=crate::metrics::Guard::new(crate::metrics::Event::AffineVerify);
     if p.values.len()!=s.roots.len()||p.openings.len()!=s.roots.len(){return Err("shape");}
     let (mut ctx,point)=start(version,b,s)?;
     for ((root,value),opening) in s.roots.iter().zip(&p.values).zip(&p.openings) {

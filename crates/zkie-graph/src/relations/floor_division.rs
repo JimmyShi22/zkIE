@@ -4,7 +4,7 @@ use zkie_core::pcs::whir::{Backend,Commitment,ProverData,Scalar};
 use crate::{linear_research as linear,product_research as product,range8_research as range};
 const N:usize=0;const D:usize=1;const Q:usize=2;const R:usize=3;const DQ:usize=4;const SLACK:usize=5;
 const COUNT:usize=6;
-fn lanes(b:&Backend)->Result<usize,&'static str>{match b.num_variables(){8=>Ok(256),9=>Ok(512),_=>Err("shape")}}
+fn lanes(b:&Backend)->Result<usize,&'static str>{zkie_core::protocols::shape::Shape::new(b.num_variables()).map(|s|s.lanes())}
 pub const NUMERATOR:usize=N;pub const DENOMINATOR:usize=D;pub const QUOTIENT:usize=Q;
 const RANGES:[(usize,i64,u8);COUNT]=[
  (N,-(1i64<<43),44),(D,1,20),(Q,-(1i64<<23),24),(R,0,20),(DQ,-(1i64<<43),44),(SLACK,0,20),
@@ -15,7 +15,7 @@ pub struct Data{pub columns:Vec<ProverData>}
 pub struct Witness{pub columns:Vec<Vec<i64>>}
 #[derive(serde::Serialize,serde::Deserialize)] pub struct Proof{ranges:Vec<range::Proof>,linears:Vec<linear::Proof>,product:product::Proof}
 pub fn compute(n:&[i64],d:&[i64])->Result<Witness,&'static str>{
- if !matches!(n.len(),256|512)||d.len()!=n.len(){return Err("shape");}
+ if zkie_core::protocols::shape::Shape::from_lanes(n.len()).is_err()||d.len()!=n.len(){return Err("shape");}
  let mut out=vec![Vec::with_capacity(n.len());COUNT];
  for (&n,&d) in n.iter().zip(d){
   if !(-(1i64<<43)..(1i64<<43)).contains(&n)||!(1..=(1i64<<20)).contains(&d){return Err("input range");}

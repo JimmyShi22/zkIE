@@ -23,6 +23,10 @@ impl Builder{
   config.validate()?;if !self.kind.contains_key(&a){return Err("unknown slot");}
   let numerator=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::ConstantFloor{out,numerator,config})))
  }
+ pub fn floor_divisor(&mut self,a:Slot,config:zkie_core::protocols::constant_divisor::Config)->Result<Slot,&'static str>{
+  config.validate()?;if !self.kind.contains_key(&a){return Err("unknown slot");}
+  let numerator=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::ConstantDivisor{out,numerator,config})))
+ }
  pub fn floor_div(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{
   if !self.kind.contains_key(&a)||!self.kind.contains_key(&b){return Err("unknown slot");}
   let numerator=self.edge(a)?;let denominator=self.edge(b)?;let out=self.slot();
