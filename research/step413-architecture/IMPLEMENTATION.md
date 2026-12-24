@@ -1,7 +1,7 @@
 # Step 4.1.3 implementation and scope
 
 Historical native-Hint execution, LegacyModel, opening-only POCs and their
-compatibility crate have been removed. Their research reports remain at their
+compatibility crate and early all-active coverage-only checker have been removed. Their research reports remain at their
 historical revisions. Representative Core/Graph/Engine relation fixtures were
 moved into the owning crates. Only terminal inputs may now be supplied to
 composable Compute; attempted intermediate injection is rejected.
