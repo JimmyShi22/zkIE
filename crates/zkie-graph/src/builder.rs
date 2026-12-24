@@ -40,10 +40,10 @@ impl Builder{
    4=>Box::new(c::DivRne{out,numerator:a,denominator:b}),_=>return Err("unknown relation")}))
  }
  pub fn broadcast(&mut self,a:Slot,bit:u8,value:bool)->Result<Slot,&'static str>{
-  if !self.kind.contains_key(&a){return Err("unknown slot");} if bit>=8{return Err("bit");}
+  if !self.kind.contains_key(&a){return Err("unknown slot");} if bit>=20{return Err("bit");}
   let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::BroadcastBit::new(out,input,bit,value)?)))}
  pub fn sum(&mut self,a:Slot,bit:u8)->Result<Slot,&'static str>{
-  if !self.kind.contains_key(&a){return Err("unknown slot");} if bit>=8{return Err("bit");}
+  if !self.kind.contains_key(&a){return Err("unknown slot");} if bit>=20{return Err("bit");}
   let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::SumBit::new(out,input,bit)?)))}
  pub fn permute(&mut self,a:Slot,source:[u8;8])->Result<Slot,&'static str>{
   if !self.kind.contains_key(&a){return Err("unknown slot");}

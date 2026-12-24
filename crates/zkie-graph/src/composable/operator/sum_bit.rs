@@ -4,7 +4,7 @@ use super::*;
 /// Both resulting claims are routed independently to the same upstream slot.
 pub struct SumBit{pub out:Slot,pub input:Slot,bit:u8}
 impl SumBit{
- pub fn new(out:Slot,input:Slot,bit:u8)->Result<Self,&'static str>{if bit>=8{return Err("bit");}Ok(Self{out,input,bit})}
+ pub fn new(out:Slot,input:Slot,bit:u8)->Result<Self,&'static str>{if bit>=20{return Err("bit");}Ok(Self{out,input,bit})}
  fn apply(&self,s:&mut State<'_>,claim:C,a:Scalar,b:Scalar)->Result<(),&'static str>{
   if self.bit as usize>=claim.point.len()||a+b!=claim.value{return Err("sum-bit relation");}
   bind_pair(s.transcript()?,self.input,a);bind_pair(s.transcript()?,self.input,b);

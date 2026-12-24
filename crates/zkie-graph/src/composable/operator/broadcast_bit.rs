@@ -3,7 +3,7 @@ use super::*;
 /// Replicate the selected half of a 256-lane table along one index bit.
 pub struct BroadcastBit{pub out:Slot,pub input:Slot,bit:u8,value:bool}
 impl BroadcastBit{
- pub fn new(out:Slot,input:Slot,bit:u8,value:bool)->Result<Self,&'static str>{if bit>=8{return Err("bit");}Ok(Self{out,input,bit,value})}
+ pub fn new(out:Slot,input:Slot,bit:u8,value:bool)->Result<Self,&'static str>{if bit>=20{return Err("bit");}Ok(Self{out,input,bit,value})}
  fn route(&self,s:&mut State<'_>)->Result<(),&'static str>{
   let mut claim=s.take(self.out)?;if self.bit as usize>=claim.point.len(){return Err("point");}
   claim.point[self.bit as usize]=Scalar::new(u64::from(self.value));s.put(self.input,claim)

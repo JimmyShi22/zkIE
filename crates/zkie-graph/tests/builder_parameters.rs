@@ -43,8 +43,8 @@ fn unsupported_linear_layout_returns_error(){
 #[test]
 fn invalid_primitive_layouts_return_errors_before_building(){
  let mut g=Builder::new();let x=g.terminal();let missing=zkie_graph::executable::Slot(9999);
- assert!(matches!(g.sum(x,8),Err("bit")));
- assert!(matches!(g.broadcast(x,8,false),Err("bit")));
+ assert!(matches!(g.sum(x,20),Err("bit")));
+ assert!(matches!(g.broadcast(x,20,false),Err("bit")));
  assert!(matches!(g.permute(x,[0,1,2,3,4,5,6,6]),Err("permutation")));
  assert!(matches!(g.permute(x,[0,1,2,3,4,5,6,8]),Err("permutation")));
  assert!(matches!(g.sum(missing,0),Err("unknown slot")));

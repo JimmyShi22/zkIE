@@ -18,7 +18,7 @@ impl Config {
   let nlo=self.numerator_min as i128;let nhi=nlo+(1i128<<self.numerator_bits)-1;
   Ok(qlo*d>=nlo && qhi*d+d-1<=nhi)
  }
- pub fn remainder_bits(self)->u8{(32-(self.divisor-1).leading_zeros()) as u8}
+ fn remainder_bits(self)->u8{(32-(self.divisor-1).leading_zeros()) as u8}
 }
 #[derive(serde::Serialize,serde::Deserialize)] pub struct Roots {pub numerator:Commitment,pub quotient:Commitment,pub remainder:Commitment,pub slack:Commitment}
 pub struct Data {pub numerator:ProverData,pub quotient:ProverData,pub remainder:ProverData,pub slack:ProverData}
