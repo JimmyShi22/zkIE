@@ -549,6 +549,12 @@ mod merged_identity_tests{
   assert_ne!(a,plan(2,false).relation_versions().unwrap());
   assert_ne!(a,plan(1,true).relation_versions().unwrap());
  }
+ #[test]fn relation_configuration_changes_unmerged_identity_descriptor(){
+  let unmerged=|bit,value|Plan::new(vec![Box::new(BroadcastBit::new(Slot(0),Slot(1),bit,value).unwrap()),
+   Box::new(Terminal{slot:Slot(1)})],Slot(0),vec![]).unwrap().relation_versions().unwrap();
+  let a=unmerged(1,false);
+  assert_ne!(a,unmerged(2,false));assert_ne!(a,unmerged(1,true));
+ }
 }
 
 #[cfg(test)]

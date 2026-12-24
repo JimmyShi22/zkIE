@@ -9,6 +9,8 @@ composable Compute; attempted intermediate injection is rejected.
 Graph exposes checked immutable instance-configuration records, canonicalized
 by instance and parameter name. The compiler checks node coverage, relation
 versions and all connected numeric ports, and rejects unsupported conversions.
+Relation descriptor v2 always includes instance parameters, including when
+claim merging and conditional edges are both disabled.
 The arithmetic Model constructs records for
 its actual Add and Mul instances; the effective input/weight/output scales,
 ranges and relation names are included in the numeric identity. Its

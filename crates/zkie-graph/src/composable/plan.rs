@@ -104,14 +104,14 @@ impl Plan {
  }
  /// Explicit implementation and slot ordering for the fixed graph identity.
  pub fn relation_versions(&self)->Result<Vec<u8>,&'static str>{
-  let mut b=b"zkie-relations-v1".to_vec();if self.merge {b.extend(b"-claim-merge-v1");}if self.inactive{b.extend(b"-inactive-v1");}b.extend((self.nodes.len() as u64).to_le_bytes());
+  let mut b=b"zkie-relations-v2".to_vec();if self.merge {b.extend(b"-claim-merge-v1");}if self.inactive{b.extend(b"-inactive-v1");}b.extend((self.nodes.len() as u64).to_le_bytes());
   for n in &self.nodes {
    let version=n.numeric_version().ok_or("missing numeric relation version")?;
    b.extend((version.len() as u64).to_le_bytes());b.extend(version);
    b.extend((n.output().0 as u64).to_le_bytes());
    let inputs=n.inputs();b.extend((inputs.len() as u64).to_le_bytes());
    for i in inputs {b.extend((i.0 as u64).to_le_bytes());}
-   if self.merge||self.inactive {let cfg=n.numeric_configuration();b.extend((cfg.len() as u64).to_le_bytes());b.extend(cfg);}
+   let cfg=n.numeric_configuration();b.extend((cfg.len() as u64).to_le_bytes());b.extend(cfg);
   }
   Ok(b)
  }

@@ -2,7 +2,7 @@
 set -euo pipefail
 # Run on an authorized Linux host; point Cargo to an isolated offline cache.
 # The approved ID is the recorded identity for seed 7 and the fixed research backend.
-dag=0360f1f3c61fbaf6353acd14ff322a168418dded9745e173214ead0fd58fd58d
+dag=e6fb089289c2e1ffaa1fa6a64d2bc22c3c87188624d50d6bd0b9b6674502e12d
 runner=()
 if [[ -n ${CPUSET:-} ]]; then runner=(taskset -c "$CPUSET"); fi
 "${runner[@]}" cargo test --locked --offline --workspace -- --test-threads=1
