@@ -1,0 +1,63 @@
+>>> cargo test --release --offline --locked -p zkie-core --test constant_floor --test range_dimensions -- --test-threads=1
+running 1 test
+test signed_floor_and_batched_dimensions ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+running 1 test
+test ranges_use_backend_shape_and_reject_mismatches ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+>>> cargo test --release --offline --locked -p zkie-graph --features research-test-hooks --test protocol_versions -- --test-threads=1
+running 1 test
+test legacy_256_proofs_are_not_accepted_as_512_versions ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+>>> cargo test --release --offline --locked -p zkie-graph --features research-test-hooks --lib floor_division -- --test-threads=1
+running 3 tests
+test floor_division::tests::component_roundtrip ... ok
+test floor_division::tests::euclidean_boundaries ... ok
+test floor_division::tests::inconsistent_remainder_is_rejected ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 71 filtered out; finished in 1.75s
+>>> cargo test --release --offline --locked -p zkie-graph --features research-test-hooks --lib integer_sqrt -- --test-threads=1
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 0.00s
+>>> cargo test --release --offline --locked -p zkie-graph --features research-test-hooks --lib pair_max -- --test-threads=1
+running 2 tests
+test composable::tests::pair_max_graph_tests::maximum_routes_both_inputs ... ok
+test pair_max_research::tests::boundaries_and_component_roundtrip ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 1.82s
+>>> cargo test --release --offline --locked -p zkie-engine --lib -- --test-threads=1
+running 8 tests
+test integer_context::model_tests::model_flow_reuses_only_bound_integer_compute ... ok
+test integer_context::tests::only_the_exact_request_reuses_computed_context ... ok
+test serial::extensibility_tests::a_new_node_kind_of_behavior_needs_no_engine_change ... ok
+test serial::fail_closed_program_tests::unknown_node_and_unsupported_phases_fail_closed ... ok
+test serial::tests::rejects_missing_order_and_propagates_failure ... ok
+test storage::weights::tests::maps_static_data_and_checks_slices ... ok
+test verifier::tests::dispatch_is_whitelisted_and_uses_verifier_statement ... ok
+test verifier::tests::public_fixture_requires_statement_relation_and_terminal ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+>>> cargo test --release --offline --locked -p zkie-gpt2-124m-block --features research-test-hooks --test shape512 --test config_binding --test graph_compute --test lmin_branch --test numeric_reference -- --test-threads=1
+running 1 test
+test q8_and_q12_instances_reject_cross_configuration_proof ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.39s
+running 1 test
+test real_two_rows_match_all_graphs ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.70s
+running 1 test
+test small_variance_uses_lmin_and_proves ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.63s
+running 1 test
+test native_capture_matches_independent_integer_reference ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 2 tests
+test backend_512_supports_reused_integer_relations ... ok
+test layernorm_512_layout_compiles_and_commits ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.63s
+>>> cargo test --release --offline --locked -p zkie-gpt2-124m-block --features research-test-hooks --test batch q12_extreme_input_domain_proves_without_wrap -- --exact --test-threads=1
+running 1 test
+test q12_extreme_input_domain_proves_without_wrap ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 10.59s
+>>> cargo test --release --offline --locked -p zkie-gpt2-124m-block --features research-test-hooks --test batch q12_zero_variance_epsilon -- --exact --test-threads=1
+running 1 test
+test q12_zero_variance_epsilon ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 10.37s
+>>> cargo build --release --offline --locked --workspace
+targeted_exit=0

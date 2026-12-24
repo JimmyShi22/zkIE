@@ -1,0 +1,10 @@
+running 1 test
+test native_input_model_commit_and_inference ... commit=13.248809ms dag=ProofDagId([9, 153, 70, 139, 251, 254, 252, 15, 63, 97, 208, 197, 187, 132, 81, 132, 120, 170, 41, 26, 164, 72, 121, 172, 183, 2, 152, 112, 144, 106, 21, 110])
+inference=20.633284ms
+prove=8.465555775s
+proof_bytes=16227366
+verify=998.014713ms
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 10.71s
+whole_test_wall_seconds=10.781672
+peak_rss_kib=120588
+test_exit=0

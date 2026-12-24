@@ -1,0 +1,10 @@
+running 1 test
+test batch_native_model ... tokens=32 commit=134.388887ms dag=ProofDagId([222, 45, 123, 206, 172, 248, 213, 105, 182, 202, 102, 92, 70, 32, 158, 193, 143, 50, 88, 229, 127, 65, 122, 54, 0, 237, 146, 44, 172, 212, 101, 246])
+inference=227.695233ms
+prove=102.511901584s
+proof_bytes=200161325
+verify=12.692135358s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 123.47s
+whole_test_wall_seconds=123.538484
+peak_rss_kib=1266376
+test_exit=0

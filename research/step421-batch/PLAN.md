@@ -7,3 +7,5 @@ The candidate layout places all tokens in every 256-lane feature-chunk polynomia
 The relevant Graph executor and arithmetic components now accept the 256- and 512-lane backends, preserving the existing 256-lane protocol versions and selecting distinct 512-lane versions. A 512-lane relation graph has been proved and verified, and the 512-token model layout has been compiled and committed. No 512-token Model inference, end-to-end proof, resource measurement, or performance claim is made.
 
 Follow the project's test strategy: run new and directly affected protocol and negative tests, compile the workspace, and report exactly what was run. Compare like-for-like Release runs with the same test hardware and security parameters; the previous debug result is context, not a protocol-speedup comparison.
+
+Completed at the recorded source revision: 2/16/32/64-token Q12 Model proofs, 64-token independent verification, targeted protocol/negative tests and Release Workspace build. The additional Release Workspace test-target compile limitation in the legacy reduced model is recorded in RESULTS.md. Wait for review; do not start a later operator.

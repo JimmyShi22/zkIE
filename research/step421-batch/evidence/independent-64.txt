@@ -1,0 +1,6 @@
+running 1 test
+test batch_saved_proof ... independent_verify=25.110755874s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 26.04s
+whole_test_wall_seconds=26.110098
+peak_rss_kib=802732
+test_exit=0
