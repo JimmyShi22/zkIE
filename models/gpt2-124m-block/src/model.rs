@@ -424,6 +424,23 @@ impl Gpt2LayerNorm {
             ports.push(NumericPort {
                 node,
                 port,
+                shape: vec![
+                    self.layout.tokens as u64,
+                    self.layout.features_per_chunk as u64,
+                ],
+                valid_shape: if built
+                    .slots
+                    .iter()
+                    .any(|(name, value)| (name == "a" || name == "b") && *value == slot)
+                {
+                    vec![self.layout.tokens as u64, 1]
+                } else {
+                    vec![
+                        self.layout.tokens as u64,
+                        self.layout.features_per_chunk as u64,
+                    ]
+                },
+                encoding: "mle-feature-lsb".into(),
                 min: b.lo as i64,
                 max: b.hi as i64,
                 total_bits: 62,
@@ -454,6 +471,7 @@ impl Gpt2LayerNorm {
         }
         let mut model = b"gpt2-ln1-tensor-op-v2".to_vec();
         model.extend(zkie_graph::node::op_node::layer_norm::topology()?);
+        model.extend(graph::op(self.layout, self.config)?.canonical_port_specs());
         for n in [
             self.params.version as u64,
             self.params.num_variables as u64,
@@ -472,6 +490,7 @@ impl Gpt2LayerNorm {
             static_commitments,
             rules,
             node_configs,
+            data_nodes: built.plan.data_specs(&ports)?,
             ports,
         })
     }

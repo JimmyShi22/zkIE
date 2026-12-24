@@ -1,6 +1,6 @@
 use crate::node::support::*;
 
-/// Single-use virtual edge; no commitment is created or claimed here.
+/// A virtual data value forwards each claim to its unique upstream source.
 pub struct Virtual {
     pub out: Slot,
     pub upstream: Slot,
@@ -38,18 +38,12 @@ impl Relation for Virtual {
     }
     fn prove(&self, s: &mut State<'_>) -> Result<Item, &'static str> {
         let c = s.take(self.out)?;
-        let node = DataNode::<Commitment>::new(DataKind::Virtual, Precision::new(1).unwrap(), None)
-            .map_err(|_| "virtual")?;
-        let pending = node.forward_virtual(&c).map_err(|_| "virtual")?;
-        s.put(self.upstream, pending)?;
+        s.put(self.upstream, c)?;
         Ok(Rc::new(()))
     }
     fn verify(&self, s: &mut State<'_>, p: &dyn Any) -> Result<(), &'static str> {
         p.downcast_ref::<()>().ok_or("virtual proof")?;
         let c = s.take(self.out)?;
-        let node = DataNode::<Commitment>::new(DataKind::Virtual, Precision::new(1).unwrap(), None)
-            .map_err(|_| "virtual")?;
-        let pending = node.forward_virtual(&c).map_err(|_| "virtual")?;
-        s.put(self.upstream, pending)
+        s.put(self.upstream, c)
     }
 }

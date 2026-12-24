@@ -11,6 +11,12 @@ impl LayerNorm {
             if row.len() != features {
                 return Err("feature count");
             }
+            if row
+                .iter()
+                .any(|&v| v < self.config.ports.x.min || v > self.config.ports.x.max)
+            {
+                return Err("tensor input range");
+            }
             let sum = row.iter().try_fold(0i128, |a, &v| {
                 a.checked_add(v as i128).ok_or("sum overflow")
             })?;
@@ -38,8 +44,17 @@ impl LayerNorm {
             if scale == 0 {
                 return Err("zero scale");
             }
-            means.push(i64::try_from(mean).map_err(|_| "mean range")?);
-            scales.push(i64::try_from(scale).map_err(|_| "scale range")?);
+            let mean = i64::try_from(mean).map_err(|_| "mean range")?;
+            let scale = i64::try_from(scale).map_err(|_| "scale range")?;
+            if mean < self.config.ports.a.min
+                || mean > self.config.ports.a.max
+                || scale < self.config.ports.b.min
+                || scale > self.config.ports.b.max
+            {
+                return Err("tensor auxiliary range");
+            }
+            means.push(mean);
+            scales.push(scale);
         }
         Ok((means, scales))
     }
@@ -67,6 +82,24 @@ impl LayerNorm {
         let kinds = self.kinds();
         if kinds.len() != specs.len() {
             return Err("tensor shape");
+        }
+        for (name, values) in dynamic.iter().chain(statics.iter()) {
+            let range = if name.starts_with('x') {
+                Some(self.config.ports.x)
+            } else if name == "a" {
+                Some(self.config.ports.a)
+            } else if name == "b" {
+                Some(self.config.ports.b)
+            } else if name.starts_with("gamma") {
+                Some(self.config.ports.gamma)
+            } else if name.starts_with("beta") {
+                Some(self.config.ports.beta)
+            } else {
+                None
+            };
+            if range.is_some_and(|r| values.iter().any(|&v| v < r.min || v > r.max)) {
+                return Err("tensor input range");
+            }
         }
         let mut result = Vec::new();
         for (i, kind) in kinds.into_iter().enumerate() {
@@ -129,6 +162,13 @@ impl LayerNorm {
                     n as i64
                 };
             }
+        }
+        if out
+            .iter()
+            .flatten()
+            .any(|&v| v < self.config.ports.y.min || v > self.config.ports.y.max)
+        {
+            return Err("tensor output range");
         }
         Ok(out)
     }

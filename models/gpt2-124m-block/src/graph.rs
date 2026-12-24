@@ -17,6 +17,62 @@ pub fn op(
     zkie_graph::node::op_node::layer_norm::LayerNorm::new(
         layout,
         zkie_graph::node::op_node::layer_norm::Config {
+            ports: {
+                use zkie_graph::node::op_node::layer_norm::{
+                    PortBudget, PortPrecision, PortPrecisions,
+                };
+                let budget = PortBudget {
+                    reference: "fixed-point design",
+                    metric: "absolute",
+                    aggregation: "element",
+                    domain: "bounded inputs",
+                    numerator: 1,
+                    denominator: 1,
+                    worst_case: false,
+                };
+                let w = 4096i64 << (config.fg - 8);
+                let input = PortPrecision {
+                    fraction_bits: config.fx as u8,
+                    total_bits: crate::config::input_width(config),
+                    min: crate::config::input_min(config),
+                    max: -crate::config::input_min(config) - 1,
+                    zero_point: 0,
+                    budget,
+                };
+                let beta = PortPrecision {
+                    fraction_bits: config.fy as u8,
+                    total_bits: 62,
+                    min: -w,
+                    max: w,
+                    zero_point: 0,
+                    budget,
+                };
+                PortPrecisions {
+                    x: input,
+                    a: input,
+                    b: PortPrecision {
+                        fraction_bits: config.fb as u8,
+                        total_bits: 62,
+                        min: 0,
+                        max: (1i64 << crate::config::b_width(config)) - 1,
+                        zero_point: 0,
+                        budget,
+                    },
+                    gamma: PortPrecision {
+                        fraction_bits: config.fg as u8,
+                        ..beta
+                    },
+                    beta,
+                    y: PortPrecision {
+                        fraction_bits: config.fy as u8,
+                        total_bits: 62,
+                        min: -crate::config::output_limit(config),
+                        max: crate::config::output_limit(config),
+                        zero_point: 0,
+                        budget,
+                    },
+                }
+            },
             floor,
             mean,
             epsilon: config.epsilon,

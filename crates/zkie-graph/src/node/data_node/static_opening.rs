@@ -6,15 +6,10 @@ pub(crate) fn prove_static_port(
     root: &Commitment,
     point: &Vec<Scalar>,
 ) -> Result<(Opening, Scalar), &'static str> {
-    if s.roots.get(&slot) != Some(root) {
+    if s.root(slot) != Some(root) {
         return Err("static table root");
     }
-    let data = s
-        .witness
-        .as_ref()
-        .and_then(|w| w.openings.get(&slot))
-        .cloned()
-        .ok_or("static table witness")?;
+    let data = s.opening(slot).cloned().ok_or("static table witness")?;
     let b = s.backend;
     let ctx = s.transcript()?;
     b.bind_commitment(root, ctx)
@@ -37,7 +32,7 @@ pub(crate) fn verify_static_port(
     point: &Vec<Scalar>,
     opening: &(Opening, Scalar),
 ) -> Result<(), &'static str> {
-    if s.roots.get(&slot) != Some(root) {
+    if s.root(slot) != Some(root) {
         return Err("static table root");
     }
     let b = s.backend;

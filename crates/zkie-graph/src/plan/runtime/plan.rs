@@ -146,6 +146,15 @@ impl Plan {
         if zkie_core::protocols::shape::Shape::from_lanes(lanes).is_err() {
             return Err("unsupported shape");
         }
+        if let Some(spec) = &self.numeric_spec {
+            if spec.ports.iter().any(|p| {
+                p.shape.iter().try_fold(1usize, |a, &x| {
+                    usize::try_from(x).ok().and_then(|v| a.checked_mul(v))
+                }) != Some(lanes)
+            }) {
+                return Err("numeric shape");
+            }
+        }
         let mut state = ComputeState {
             tables: HashMap::new(),
             active: None,
@@ -261,6 +270,23 @@ impl Plan {
                         kind: EdgeKind::Claim,
                     })
                     .map_err(|_| "edge")?;
+                use crate::port::{ComputeRole, NumericBinding};
+                let binding = match (n.kind(), self.nodes[j].kind()) {
+                    (NodeKind::Op, NodeKind::Data) => NumericBinding {
+                        op_port: a,
+                        data: ids[j],
+                        role: ComputeRole::Read,
+                    },
+                    (NodeKind::Data, NodeKind::Op) => NumericBinding {
+                        op_port: b,
+                        data: ids[i],
+                        role: ComputeRole::Write,
+                    },
+                    _ => return Err("numeric binding endpoint"),
+                };
+                graph
+                    .add_numeric_binding(binding)
+                    .map_err(|_| "numeric binding")?;
             }
         }
         for &(from, to) in &self.links {
@@ -330,24 +356,101 @@ impl Plan {
         let same_input = slots.len() > 1 && slots[0] == slots[1];
         relation.infer_numeric_bounds(inputs, same_input)
     }
-    /// Every Claim-edge endpoint and its shared value slot.
-    pub fn numeric_port_slots(&self) -> Result<Vec<(u64, u64, Slot)>, &'static str> {
+    /// Resolve the exact operand position, including repeated use of one slot.
+    fn numeric_port_positions(&self) -> Result<Vec<(u64, u64, Slot, String)>, &'static str> {
         let graph = self.proof_graph_layout()?;
         let mut edges = graph.edges().filter(|e| e.kind == EdgeKind::Claim);
         let mut out = Vec::new();
         for n in &self.nodes {
-            for child in n.inputs() {
+            for (position, child) in n.inputs().into_iter().enumerate() {
                 let e = edges.next().ok_or("missing edge")?;
-                for id in [e.from, e.to] {
-                    let p = graph.port(id).ok_or("missing port")?;
-                    out.push((p.node.0 as u64, id.0 as u64, child));
-                }
+                let consumer = graph.port(e.from).ok_or("missing port")?;
+                let producer = graph.port(e.to).ok_or("missing port")?;
+                out.push((
+                    consumer.node.0 as u64,
+                    e.from.0 as u64,
+                    child,
+                    format!("input-{position}"),
+                ));
+                out.push((
+                    producer.node.0 as u64,
+                    e.to.0 as u64,
+                    child,
+                    "output".to_string(),
+                ));
             }
         }
         if edges.next().is_some() {
             return Err("extra edge");
         }
         Ok(out)
+    }
+    /// Every Claim-edge endpoint and its shared value slot.
+    pub fn numeric_port_slots(&self) -> Result<Vec<(u64, u64, Slot)>, &'static str> {
+        Ok(self
+            .numeric_port_positions()?
+            .into_iter()
+            .map(|(n, p, s, _)| (n, p, s))
+            .collect())
+    }
+    /// Freeze each DataNode's origin and encoded representation from the
+    /// verifier-owned relation graph and its port contracts.
+    pub fn data_specs(
+        &self,
+        ports: &[crate::numeric::contract::NumericPort],
+    ) -> Result<Vec<crate::numeric::contract::DataSpec>, &'static str> {
+        use crate::numeric::contract::{DataSource, DataSpec};
+        use crate::port::ComputeRole;
+        let graph = self.proof_graph_layout()?;
+        let mut result = Vec::new();
+        for (index, relation) in self.nodes.iter().enumerate() {
+            if relation.kind() != NodeKind::Data {
+                continue;
+            }
+            let p = ports
+                .iter()
+                .find(|p| p.node == index as u64)
+                .ok_or("data port")?;
+            let writers: Vec<_> = graph
+                .numeric_bindings()
+                .filter(|b| b.data.0 == index && b.role == ComputeRole::Write)
+                .collect();
+            let source = if relation.as_ref().type_id() == std::any::TypeId::of::<Terminal>() {
+                if !writers.is_empty() {
+                    return Err("dynamic source");
+                }
+                DataSource::Dynamic
+            } else if relation.as_ref().type_id() == std::any::TypeId::of::<StaticTerminal>() {
+                if !writers.is_empty() {
+                    return Err("static source");
+                }
+                DataSource::Static
+            } else if relation.as_ref().type_id() == std::any::TypeId::of::<crate::node::Virtual>()
+            {
+                if writers.len() != 1 {
+                    return Err("virtual source");
+                }
+                DataSource::Virtual {
+                    producer_port: writers[0].op_port.0 as u64,
+                }
+            } else {
+                return Err("unsupported data source");
+            };
+            result.push(DataSpec {
+                node: index as u64,
+                source,
+                shape: p.shape.clone(),
+                valid_shape: p.valid_shape.clone(),
+                encoding: p.encoding.clone(),
+                total_bits: p.total_bits,
+                fraction_bits: p.fraction_bits,
+                zero_point: p.zero_point,
+                min: p.min,
+                max: p.max,
+                rounding: p.rounding,
+            });
+        }
+        Ok(result)
     }
     pub fn topology_bytes(&self) -> Result<Vec<u8>, &'static str> {
         Ok(self.proof_graph_layout()?.canonical_topology())
@@ -414,7 +517,7 @@ impl Plan {
                 }
             }
         }
-        for (node, port, child) in self.numeric_port_slots()? {
+        for (node, port, _child, name) in self.numeric_port_positions()? {
             let relation = self.nodes.get(node as usize).ok_or("node")?;
             let cfg = spec
                 .node_configs
@@ -430,41 +533,25 @@ impl Plan {
             if port.zero_point != 0 || port.conversion != Conversion::Identity {
                 return Err("unsupported numeric conversion");
             }
-            let names: Vec<String> = if relation.output() == child {
-                vec!["output".into()]
-            } else {
-                relation
-                    .inputs()
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, s)| **s == child)
-                    .map(|(i, _)| format!("input-{i}"))
-                    .collect()
-            };
-            if names.is_empty() {
-                return Err("port relation");
-            }
-            for name in names {
-                let value = cfg
-                    .parameters
-                    .iter()
-                    .find(|(key, _)| key == &name)
-                    .map(|(_, v)| v)
-                    .ok_or("numeric parameter")?;
-                match value {
-                    Parameter::Fixed {
-                        total_bits,
-                        fraction_bits,
-                        min,
-                        max,
-                        rounding,
-                    } if *total_bits == port.total_bits
-                        && *fraction_bits == port.fraction_bits
-                        && *min == port.min
-                        && *max == port.max
-                        && *rounding == port.rounding => {}
-                    _ => return Err("numeric port mismatch"),
-                }
+            let value = cfg
+                .parameters
+                .iter()
+                .find(|(key, _)| key == &name)
+                .map(|(_, v)| v)
+                .ok_or("numeric parameter")?;
+            match value {
+                Parameter::Fixed {
+                    total_bits,
+                    fraction_bits,
+                    min,
+                    max,
+                    rounding,
+                } if *total_bits == port.total_bits
+                    && *fraction_bits == port.fraction_bits
+                    && *min == port.min
+                    && *max == port.max
+                    && *rounding == port.rounding => {}
+                _ => return Err("numeric port mismatch"),
             }
         }
         Ok(())
@@ -486,6 +573,9 @@ impl Plan {
             return Err("numeric relation versions");
         }
         plan.validate_instance_configs(spec)?;
+        if plan.data_specs(&spec.ports)? != spec.data_nodes {
+            return Err("data definitions");
+        }
         plan.numeric_id = Some(id);
         plan.numeric_spec = Some(spec.clone());
         Ok(plan)
@@ -524,6 +614,9 @@ impl Plan {
             return Err("numeric relation versions");
         }
         plan.validate_instance_configs(spec)?;
+        if plan.data_specs(&spec.ports)? != spec.data_nodes {
+            return Err("data definitions");
+        }
         plan.numeric_id = Some(id);
         plan.numeric_spec = Some(spec.clone());
         Ok(plan)
@@ -544,7 +637,8 @@ impl Plan {
         drive(&program, &mut s, Phase::Prove)?;
         if s.bad
             || s.cursor != program.order().len()
-            || !s.claims.is_empty()
+            || !s.no_pending_claims()
+            || !s.trace.complete()
             || s.target.is_some()
             || s.handoff.is_none()
         {
@@ -572,7 +666,7 @@ impl Plan {
         drive(&program, &mut s, Phase::Verify)?;
         if s.bad
             || s.cursor != program.order().len()
-            || !s.claims.is_empty()
+            || !s.no_pending_claims()
             || s.proof.iter().any(Option::is_some)
             || s.target.is_some()
             || s.handoff.is_none()
@@ -650,6 +744,23 @@ impl Plan {
                         kind: EdgeKind::Claim,
                     })
                     .map_err(|_| "edge")?;
+                use crate::port::{ComputeRole, NumericBinding};
+                let binding = match (n.kind(), self.nodes[j].kind()) {
+                    (NodeKind::Op, NodeKind::Data) => NumericBinding {
+                        op_port: a,
+                        data: ids[j],
+                        role: ComputeRole::Read,
+                    },
+                    (NodeKind::Data, NodeKind::Op) => NumericBinding {
+                        op_port: b,
+                        data: ids[i],
+                        role: ComputeRole::Write,
+                    },
+                    _ => return Err("numeric binding endpoint"),
+                };
+                graph
+                    .add_numeric_binding(binding)
+                    .map_err(|_| "numeric binding")?;
                 ports[i].push((a, child));
                 ports[j].push((b, child));
             }
@@ -693,6 +804,16 @@ impl Plan {
                 .map_err(|_| "transcript edge")?;
         }
         if let Some(spec) = &self.numeric_spec {
+            let lanes = 1usize
+                .checked_shl(backend.num_variables() as u32)
+                .ok_or("numeric shape")?;
+            if spec.ports.iter().any(|p| {
+                p.shape.iter().try_fold(1usize, |a, &x| {
+                    usize::try_from(x).ok().and_then(|v| a.checked_mul(v))
+                }) != Some(lanes)
+            }) {
+                return Err("numeric shape");
+            }
             graph
                 .validate_numeric_ports(spec)
                 .map_err(|_| "numeric port coverage")?;
@@ -722,8 +843,9 @@ impl Plan {
             value: eval(output, &point)?,
             point,
         };
-        let mut claims = HashMap::new();
-        claims.insert(self.root, vec![claim]);
+        let trace = super::state::ClaimTrace::root(self.root, claim.clone())?;
+        let mut data = super::state::data_states(roots, witness);
+        data.entry(self.root).or_default().claims.push(claim);
         // All operator relations first, then a fixed sequential PCS-opening tail.
         // Virtual nodes do not touch the transcript.
         let mut schedule: Vec<usize> = (0..self.nodes.len())
@@ -797,14 +919,44 @@ impl Plan {
                 ctx: None,
                 handoff: Some(ctx),
                 target: Some(first),
-                claims,
-                roots,
-                witness,
+                data,
+                trace,
                 proof: Vec::new(),
                 cursor: 0,
                 bad: false,
                 active: None,
             },
         ))
+    }
+}
+
+#[cfg(test)]
+mod port_position_tests {
+    use super::*;
+    #[test]
+    fn duplicate_operands_keep_distinct_positions() {
+        let plan = Plan::new(
+            vec![
+                Box::new(crate::node::Add {
+                    out: Slot(0),
+                    left: Slot(1),
+                    right: Slot(1),
+                }),
+                Box::new(crate::node::Terminal { slot: Slot(1) }),
+            ],
+            Slot(0),
+            vec![],
+        )
+        .unwrap();
+        let positions = plan.numeric_port_positions().unwrap();
+        let uses: Vec<_> = positions
+            .iter()
+            .filter(|(node, _, _, _)| *node == 0)
+            .collect();
+        assert_eq!(uses.len(), 2);
+        assert_ne!(uses[0].1, uses[1].1);
+        assert_eq!(uses[0].2, uses[1].2);
+        assert_eq!(uses[0].3, "input-0");
+        assert_eq!(uses[1].3, "input-1");
     }
 }

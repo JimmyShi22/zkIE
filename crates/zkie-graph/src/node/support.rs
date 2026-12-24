@@ -1,6 +1,6 @@
 pub(crate) use crate::node::data_node::{
     static_opening::{prove_static_port, verify_static_port},
-    DataNode, DataProof, Precision,
+    DataNode, DataProof,
 };
 pub(crate) use crate::node::op_node::gelu::{signed_field, to_signed};
 pub(crate) use crate::plan::execution::Slot;

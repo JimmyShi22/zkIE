@@ -552,9 +552,13 @@ fn configured_plan_binds_metadata_and_rejects_legacy_injection() {
         static_commitments: vec![3],
         rules: vec![4],
         node_configs: FrozenNodeConfigs::compile(configs).unwrap(),
+        data_nodes: Vec::new(),
         ports: vec![NumericPort {
             node: 0,
             port: 0,
+            shape: vec![256],
+            valid_shape: vec![256],
+            encoding: "mle-little-endian".into(),
             min: 0,
             max: 1000,
             total_bits: 16,
@@ -584,6 +588,7 @@ fn configured_plan_binds_metadata_and_rejects_legacy_injection() {
         p.port = port;
         spec.ports.push(p);
     }
+    spec.data_nodes = verifier_plan(&e).data_specs(&spec.ports).unwrap();
     let make_plan = |s: &CompiledSpec| {
         let mut nodes: Vec<Box<dyn Relation>> = vec![];
         let mut next = 1;

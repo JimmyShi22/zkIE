@@ -43,6 +43,128 @@ pub struct Witness<'a> {
     pub tables: HashMap<Slot, &'a [Scalar]>,
     pub openings: HashMap<Slot, ProverData>,
 }
+#[derive(Clone, Debug)]
+enum ClaimDisposition {
+    Pending,
+    Processing,
+    Reduced(Vec<usize>),
+    Merged(usize),
+    Closed,
+}
+#[derive(Clone)]
+struct ClaimRecord {
+    slot: Slot,
+    source: Option<(Slot, usize)>,
+    claim: C,
+    disposition: ClaimDisposition,
+}
+#[derive(Default)]
+pub(crate) struct ClaimTrace {
+    pending: HashMap<Slot, Vec<usize>>,
+    records: Vec<ClaimRecord>,
+}
+impl ClaimTrace {
+    fn push(
+        &mut self,
+        slot: Slot,
+        source: Option<(Slot, usize)>,
+        claim: C,
+    ) -> Result<usize, &'static str> {
+        if self
+            .records
+            .iter()
+            .any(|r| r.slot == slot && r.claim.point == claim.point && r.claim.value != claim.value)
+        {
+            return Err("conflicting claim at same point");
+        }
+        let id = self.records.len();
+        self.records.push(ClaimRecord {
+            slot,
+            source,
+            claim,
+            disposition: ClaimDisposition::Pending,
+        });
+        self.pending.entry(slot).or_default().push(id);
+        Ok(id)
+    }
+    pub(crate) fn root(slot: Slot, claim: C) -> Result<Self, &'static str> {
+        let mut trace = Self::default();
+        trace.push(slot, None, claim)?;
+        Ok(trace)
+    }
+    fn take(&mut self, slot: Slot, claim: &C) -> Result<usize, &'static str> {
+        let ids = self.pending.get_mut(&slot).ok_or("missing claim record")?;
+        if ids.is_empty() {
+            return Err("missing claim record");
+        }
+        let id = ids.remove(0);
+        if ids.is_empty() {
+            self.pending.remove(&slot);
+        }
+        let record = self.records.get_mut(id).ok_or("claim record")?;
+        if record.slot != slot
+            || record.claim.point != claim.point
+            || record.claim.value != claim.value
+            || !matches!(record.disposition, ClaimDisposition::Pending)
+        {
+            return Err("claim record mismatch");
+        }
+        record.disposition = ClaimDisposition::Processing;
+        Ok(id)
+    }
+    fn reduced(&mut self, id: usize, children: Vec<usize>) -> Result<(), &'static str> {
+        let record = self.records.get_mut(id).ok_or("claim record")?;
+        if !matches!(record.disposition, ClaimDisposition::Processing) {
+            return Err("claim disposition");
+        }
+        record.disposition = ClaimDisposition::Reduced(children);
+        Ok(())
+    }
+    pub(crate) fn merge(
+        &mut self,
+        slot: Slot,
+        inputs: &[C],
+        result: C,
+    ) -> Result<(), &'static str> {
+        let mut ids = Vec::with_capacity(inputs.len());
+        for claim in inputs {
+            ids.push(self.take(slot, claim)?);
+        }
+        let merged = self.push(slot, None, result)?;
+        for id in ids {
+            self.records[id].disposition = ClaimDisposition::Merged(merged);
+        }
+        Ok(())
+    }
+    pub(crate) fn close_terminal(&mut self, slot: Slot, inputs: &[C]) -> Result<(), &'static str> {
+        for claim in inputs {
+            let id = self.take(slot, claim)?;
+            self.records[id].disposition = ClaimDisposition::Closed;
+        }
+        Ok(())
+    }
+    pub(crate) fn complete(&self) -> bool {
+        if !self.pending.is_empty() || self.records.is_empty() {
+            return false;
+        }
+        self.records
+            .iter()
+            .enumerate()
+            .all(|(id, record)| match &record.disposition {
+                ClaimDisposition::Closed => true,
+                ClaimDisposition::Reduced(children) => children.iter().all(|child| {
+                    *child > id
+                        && self
+                            .records
+                            .get(*child)
+                            .and_then(|r| r.source)
+                            .is_some_and(|(source, _)| source == record.slot)
+                }),
+                ClaimDisposition::Merged(next) => *next > id && *next < self.records.len(),
+                ClaimDisposition::Pending | ClaimDisposition::Processing => false,
+            })
+    }
+}
 pub(crate) struct ActivePorts {
     output: Slot,
     inputs: Vec<Slot>,
@@ -50,15 +172,42 @@ pub(crate) struct ActivePorts {
     taken: bool,
     allow_inactive: bool,
     emitted: Vec<Slot>,
+    parent: Option<usize>,
+    children: Vec<usize>,
+}
+/// Per-request state, indexed by the frozen logical data slot.
+#[derive(Default)]
+pub(crate) struct DataState<'a> {
+    pub(crate) tensor: Option<&'a [Scalar]>,
+    pub(crate) commitment: Option<&'a Commitment>,
+    pub(crate) opening: Option<ProverData>,
+    pub(crate) claims: Vec<C>,
+}
+pub(crate) fn data_states<'a>(
+    roots: &'a HashMap<Slot, Commitment>,
+    witness: Option<Witness<'a>>,
+) -> HashMap<Slot, DataState<'a>> {
+    let mut data = HashMap::<Slot, DataState<'a>>::new();
+    for (&slot, root) in roots {
+        data.entry(slot).or_default().commitment = Some(root);
+    }
+    if let Some(w) = witness {
+        for (slot, table) in w.tables {
+            data.entry(slot).or_default().tensor = Some(table);
+        }
+        for (slot, opening) in w.openings {
+            data.entry(slot).or_default().opening = Some(opening);
+        }
+    }
+    data
 }
 pub struct State<'a> {
     pub backend: &'a Backend,
     pub(crate) ctx: Option<Context>,
     pub(crate) handoff: Option<Context>,
     pub(crate) target: Option<usize>,
-    pub(crate) claims: HashMap<Slot, Vec<C>>,
-    pub(crate) roots: &'a HashMap<Slot, Commitment>,
-    pub(crate) witness: Option<Witness<'a>>,
+    pub(crate) data: HashMap<Slot, DataState<'a>>,
+    pub(crate) trace: ClaimTrace,
     pub(crate) proof: Vec<Option<Item>>,
     pub(crate) cursor: usize,
     pub(crate) bad: bool,
@@ -73,14 +222,13 @@ impl State<'_> {
         if active.output != slot || active.taken {
             return Err("wrong output port");
         }
-        let claims = self.claims.get_mut(&slot).ok_or("missing claim")?;
+        let claims = &mut self.data.get_mut(&slot).ok_or("missing claim")?.claims;
         if claims.is_empty() {
             return Err("missing claim");
         }
         let claim = claims.remove(0);
-        if claims.is_empty() {
-            self.claims.remove(&slot);
-        }
+        let id = self.trace.take(slot, &claim)?;
+        active.parent = Some(id);
         active.taken = true;
         Ok(claim)
     }
@@ -89,9 +237,14 @@ impl State<'_> {
         if !active.taken || active.inputs.get(active.next) != Some(&slot) {
             return Err("wrong input port");
         }
+        let position = active.next;
+        let id = self
+            .trace
+            .push(slot, Some((active.output, position)), claim.clone())?;
+        active.children.push(id);
         active.next += 1;
         active.emitted.push(slot);
-        self.claims.entry(slot).or_default().push(claim);
+        self.data.entry(slot).or_default().claims.push(claim);
         Ok(())
     }
     /// A reviewed relation may mark only its next port inactive after verifying
@@ -113,6 +266,8 @@ impl State<'_> {
             taken: false,
             allow_inactive: node.permits_inactive(),
             emitted: Vec::new(),
+            parent: None,
+            children: Vec::new(),
         });
     }
     pub(crate) fn finish_ports(&mut self) -> Result<Vec<Slot>, &'static str> {
@@ -120,13 +275,52 @@ impl State<'_> {
         if !p.taken || p.next != p.inputs.len() {
             return Err("unclosed claim ports");
         }
+        self.trace
+            .reduced(p.parent.ok_or("claim parent")?, p.children)?;
         Ok(p.emitted)
     }
     pub fn table(&self, slot: Slot) -> Result<&[Scalar], &'static str> {
-        self.witness
-            .as_ref()
-            .and_then(|w| w.tables.get(&slot).copied())
+        self.data
+            .get(&slot)
+            .and_then(|d| d.tensor)
             .ok_or("missing witness")
+    }
+    pub(crate) fn root(&self, slot: Slot) -> Option<&Commitment> {
+        self.data.get(&slot).and_then(|d| d.commitment)
+    }
+    pub(crate) fn opening(&self, slot: Slot) -> Option<&ProverData> {
+        self.data.get(&slot).and_then(|d| d.opening.as_ref())
+    }
+    pub(crate) fn take_opening(&mut self, slot: Slot) -> Option<ProverData> {
+        self.data.get_mut(&slot).and_then(|d| d.opening.take())
+    }
+    pub(crate) fn take_claims(&mut self, slot: Slot) -> Result<Vec<C>, &'static str> {
+        let data = self.data.get_mut(&slot).ok_or("missing claims")?;
+        if data.claims.is_empty() {
+            return Err("missing claims");
+        }
+        Ok(std::mem::take(&mut data.claims))
+    }
+    pub(crate) fn set_claims(&mut self, slot: Slot, claims: Vec<C>) -> Result<(), &'static str> {
+        let data = self.data.entry(slot).or_default();
+        if !data.claims.is_empty() {
+            return Err("claims already pending");
+        }
+        data.claims = claims;
+        Ok(())
+    }
+    pub(crate) fn claims_snapshot(&self) -> HashMap<Slot, Vec<C>> {
+        self.data
+            .iter()
+            .filter(|(_, d)| !d.claims.is_empty())
+            .map(|(slot, d)| (*slot, d.claims.clone()))
+            .collect()
+    }
+    pub(crate) fn pending_count(&self, slot: Slot) -> usize {
+        self.data.get(&slot).map(|d| d.claims.len()).unwrap_or(0)
+    }
+    pub(crate) fn no_pending_claims(&self) -> bool {
+        self.data.values().all(|d| d.claims.is_empty())
     }
 }
 pub(crate) fn bind_slot(ctx: &mut Context, label: &'static [u8], slot: Slot) {

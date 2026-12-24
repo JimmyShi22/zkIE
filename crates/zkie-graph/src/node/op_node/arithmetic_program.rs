@@ -1,6 +1,6 @@
 //! Restricted, verifier-configured arithmetic graph. Slot/edge wiring is
 //! structural; relations and every terminal are still checked separately.
-use crate::node::data_node::{DataNode, DataProof, Precision};
+use crate::node::data_node::{DataNode, DataProof};
 use crate::node::op_node::multiply::relation::MulNode;
 use crate::plan::execution::{ExecutableNode, Program, Slot};
 use crate::{Claim, DataKind, Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port, PortId};
@@ -392,7 +392,6 @@ impl<'a> ExecutableNode<State<'a>> for TerminalProofNode {
             } else {
                 DataKind::Dynamic
             },
-            Precision::new(1).ok_or("precision")?,
             Some(s.roots.get(self.root).ok_or("root")?.clone()),
         )
         .map_err(|_| "node")?;
@@ -431,7 +430,6 @@ impl<'a> ExecutableNode<State<'a>> for TerminalProofNode {
             } else {
                 DataKind::Dynamic
             },
-            Precision::new(1).ok_or("precision")?,
             Some(s.roots.get(self.root).ok_or("root")?.clone()),
         )
         .map_err(|_| "node")?;
@@ -468,12 +466,7 @@ impl<'a> ExecutableNode<State<'a>> for VirtualProofNode {
             .get(&self.slot)
             .ok_or("missing source claim")?
             .clone();
-        let node = DataNode::<Commitment>::new(
-            DataKind::Virtual,
-            Precision::new(1).ok_or("precision")?,
-            None,
-        )
-        .map_err(|_| "node")?;
+        let node = DataNode::<Commitment>::new(DataKind::Virtual, None).map_err(|_| "node")?;
         if !matches!(
             node.prove(s.backend, None, &claim, &mut s.ctx)
                 .map_err(|_| "virtual")?,
@@ -610,12 +603,7 @@ fn finish(s: &mut State<'_>, input: Slot, weight: Slot) -> Result<(), &'static s
         crate::node::op_node::add::relation::AddNode::verify::<F>(downstream, a, b)
             .map_err(|_| "add relation")?;
         let original = s.claims.get(&output).ok_or("missing source")?;
-        let node = DataNode::<Commitment>::new(
-            DataKind::Virtual,
-            Precision::new(1).ok_or("precision")?,
-            None,
-        )
-        .map_err(|_| "virtual")?;
+        let node = DataNode::<Commitment>::new(DataKind::Virtual, None).map_err(|_| "virtual")?;
         node.verify(
             s.backend,
             downstream,

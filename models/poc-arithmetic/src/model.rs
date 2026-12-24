@@ -217,6 +217,9 @@ fn configured(
         ports.push(NumericPort {
             node,
             port,
+            shape: vec![256],
+            valid_shape: vec![256],
+            encoding: "mle-little-endian".into(),
             min: 0,
             max: maximum,
             total_bits: if weight {
@@ -256,6 +259,7 @@ fn configured(
         static_commitments: static_data,
         rules,
         node_configs: frozen.clone(),
+        data_nodes: template.data_specs(&ports)?,
         ports,
     };
     let id = spec.id().map_err(|_| "numeric spec")?;

@@ -45,3 +45,5 @@ pub mod sum_bit;
 pub mod broadcast_bit;
 
 pub mod guarded_select;
+
+pub mod rescale;

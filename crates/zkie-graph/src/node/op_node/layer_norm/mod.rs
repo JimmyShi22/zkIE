@@ -6,8 +6,60 @@ use crate::{
     builder::Builder, numeric::contract::CompiledSpec, plan::execution::Slot, plan::runtime::Plan,
 };
 use std::collections::BTreeMap;
+/// A design-time quality budget. It is not a proof of FP32 equivalence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PortBudget {
+    pub reference: &'static str,
+    pub metric: &'static str,
+    pub aggregation: &'static str,
+    pub domain: &'static str,
+    pub numerator: u64,
+    pub denominator: u64,
+    pub worst_case: bool,
+}
+/// Frozen per-instance numerical contracts for the six logical tensor ports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PortPrecision {
+    pub fraction_bits: u8,
+    pub total_bits: u8,
+    pub min: i64,
+    pub max: i64,
+    pub zero_point: i64,
+    pub budget: PortBudget,
+}
+impl PortPrecision {
+    fn validate(self) -> Result<(), &'static str> {
+        if self.zero_point != 0
+            || self.budget.denominator == 0
+            || self.budget.reference.is_empty()
+            || self.budget.metric.is_empty()
+            || self.budget.aggregation.is_empty()
+            || self.budget.domain.is_empty()
+            || self.total_bits == 0
+            || self.total_bits > 62
+            || self.fraction_bits >= self.total_bits
+        {
+            return Err("tensor port precision");
+        }
+        let limit = 1i128 << (self.total_bits - 1);
+        if self.min > self.max || i128::from(self.min) < -limit || i128::from(self.max) >= limit {
+            return Err("tensor port range");
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PortPrecisions {
+    pub x: PortPrecision,
+    pub a: PortPrecision,
+    pub b: PortPrecision,
+    pub gamma: PortPrecision,
+    pub beta: PortPrecision,
+    pub y: PortPrecision,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
+    pub ports: PortPrecisions,
     pub floor: zkie_core::protocols::division::constant_floor::Config,
     pub mean: zkie_core::protocols::division::constant_divisor::Config,
     pub epsilon: u128,
@@ -61,8 +113,8 @@ pub use relations::build;
 /// proofs. All subproofs share the caller's named terminal commitments.
 /// The verifier must authenticate the supplied terminal roots and public output.
 pub struct LayerNorm {
-    pub layout: Layout,
-    pub config: Config,
+    layout: Layout,
+    config: Config,
 }
 /// A receipt is issued only after all internal plans finish successfully.
 pub struct Coverage {
@@ -95,6 +147,19 @@ impl LayerNorm {
         }
         config.floor.validate()?;
         config.mean.validate()?;
+        for precision in [
+            config.ports.x,
+            config.ports.a,
+            config.ports.b,
+            config.ports.gamma,
+            config.ports.beta,
+            config.ports.y,
+        ] {
+            precision.validate()?;
+        }
+        if config.ports.x != config.ports.a {
+            return Err("mean port precision");
+        }
         if config.epsilon == 0
             || config.target == 0
             || config.l_min == 0
@@ -107,6 +172,52 @@ impl LayerNorm {
         Ok(Self { layout, config })
     }
 
+    /// Canonical logical port shape, data role and instance precision.
+    pub fn canonical_port_specs(&self) -> Vec<u8> {
+        let mut out = b"layer-norm-tensor-port-spec-v1".to_vec();
+        let features = self.layout.chunks * self.layout.features_per_chunk;
+        for (tag, shape, precision, kind) in [
+            (
+                0u8,
+                vec![self.layout.tokens, features],
+                self.config.ports.x,
+                0u8,
+            ),
+            (1, vec![self.layout.tokens], self.config.ports.a, 0),
+            (2, vec![self.layout.tokens], self.config.ports.b, 0),
+            (3, vec![features], self.config.ports.gamma, 1),
+            (4, vec![features], self.config.ports.beta, 1),
+            (
+                5,
+                vec![self.layout.tokens, features],
+                self.config.ports.y,
+                0,
+            ),
+        ] {
+            out.extend([tag, kind, precision.fraction_bits, precision.total_bits]);
+            out.extend(precision.min.to_le_bytes());
+            out.extend(precision.max.to_le_bytes());
+            out.extend(precision.zero_point.to_le_bytes());
+            let budget = precision.budget;
+            for field in [
+                budget.reference,
+                budget.metric,
+                budget.aggregation,
+                budget.domain,
+            ] {
+                out.extend((field.len() as u64).to_le_bytes());
+                out.extend(field.as_bytes());
+            }
+            out.extend(budget.numerator.to_le_bytes());
+            out.extend(budget.denominator.to_le_bytes());
+            out.push(u8::from(budget.worst_case));
+            out.extend((shape.len() as u64).to_le_bytes());
+            for n in shape {
+                out.extend((n as u64).to_le_bytes());
+            }
+        }
+        out
+    }
     fn coverage(&self, specs: &[CompiledSpec]) -> Result<Coverage, &'static str> {
         let kinds = self.kinds();
         if specs.len() != kinds.len() {
@@ -303,6 +414,17 @@ fn parent_graph() -> Result<
             kind: EdgeKind::Claim,
         })
         .map_err(|_| "tensor edge")?;
+        g.add_numeric_binding(crate::port::NumericBinding {
+            op_port: from,
+            data,
+            role: match TENSOR_PORTS[i] {
+                TensorPort::X | TensorPort::Gamma | TensorPort::Beta => {
+                    crate::port::ComputeRole::Read
+                }
+                TensorPort::A | TensorPort::B | TensorPort::Y => crate::port::ComputeRole::Write,
+            },
+        })
+        .map_err(|_| "tensor binding")?;
         edges.push((data, from, to, Slot(i)));
     }
     Ok((g, op, edges))

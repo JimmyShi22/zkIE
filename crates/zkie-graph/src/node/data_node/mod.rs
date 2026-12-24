@@ -3,25 +3,9 @@
 use crate::{Claim, DataKind};
 use zkie_core::{OpeningProver, OpeningVerifier};
 
-/// Metadata only: the exact scale relation is selected and bound by the caller.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Precision {
-    pub scale: u64,
-}
-impl Precision {
-    pub fn new(scale: u64) -> Option<Self> {
-        if scale == 0 {
-            None
-        } else {
-            Some(Self { scale })
-        }
-    }
-}
-
 /// Root is supplied by the verifier for Static/Dynamic, not by the proof.
 pub struct DataNode<C> {
     pub kind: DataKind,
-    pub precision: Precision,
     pub expected_root: Option<C>,
 }
 pub enum DataProof<O> {
@@ -38,13 +22,12 @@ pub enum Error<E> {
     Backend(E),
 }
 impl<C> DataNode<C> {
-    pub fn new(kind: DataKind, precision: Precision, root: Option<C>) -> Result<Self, Error<()>> {
+    pub fn new(kind: DataKind, root: Option<C>) -> Result<Self, Error<()>> {
         if (kind == DataKind::Virtual) != root.is_none() {
             return Err(Error::KindMismatch);
         }
         Ok(Self {
             kind,
-            precision,
             expected_root: root,
         })
     }
@@ -186,8 +169,7 @@ pub fn whir_open(
     point: &Vec<zkie_core::pcs::whir::Scalar>,
     ctx: &mut zkie_core::pcs::whir::Context,
 ) -> Result<(zkie_core::pcs::whir::Opening, zkie_core::pcs::whir::Scalar), &'static str> {
-    let node = DataNode::new(kind, Precision::new(1).unwrap(), Some(root.clone()))
-        .map_err(|_| "data node")?;
+    let node = DataNode::new(kind, Some(root.clone())).map_err(|_| "data node")?;
     node.open(b, data, point, ctx).map_err(|_| "data opening")
 }
 pub fn whir_verify(
@@ -199,8 +181,7 @@ pub fn whir_verify(
     opening: &zkie_core::pcs::whir::Opening,
     ctx: &mut zkie_core::pcs::whir::Context,
 ) -> Result<(), &'static str> {
-    let node = DataNode::new(kind, Precision::new(1).unwrap(), Some(root.clone()))
-        .map_err(|_| "data node")?;
+    let node = DataNode::new(kind, Some(root.clone())).map_err(|_| "data node")?;
     let claim = crate::Claim {
         point: point.clone(),
         value: *value,

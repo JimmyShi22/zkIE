@@ -10,6 +10,14 @@ use zkie_core::pcs::whir::Backend;
 pub struct Builder {
     nodes: Vec<Option<Box<dyn Relation>>>,
     kind: HashMap<Slot, NodeKind>,
+    virtual_outputs: HashMap<Slot, Slot>,
+    rescales: Vec<(
+        Slot,
+        u8,
+        u8,
+        crate::node::op_node::rescale::Conversion,
+        Slot,
+    )>,
     next: usize,
 }
 impl Builder {
@@ -17,6 +25,8 @@ impl Builder {
         Self {
             nodes: Vec::new(),
             kind: HashMap::new(),
+            virtual_outputs: HashMap::new(),
+            rescales: Vec::new(),
             next: 0,
         }
     }
@@ -42,11 +52,16 @@ impl Builder {
     fn edge(&mut self, s: Slot) -> Result<Slot, &'static str> {
         let kind = *self.kind.get(&s).ok_or("unknown slot")?;
         if kind == NodeKind::Op {
+            if let Some(&existing) = self.virtual_outputs.get(&s) {
+                return Ok(existing);
+            }
             let v = self.slot();
-            Ok(self.add(Box::new(crate::node::Virtual {
+            let data = self.add(Box::new(crate::node::Virtual {
                 out: v,
                 upstream: s,
-            })))
+            }));
+            self.virtual_outputs.insert(s, data);
+            Ok(data)
         } else {
             Ok(s)
         }
@@ -65,6 +80,53 @@ impl Builder {
     }
     pub fn div(&mut self, a: Slot, b: Slot) -> Result<Slot, &'static str> {
         self.binary(4, a, b)
+    }
+    /// Explicitly convert one source representation. Identical conversion
+    /// requests reuse the same result; distinct sources or rules do not.
+    pub fn rescale(
+        &mut self,
+        source: Slot,
+        source_fraction_bits: u8,
+        target_fraction_bits: u8,
+        conversion: crate::node::op_node::rescale::Conversion,
+    ) -> Result<Slot, &'static str> {
+        use crate::node::op_node::rescale::Rescale;
+        if !self.kind.contains_key(&source) {
+            return Err("unknown slot");
+        }
+        let probe = Rescale {
+            out: source,
+            input: source,
+            source_fraction_bits,
+            target_fraction_bits,
+            conversion,
+        };
+        probe.validate()?;
+        if let Some((_, _, _, _, out)) = self.rescales.iter().find(|(s, from, to, rule, _)| {
+            *s == source
+                && *from == source_fraction_bits
+                && *to == target_fraction_bits
+                && *rule == conversion
+        }) {
+            return Ok(*out);
+        }
+        let input = self.edge(source)?;
+        let out = self.slot();
+        self.add(Box::new(Rescale {
+            out,
+            input,
+            source_fraction_bits,
+            target_fraction_bits,
+            conversion,
+        }));
+        self.rescales.push((
+            source,
+            source_fraction_bits,
+            target_fraction_bits,
+            conversion,
+            out,
+        ));
+        Ok(out)
     }
     pub fn floor_div_const(
         &mut self,
@@ -456,5 +518,44 @@ impl Builder {
 impl Default for Builder {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod data_identity_tests {
+    use super::*;
+
+    #[test]
+    fn repeated_uses_have_distinct_ports_and_shared_data() {
+        use crate::port::ComputeRole;
+        let mut builder = Builder::new();
+        let x = builder.terminal();
+        let y = builder.terminal();
+        let a = builder.add_op(x, y).unwrap();
+        let out = builder.add_op(a, a).unwrap();
+        let plan = builder.finish(out, false).unwrap();
+        let graph = plan.proof_graph_layout().unwrap();
+        let bindings: Vec<_> = graph.numeric_bindings().collect();
+        let reads: Vec<_> = bindings
+            .iter()
+            .filter(|b| b.role == ComputeRole::Read && graph.port(b.op_port).unwrap().node.0 == 0)
+            .collect();
+        assert_eq!(reads.len(), 2);
+        assert_ne!(reads[0].op_port, reads[1].op_port);
+        assert_eq!(reads[0].data, reads[1].data);
+    }
+    #[test]
+    fn same_operator_output_uses_one_virtual_value() {
+        let mut builder = Builder::new();
+        let x = builder.terminal();
+        let y = builder.terminal();
+        let a = builder.add_op(x, y).unwrap();
+        let first = builder.edge(a).unwrap();
+        let second = builder.edge(a).unwrap();
+        assert_eq!(first, second);
+        let other = builder.add_op(x, y).unwrap();
+        assert_ne!(first, builder.edge(other).unwrap());
+        let _consumer = builder.add_op(a, a).unwrap();
+        assert_eq!(builder.virtual_outputs.len(), 2);
     }
 }

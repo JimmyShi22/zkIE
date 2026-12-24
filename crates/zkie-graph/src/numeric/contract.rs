@@ -25,6 +25,12 @@ pub struct ErrorBudget {
 pub struct NumericPort {
     pub node: u64,
     pub port: u64,
+    /// Logical axes in major-to-minor order for this encoded data value.
+    pub shape: Vec<u64>,
+    /// Prefix-valid extents for each axis; padding is part of the encoded table.
+    pub valid_shape: Vec<u64>,
+    /// Canonical multilinear encoding and axis order.
+    pub encoding: String,
     pub min: i64,
     pub max: i64,
     pub total_bits: u8,
@@ -35,6 +41,57 @@ pub struct NumericPort {
     pub budget: ErrorBudget,
     /// Reviewable source of the range claim, not an authenticated proof.
     pub evidence: String,
+}
+/// A frozen logical data identity and its encoded representation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DataSpec {
+    pub node: u64,
+    pub source: DataSource,
+    pub shape: Vec<u64>,
+    pub valid_shape: Vec<u64>,
+    pub encoding: String,
+    pub total_bits: u8,
+    pub fraction_bits: u8,
+    pub zero_point: i64,
+    pub min: i64,
+    pub max: i64,
+    pub rounding: Rounding,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DataSource {
+    Static,
+    Dynamic,
+    Virtual { producer_port: u64 },
+}
+impl DataSpec {
+    fn append(&self, bytes: &mut Vec<u8>) {
+        bytes.extend(self.node.to_le_bytes());
+        match self.source {
+            DataSource::Static => bytes.push(0),
+            DataSource::Dynamic => bytes.push(1),
+            DataSource::Virtual { producer_port } => {
+                bytes.push(2);
+                bytes.extend(producer_port.to_le_bytes());
+            }
+        }
+        bytes.extend((self.shape.len() as u64).to_le_bytes());
+        for n in &self.shape {
+            bytes.extend(n.to_le_bytes());
+        }
+        bytes.extend((self.valid_shape.len() as u64).to_le_bytes());
+        for n in &self.valid_shape {
+            bytes.extend(n.to_le_bytes());
+        }
+        frame(bytes, self.encoding.as_bytes());
+        bytes.extend([self.total_bits, self.fraction_bits]);
+        bytes.extend(self.zero_point.to_le_bytes());
+        bytes.extend(self.min.to_le_bytes());
+        bytes.extend(self.max.to_le_bytes());
+        bytes.push(match self.rounding {
+            Rounding::Exact => 0,
+            Rounding::NearestTiesEven => 1,
+        });
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rounding {
@@ -52,6 +109,7 @@ pub enum Error {
     Empty,
     DuplicatePort,
     InvalidRange,
+    InvalidShape,
     InvalidPrecision,
     InvalidBudget,
     InvalidConversion,
@@ -61,6 +119,23 @@ pub enum Error {
 
 impl NumericPort {
     pub fn validate(&self) -> Result<(), Error> {
+        if self.shape.is_empty()
+            || self.shape.iter().any(|&n| n == 0)
+            || self.valid_shape.len() != self.shape.len()
+            || self
+                .valid_shape
+                .iter()
+                .zip(&self.shape)
+                .any(|(&valid, &total)| valid == 0 || valid > total)
+            || self.encoding.is_empty()
+            || self
+                .shape
+                .iter()
+                .try_fold(1u64, |a, &b| a.checked_mul(b))
+                .is_none()
+        {
+            return Err(Error::InvalidShape);
+        }
         if self.total_bits == 0 || self.total_bits > 63 || self.fraction_bits >= self.total_bits {
             return Err(Error::InvalidPrecision);
         }
@@ -103,6 +178,15 @@ impl NumericPort {
     fn append(&self, b: &mut Vec<u8>) {
         b.extend(self.node.to_le_bytes());
         b.extend(self.port.to_le_bytes());
+        b.extend((self.shape.len() as u64).to_le_bytes());
+        for axis in &self.shape {
+            b.extend(axis.to_le_bytes());
+        }
+        b.extend((self.valid_shape.len() as u64).to_le_bytes());
+        for axis in &self.valid_shape {
+            b.extend(axis.to_le_bytes());
+        }
+        frame(b, self.encoding.as_bytes());
         b.extend(self.min.to_le_bytes());
         b.extend(self.max.to_le_bytes());
         b.push(self.total_bits);
@@ -156,6 +240,7 @@ pub struct CompiledSpec {
     pub static_commitments: Vec<u8>,
     pub rules: Vec<u8>,
     pub node_configs: crate::node::config::FrozenNodeConfigs,
+    pub data_nodes: Vec<DataSpec>,
     pub ports: Vec<NumericPort>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -180,7 +265,7 @@ impl CompiledSpec {
         }
         let mut ports: Vec<_> = self.ports.iter().collect();
         ports.sort_by_key(|p| (p.node, p.port));
-        let mut bytes = b"zkie-numeric-proofdag-spec-v2".to_vec();
+        let mut bytes = b"zkie-numeric-proofdag-spec-v4".to_vec();
         for v in [
             &self.approved_graph,
             &self.model,
@@ -191,6 +276,15 @@ impl CompiledSpec {
             frame(&mut bytes, v);
         }
         frame(&mut bytes, self.node_configs.canonical_bytes());
+        let mut data: Vec<_> = self.data_nodes.iter().collect();
+        data.sort_by_key(|d| d.node);
+        if data.is_empty() || data.windows(2).any(|pair| pair[0].node == pair[1].node) {
+            return Err(Error::Empty);
+        }
+        bytes.extend((data.len() as u64).to_le_bytes());
+        for value in data {
+            value.append(&mut bytes);
+        }
         bytes.extend((ports.len() as u64).to_le_bytes());
         for p in ports {
             p.append(&mut bytes);
@@ -244,6 +338,9 @@ mod tests {
         NumericPort {
             node: 1,
             port: 0,
+            shape: vec![256],
+            valid_shape: vec![256],
+            encoding: "mle-little-endian".into(),
             min: -100,
             max: 100,
             total_bits: 16,
@@ -265,6 +362,19 @@ mod tests {
     }
     fn spec() -> CompiledSpec {
         CompiledSpec {
+            data_nodes: vec![DataSpec {
+                node: 0,
+                source: DataSource::Dynamic,
+                shape: vec![256],
+                valid_shape: vec![256],
+                encoding: "mle-little-endian".into(),
+                total_bits: 16,
+                fraction_bits: 8,
+                zero_point: 0,
+                min: -100,
+                max: 100,
+                rounding: Rounding::Exact,
+            }],
             approved_graph: vec![1],
             model: vec![2],
             relation_versions: vec![9],

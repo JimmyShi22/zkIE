@@ -58,15 +58,15 @@ mod shared_terminal_tests {
             let p = self.node.prove(s)?;
             self.points
                 .borrow_mut()
-                .push(s.claims[&Slot(3)].last().ok_or("claim")?.point.clone());
+                .push(s.data[&Slot(3)].claims.last().ok_or("claim")?.point.clone());
             Ok(p)
         }
         fn verify(&self, s: &mut State<'_>, p: &dyn Any) -> Result<(), &'static str> {
             self.node.verify(s, p)?;
             let claim = s
-                .claims
+                .data
                 .get_mut(&self.node.left)
-                .and_then(|v| v.last_mut())
+                .and_then(|v| v.claims.last_mut())
                 .ok_or("claim")?;
             if self.mutate == 1 {
                 claim.value += Scalar::new(1);
@@ -232,9 +232,8 @@ mod transcript_handoff_tests {
             ctx: Some(backend.context()),
             handoff: None,
             target: None,
-            claims: HashMap::new(),
-            roots,
-            witness: None,
+            data: super::super::state::data_states(roots, None),
+            trace: super::super::state::ClaimTrace::default(),
             proof: Vec::new(),
             cursor: 0,
             bad: false,
@@ -552,9 +551,9 @@ mod shared_virtual_dag_tests {
         }
         fn prove(&self, s: &mut State<'_>) -> Result<Item, &'static str> {
             self.points.borrow_mut().push(
-                s.claims
+                s.data
                     .get(&Slot(5))
-                    .and_then(|v| v.first())
+                    .and_then(|v| v.claims.first())
                     .ok_or("claim")?
                     .point
                     .clone(),
@@ -567,9 +566,9 @@ mod shared_virtual_dag_tests {
         }
         fn verify(&self, s: &mut State<'_>, p: &dyn Any) -> Result<(), &'static str> {
             self.points.borrow_mut().push(
-                s.claims
+                s.data
                     .get(&Slot(5))
-                    .and_then(|v| v.first())
+                    .and_then(|v| v.claims.first())
                     .ok_or("claim")?
                     .point
                     .clone(),

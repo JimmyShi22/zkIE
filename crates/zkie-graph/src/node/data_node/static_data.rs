@@ -24,23 +24,13 @@ impl Relation for StaticTerminal {
         Err("missing static terminal")
     }
     fn prove(&self, s: &mut State<'_>) -> Result<Item, &'static str> {
-        let claims = s
-            .claims
-            .remove(&self.slot)
-            .ok_or("missing terminal claims")?;
+        let claims = s.take_claims(self.slot)?;
         if claims.is_empty() {
             return Err("empty terminal claims");
         }
-        let root = s.roots.get(&self.slot).ok_or("root")?.clone();
-        let data = s
-            .witness
-            .as_mut()
-            .ok_or("witness")?
-            .openings
-            .remove(&self.slot)
-            .ok_or("opening data")?;
-        let n = DataNode::new(DataKind::Static, Precision::new(1).unwrap(), Some(root))
-            .map_err(|_| "node")?;
+        let root = s.root(self.slot).ok_or("root")?.clone();
+        let data = s.take_opening(self.slot).ok_or("opening data")?;
+        let n = DataNode::new(DataKind::Static, Some(root)).map_err(|_| "node")?;
         let backend = s.backend;
         let mut proofs = Vec::with_capacity(claims.len());
         for (i, c) in claims.iter().enumerate() {
@@ -58,18 +48,14 @@ impl Relation for StaticTerminal {
         Ok(Rc::new(proofs))
     }
     fn verify(&self, s: &mut State<'_>, p: &dyn Any) -> Result<(), &'static str> {
-        let claims = s
-            .claims
-            .remove(&self.slot)
-            .ok_or("missing terminal claims")?;
+        let claims = s.take_claims(self.slot)?;
         let proofs = p.downcast_ref::<Vec<Opening>>().ok_or("opening proofs")?;
         if claims.is_empty() || claims.len() != proofs.len() {
             return Err("opening count");
         }
         let n = DataNode::new(
             DataKind::Static,
-            Precision::new(1).unwrap(),
-            Some(s.roots.get(&self.slot).ok_or("root")?.clone()),
+            Some(s.root(self.slot).ok_or("root")?.clone()),
         )
         .map_err(|_| "node")?;
         let backend = s.backend;

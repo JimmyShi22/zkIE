@@ -30,6 +30,7 @@ pub struct Graph {
     nodes: Vec<NodeKind>,
     ports: Vec<Port>,
     edges: Vec<Edge>,
+    bindings: Vec<crate::port::NumericBinding>,
 }
 impl Graph {
     /// Node IDs are local to this graph; this query does not authenticate data.
@@ -44,9 +45,30 @@ impl Graph {
     pub fn edges(&self) -> impl Iterator<Item = Edge> + '_ {
         self.edges.iter().copied()
     }
+    /// Explicit compute uses; independent of proof-edge orientation.
+    pub fn numeric_bindings(&self) -> impl Iterator<Item = crate::port::NumericBinding> + '_ {
+        self.bindings.iter().copied()
+    }
+    pub fn add_numeric_binding(
+        &mut self,
+        binding: crate::port::NumericBinding,
+    ) -> Result<(), GraphError> {
+        let port = self.port(binding.op_port).ok_or(GraphError::InvalidPort)?;
+        if port.kind != EdgeKind::Claim
+            || self.node_kind(port.node) != Some(NodeKind::Op)
+            || self.node_kind(binding.data) != Some(NodeKind::Data)
+        {
+            return Err(GraphError::InvalidClaimEndpoints);
+        }
+        if self.bindings.iter().any(|b| b.op_port == binding.op_port) {
+            return Err(GraphError::DuplicateEdge);
+        }
+        self.bindings.push(binding);
+        Ok(())
+    }
     /// Versioned, deterministic encoding of this exact graph structure.
     pub fn canonical_topology(&self) -> Vec<u8> {
-        let mut b = b"zkie-graph-topology-v1".to_vec();
+        let mut b = b"zkie-graph-topology-v2-port-bindings".to_vec();
         b.extend((self.nodes.len() as u64).to_le_bytes());
         for n in &self.nodes {
             b.push(match n {
@@ -75,6 +97,15 @@ impl Graph {
                 EdgeKind::Transcript => 1,
             });
         }
+        b.extend((self.bindings.len() as u64).to_le_bytes());
+        for binding in &self.bindings {
+            b.extend((binding.op_port.0 as u64).to_le_bytes());
+            b.extend((binding.data.0 as u64).to_le_bytes());
+            b.push(match binding.role {
+                crate::port::ComputeRole::Read => 0,
+                crate::port::ComputeRole::Write => 1,
+            });
+        }
         b
     }
     /// Require one declared contract per Claim port, with matching node IDs.
@@ -101,6 +132,8 @@ impl Graph {
         {
             return Err(numeric::contract::Error::PortCoverage);
         }
+        let mut data_specs =
+            std::collections::HashMap::<NodeId, &numeric::contract::NumericPort>::new();
         for edge in self.edges.iter().filter(|e| e.kind == EdgeKind::Claim) {
             let a = spec
                 .ports
@@ -112,17 +145,89 @@ impl Graph {
                 .iter()
                 .find(|p| p.port == edge.to.0 as u64)
                 .ok_or(numeric::contract::Error::PortCoverage)?;
-            // Conversion constraints have not yet been implemented. Do not
-            // interpret a rounded conversion as an exact Claim edge.
-            if a.conversion != numeric::contract::Conversion::Identity
-                || b.conversion != numeric::contract::Conversion::Identity
-                || a.fraction_bits != b.fraction_bits
-                || a.zero_point != b.zero_point
-                || a.total_bits != b.total_bits
-                || a.min != b.min
-                || a.max != b.max
+            let from = self
+                .port(edge.from)
+                .ok_or(numeric::contract::Error::PortCoverage)?;
+            let to = self
+                .port(edge.to)
+                .ok_or(numeric::contract::Error::PortCoverage)?;
+            let (op_id, op, data_id, data) =
+                match (self.node_kind(from.node), self.node_kind(to.node)) {
+                    (Some(NodeKind::Op), Some(NodeKind::Data)) => (edge.from, a, to.node, b),
+                    (Some(NodeKind::Data), Some(NodeKind::Op)) => (edge.to, b, from.node, a),
+                    _ => return Err(numeric::contract::Error::PortCoverage),
+                };
+            let binding = self
+                .bindings
+                .iter()
+                .find(|x| x.op_port == op_id && x.data == data_id)
+                .ok_or(numeric::contract::Error::PortCoverage)?;
+            if op.conversion != numeric::contract::Conversion::Identity
+                || data.conversion != numeric::contract::Conversion::Identity
+                || op.shape != data.shape
+                || op.valid_shape != data.valid_shape
+                || op.encoding != data.encoding
+                || op.fraction_bits != data.fraction_bits
+                || op.zero_point != data.zero_point
+                || op.total_bits != data.total_bits
+                || op.rounding != data.rounding
             {
                 return Err(numeric::contract::Error::InvalidConversion);
+            }
+            let compatible_range = match binding.role {
+                crate::port::ComputeRole::Read => op.min <= data.min && op.max >= data.max,
+                crate::port::ComputeRole::Write => data.min <= op.min && data.max >= op.max,
+            };
+            if !compatible_range {
+                return Err(numeric::contract::Error::InvalidRange);
+            }
+            if let Some(previous) = data_specs.insert(data_id, data) {
+                if previous.shape != data.shape
+                    || previous.valid_shape != data.valid_shape
+                    || previous.encoding != data.encoding
+                    || previous.total_bits != data.total_bits
+                    || previous.fraction_bits != data.fraction_bits
+                    || previous.zero_point != data.zero_point
+                    || previous.rounding != data.rounding
+                    || previous.min != data.min
+                    || previous.max != data.max
+                {
+                    return Err(numeric::contract::Error::InvalidConversion);
+                }
+            }
+        }
+        if data_specs.len() != spec.data_nodes.len() {
+            return Err(numeric::contract::Error::PortCoverage);
+        }
+        for (node, port) in data_specs {
+            use numeric::contract::DataSource;
+            let data = spec
+                .data_nodes
+                .iter()
+                .find(|d| d.node == node.0 as u64)
+                .ok_or(numeric::contract::Error::PortCoverage)?;
+            if data.shape != port.shape
+                || data.valid_shape != port.valid_shape
+                || data.encoding != port.encoding
+                || data.total_bits != port.total_bits
+                || data.fraction_bits != port.fraction_bits
+                || data.zero_point != port.zero_point
+                || data.min != port.min
+                || data.max != port.max
+                || data.rounding != port.rounding
+            {
+                return Err(numeric::contract::Error::InvalidConversion);
+            }
+            let writers: Vec<_> = self
+                .bindings
+                .iter()
+                .filter(|b| b.data == node && b.role == crate::port::ComputeRole::Write)
+                .collect();
+            match data.source {
+                DataSource::Static | DataSource::Dynamic if writers.is_empty() => {}
+                DataSource::Virtual { producer_port }
+                    if writers.len() == 1 && writers[0].op_port.0 as u64 == producer_port => {}
+                _ => return Err(numeric::contract::Error::PortCoverage),
             }
         }
         Ok(())
@@ -189,6 +294,13 @@ impl Graph {
                 let id = out.add_port(*p)?;
                 map.insert(old, id);
             }
+        }
+        for binding in &self.bindings {
+            out.add_numeric_binding(crate::port::NumericBinding {
+                op_port: *map.get(&binding.op_port).ok_or(GraphError::InvalidPort)?,
+                data: binding.data,
+                role: binding.role,
+            })?;
         }
         out.validate()?;
         let mut degree = vec![0usize; out.nodes.len()];
@@ -305,6 +417,24 @@ impl Graph {
             let b = self.ports[edge.to.0].node.0;
             degree[b] += 1;
             next[a].push(b);
+        }
+        for binding in &self.bindings {
+            let linked = self
+                .edges
+                .iter()
+                .filter(|e| e.kind == EdgeKind::Claim)
+                .any(|e| {
+                    if e.from == binding.op_port {
+                        self.port(e.to).is_some_and(|p| p.node == binding.data)
+                    } else if e.to == binding.op_port {
+                        self.port(e.from).is_some_and(|p| p.node == binding.data)
+                    } else {
+                        false
+                    }
+                });
+            if !linked {
+                return Err(GraphError::InvalidClaimEndpoints);
+            }
         }
         let mut queue: VecDeque<_> = degree
             .iter()

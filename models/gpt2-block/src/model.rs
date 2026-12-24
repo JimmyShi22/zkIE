@@ -680,6 +680,9 @@ fn numeric_spec(
         ports.push(NumericPort {
             node,
             port,
+            shape: vec![256],
+            valid_shape: vec![256],
+            encoding: "mle-little-endian".into(),
             min: v.lo as i64,
             max: v.hi as i64,
             total_bits: 62,
@@ -726,6 +729,7 @@ fn numeric_spec(
         static_commitments: static_data,
         rules,
         node_configs: frozen_nodes,
+        data_nodes: plan.data_specs(&ports)?,
         ports,
     };
     let id = spec.id().map_err(|_| "numeric spec")?;

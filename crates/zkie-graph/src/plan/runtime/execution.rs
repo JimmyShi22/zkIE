@@ -123,7 +123,7 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
         self.enter(s)?;
         let r = (|| {
             let slot = self.rel.output();
-            let count = s.claims.get(&slot).map(Vec::len).unwrap_or(0);
+            let count = s.pending_count(slot);
             if count == 0 {
                 if !self.inactive {
                     return Err("missing claim");
@@ -135,16 +135,17 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
                 return Ok(Rc::new(Skipped) as Item);
             }
             let batch = if self.merge && self.rel.kind() == NodeKind::Op && count > 1 {
-                let claims = s.claims.remove(&slot).ok_or("missing claims")?;
+                let claims = s.take_claims(slot)?;
                 let table = s.table(slot)?.to_vec();
                 let (claim, proof) =
                     crate::claim::merge::prove(s.transcript()?, slot, &claims, &table)?;
-                s.claims.insert(slot, vec![claim]);
+                s.trace.merge(slot, &claims, claim.clone())?;
+                s.set_claims(slot, vec![claim])?;
                 Some(proof)
             } else {
                 None
             };
-            let before = s.claims.clone();
+            let before = s.claims_snapshot();
             let n = before.get(&slot).map(Vec::len).ok_or("missing claim")?;
             let rounds = if self.rel.inputs().is_empty() { 1 } else { n };
             let mut items = Vec::with_capacity(rounds);
@@ -158,7 +159,11 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
                     emitted.extend(s.finish_ports()?);
                 }
             }
-            check_transition(&before, &s.claims, self.rel.as_ref(), &emitted)?;
+            check_transition(&before, &s.claims_snapshot(), self.rel.as_ref(), &emitted)?;
+            if self.rel.inputs().is_empty() {
+                s.trace
+                    .close_terminal(slot, before.get(&slot).ok_or("terminal claims")?)?;
+            }
             self.leave(s)?;
             let child: Item = if items.len() == 1 {
                 items.remove(0)
@@ -193,7 +198,7 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
             .ok_or("proof length")?;
         let r = (|| {
             let slot = self.rel.output();
-            let count = s.claims.get(&slot).map(Vec::len).unwrap_or(0);
+            let count = s.pending_count(slot);
             if count == 0 {
                 if !self.inactive || !p.is::<Skipped>() {
                     return Err("missing claim");
@@ -205,15 +210,16 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
             }
             let child = if self.merge && self.rel.kind() == NodeKind::Op && count > 1 {
                 let batch = p.downcast_ref::<BatchedProof>().ok_or("batch proof")?;
-                let claims = s.claims.remove(&slot).ok_or("missing claims")?;
+                let claims = s.take_claims(slot)?;
                 let claim =
                     crate::claim::merge::verify(s.transcript()?, slot, &claims, &batch.merge)?;
-                s.claims.insert(slot, vec![claim]);
+                s.trace.merge(slot, &claims, claim.clone())?;
+                s.set_claims(slot, vec![claim])?;
                 batch.child.clone()
             } else {
                 p.clone()
             };
-            let before = s.claims.clone();
+            let before = s.claims_snapshot();
             let n = before.get(&slot).map(Vec::len).ok_or("missing claim")?;
             let rounds = if self.rel.inputs().is_empty() { 1 } else { n };
             let mut emitted = Vec::new();
@@ -238,7 +244,11 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
                     emitted.extend(s.finish_ports()?);
                 }
             }
-            check_transition(&before, &s.claims, self.rel.as_ref(), &emitted)?;
+            check_transition(&before, &s.claims_snapshot(), self.rel.as_ref(), &emitted)?;
+            if self.rel.inputs().is_empty() {
+                s.trace
+                    .close_terminal(slot, before.get(&slot).ok_or("terminal claims")?)?;
+            }
             self.leave(s)
         })();
         s.active = None;
