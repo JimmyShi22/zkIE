@@ -19,6 +19,9 @@ fn backend_512_supports_reused_integer_relations(){
  let proof=plan.prove(&b,&roots,w,&expected,|p,s,phase|zkie_engine::serial::execute_program(p,phase,s).map_err(|_|"dispatch")).unwrap();let bytes=proof.to_bytes().unwrap();let proof=zkie_graph::composable::Proof::from_bytes(&bytes).unwrap();
  let mut g=Builder::new();let x=g.terminal();let d=g.terminal();let min=g.terminal();let q=g.floor_div(x,d).unwrap();let r=g.sqrt(q).unwrap();let m=g.max(r,min).unwrap();let out=g.floor_div_const(m,cfg).unwrap();
  g.finish(out,true).unwrap().verify(&b,&roots,&expected,&proof,|p,s,phase|zkie_engine::serial::execute_program(p,phase,s).map_err(|_|"dispatch")).unwrap();
+ let mut wrong=expected.clone();wrong[0]+=Scalar::new(1);
+ let mut g=Builder::new();let x=g.terminal();let d=g.terminal();let min=g.terminal();let q=g.floor_div(x,d).unwrap();let r=g.sqrt(q).unwrap();let m=g.max(r,min).unwrap();let out=g.floor_div_const(m,cfg).unwrap();
+ assert!(g.finish(out,true).unwrap().verify(&b,&roots,&wrong,&proof,|p,s,phase|zkie_engine::serial::execute_program(p,phase,s).map_err(|_|"dispatch")).is_err());
 }
 
 #[test]
