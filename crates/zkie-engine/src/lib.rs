@@ -1,16 +1,7 @@
 //! Model contracts and generic execution mechanisms.
 pub mod model;
 pub use model::{Model, ProvingInput};
-pub mod verifier;
-pub mod timing;
-/// Restricted sequential execution over a caller-configured graph.
-pub mod serial;
-pub mod integer_context;
-
-pub mod storage;
-
-/// Execution strategy boundary for graph programs.
+pub mod execution;
+pub mod metrics;
 pub mod scheduler;
-
-/// Four-phase timing for deterministic Models.
-pub mod integer_benchmark;
+pub mod storage;

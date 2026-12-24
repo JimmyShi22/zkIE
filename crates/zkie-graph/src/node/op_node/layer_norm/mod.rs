@@ -1,0 +1,347 @@
+mod compute;
+mod prove;
+mod verify;
+// Each feature chunk contains 256 features across the entire token batch.
+use crate::{
+    builder::Builder, numeric::contract::CompiledSpec, plan::execution::Slot, plan::runtime::Plan,
+};
+use std::collections::BTreeMap;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Config {
+    pub floor: zkie_core::protocols::constant_floor::Config,
+    pub mean: zkie_core::protocols::constant_divisor::Config,
+    pub epsilon: u128,
+    pub target: u128,
+    pub l_min: u128,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Layout {
+    pub tokens: usize,
+    pub lanes: usize,
+    pub feature_bits: u8,
+    pub features_per_chunk: usize,
+    pub chunks: usize,
+}
+impl Layout {
+    pub fn new(tokens: usize, features: usize) -> Result<Self, &'static str> {
+        if !tokens.is_power_of_two() || !(2..=512).contains(&tokens) {
+            return Err("unsupported token batch");
+        }
+        let features_per_chunk = 256;
+        let lanes = tokens
+            .checked_mul(features_per_chunk)
+            .ok_or("shape overflow")?;
+        if features == 0 || features % features_per_chunk != 0 || lanes > (1 << 20) {
+            return Err("unsupported feature layout");
+        }
+        Ok(Self {
+            tokens,
+            lanes,
+            feature_bits: features_per_chunk.trailing_zeros() as u8,
+            features_per_chunk,
+            chunks: features / features_per_chunk,
+        })
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Mean,
+    Scale,
+    Output(usize),
+}
+pub struct Built {
+    pub plan: Plan,
+    pub slots: BTreeMap<String, Slot>,
+    pub root: Slot,
+}
+mod relations;
+pub use relations::build;
+/// One tensor relation, internally composed from mean, scale and feature
+/// proofs. All subproofs share the caller's named terminal commitments.
+/// The verifier must authenticate the supplied terminal roots and public output.
+pub struct TensorLayerNorm {
+    pub layout: Layout,
+    pub config: Config,
+}
+/// A receipt is issued only after all internal plans finish successfully.
+pub struct Coverage {
+    ports: [bool; 6],
+}
+impl Coverage {
+    pub fn has(&self, port: TensorPort) -> bool {
+        let i = match port {
+            TensorPort::X => 0,
+            TensorPort::A => 1,
+            TensorPort::B => 2,
+            TensorPort::Gamma => 3,
+            TensorPort::Beta => 4,
+            TensorPort::Y => 5,
+        };
+        self.ports[i]
+    }
+}
+impl TensorLayerNorm {
+    pub fn new(layout: Layout, config: Config) -> Result<Self, &'static str> {
+        let features = layout
+            .chunks
+            .checked_mul(layout.features_per_chunk)
+            .ok_or("feature shape")?;
+        if Layout::new(layout.tokens, features)? != layout {
+            return Err("tensor shape");
+        }
+        if config.mean.divisor as usize != features {
+            return Err("mean divisor");
+        }
+        config.floor.validate()?;
+        config.mean.validate()?;
+        if config.epsilon == 0
+            || config.target == 0
+            || config.l_min == 0
+            || [config.epsilon, config.target, config.l_min]
+                .iter()
+                .any(|&v| v > i64::MAX as u128)
+        {
+            return Err("tensor configuration");
+        }
+        Ok(Self { layout, config })
+    }
+
+    fn coverage(&self, specs: &[CompiledSpec]) -> Result<Coverage, &'static str> {
+        let kinds = self.kinds();
+        if specs.len() != kinds.len() {
+            return Err("tensor coverage shape");
+        }
+        for (i, kind) in kinds.into_iter().enumerate() {
+            let built = self.plan(kind, Some(&specs[i]))?;
+            let mut expected = std::collections::BTreeSet::new();
+            match kind {
+                Kind::Mean => {
+                    for c in 0..self.layout.chunks {
+                        expected.insert(format!("x{c}"));
+                    }
+                    expected.insert("a".into());
+                }
+                Kind::Scale => {
+                    for c in 0..self.layout.chunks {
+                        expected.insert(format!("x{c}"));
+                    }
+                    for n in ["a", "b", "epsilon", "one", "lmin", "target"] {
+                        expected.insert(n.into());
+                    }
+                }
+                Kind::Output(c) => {
+                    for n in [
+                        format!("x{c}"),
+                        "a".into(),
+                        "b".into(),
+                        format!("gamma{c}"),
+                        format!("beta{c}"),
+                    ] {
+                        expected.insert(n);
+                    }
+                }
+            }
+            if built
+                .slots
+                .keys()
+                .cloned()
+                .collect::<std::collections::BTreeSet<_>>()
+                != expected
+            {
+                return Err("tensor terminal coverage");
+            }
+        }
+        Ok(Coverage { ports: [true; 6] })
+    }
+    pub fn kinds(&self) -> Vec<Kind> {
+        let mut v = vec![Kind::Mean, Kind::Scale];
+        v.extend((0..self.layout.chunks).map(Kind::Output));
+        v
+    }
+    pub fn plan(&self, kind: Kind, spec: Option<&CompiledSpec>) -> Result<Built, &'static str> {
+        build(self.layout, kind, self.config, spec)
+    }
+}
+fn signed(x: i64) -> zkie_core::pcs::whir::Scalar {
+    use zkie_core::pcs::whir::Scalar;
+    if x >= 0 {
+        Scalar::new(x as u64)
+    } else {
+        Scalar::new(0) - Scalar::new(x.unsigned_abs())
+    }
+}
+fn roots(
+    slots: &BTreeMap<String, Slot>,
+    dynamic: &BTreeMap<String, zkie_core::pcs::whir::Commitment>,
+    statics: &BTreeMap<String, zkie_core::pcs::whir::Commitment>,
+) -> Result<std::collections::HashMap<Slot, zkie_core::pcs::whir::Commitment>, &'static str> {
+    slots
+        .iter()
+        .map(|(n, s)| {
+            Ok((
+                *s,
+                dynamic
+                    .get(n)
+                    .or_else(|| statics.get(n))
+                    .ok_or("tensor root")?
+                    .clone(),
+            ))
+        })
+        .collect()
+}
+
+/// Logical boundary of the tensor relation. The inner plans authenticate
+/// the actual data claims; these six ports group their committed chunks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TensorPort {
+    X,
+    A,
+    B,
+    Gamma,
+    Beta,
+    Y,
+}
+const TENSOR_PORTS: [TensorPort; 6] = [
+    TensorPort::X,
+    TensorPort::A,
+    TensorPort::B,
+    TensorPort::Gamma,
+    TensorPort::Beta,
+    TensorPort::Y,
+];
+/// A verifier-owned execution context must invoke the fixed tensor relation
+/// and account for each logical data port after all internal claims close.
+pub trait TensorRuntime {
+    fn tensor(
+        &mut self,
+        op: &TensorLayerNorm,
+        phase: crate::plan::execution::Phase,
+    ) -> Result<(), &'static str>;
+    fn data(
+        &mut self,
+        port: TensorPort,
+        phase: crate::plan::execution::Phase,
+    ) -> Result<(), &'static str>;
+}
+struct TensorOpNode {
+    op: TensorLayerNorm,
+    ports: Vec<(crate::PortId, Slot)>,
+}
+struct TensorDataNode {
+    port: TensorPort,
+    id: crate::PortId,
+    slot: Slot,
+}
+impl<C: TensorRuntime> crate::plan::execution::ExecutableNode<C> for TensorOpNode {
+    type Error = &'static str;
+    fn kind(&self) -> crate::NodeKind {
+        crate::NodeKind::Op
+    }
+    fn claim_ports(&self) -> Vec<(crate::PortId, Slot)> {
+        self.ports.clone()
+    }
+    fn compute(&self, c: &mut C) -> Result<(), Self::Error> {
+        c.tensor(&self.op, crate::plan::execution::Phase::Compute)
+    }
+    fn prove(&self, c: &mut C) -> Result<(), Self::Error> {
+        c.tensor(&self.op, crate::plan::execution::Phase::Prove)
+    }
+    fn verify(&self, c: &mut C) -> Result<(), Self::Error> {
+        c.tensor(&self.op, crate::plan::execution::Phase::Verify)
+    }
+}
+impl<C: TensorRuntime> crate::plan::execution::ExecutableNode<C> for TensorDataNode {
+    type Error = &'static str;
+    fn kind(&self) -> crate::NodeKind {
+        crate::NodeKind::Data
+    }
+    fn claim_ports(&self) -> Vec<(crate::PortId, Slot)> {
+        vec![(self.id, self.slot)]
+    }
+    fn compute(&self, c: &mut C) -> Result<(), Self::Error> {
+        c.data(self.port, crate::plan::execution::Phase::Compute)
+    }
+    fn prove(&self, c: &mut C) -> Result<(), Self::Error> {
+        c.data(self.port, crate::plan::execution::Phase::Prove)
+    }
+    fn verify(&self, c: &mut C) -> Result<(), Self::Error> {
+        c.data(self.port, crate::plan::execution::Phase::Verify)
+    }
+}
+fn parent_graph() -> Result<
+    (
+        crate::Graph,
+        crate::NodeId,
+        Vec<(crate::NodeId, crate::PortId, crate::PortId, Slot)>,
+    ),
+    &'static str,
+> {
+    use crate::{Direction, Edge, EdgeKind, Graph, NodeKind, Port};
+    let mut g = Graph::default();
+    let op = g.add_node(NodeKind::Op);
+    let mut edges = Vec::new();
+    for i in 0..TENSOR_PORTS.len() {
+        let data = g.add_node(NodeKind::Data);
+        let from = g
+            .add_port(Port {
+                node: op,
+                kind: EdgeKind::Claim,
+                direction: Direction::Output,
+            })
+            .map_err(|_| "op port")?;
+        let to = g
+            .add_port(Port {
+                node: data,
+                kind: EdgeKind::Claim,
+                direction: Direction::Input,
+            })
+            .map_err(|_| "data port")?;
+        g.add_edge(Edge {
+            from,
+            to,
+            kind: EdgeKind::Claim,
+        })
+        .map_err(|_| "tensor edge")?;
+        edges.push((data, from, to, Slot(i)));
+    }
+    Ok((g, op, edges))
+}
+/// Canonical outer topology is bound into the model's ProofDAGId.
+pub fn topology() -> Result<Vec<u8>, &'static str> {
+    Ok(parent_graph()?.0.canonical_topology())
+}
+/// Build a one-operator tensor program; relation subprotocols stay internal.
+pub fn program<C: TensorRuntime>(
+    op: TensorLayerNorm,
+) -> Result<crate::plan::execution::Program<C, &'static str>, &'static str> {
+    use crate::plan::execution::{ExecutableNode, Program};
+    let (g, id, ports) = parent_graph()?;
+    let mut order = vec![id];
+    let op_ports = ports
+        .iter()
+        .map(|(_, from, _, slot)| (*from, *slot))
+        .collect();
+    let mut nodes: Vec<(
+        crate::NodeId,
+        Box<dyn ExecutableNode<C, Error = &'static str>>,
+    )> = vec![(
+        id,
+        Box::new(TensorOpNode {
+            op,
+            ports: op_ports,
+        }),
+    )];
+    for (i, (id, _, to, slot)) in ports.into_iter().enumerate() {
+        order.push(id);
+        nodes.push((
+            id,
+            Box::new(TensorDataNode {
+                port: TENSOR_PORTS[i],
+                id: to,
+                slot,
+            }),
+        ));
+    }
+    Program::new(g, order, nodes).map_err(|_| "tensor program")
+}

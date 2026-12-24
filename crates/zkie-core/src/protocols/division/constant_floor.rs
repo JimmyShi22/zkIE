@@ -1,0 +1,198 @@
+//! Fixed power-of-two Euclidean floor relation on committed integer vectors.
+//! The surrounding graph must bind the input and output commitments.
+use super::{affine, opening::OpeningBoundary, range, shape::Shape};
+use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
+
+const CENTER: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Config {
+    pub shift: u8,
+    pub numerator_min: i64,
+    pub numerator_bits: u8,
+    pub quotient_min: i64,
+    pub quotient_bits: u8,
+}
+impl Config {
+    /// Whether the quotient and remainder bounds, together with the affine
+    /// equality and the checked centered-field bound, imply the numerator bound.
+    pub fn numerator_range_implied(self) -> Result<bool, &'static str> {
+        self.validate()?;
+        let d = 1i128 << self.shift;
+        let qlo = i128::from(self.quotient_min);
+        let qhi = qlo + (1i128 << self.quotient_bits) - 1;
+        let nlo = i128::from(self.numerator_min);
+        let nhi = nlo + (1i128 << self.numerator_bits) - 1;
+        Ok(qlo * d >= nlo && qhi * d + d - 1 <= nhi)
+    }
+    pub fn validate(self) -> Result<(), &'static str> {
+        if self.shift == 0 || self.shift > 30 {
+            return Err("shift");
+        }
+        range::checked_bounds(self.numerator_min, self.numerator_bits)?;
+        range::checked_bounds(self.quotient_min, self.quotient_bits)?;
+        let qlo = i128::from(self.quotient_min);
+        let qhi = qlo + (1i128 << self.quotient_bits) - 1;
+        let d = 1i128 << self.shift;
+        let nlo = i128::from(self.numerator_min);
+        let nhi = nlo + (1i128 << self.numerator_bits) - 1;
+        let plo = qlo * d;
+        let phi = qhi * d + d - 1;
+        if plo < -CENTER || phi > CENTER || nlo - phi < -CENTER || nhi - plo > CENTER {
+            return Err("field wrap");
+        }
+        Ok(())
+    }
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Roots {
+    pub numerator: Commitment,
+    pub quotient: Commitment,
+    pub remainder: Commitment,
+}
+pub struct Data {
+    pub numerator: ProverData,
+    pub quotient: ProverData,
+    pub remainder: ProverData,
+}
+pub struct Witness {
+    pub numerator: Vec<i64>,
+    pub quotient: Vec<i64>,
+    pub remainder: Vec<i64>,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Proof {
+    ranges: Vec<range::Proof>,
+    equation: affine::Proof,
+}
+fn version(b: &Backend) -> affine::Version {
+    match b.num_variables() {
+        8 => affine::Version::Rows256,
+        9 => affine::Version::Rows512,
+        n => affine::Version::Variables(n),
+    }
+}
+fn statement(r: &Roots, c: Config) -> affine::Statement {
+    affine::Statement {
+        roots: vec![r.numerator.clone(), r.quotient.clone(), r.remainder.clone()],
+        coefficients: vec![
+            Scalar::new(1),
+            Scalar::new(0) - Scalar::new(1u64 << c.shift),
+            Scalar::new(0) - Scalar::new(1),
+        ],
+        constant: Scalar::new(0),
+    }
+}
+pub fn compute(values: &[i64], cfg: Config) -> Result<Witness, &'static str> {
+    cfg.validate()?;
+    let d = 1i64 << cfg.shift;
+    let mut q = Vec::with_capacity(values.len());
+    let mut r = Vec::with_capacity(values.len());
+    for &v in values {
+        q.push(v.div_euclid(d));
+        r.push(v.rem_euclid(d));
+    }
+    range::decompose(values, cfg.numerator_min, cfg.numerator_bits)?;
+    range::decompose(&q, cfg.quotient_min, cfg.quotient_bits)?;
+    Ok(Witness {
+        numerator: values.to_vec(),
+        quotient: q,
+        remainder: r,
+    })
+}
+pub fn commit(b: &Backend, w: &Witness) -> Result<(Roots, Data), &'static str> {
+    let len = Shape::new(b.num_variables())?.lanes();
+    if [w.numerator.len(), w.quotient.len(), w.remainder.len()] != [len; 3] {
+        return Err("shape");
+    }
+    let mut roots = Vec::new();
+    let mut data = Vec::new();
+    for col in [&w.numerator, &w.quotient, &w.remainder] {
+        let values: Vec<_> = col.iter().copied().map(range::signed).collect();
+        let (r, d) = b.commit(&values, &mut b.context()).map_err(|_| "commit")?;
+        roots.push(r);
+        data.push(d);
+    }
+    Ok((
+        Roots {
+            numerator: roots.remove(0),
+            quotient: roots.remove(0),
+            remainder: roots.remove(0),
+        },
+        Data {
+            numerator: data.remove(0),
+            quotient: data.remove(0),
+            remainder: data.remove(0),
+        },
+    ))
+}
+pub fn prove(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    cfg: Config,
+    r: &Roots,
+    d: &Data,
+    w: &Witness,
+) -> Result<Proof, &'static str> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::FloorProve);
+    cfg.validate()?;
+    let len = Shape::new(b.num_variables())?.lanes();
+    if [w.numerator.len(), w.quotient.len(), w.remainder.len()] != [len; 3] {
+        return Err("shape");
+    }
+    let mut cols = Vec::new();
+    if !cfg.numerator_range_implied()? {
+        cols.push((
+            &r.numerator,
+            &d.numerator,
+            &w.numerator,
+            cfg.numerator_min,
+            cfg.numerator_bits,
+        ));
+    }
+    cols.push((
+        &r.quotient,
+        &d.quotient,
+        &w.quotient,
+        cfg.quotient_min,
+        cfg.quotient_bits,
+    ));
+    cols.push((&r.remainder, &d.remainder, &w.remainder, 0, cfg.shift));
+    let ranges = cols
+        .into_iter()
+        .map(|(root, data, values, min, bits)| {
+            range::prove(boundary, b, root, data.clone(), values, min, bits)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let equation = affine::prove(
+        boundary,
+        version(b),
+        b,
+        &statement(r, cfg),
+        &[d.numerator.clone(), d.quotient.clone(), d.remainder.clone()],
+    )?;
+    Ok(Proof { ranges, equation })
+}
+pub fn verify(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    cfg: Config,
+    r: &Roots,
+    p: &Proof,
+) -> Result<(), &'static str> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::FloorVerify);
+    cfg.validate()?;
+    let mut cols = Vec::new();
+    // Three-range proofs are the original format and remain accepted. A
+    // two-range proof is valid only when the checked bounds imply the third.
+    match p.ranges.len() {
+        3 => cols.push((&r.numerator, cfg.numerator_min, cfg.numerator_bits)),
+        2 if cfg.numerator_range_implied()? => {}
+        _ => return Err("shape"),
+    }
+    cols.push((&r.quotient, cfg.quotient_min, cfg.quotient_bits));
+    cols.push((&r.remainder, 0, cfg.shift));
+    for ((root, min, bits), proof) in cols.into_iter().zip(&p.ranges) {
+        range::verify(boundary, b, root, min, bits, proof)?;
+    }
+    affine::verify(boundary, version(b), b, &statement(r, cfg), &p.equation)
+}

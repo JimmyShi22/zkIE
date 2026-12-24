@@ -9,16 +9,28 @@ fn main() {
         zkie_gpt2_block::numeric::run(seed)
     } else {
         Err("expected seed and 12 integer components")
-    }.expect("integer forward");
+    }
+    .expect("integer forward");
     for r in trace.rounds {
-        println!("round {} {} {} {} {} {}",r.operation,r.numerator,r.denominator,r.truncated,r.remainder,r.rounded);
+        println!(
+            "round {} {} {} {} {} {}",
+            r.operation, r.numerator, r.denominator, r.truncated, r.remainder, r.rounded
+        );
     }
     for r in trace.square_roots {
-        println!("sqrt {} {} {}",r.operation,r.radicand,r.root);
+        println!("sqrt {} {} {}", r.operation, r.radicand, r.root);
     }
     for r in trace.attention_rows {
-        print!("row {} {} {} {}",r.head,r.token,r.maximum,r.scores.len());
-        for value in r.scores.iter().chain(&r.terms).chain(&r.probabilities) {print!(" {value}");}
+        print!(
+            "row {} {} {} {}",
+            r.head,
+            r.token,
+            r.maximum,
+            r.scores.len()
+        );
+        for value in r.scores.iter().chain(&r.terms).chain(&r.probabilities) {
+            print!(" {value}");
+        }
         println!();
     }
 }

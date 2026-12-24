@@ -1,0 +1,84 @@
+pub const FEATURES: usize = 768;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Config {
+    pub fx: u32,
+    pub fg: u32,
+    pub fb: u32,
+    pub fy: u32,
+    pub k: u32,
+    pub epsilon: u128,
+    pub target: u128,
+    pub l_min: u128,
+}
+pub fn q8_config() -> Config {
+    Config {
+        fx: 8,
+        fg: 8,
+        fb: 8,
+        fy: 8,
+        k: 8,
+        epsilon: 503,
+        target: 1816186,
+        l_min: 64,
+    }
+}
+pub fn q12_config() -> Config {
+    Config {
+        fx: 12,
+        fg: 12,
+        fb: 12,
+        fy: 12,
+        k: 12,
+        epsilon: 128849,
+        target: 464943848,
+        l_min: 64,
+    }
+}
+pub fn input_width(c: Config) -> u8 {
+    (c.fx + 4) as u8
+}
+pub fn input_min(c: Config) -> i64 {
+    -(1i64 << (input_width(c) - 1))
+}
+pub fn b_width(c: Config) -> u8 {
+    (128 - (c.target / c.l_min).leading_zeros()) as u8
+}
+pub fn floor_config(
+    c: Config,
+) -> Result<zkie_core::protocols::constant_floor::Config, &'static str> {
+    let scale = 1u128.checked_shl(c.k).ok_or("scale")?;
+    let input_delta = (1u128 << input_width(c)) - 1;
+    let bmax = (1u128 << b_width(c)) - 1;
+    let first = input_delta.checked_mul(bmax).ok_or("bound")?;
+    let z = (first + scale - 1) / scale;
+    let weight = 4096u128
+        .checked_shl(c.fg.checked_sub(8).ok_or("precision")?)
+        .ok_or("weight")?;
+    let second = z.checked_mul(weight).ok_or("bound")?;
+    let maxnum = first.max(second);
+    let maxquot = (maxnum + scale - 1) / scale;
+    let width = |v: u128| -> Result<u8, &'static str> {
+        let w = (129 - v.leading_zeros()) as u8;
+        if !(2..=62).contains(&w) {
+            Err("width")
+        } else {
+            Ok(w)
+        }
+    };
+    let n = width(maxnum)?;
+    let q = width(maxquot)?;
+    Ok(zkie_core::protocols::constant_floor::Config {
+        shift: c.k as u8,
+        numerator_min: -(1i64 << (n - 1)),
+        numerator_bits: n,
+        quotient_min: -(1i64 << (q - 1)),
+        quotient_bits: q,
+    })
+}
+pub fn output_limit(c: Config) -> i64 {
+    let x = (1i128 << input_width(c)) - 1;
+    let b = (1i128 << b_width(c)) - 1;
+    let z = (x * b + (1i128 << c.k) - 1) >> c.k;
+    let weight = 4096i128 << (c.fg - 8);
+    ((z * weight + (1i128 << c.fg) - 1) >> c.fg) as i64 + weight as i64
+}

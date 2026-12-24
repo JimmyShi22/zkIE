@@ -10,15 +10,20 @@ fn main() {
         zkie_gpt2_block::numeric::run(seed)
     } else {
         Err("expected seed and 12 integer components")
-    }.expect("integer forward");
+    }
+    .expect("integer forward");
     let total = start.elapsed().as_nanos();
     for (name, matrix) in trace.stages {
         print!("{name}");
         for row in matrix {
-            for value in row { print!(" {value}"); }
+            for value in row {
+                print!(" {value}");
+            }
         }
         println!();
     }
-    for (name, ns) in trace.nanos { eprintln!("node {name} {ns} ns"); }
+    for (name, ns) in trace.nanos {
+        eprintln!("node {name} {ns} ns");
+    }
     eprintln!("inference {total} ns");
 }

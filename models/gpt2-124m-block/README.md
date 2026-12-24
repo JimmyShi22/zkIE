@@ -1,8 +1,8 @@
 # GPT-2 124M Block 0 LN1 experiment
 
-This model covers only the first LayerNorm of Block 0 and all 768 features. It does not implement embeddings, attention, later operators, or a complete GPT-2 block. Both Model interfaces perform Commit, deterministic integer Inference, Prove and Verify. Q8 and Q12 instance configurations are supported; other precision configurations are rejected.
+This model covers only the first LayerNorm of Block 0 and all 768 features. It does not implement embeddings, attention, later operators, or a complete GPT-2 block. The Model interface performs Commit, deterministic integer Inference, Prove and Verify. Q8 and Q12 instance configurations are supported; other precision configurations are rejected.
 
-`model::LayerNorm` is the two-token convenience interface over the same `batch_model::LayerNorm` implementation. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
+`model::LayerNorm` is the single Model interface; its constructor accepts the token count and explicit instance configuration. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
 
 The verifier checks the integer calculation and its committed ranges. Native floating-point inputs and outputs are offline calibration and quality data, never execution witnesses. The proof configuration uses experimental security parameters; no FP32 bit-exactness or production-security claim is made.
 

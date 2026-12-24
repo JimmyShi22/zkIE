@@ -12,7 +12,7 @@ if [[ -n "${ZKIE_CPUSET:-}" ]]; then runner=(taskset -c "$ZKIE_CPUSET"); fi
 run_check() { local name=$1; shift; "${runner[@]}" cargo test --release --offline --locked "$@" > "$out/$name.log" 2>&1; }
 run_check workspace-targets --workspace --no-run
 run_check core -p zkie-core --test constant_floor --test constant_divisor --test range_dimensions --test multipoint_dimensions
-run_check graph -p zkie-graph --lib composable::tests
+run_check graph -p zkie-graph --lib plan::runtime::tests
 run_check builder -p zkie-graph --test builder_parameters --test protocol_versions
 run_check engine -p zkie-engine --test broadcast_sum_graph --test tensor_dimension_graph
 run_check model -p zkie-gpt2-124m-block --features research-test-hooks --test config_binding --test model

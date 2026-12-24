@@ -1,10 +1,15 @@
 //! Unified deterministic Model contract.
-use crate::integer_context;
+use crate::execution::context as integer_context;
 
 /// Opaque view created only after the engine matches the complete request.
-pub struct ProvingInput<'a,O,W> { output:&'a O, witness:&'a W }
-impl<'a,O,W> ProvingInput<'a,O,W> {
-    pub fn values(&self)->(&'a O,&'a W) {(self.output,self.witness)}
+pub struct ProvingInput<'a, O, W> {
+    output: &'a O,
+    witness: &'a W,
+}
+impl<'a, O, W> ProvingInput<'a, O, W> {
+    pub fn values(&self) -> (&'a O, &'a W) {
+        (self.output, self.witness)
+    }
 }
 pub trait Model {
     type Input;
@@ -15,28 +20,49 @@ pub trait Model {
     type Proof;
     type Error;
 
-    fn commit(&self)->Result<Self::Commitments,Self::Error>;
-    fn request_key(&self,input:&Self::Input,commitments:&Self::Commitments)
-        ->Result<integer_context::RequestKey,Self::Error>;
-    fn compute(&self,input:&Self::Input,commitments:&Self::Commitments)
-        ->Result<(Self::Output,Self::Witness),Self::Error>;
-    fn prove_witness(&self,input:&Self::Input,commitments:&Self::Commitments,
-        execution:ProvingInput<'_,Self::Output,Self::Witness>)->Result<Self::Proof,Self::Error>;
-    fn verify(&self,statement:&Self::Statement,commitments:&Self::Commitments,
-        proof:&Self::Proof)->Result<(),Self::Error>;
+    fn commit(&self) -> Result<Self::Commitments, Self::Error>;
+    fn request_key(
+        &self,
+        input: &Self::Input,
+        commitments: &Self::Commitments,
+    ) -> Result<integer_context::RequestKey, Self::Error>;
+    fn compute(
+        &self,
+        input: &Self::Input,
+        commitments: &Self::Commitments,
+    ) -> Result<(Self::Output, Self::Witness), Self::Error>;
+    fn prove_witness(
+        &self,
+        input: &Self::Input,
+        commitments: &Self::Commitments,
+        execution: ProvingInput<'_, Self::Output, Self::Witness>,
+    ) -> Result<Self::Proof, Self::Error>;
+    fn verify(
+        &self,
+        statement: &Self::Statement,
+        commitments: &Self::Commitments,
+        proof: &Self::Proof,
+    ) -> Result<(), Self::Error>;
 
-    fn inference(&self,input:&Self::Input,commitments:&Self::Commitments)
-        ->Result<integer_context::Context<Self::Output,Self::Witness>,Self::Error>{
-        let key=self.request_key(input,commitments)?;
-        integer_context::Context::compute(key,||self.compute(input,commitments))
+    fn inference(
+        &self,
+        input: &Self::Input,
+        commitments: &Self::Commitments,
+    ) -> Result<integer_context::Context<Self::Output, Self::Witness>, Self::Error> {
+        let key = self.request_key(input, commitments)?;
+        integer_context::Context::compute(key, || self.compute(input, commitments))
     }
-    fn prove(&self,input:&Self::Input,commitments:&Self::Commitments,
-        context:Option<&integer_context::Context<Self::Output,Self::Witness>>)
-        ->Result<(Self::Output,Self::Proof),Self::Error>{
-        let key=self.request_key(input,commitments)?;
-        let access=integer_context::reuse_or_compute(key,context,||self.compute(input,commitments))?;
-        let (output,witness)=access.values();
-        let proof=self.prove_witness(input,commitments,ProvingInput{output,witness})?;
-        Ok((output.clone(),proof))
+    fn prove(
+        &self,
+        input: &Self::Input,
+        commitments: &Self::Commitments,
+        context: Option<&integer_context::Context<Self::Output, Self::Witness>>,
+    ) -> Result<(Self::Output, Self::Proof), Self::Error> {
+        let key = self.request_key(input, commitments)?;
+        let access =
+            integer_context::reuse_or_compute(key, context, || self.compute(input, commitments))?;
+        let (output, witness) = access.values();
+        let proof = self.prove_witness(input, commitments, ProvingInput { output, witness })?;
+        Ok((output.clone(), proof))
     }
 }

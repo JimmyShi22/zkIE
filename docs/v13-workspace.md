@@ -1,3 +1,7 @@
+# Historical workspace notes
+
+For the current organization see [workspace architecture](architecture/workspace.md). The notes below record earlier iterations.
+
 # V2 workspace architecture
 
 Dependencies run from Models through Engine and Graph to Core.

@@ -6,7 +6,10 @@ arithmetic and experimental security parameters; it is not real-size GPT-2,
 native FP32 equivalence or a production release.
 
 - [Tensor LayerNorm design](research/step421-tensor/DESIGN.md), [results](research/step421-tensor/RESULTS.md)
-- [Workspace architecture](docs/v13-workspace.md)
+- [Workspace architecture and directory inventory](docs/architecture/workspace.md)
+- [Development guide](docs/development/guide.md)
+- [Historical research index](docs/archive/README.md)
+- [Structure reorganization plan and results](research/step421-structure/PLAN.md)
 - [Node precision configuration](docs/node-precision.md)
 - [Adding a Model](docs/v13-adding-model.md)
 - [Step 4.1.4 plan](research/step414-architecture/PLAN.md), [results](research/step414-architecture/RESULTS.md)
