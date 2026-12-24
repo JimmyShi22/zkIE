@@ -19,3 +19,5 @@ Inference, 395.141 s Prove, 47.432 s Verify, 63,471,114 B and 591,772 KiB.
 The earlier 64290250 single sample was 185.868 ms Inference. The 244 recorded
 inference node events total 3.931132 ms and 3.962506 ms respectively, not
 the total change; prior single-run timings do not identify the cause.
+
+Implementation, performance and saved-proof evidence are recorded in [RESULTS.md](RESULTS.md). The report commit is checked by a separate full Workspace run before delivery.

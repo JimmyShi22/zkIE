@@ -1,0 +1,1029 @@
+
+running 1 test
+test full_model_four_phases_and_rejection ... model_commit=123.828694ms
+node_manifest id=0 output=243 inputs=[241, 242] relation=add-v1
+node_manifest id=1 output=241 inputs=[173] relation=virtual-v1
+node_manifest id=2 output=242 inputs=[240] relation=virtual-v1
+node_manifest id=3 output=240 inputs=[239] relation=bit-permutation-256-v1
+node_manifest id=4 output=239 inputs=[238] relation=virtual-v1
+node_manifest id=5 output=238 inputs=[237, 24] relation=add-v1
+node_manifest id=6 output=24 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=7 output=237 inputs=[236] relation=virtual-v1
+node_manifest id=8 output=236 inputs=[235, 1] relation=division-rne-bounded-research-v1
+node_manifest id=9 output=235 inputs=[234] relation=virtual-v1
+node_manifest id=10 output=234 inputs=[233, 233] relation=sum-bit-256-v1
+node_manifest id=11 output=233 inputs=[232] relation=virtual-v1
+node_manifest id=12 output=232 inputs=[231, 231] relation=sum-bit-256-v1
+node_manifest id=13 output=231 inputs=[230] relation=virtual-v1
+node_manifest id=14 output=230 inputs=[229, 229] relation=sum-bit-256-v1
+node_manifest id=15 output=229 inputs=[228] relation=virtual-v1
+node_manifest id=16 output=228 inputs=[227, 227] relation=sum-bit-256-v1
+node_manifest id=17 output=227 inputs=[226] relation=virtual-v1
+node_manifest id=18 output=226 inputs=[225, 23] relation=mul-cubic-v1
+node_manifest id=19 output=23 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=20 output=225 inputs=[224] relation=virtual-v1
+node_manifest id=21 output=224 inputs=[223] relation=bit-permutation-256-v1
+node_manifest id=22 output=223 inputs=[222] relation=virtual-v1
+node_manifest id=23 output=222 inputs=[221, 7, 8] relation=gelu-q8-linked-v1
+node_manifest id=24 output=7 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=25 output=8 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=26 output=221 inputs=[220] relation=virtual-v1
+node_manifest id=27 output=220 inputs=[219] relation=bit-permutation-256-v1
+node_manifest id=28 output=219 inputs=[218] relation=virtual-v1
+node_manifest id=29 output=218 inputs=[217, 22] relation=add-v1
+node_manifest id=30 output=22 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=31 output=217 inputs=[216] relation=virtual-v1
+node_manifest id=32 output=216 inputs=[215, 1] relation=division-rne-bounded-research-v1
+node_manifest id=33 output=215 inputs=[214] relation=virtual-v1
+node_manifest id=34 output=214 inputs=[213, 213] relation=sum-bit-256-v1
+node_manifest id=35 output=213 inputs=[212] relation=virtual-v1
+node_manifest id=36 output=212 inputs=[211, 211] relation=sum-bit-256-v1
+node_manifest id=37 output=211 inputs=[210] relation=virtual-v1
+node_manifest id=38 output=210 inputs=[209, 21] relation=mul-cubic-v1
+node_manifest id=39 output=21 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=40 output=209 inputs=[208] relation=virtual-v1
+node_manifest id=41 output=208 inputs=[207] relation=bit-permutation-256-v1
+node_manifest id=42 output=207 inputs=[206] relation=virtual-v1
+node_manifest id=43 output=206 inputs=[205, 12] relation=add-v1
+node_manifest id=44 output=12 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=45 output=205 inputs=[204] relation=virtual-v1
+node_manifest id=46 output=204 inputs=[203, 1] relation=division-rne-bounded-research-v1
+node_manifest id=47 output=203 inputs=[202] relation=virtual-v1
+node_manifest id=48 output=202 inputs=[201, 11] relation=mul-cubic-v1
+node_manifest id=49 output=11 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=50 output=201 inputs=[200] relation=virtual-v1
+node_manifest id=51 output=200 inputs=[198, 199] relation=division-rne-bounded-research-v1
+node_manifest id=52 output=198 inputs=[197] relation=virtual-v1
+node_manifest id=53 output=197 inputs=[196, 1] relation=mul-cubic-v1
+node_manifest id=54 output=196 inputs=[182] relation=virtual-v1
+node_manifest id=55 output=199 inputs=[195] relation=virtual-v1
+node_manifest id=56 output=195 inputs=[194] relation=isqrt-bounded-research-v1
+node_manifest id=57 output=194 inputs=[193] relation=virtual-v1
+node_manifest id=58 output=193 inputs=[192, 2] relation=add-v1
+node_manifest id=59 output=192 inputs=[191] relation=virtual-v1
+node_manifest id=60 output=191 inputs=[190, 3] relation=division-rne-bounded-research-v1
+node_manifest id=61 output=190 inputs=[189] relation=virtual-v1
+node_manifest id=62 output=189 inputs=[188, 188] relation=sum-bit-256-v1
+node_manifest id=63 output=188 inputs=[187] relation=virtual-v1
+node_manifest id=64 output=187 inputs=[186, 186] relation=sum-bit-256-v1
+node_manifest id=65 output=186 inputs=[185] relation=virtual-v1
+node_manifest id=66 output=185 inputs=[183, 184] relation=mul-cubic-v1
+node_manifest id=67 output=183 inputs=[182] relation=virtual-v1
+node_manifest id=68 output=184 inputs=[182] relation=virtual-v1
+node_manifest id=69 output=182 inputs=[180, 181] relation=sub-field-v1
+node_manifest id=70 output=180 inputs=[173] relation=virtual-v1
+node_manifest id=71 output=181 inputs=[179] relation=virtual-v1
+node_manifest id=72 output=179 inputs=[178, 3] relation=division-rne-bounded-research-v1
+node_manifest id=73 output=178 inputs=[177] relation=virtual-v1
+node_manifest id=74 output=177 inputs=[176, 176] relation=sum-bit-256-v1
+node_manifest id=75 output=176 inputs=[175] relation=virtual-v1
+node_manifest id=76 output=175 inputs=[174, 174] relation=sum-bit-256-v1
+node_manifest id=77 output=174 inputs=[173] relation=virtual-v1
+node_manifest id=78 output=173 inputs=[0, 172] relation=add-v1
+node_manifest id=79 output=172 inputs=[171] relation=virtual-v1
+node_manifest id=80 output=171 inputs=[170] relation=bit-permutation-256-v1
+node_manifest id=81 output=170 inputs=[169] relation=virtual-v1
+node_manifest id=82 output=169 inputs=[168, 20] relation=add-v1
+node_manifest id=83 output=20 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=84 output=168 inputs=[167] relation=virtual-v1
+node_manifest id=85 output=167 inputs=[166, 1] relation=division-rne-bounded-research-v1
+node_manifest id=86 output=166 inputs=[165] relation=virtual-v1
+node_manifest id=87 output=165 inputs=[164, 164] relation=sum-bit-256-v1
+node_manifest id=88 output=164 inputs=[163] relation=virtual-v1
+node_manifest id=89 output=163 inputs=[162, 162] relation=sum-bit-256-v1
+node_manifest id=90 output=162 inputs=[161] relation=virtual-v1
+node_manifest id=91 output=161 inputs=[160, 19] relation=mul-cubic-v1
+node_manifest id=92 output=19 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=93 output=160 inputs=[159] relation=virtual-v1
+node_manifest id=94 output=159 inputs=[158] relation=bit-permutation-256-v1
+node_manifest id=95 output=158 inputs=[157] relation=virtual-v1
+node_manifest id=96 output=157 inputs=[156, 1] relation=division-rne-bounded-research-v1
+node_manifest id=97 output=156 inputs=[155] relation=virtual-v1
+node_manifest id=98 output=155 inputs=[154, 154] relation=sum-bit-256-v1
+node_manifest id=99 output=154 inputs=[153] relation=virtual-v1
+node_manifest id=100 output=153 inputs=[152, 152] relation=sum-bit-256-v1
+node_manifest id=101 output=152 inputs=[151] relation=virtual-v1
+node_manifest id=102 output=151 inputs=[149, 150] relation=mul-cubic-v1
+node_manifest id=103 output=149 inputs=[148] relation=virtual-v1
+node_manifest id=104 output=148 inputs=[147] relation=bit-permutation-256-v1
+node_manifest id=105 output=147 inputs=[146] relation=virtual-v1
+node_manifest id=106 output=146 inputs=[144, 145] relation=division-rne-bounded-research-v1
+node_manifest id=107 output=144 inputs=[143] relation=virtual-v1
+node_manifest id=108 output=143 inputs=[142, 1] relation=mul-cubic-v1
+node_manifest id=109 output=142 inputs=[137] relation=virtual-v1
+node_manifest id=110 output=145 inputs=[141] relation=virtual-v1
+node_manifest id=111 output=141 inputs=[140, 140] relation=sum-bit-256-v1
+node_manifest id=112 output=140 inputs=[139] relation=virtual-v1
+node_manifest id=113 output=139 inputs=[138, 138] relation=sum-bit-256-v1
+node_manifest id=114 output=138 inputs=[137] relation=virtual-v1
+node_manifest id=115 output=137 inputs=[136, 5] relation=mul-cubic-v1
+node_manifest id=116 output=136 inputs=[135] relation=virtual-v1
+node_manifest id=117 output=135 inputs=[134, 6] relation=exp-q8-linked-v1
+node_manifest id=118 output=6 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=119 output=134 inputs=[133] relation=virtual-v1
+node_manifest id=120 output=133 inputs=[131, 132] relation=sub-field-v1
+node_manifest id=121 output=131 inputs=[116] relation=virtual-v1
+node_manifest id=122 output=132 inputs=[130] relation=virtual-v1
+node_manifest id=123 output=130 inputs=[128, 129] relation=pair-max-bounded-research-v1
+node_manifest id=124 output=128 inputs=[125] relation=virtual-v1
+node_manifest id=125 output=125 inputs=[124] relation=broadcast-bit-256-v1
+node_manifest id=126 output=124 inputs=[123] relation=virtual-v1
+node_manifest id=127 output=129 inputs=[127] relation=virtual-v1
+node_manifest id=128 output=127 inputs=[126] relation=broadcast-bit-256-v1
+node_manifest id=129 output=126 inputs=[123] relation=virtual-v1
+node_manifest id=130 output=123 inputs=[121, 122] relation=pair-max-bounded-research-v1
+node_manifest id=131 output=121 inputs=[118] relation=virtual-v1
+node_manifest id=132 output=118 inputs=[117] relation=broadcast-bit-256-v1
+node_manifest id=133 output=117 inputs=[116] relation=virtual-v1
+node_manifest id=134 output=122 inputs=[120] relation=virtual-v1
+node_manifest id=135 output=120 inputs=[119] relation=broadcast-bit-256-v1
+node_manifest id=136 output=119 inputs=[116] relation=virtual-v1
+node_manifest id=137 output=116 inputs=[114, 115] relation=add-v1
+node_manifest id=138 output=114 inputs=[108] relation=virtual-v1
+node_manifest id=139 output=115 inputs=[113] relation=virtual-v1
+node_manifest id=140 output=113 inputs=[5, 112] relation=mul-cubic-v1
+node_manifest id=141 output=5 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=142 output=112 inputs=[111] relation=virtual-v1
+node_manifest id=143 output=111 inputs=[109, 110] relation=sub-field-v1
+node_manifest id=144 output=109 inputs=[104] relation=virtual-v1
+node_manifest id=145 output=110 inputs=[108] relation=virtual-v1
+node_manifest id=146 output=108 inputs=[107] relation=broadcast-bit-256-v1
+node_manifest id=147 output=107 inputs=[106] relation=virtual-v1
+node_manifest id=148 output=106 inputs=[105] relation=broadcast-bit-256-v1
+node_manifest id=149 output=105 inputs=[104] relation=virtual-v1
+node_manifest id=150 output=104 inputs=[103] relation=bit-permutation-256-v1
+node_manifest id=151 output=103 inputs=[102] relation=virtual-v1
+node_manifest id=152 output=102 inputs=[100, 101] relation=division-rne-bounded-research-v1
+node_manifest id=153 output=100 inputs=[98] relation=virtual-v1
+node_manifest id=154 output=98 inputs=[97, 97] relation=sum-bit-256-v1
+node_manifest id=155 output=97 inputs=[96] relation=virtual-v1
+node_manifest id=156 output=96 inputs=[94, 95] relation=mul-cubic-v1
+node_manifest id=157 output=94 inputs=[93] relation=virtual-v1
+node_manifest id=158 output=93 inputs=[92] relation=bit-permutation-256-v1
+node_manifest id=159 output=92 inputs=[67] relation=virtual-v1
+node_manifest id=160 output=67 inputs=[66] relation=bit-permutation-256-v1
+node_manifest id=161 output=66 inputs=[65] relation=virtual-v1
+node_manifest id=162 output=65 inputs=[64, 14] relation=add-v1
+node_manifest id=163 output=14 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=164 output=64 inputs=[63] relation=virtual-v1
+node_manifest id=165 output=63 inputs=[62, 1] relation=division-rne-bounded-research-v1
+node_manifest id=166 output=62 inputs=[61] relation=virtual-v1
+node_manifest id=167 output=61 inputs=[60, 60] relation=sum-bit-256-v1
+node_manifest id=168 output=60 inputs=[59] relation=virtual-v1
+node_manifest id=169 output=59 inputs=[58, 58] relation=sum-bit-256-v1
+node_manifest id=170 output=58 inputs=[57] relation=virtual-v1
+node_manifest id=171 output=57 inputs=[56, 13] relation=mul-cubic-v1
+node_manifest id=172 output=13 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=173 output=56 inputs=[55] relation=virtual-v1
+node_manifest id=174 output=95 inputs=[79] relation=virtual-v1
+node_manifest id=175 output=79 inputs=[78] relation=bit-permutation-256-v1
+node_manifest id=176 output=78 inputs=[77] relation=virtual-v1
+node_manifest id=177 output=77 inputs=[76, 16] relation=add-v1
+node_manifest id=178 output=16 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=179 output=76 inputs=[75] relation=virtual-v1
+node_manifest id=180 output=75 inputs=[74, 1] relation=division-rne-bounded-research-v1
+node_manifest id=181 output=74 inputs=[73] relation=virtual-v1
+node_manifest id=182 output=73 inputs=[72, 72] relation=sum-bit-256-v1
+node_manifest id=183 output=72 inputs=[71] relation=virtual-v1
+node_manifest id=184 output=71 inputs=[70, 70] relation=sum-bit-256-v1
+node_manifest id=185 output=70 inputs=[69] relation=virtual-v1
+node_manifest id=186 output=69 inputs=[68, 15] relation=mul-cubic-v1
+node_manifest id=187 output=15 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=188 output=68 inputs=[55] relation=virtual-v1
+node_manifest id=189 output=101 inputs=[99] relation=virtual-v1
+node_manifest id=190 output=99 inputs=[4] relation=isqrt-bounded-research-v1
+node_manifest id=191 output=4 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=192 output=150 inputs=[91] relation=virtual-v1
+node_manifest id=193 output=91 inputs=[90] relation=bit-permutation-256-v1
+node_manifest id=194 output=90 inputs=[89] relation=virtual-v1
+node_manifest id=195 output=89 inputs=[88, 18] relation=add-v1
+node_manifest id=196 output=18 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=197 output=88 inputs=[87] relation=virtual-v1
+node_manifest id=198 output=87 inputs=[86, 1] relation=division-rne-bounded-research-v1
+node_manifest id=199 output=86 inputs=[85] relation=virtual-v1
+node_manifest id=200 output=85 inputs=[84, 84] relation=sum-bit-256-v1
+node_manifest id=201 output=84 inputs=[83] relation=virtual-v1
+node_manifest id=202 output=83 inputs=[82, 82] relation=sum-bit-256-v1
+node_manifest id=203 output=82 inputs=[81] relation=virtual-v1
+node_manifest id=204 output=81 inputs=[80, 17] relation=mul-cubic-v1
+node_manifest id=205 output=17 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=206 output=80 inputs=[55] relation=virtual-v1
+node_manifest id=207 output=55 inputs=[54, 10] relation=add-v1
+node_manifest id=208 output=10 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=209 output=54 inputs=[53] relation=virtual-v1
+node_manifest id=210 output=53 inputs=[52, 1] relation=division-rne-bounded-research-v1
+node_manifest id=211 output=52 inputs=[51] relation=virtual-v1
+node_manifest id=212 output=51 inputs=[50, 9] relation=mul-cubic-v1
+node_manifest id=213 output=9 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=214 output=50 inputs=[49] relation=virtual-v1
+node_manifest id=215 output=49 inputs=[47, 48] relation=division-rne-bounded-research-v1
+node_manifest id=216 output=47 inputs=[46] relation=virtual-v1
+node_manifest id=217 output=46 inputs=[45, 1] relation=mul-cubic-v1
+node_manifest id=218 output=1 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=219 output=45 inputs=[31] relation=virtual-v1
+node_manifest id=220 output=48 inputs=[44] relation=virtual-v1
+node_manifest id=221 output=44 inputs=[43] relation=isqrt-bounded-research-v1
+node_manifest id=222 output=43 inputs=[42] relation=virtual-v1
+node_manifest id=223 output=42 inputs=[41, 2] relation=add-v1
+node_manifest id=224 output=2 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=225 output=41 inputs=[40] relation=virtual-v1
+node_manifest id=226 output=40 inputs=[39, 3] relation=division-rne-bounded-research-v1
+node_manifest id=227 output=39 inputs=[38] relation=virtual-v1
+node_manifest id=228 output=38 inputs=[37, 37] relation=sum-bit-256-v1
+node_manifest id=229 output=37 inputs=[36] relation=virtual-v1
+node_manifest id=230 output=36 inputs=[35, 35] relation=sum-bit-256-v1
+node_manifest id=231 output=35 inputs=[34] relation=virtual-v1
+node_manifest id=232 output=34 inputs=[32, 33] relation=mul-cubic-v1
+node_manifest id=233 output=32 inputs=[31] relation=virtual-v1
+node_manifest id=234 output=33 inputs=[31] relation=virtual-v1
+node_manifest id=235 output=31 inputs=[0, 30] relation=sub-field-v1
+node_manifest id=236 output=30 inputs=[29] relation=virtual-v1
+node_manifest id=237 output=29 inputs=[28, 3] relation=division-rne-bounded-research-v1
+node_manifest id=238 output=3 inputs=[] relation=whir-static-terminal-v1
+node_manifest id=239 output=28 inputs=[27] relation=virtual-v1
+node_manifest id=240 output=27 inputs=[26, 26] relation=sum-bit-256-v1
+node_manifest id=241 output=26 inputs=[25] relation=virtual-v1
+node_manifest id=242 output=25 inputs=[0, 0] relation=sum-bit-256-v1
+node_manifest id=243 output=0 inputs=[] relation=whir-terminal-v1
+stage_manifest stage=attention slot=159
+stage_manifest stage=expansion slot=220
+stage_manifest stage=gelu slot=222
+stage_manifest stage=k slot=79
+stage_manifest stage=layernorm1 slot=55
+stage_manifest stage=layernorm2 slot=206
+stage_manifest stage=mlp_projection slot=240
+stage_manifest stage=output slot=243
+stage_manifest stage=probabilities slot=146
+stage_manifest stage=projection slot=171
+stage_manifest stage=q slot=67
+stage_manifest stage=residual1 slot=173
+stage_manifest stage=scores slot=104
+stage_manifest stage=v slot=91
+model_inference=207.719397ms
+model_prove=395.141191858s
+model_verify=47.43162485s
+model_proof_bytes=63471114
+model_dag_id=e6fb089289c2e1ffaa1fa6a64d2bc22c3c87188624d50d6bd0b9b6674502e12d
+node_timing phase=commit node=21 nanos=2398324
+node_timing phase=commit node=22 nanos=2372829
+node_timing phase=commit node=10 nanos=2383661
+node_timing phase=commit node=15 nanos=2372702
+node_timing phase=commit node=17 nanos=2370841
+node_timing phase=commit node=23 nanos=2376092
+node_timing phase=commit node=7 nanos=2348889
+node_timing phase=commit node=14 nanos=2364097
+node_timing phase=commit node=13 nanos=2369466
+node_timing phase=commit node=11 nanos=2359539
+node_timing phase=commit node=2 nanos=2350627
+node_timing phase=commit node=12 nanos=2359392
+node_timing phase=commit node=4 nanos=2366007
+node_timing phase=commit node=20 nanos=2355179
+node_timing phase=commit node=16 nanos=2350980
+node_timing phase=commit node=3 nanos=2377409
+node_timing phase=commit node=5 nanos=2369988
+node_timing phase=commit node=19 nanos=2351799
+node_timing phase=commit node=8 nanos=2366268
+node_timing phase=commit node=24 nanos=2364780
+node_timing phase=commit node=1 nanos=2372842
+node_timing phase=commit node=9 nanos=2354032
+node_timing phase=commit node=6 nanos=2356890
+node_timing phase=commit node=18 nanos=2364961
+node_timing phase=inference node=243 nanos=1417
+node_timing phase=inference node=242 nanos=8461
+node_timing phase=inference node=241 nanos=1811
+node_timing phase=inference node=240 nanos=5237
+node_timing phase=inference node=239 nanos=6428
+node_timing phase=inference node=238 nanos=496
+node_timing phase=inference node=237 nanos=141449
+node_timing phase=inference node=236 nanos=2153
+node_timing phase=inference node=235 nanos=7224
+node_timing phase=inference node=234 nanos=1613
+node_timing phase=inference node=233 nanos=1494
+node_timing phase=inference node=232 nanos=9768
+node_timing phase=inference node=231 nanos=1560
+node_timing phase=inference node=230 nanos=5500
+node_timing phase=inference node=229 nanos=1457
+node_timing phase=inference node=228 nanos=4992
+node_timing phase=inference node=227 nanos=1480
+node_timing phase=inference node=226 nanos=121940
+node_timing phase=inference node=225 nanos=1642
+node_timing phase=inference node=224 nanos=490
+node_timing phase=inference node=223 nanos=7287
+node_timing phase=inference node=222 nanos=1507
+node_timing phase=inference node=221 nanos=86078
+node_timing phase=inference node=220 nanos=1577
+node_timing phase=inference node=219 nanos=1486
+node_timing phase=inference node=218 nanos=432
+node_timing phase=inference node=217 nanos=7170
+node_timing phase=inference node=216 nanos=1433
+node_timing phase=inference node=215 nanos=122622
+node_timing phase=inference node=214 nanos=2480
+node_timing phase=inference node=213 nanos=478
+node_timing phase=inference node=212 nanos=8366
+node_timing phase=inference node=211 nanos=1766
+node_timing phase=inference node=210 nanos=116958
+node_timing phase=inference node=209 nanos=1700
+node_timing phase=inference node=208 nanos=474
+node_timing phase=inference node=207 nanos=5930
+node_timing phase=inference node=206 nanos=10746
+node_timing phase=inference node=205 nanos=448
+node_timing phase=inference node=204 nanos=7705
+node_timing phase=inference node=203 nanos=1524
+node_timing phase=inference node=202 nanos=5306
+node_timing phase=inference node=201 nanos=1465
+node_timing phase=inference node=200 nanos=5080
+node_timing phase=inference node=199 nanos=1480
+node_timing phase=inference node=198 nanos=120723
+node_timing phase=inference node=197 nanos=1704
+node_timing phase=inference node=196 nanos=466
+node_timing phase=inference node=195 nanos=5543
+node_timing phase=inference node=194 nanos=1461
+node_timing phase=inference node=193 nanos=24288
+node_timing phase=inference node=192 nanos=1513
+node_timing phase=inference node=191 nanos=441
+node_timing phase=inference node=190 nanos=81605
+node_timing phase=inference node=189 nanos=1523
+node_timing phase=inference node=188 nanos=1508
+node_timing phase=inference node=187 nanos=415
+node_timing phase=inference node=186 nanos=7735
+node_timing phase=inference node=185 nanos=1392
+node_timing phase=inference node=184 nanos=5010
+node_timing phase=inference node=183 nanos=1421
+node_timing phase=inference node=182 nanos=4995
+node_timing phase=inference node=181 nanos=1530
+node_timing phase=inference node=180 nanos=128816
+node_timing phase=inference node=179 nanos=2085
+node_timing phase=inference node=178 nanos=481
+node_timing phase=inference node=177 nanos=6185
+node_timing phase=inference node=176 nanos=1503
+node_timing phase=inference node=175 nanos=21824
+node_timing phase=inference node=174 nanos=1515
+node_timing phase=inference node=173 nanos=1573
+node_timing phase=inference node=172 nanos=427
+node_timing phase=inference node=171 nanos=7973
+node_timing phase=inference node=170 nanos=1425
+node_timing phase=inference node=169 nanos=5170
+node_timing phase=inference node=168 nanos=1430
+node_timing phase=inference node=167 nanos=4907
+node_timing phase=inference node=166 nanos=1420
+node_timing phase=inference node=165 nanos=123665
+node_timing phase=inference node=164 nanos=1629
+node_timing phase=inference node=163 nanos=463
+node_timing phase=inference node=162 nanos=5643
+node_timing phase=inference node=161 nanos=1679
+node_timing phase=inference node=160 nanos=22849
+node_timing phase=inference node=159 nanos=1598
+node_timing phase=inference node=158 nanos=22753
+node_timing phase=inference node=157 nanos=1532
+node_timing phase=inference node=156 nanos=6950
+node_timing phase=inference node=155 nanos=1423
+node_timing phase=inference node=154 nanos=5013
+node_timing phase=inference node=153 nanos=1430
+node_timing phase=inference node=152 nanos=121316
+node_timing phase=inference node=151 nanos=1604
+node_timing phase=inference node=150 nanos=17941
+node_timing phase=inference node=149 nanos=1615
+node_timing phase=inference node=148 nanos=6215
+node_timing phase=inference node=147 nanos=1763
+node_timing phase=inference node=146 nanos=4354
+node_timing phase=inference node=145 nanos=1513
+node_timing phase=inference node=144 nanos=1408
+node_timing phase=inference node=143 nanos=27820
+node_timing phase=inference node=142 nanos=2213
+node_timing phase=inference node=141 nanos=476
+node_timing phase=inference node=140 nanos=8086
+node_timing phase=inference node=139 nanos=1518
+node_timing phase=inference node=138 nanos=1685
+node_timing phase=inference node=137 nanos=6000
+node_timing phase=inference node=136 nanos=2570
+node_timing phase=inference node=135 nanos=4671
+node_timing phase=inference node=134 nanos=2333
+node_timing phase=inference node=133 nanos=1593
+node_timing phase=inference node=132 nanos=5451
+node_timing phase=inference node=131 nanos=1588
+node_timing phase=inference node=130 nanos=94414
+node_timing phase=inference node=129 nanos=1634
+node_timing phase=inference node=128 nanos=4657
+node_timing phase=inference node=127 nanos=1466
+node_timing phase=inference node=126 nanos=1433
+node_timing phase=inference node=125 nanos=4291
+node_timing phase=inference node=124 nanos=1450
+node_timing phase=inference node=123 nanos=90559
+node_timing phase=inference node=122 nanos=1599
+node_timing phase=inference node=121 nanos=1539
+node_timing phase=inference node=120 nanos=5651
+node_timing phase=inference node=119 nanos=1464
+node_timing phase=inference node=118 nanos=457
+node_timing phase=inference node=117 nanos=189849
+node_timing phase=inference node=116 nanos=1736
+node_timing phase=inference node=115 nanos=7590
+node_timing phase=inference node=114 nanos=1522
+node_timing phase=inference node=113 nanos=5357
+node_timing phase=inference node=112 nanos=1446
+node_timing phase=inference node=111 nanos=4984
+node_timing phase=inference node=110 nanos=1540
+node_timing phase=inference node=109 nanos=1462
+node_timing phase=inference node=108 nanos=7147
+node_timing phase=inference node=107 nanos=1465
+node_timing phase=inference node=106 nanos=120526
+node_timing phase=inference node=105 nanos=2106
+node_timing phase=inference node=104 nanos=22675
+node_timing phase=inference node=103 nanos=1544
+node_timing phase=inference node=102 nanos=8094
+node_timing phase=inference node=101 nanos=1533
+node_timing phase=inference node=100 nanos=5321
+node_timing phase=inference node=99 nanos=1444
+node_timing phase=inference node=98 nanos=4981
+node_timing phase=inference node=97 nanos=1517
+node_timing phase=inference node=96 nanos=116362
+node_timing phase=inference node=95 nanos=1608
+node_timing phase=inference node=94 nanos=22850
+node_timing phase=inference node=93 nanos=1507
+node_timing phase=inference node=92 nanos=481
+node_timing phase=inference node=91 nanos=7552
+node_timing phase=inference node=90 nanos=1458
+node_timing phase=inference node=89 nanos=5069
+node_timing phase=inference node=88 nanos=1463
+node_timing phase=inference node=87 nanos=4961
+node_timing phase=inference node=86 nanos=1405
+node_timing phase=inference node=85 nanos=118149
+node_timing phase=inference node=84 nanos=1626
+node_timing phase=inference node=83 nanos=483
+node_timing phase=inference node=82 nanos=6138
+node_timing phase=inference node=81 nanos=1532
+node_timing phase=inference node=80 nanos=22720
+node_timing phase=inference node=79 nanos=1497
+node_timing phase=inference node=78 nanos=5450
+node_timing phase=inference node=77 nanos=1462
+node_timing phase=inference node=76 nanos=10195
+node_timing phase=inference node=75 nanos=2071
+node_timing phase=inference node=74 nanos=5207
+node_timing phase=inference node=73 nanos=1697
+node_timing phase=inference node=72 nanos=121126
+node_timing phase=inference node=71 nanos=1590
+node_timing phase=inference node=70 nanos=1534
+node_timing phase=inference node=69 nanos=5939
+node_timing phase=inference node=68 nanos=1528
+node_timing phase=inference node=67 nanos=1513
+node_timing phase=inference node=66 nanos=7548
+node_timing phase=inference node=65 nanos=1494
+node_timing phase=inference node=64 nanos=5003
+node_timing phase=inference node=63 nanos=1432
+node_timing phase=inference node=62 nanos=4940
+node_timing phase=inference node=61 nanos=1457
+node_timing phase=inference node=60 nanos=117035
+node_timing phase=inference node=59 nanos=1566
+node_timing phase=inference node=58 nanos=5890
+node_timing phase=inference node=57 nanos=1572
+node_timing phase=inference node=56 nanos=82643
+node_timing phase=inference node=55 nanos=1655
+node_timing phase=inference node=54 nanos=1498
+node_timing phase=inference node=53 nanos=7341
+node_timing phase=inference node=52 nanos=2002
+node_timing phase=inference node=51 nanos=124863
+node_timing phase=inference node=50 nanos=2146
+node_timing phase=inference node=49 nanos=482
+node_timing phase=inference node=48 nanos=7650
+node_timing phase=inference node=47 nanos=1687
+node_timing phase=inference node=46 nanos=121961
+node_timing phase=inference node=45 nanos=2035
+node_timing phase=inference node=44 nanos=519
+node_timing phase=inference node=43 nanos=5924
+node_timing phase=inference node=42 nanos=1962
+node_timing phase=inference node=41 nanos=20620
+node_timing phase=inference node=40 nanos=1519
+node_timing phase=inference node=39 nanos=464
+node_timing phase=inference node=38 nanos=7662
+node_timing phase=inference node=37 nanos=1413
+node_timing phase=inference node=36 nanos=5274
+node_timing phase=inference node=35 nanos=1472
+node_timing phase=inference node=34 nanos=4944
+node_timing phase=inference node=33 nanos=2361
+node_timing phase=inference node=32 nanos=123237
+node_timing phase=inference node=31 nanos=1820
+node_timing phase=inference node=30 nanos=480
+node_timing phase=inference node=29 nanos=5536
+node_timing phase=inference node=28 nanos=1630
+node_timing phase=inference node=27 nanos=17970
+node_timing phase=inference node=26 nanos=1626
+node_timing phase=inference node=25 nanos=445
+node_timing phase=inference node=24 nanos=436
+node_timing phase=inference node=23 nanos=322116
+node_timing phase=inference node=22 nanos=2229
+node_timing phase=inference node=21 nanos=57930
+node_timing phase=inference node=20 nanos=1543
+node_timing phase=inference node=19 nanos=484
+node_timing phase=inference node=18 nanos=8240
+node_timing phase=inference node=17 nanos=1527
+node_timing phase=inference node=16 nanos=5419
+node_timing phase=inference node=15 nanos=1556
+node_timing phase=inference node=14 nanos=5161
+node_timing phase=inference node=13 nanos=1454
+node_timing phase=inference node=12 nanos=5115
+node_timing phase=inference node=11 nanos=1454
+node_timing phase=inference node=10 nanos=5073
+node_timing phase=inference node=9 nanos=1473
+node_timing phase=inference node=8 nanos=115279
+node_timing phase=inference node=7 nanos=1632
+node_timing phase=inference node=6 nanos=474
+node_timing phase=inference node=5 nanos=5985
+node_timing phase=inference node=4 nanos=1475
+node_timing phase=inference node=3 nanos=17946
+node_timing phase=inference node=2 nanos=1524
+node_timing phase=inference node=1 nanos=1531
+node_timing phase=inference node=0 nanos=5569
+node_timing phase=prove node=0 nanos=202446
+node_timing phase=prove node=1 nanos=8023
+node_timing phase=prove node=2 nanos=5450
+node_timing phase=prove node=3 nanos=6947
+node_timing phase=prove node=4 nanos=5260
+node_timing phase=prove node=5 nanos=221605
+node_timing phase=prove node=7 nanos=7506
+node_timing phase=prove node=8 nanos=17621658229
+node_timing phase=prove node=9 nanos=13026
+node_timing phase=prove node=10 nanos=195525
+node_timing phase=prove node=11 nanos=9634
+node_timing phase=prove node=12 nanos=2080066
+node_timing phase=prove node=13 nanos=9878
+node_timing phase=prove node=14 nanos=2062156
+node_timing phase=prove node=15 nanos=9788
+node_timing phase=prove node=16 nanos=2048514
+node_timing phase=prove node=17 nanos=9889
+node_timing phase=prove node=18 nanos=4495211
+node_timing phase=prove node=20 nanos=10043
+node_timing phase=prove node=21 nanos=10257
+node_timing phase=prove node=22 nanos=8211
+node_timing phase=prove node=23 nanos=22944532540
+node_timing phase=prove node=26 nanos=16303
+node_timing phase=prove node=27 nanos=12866
+node_timing phase=prove node=28 nanos=10144
+node_timing phase=prove node=29 nanos=198197
+node_timing phase=prove node=31 nanos=11341
+node_timing phase=prove node=32 nanos=17727791478
+node_timing phase=prove node=33 nanos=16909
+node_timing phase=prove node=34 nanos=196620
+node_timing phase=prove node=35 nanos=13140
+node_timing phase=prove node=36 nanos=2104771
+node_timing phase=prove node=37 nanos=15055
+node_timing phase=prove node=38 nanos=4538062
+node_timing phase=prove node=40 nanos=13647
+node_timing phase=prove node=41 nanos=13964
+node_timing phase=prove node=42 nanos=12056
+node_timing phase=prove node=43 nanos=218403
+node_timing phase=prove node=45 nanos=12870
+node_timing phase=prove node=46 nanos=19114016078
+node_timing phase=prove node=47 nanos=20216
+node_timing phase=prove node=48 nanos=2636585
+node_timing phase=prove node=50 nanos=16156
+node_timing phase=prove node=51 nanos=18282316564
+node_timing phase=prove node=52 nanos=20867
+node_timing phase=prove node=53 nanos=2713870
+node_timing phase=prove node=54 nanos=16623
+node_timing phase=prove node=55 nanos=15015
+node_timing phase=prove node=56 nanos=8825592704
+node_timing phase=prove node=57 nanos=20110
+node_timing phase=prove node=58 nanos=199202
+node_timing phase=prove node=59 nanos=16651
+node_timing phase=prove node=60 nanos=18525655736
+node_timing phase=prove node=61 nanos=22108
+node_timing phase=prove node=62 nanos=212742
+node_timing phase=prove node=63 nanos=27701
+node_timing phase=prove node=64 nanos=2097159
+node_timing phase=prove node=65 nanos=20934
+node_timing phase=prove node=66 nanos=4557707
+node_timing phase=prove node=67 nanos=20244
+node_timing phase=prove node=68 nanos=17106
+node_timing phase=prove node=69 nanos=2419173
+node_timing phase=prove node=70 nanos=18633
+node_timing phase=prove node=71 nanos=17072
+node_timing phase=prove node=72 nanos=18980840990
+node_timing phase=prove node=73 nanos=24929
+node_timing phase=prove node=74 nanos=200967
+node_timing phase=prove node=75 nanos=19305
+node_timing phase=prove node=76 nanos=2083319
+node_timing phase=prove node=77 nanos=19389
+node_timing phase=prove node=78 nanos=2780713
+node_timing phase=prove node=79 nanos=17778
+node_timing phase=prove node=80 nanos=18916
+node_timing phase=prove node=81 nanos=16881
+node_timing phase=prove node=82 nanos=229994
+node_timing phase=prove node=84 nanos=19023
+node_timing phase=prove node=85 nanos=17935137165
+node_timing phase=prove node=86 nanos=35630
+node_timing phase=prove node=87 nanos=213965
+node_timing phase=prove node=88 nanos=20724
+node_timing phase=prove node=89 nanos=2097853
+node_timing phase=prove node=90 nanos=20034
+node_timing phase=prove node=91 nanos=4493787
+node_timing phase=prove node=93 nanos=20086
+node_timing phase=prove node=94 nanos=20112
+node_timing phase=prove node=95 nanos=18755
+node_timing phase=prove node=96 nanos=18159787040
+node_timing phase=prove node=97 nanos=28211
+node_timing phase=prove node=98 nanos=206983
+node_timing phase=prove node=99 nanos=21785
+node_timing phase=prove node=100 nanos=2093957
+node_timing phase=prove node=101 nanos=21894
+node_timing phase=prove node=102 nanos=4560170
+node_timing phase=prove node=103 nanos=21892
+node_timing phase=prove node=104 nanos=22241
+node_timing phase=prove node=105 nanos=20627
+node_timing phase=prove node=106 nanos=18808730438
+node_timing phase=prove node=107 nanos=31158
+node_timing phase=prove node=108 nanos=2909621
+node_timing phase=prove node=109 nanos=23652
+node_timing phase=prove node=110 nanos=21448
+node_timing phase=prove node=111 nanos=228148
+node_timing phase=prove node=112 nanos=23776
+node_timing phase=prove node=113 nanos=2075293
+node_timing phase=prove node=114 nanos=23033
+node_timing phase=prove node=115 nanos=4846615
+node_timing phase=prove node=116 nanos=22670
+node_timing phase=prove node=117 nanos=15869256894
+node_timing phase=prove node=119 nanos=29935
+node_timing phase=prove node=120 nanos=216236
+node_timing phase=prove node=121 nanos=25075
+node_timing phase=prove node=122 nanos=23871
+node_timing phase=prove node=123 nanos=8841023376
+node_timing phase=prove node=124 nanos=32959
+node_timing phase=prove node=125 nanos=26157
+node_timing phase=prove node=126 nanos=24678
+node_timing phase=prove node=127 nanos=24871
+node_timing phase=prove node=128 nanos=23901
+node_timing phase=prove node=129 nanos=23410
+node_timing phase=prove node=130 nanos=7863813739
+node_timing phase=prove node=131 nanos=33056
+node_timing phase=prove node=132 nanos=26298
+node_timing phase=prove node=133 nanos=24887
+node_timing phase=prove node=134 nanos=24310
+node_timing phase=prove node=135 nanos=23783
+node_timing phase=prove node=136 nanos=22781
+node_timing phase=prove node=137 nanos=2443730
+node_timing phase=prove node=138 nanos=24451
+node_timing phase=prove node=139 nanos=24506
+node_timing phase=prove node=140 nanos=2867477
+node_timing phase=prove node=142 nanos=30770
+node_timing phase=prove node=143 nanos=254748
+node_timing phase=prove node=144 nanos=25279
+node_timing phase=prove node=145 nanos=23603
+node_timing phase=prove node=146 nanos=1891780
+node_timing phase=prove node=147 nanos=23629
+node_timing phase=prove node=148 nanos=30900
+node_timing phase=prove node=149 nanos=24622
+node_timing phase=prove node=150 nanos=1880144
+node_timing phase=prove node=151 nanos=22910
+node_timing phase=prove node=152 nanos=17834537647
+node_timing phase=prove node=153 nanos=32695
+node_timing phase=prove node=154 nanos=207467
+node_timing phase=prove node=155 nanos=26329
+node_timing phase=prove node=156 nanos=4528103
+node_timing phase=prove node=157 nanos=25582
+node_timing phase=prove node=158 nanos=26874
+node_timing phase=prove node=159 nanos=24765
+node_timing phase=prove node=160 nanos=24895
+node_timing phase=prove node=161 nanos=24196
+node_timing phase=prove node=162 nanos=237996
+node_timing phase=prove node=164 nanos=25677
+node_timing phase=prove node=165 nanos=17968476766
+node_timing phase=prove node=166 nanos=34637
+node_timing phase=prove node=167 nanos=233328
+node_timing phase=prove node=168 nanos=28569
+node_timing phase=prove node=169 nanos=2070521
+node_timing phase=prove node=170 nanos=38255
+node_timing phase=prove node=171 nanos=4660471
+node_timing phase=prove node=173 nanos=27990
+node_timing phase=prove node=174 nanos=26306
+node_timing phase=prove node=175 nanos=28108
+node_timing phase=prove node=176 nanos=26074
+node_timing phase=prove node=177 nanos=242153
+node_timing phase=prove node=179 nanos=28925
+node_timing phase=prove node=180 nanos=18419259482
+node_timing phase=prove node=181 nanos=37878
+node_timing phase=prove node=182 nanos=229957
+node_timing phase=prove node=183 nanos=30463
+node_timing phase=prove node=184 nanos=2105270
+node_timing phase=prove node=185 nanos=29490
+node_timing phase=prove node=186 nanos=4514980
+node_timing phase=prove node=188 nanos=29236
+node_timing phase=prove node=189 nanos=27915
+node_timing phase=prove node=190 nanos=9848504015
+node_timing phase=prove node=192 nanos=34821
+node_timing phase=prove node=193 nanos=30414
+node_timing phase=prove node=194 nanos=27838
+node_timing phase=prove node=195 nanos=223111
+node_timing phase=prove node=197 nanos=29686
+node_timing phase=prove node=198 nanos=18337202782
+node_timing phase=prove node=199 nanos=44421
+node_timing phase=prove node=200 nanos=223387
+node_timing phase=prove node=201 nanos=32259
+node_timing phase=prove node=202 nanos=2092258
+node_timing phase=prove node=203 nanos=30677
+node_timing phase=prove node=204 nanos=4507888
+node_timing phase=prove node=206 nanos=30068
+node_timing phase=prove node=207 nanos=2448967
+node_timing phase=prove node=209 nanos=30185
+node_timing phase=prove node=210 nanos=19387269390
+node_timing phase=prove node=211 nanos=40146
+node_timing phase=prove node=212 nanos=2837674
+node_timing phase=prove node=214 nanos=33081
+node_timing phase=prove node=215 nanos=17730306702
+node_timing phase=prove node=216 nanos=41492
+node_timing phase=prove node=217 nanos=2666987
+node_timing phase=prove node=219 nanos=34201
+node_timing phase=prove node=220 nanos=31702
+node_timing phase=prove node=221 nanos=9020527227
+node_timing phase=prove node=222 nanos=39541
+node_timing phase=prove node=223 nanos=225623
+node_timing phase=prove node=225 nanos=35442
+node_timing phase=prove node=226 nanos=16817347754
+node_timing phase=prove node=227 nanos=49315
+node_timing phase=prove node=228 nanos=235354
+node_timing phase=prove node=229 nanos=36531
+node_timing phase=prove node=230 nanos=2070347
+node_timing phase=prove node=231 nanos=34889
+node_timing phase=prove node=232 nanos=4522680
+node_timing phase=prove node=233 nanos=34586
+node_timing phase=prove node=234 nanos=32375
+node_timing phase=prove node=235 nanos=2449446
+node_timing phase=prove node=236 nanos=32118
+node_timing phase=prove node=237 nanos=18651316263
+node_timing phase=prove node=239 nanos=45313
+node_timing phase=prove node=240 nanos=229525
+node_timing phase=prove node=241 nanos=34045
+node_timing phase=prove node=242 nanos=2091134
+node_timing phase=prove node=6 nanos=4499967
+node_timing phase=prove node=19 nanos=43738519
+node_timing phase=prove node=24 nanos=190304839
+node_timing phase=prove node=25 nanos=20069873
+node_timing phase=prove node=30 nanos=15699832
+node_timing phase=prove node=39 nanos=74526460
+node_timing phase=prove node=44 nanos=25027124
+node_timing phase=prove node=49 nanos=2510748
+node_timing phase=prove node=83 nanos=27328829
+node_timing phase=prove node=92 nanos=39106530
+node_timing phase=prove node=118 nanos=13659768
+node_timing phase=prove node=141 nanos=39090773
+node_timing phase=prove node=163 nanos=20843674
+node_timing phase=prove node=172 nanos=7873451
+node_timing phase=prove node=178 nanos=6372092
+node_timing phase=prove node=187 nanos=114189496
+node_timing phase=prove node=191 nanos=23283256
+node_timing phase=prove node=196 nanos=6412328
+node_timing phase=prove node=205 nanos=1897355
+node_timing phase=prove node=208 nanos=3145885
+node_timing phase=prove node=213 nanos=18335514
+node_timing phase=prove node=218 nanos=306189818
+node_timing phase=prove node=224 nanos=23708636
+node_timing phase=prove node=238 nanos=217627493
+node_timing phase=prove node=243 nanos=63070553
+node_timing phase=verify node=0 nanos=108413
+node_timing phase=verify node=1 nanos=7705
+node_timing phase=verify node=2 nanos=5426
+node_timing phase=verify node=3 nanos=7329
+node_timing phase=verify node=4 nanos=4993
+node_timing phase=verify node=5 nanos=127491
+node_timing phase=verify node=7 nanos=7289
+node_timing phase=verify node=8 nanos=2176312822
+node_timing phase=verify node=9 nanos=12815
+node_timing phase=verify node=10 nanos=91110
+node_timing phase=verify node=11 nanos=9745
+node_timing phase=verify node=12 nanos=1625410
+node_timing phase=verify node=13 nanos=10203
+node_timing phase=verify node=14 nanos=1598213
+node_timing phase=verify node=15 nanos=9402
+node_timing phase=verify node=16 nanos=1615882
+node_timing phase=verify node=17 nanos=9399
+node_timing phase=verify node=18 nanos=3234005
+node_timing phase=verify node=20 nanos=9621
+node_timing phase=verify node=21 nanos=9678
+node_timing phase=verify node=22 nanos=8044
+node_timing phase=verify node=23 nanos=2672028809
+node_timing phase=verify node=26 nanos=15613
+node_timing phase=verify node=27 nanos=12426
+node_timing phase=verify node=28 nanos=9826
+node_timing phase=verify node=29 nanos=97348
+node_timing phase=verify node=31 nanos=11203
+node_timing phase=verify node=32 nanos=2174554173
+node_timing phase=verify node=33 nanos=17093
+node_timing phase=verify node=34 nanos=95282
+node_timing phase=verify node=35 nanos=13455
+node_timing phase=verify node=36 nanos=1619065
+node_timing phase=verify node=37 nanos=13327
+node_timing phase=verify node=38 nanos=3260795
+node_timing phase=verify node=40 nanos=13597
+node_timing phase=verify node=41 nanos=14140
+node_timing phase=verify node=42 nanos=11761
+node_timing phase=verify node=43 nanos=120557
+node_timing phase=verify node=45 nanos=12620
+node_timing phase=verify node=46 nanos=2178706243
+node_timing phase=verify node=47 nanos=18414
+node_timing phase=verify node=48 nanos=1732182
+node_timing phase=verify node=50 nanos=15318
+node_timing phase=verify node=51 nanos=2179309098
+node_timing phase=verify node=52 nanos=21002
+node_timing phase=verify node=53 nanos=1724655
+node_timing phase=verify node=54 nanos=16442
+node_timing phase=verify node=55 nanos=15236
+node_timing phase=verify node=56 nanos=1110902650
+node_timing phase=verify node=57 nanos=20897
+node_timing phase=verify node=58 nanos=100473
+node_timing phase=verify node=59 nanos=16169
+node_timing phase=verify node=60 nanos=2178521584
+node_timing phase=verify node=61 nanos=21778
+node_timing phase=verify node=62 nanos=102409
+node_timing phase=verify node=63 nanos=23741
+node_timing phase=verify node=64 nanos=1626274
+node_timing phase=verify node=65 nanos=20600
+node_timing phase=verify node=66 nanos=3253132
+node_timing phase=verify node=67 nanos=20800
+node_timing phase=verify node=68 nanos=17254
+node_timing phase=verify node=69 nanos=1865827
+node_timing phase=verify node=70 nanos=29283
+node_timing phase=verify node=71 nanos=19500
+node_timing phase=verify node=72 nanos=2180274448
+node_timing phase=verify node=73 nanos=29379
+node_timing phase=verify node=74 nanos=104969
+node_timing phase=verify node=75 nanos=19873
+node_timing phase=verify node=76 nanos=1632173
+node_timing phase=verify node=77 nanos=19383
+node_timing phase=verify node=78 nanos=2105123
+node_timing phase=verify node=79 nanos=17590
+node_timing phase=verify node=80 nanos=18976
+node_timing phase=verify node=81 nanos=16929
+node_timing phase=verify node=82 nanos=134909
+node_timing phase=verify node=84 nanos=18591
+node_timing phase=verify node=85 nanos=2176705937
+node_timing phase=verify node=86 nanos=26037
+node_timing phase=verify node=87 nanos=102043
+node_timing phase=verify node=88 nanos=20328
+node_timing phase=verify node=89 nanos=1631557
+node_timing phase=verify node=90 nanos=21146
+node_timing phase=verify node=91 nanos=3235715
+node_timing phase=verify node=93 nanos=20223
+node_timing phase=verify node=94 nanos=20972
+node_timing phase=verify node=95 nanos=18448
+node_timing phase=verify node=96 nanos=2176288234
+node_timing phase=verify node=97 nanos=26838
+node_timing phase=verify node=98 nanos=103544
+node_timing phase=verify node=99 nanos=21384
+node_timing phase=verify node=100 nanos=1633679
+node_timing phase=verify node=101 nanos=28271
+node_timing phase=verify node=102 nanos=3243569
+node_timing phase=verify node=103 nanos=22138
+node_timing phase=verify node=104 nanos=22216
+node_timing phase=verify node=105 nanos=20489
+node_timing phase=verify node=106 nanos=2178029867
+node_timing phase=verify node=107 nanos=35593
+node_timing phase=verify node=108 nanos=1737785
+node_timing phase=verify node=109 nanos=22989
+node_timing phase=verify node=110 nanos=21397
+node_timing phase=verify node=111 nanos=130038
+node_timing phase=verify node=112 nanos=23659
+node_timing phase=verify node=113 nanos=1625413
+node_timing phase=verify node=114 nanos=23066
+node_timing phase=verify node=115 nanos=3493414
+node_timing phase=verify node=116 nanos=22641
+node_timing phase=verify node=117 nanos=2050570837
+node_timing phase=verify node=119 nanos=29088
+node_timing phase=verify node=120 nanos=107297
+node_timing phase=verify node=121 nanos=23525
+node_timing phase=verify node=122 nanos=23112
+node_timing phase=verify node=123 nanos=1000375128
+node_timing phase=verify node=124 nanos=31447
+node_timing phase=verify node=125 nanos=25474
+node_timing phase=verify node=126 nanos=24594
+node_timing phase=verify node=127 nanos=24075
+node_timing phase=verify node=128 nanos=23972
+node_timing phase=verify node=129 nanos=23542
+node_timing phase=verify node=130 nanos=1001290431
+node_timing phase=verify node=131 nanos=30474
+node_timing phase=verify node=132 nanos=25164
+node_timing phase=verify node=133 nanos=24072
+node_timing phase=verify node=134 nanos=23192
+node_timing phase=verify node=135 nanos=23251
+node_timing phase=verify node=136 nanos=23122
+node_timing phase=verify node=137 nanos=1867390
+node_timing phase=verify node=138 nanos=24185
+node_timing phase=verify node=139 nanos=23068
+node_timing phase=verify node=140 nanos=1761579
+node_timing phase=verify node=142 nanos=24246
+node_timing phase=verify node=143 nanos=140828
+node_timing phase=verify node=144 nanos=24936
+node_timing phase=verify node=145 nanos=23987
+node_timing phase=verify node=146 nanos=1565753
+node_timing phase=verify node=147 nanos=23770
+node_timing phase=verify node=148 nanos=23254
+node_timing phase=verify node=149 nanos=22459
+node_timing phase=verify node=150 nanos=1554610
+node_timing phase=verify node=151 nanos=22732
+node_timing phase=verify node=152 nanos=2179670150
+node_timing phase=verify node=153 nanos=33451
+node_timing phase=verify node=154 nanos=109853
+node_timing phase=verify node=155 nanos=33063
+node_timing phase=verify node=156 nanos=3252218
+node_timing phase=verify node=157 nanos=25523
+node_timing phase=verify node=158 nanos=26651
+node_timing phase=verify node=159 nanos=24363
+node_timing phase=verify node=160 nanos=24711
+node_timing phase=verify node=161 nanos=24343
+node_timing phase=verify node=162 nanos=133627
+node_timing phase=verify node=164 nanos=26082
+node_timing phase=verify node=165 nanos=2178804680
+node_timing phase=verify node=166 nanos=33071
+node_timing phase=verify node=167 nanos=109707
+node_timing phase=verify node=168 nanos=28745
+node_timing phase=verify node=169 nanos=1640308
+node_timing phase=verify node=170 nanos=28058
+node_timing phase=verify node=171 nanos=3257159
+node_timing phase=verify node=173 nanos=27874
+node_timing phase=verify node=174 nanos=26058
+node_timing phase=verify node=175 nanos=28309
+node_timing phase=verify node=176 nanos=26125
+node_timing phase=verify node=177 nanos=135066
+node_timing phase=verify node=179 nanos=26985
+node_timing phase=verify node=180 nanos=2179137883
+node_timing phase=verify node=181 nanos=36777
+node_timing phase=verify node=182 nanos=118116
+node_timing phase=verify node=183 nanos=30450
+node_timing phase=verify node=184 nanos=1625004
+node_timing phase=verify node=185 nanos=33920
+node_timing phase=verify node=186 nanos=3267420
+node_timing phase=verify node=188 nanos=29618
+node_timing phase=verify node=189 nanos=27788
+node_timing phase=verify node=190 nanos=1108072569
+node_timing phase=verify node=192 nanos=35631
+node_timing phase=verify node=193 nanos=29586
+node_timing phase=verify node=194 nanos=27732
+node_timing phase=verify node=195 nanos=112457
+node_timing phase=verify node=197 nanos=28803
+node_timing phase=verify node=198 nanos=2176116449
+node_timing phase=verify node=199 nanos=36600
+node_timing phase=verify node=200 nanos=113538
+node_timing phase=verify node=201 nanos=31282
+node_timing phase=verify node=202 nanos=1642002
+node_timing phase=verify node=203 nanos=30721
+node_timing phase=verify node=204 nanos=3247631
+node_timing phase=verify node=206 nanos=30063
+node_timing phase=verify node=207 nanos=1867358
+node_timing phase=verify node=209 nanos=30312
+node_timing phase=verify node=210 nanos=2181304544
+node_timing phase=verify node=211 nanos=43968
+node_timing phase=verify node=212 nanos=1736237
+node_timing phase=verify node=214 nanos=32456
+node_timing phase=verify node=215 nanos=2176440820
+node_timing phase=verify node=216 nanos=39339
+node_timing phase=verify node=217 nanos=1737843
+node_timing phase=verify node=219 nanos=35141
+node_timing phase=verify node=220 nanos=31421
+node_timing phase=verify node=221 nanos=1112674000
+node_timing phase=verify node=222 nanos=40921
+node_timing phase=verify node=223 nanos=118022
+node_timing phase=verify node=225 nanos=32696
+node_timing phase=verify node=226 nanos=2173559948
+node_timing phase=verify node=227 nanos=40806
+node_timing phase=verify node=228 nanos=122788
+node_timing phase=verify node=229 nanos=36754
+node_timing phase=verify node=230 nanos=1633436
+node_timing phase=verify node=231 nanos=34825
+node_timing phase=verify node=232 nanos=3263964
+node_timing phase=verify node=233 nanos=42376
+node_timing phase=verify node=234 nanos=31906
+node_timing phase=verify node=235 nanos=1874634
+node_timing phase=verify node=236 nanos=31797
+node_timing phase=verify node=237 nanos=2179176650
+node_timing phase=verify node=239 nanos=38884
+node_timing phase=verify node=240 nanos=116224
+node_timing phase=verify node=241 nanos=38895
+node_timing phase=verify node=242 nanos=1634491
+node_timing phase=verify node=6 nanos=2885504
+node_timing phase=verify node=19 nanos=2845425
+node_timing phase=verify node=24 nanos=2923829
+node_timing phase=verify node=25 nanos=2866053
+node_timing phase=verify node=30 nanos=2848557
+node_timing phase=verify node=39 nanos=2792259
+node_timing phase=verify node=44 nanos=2833421
+node_timing phase=verify node=49 nanos=2878788
+node_timing phase=verify node=83 nanos=2875350
+node_timing phase=verify node=92 nanos=2828062
+node_timing phase=verify node=118 nanos=2794934
+node_timing phase=verify node=141 nanos=5635775
+node_timing phase=verify node=163 nanos=2736672
+node_timing phase=verify node=172 nanos=2824735
+node_timing phase=verify node=178 nanos=2799482
+node_timing phase=verify node=187 nanos=2777418
+node_timing phase=verify node=191 nanos=2764911
+node_timing phase=verify node=196 nanos=2790895
+node_timing phase=verify node=205 nanos=2850722
+node_timing phase=verify node=208 nanos=2760933
+node_timing phase=verify node=213 nanos=2770545
+node_timing phase=verify node=218 nanos=33772524
+node_timing phase=verify node=224 nanos=5566405
+node_timing phase=verify node=238 nanos=11085712
+node_timing phase=verify node=243 nanos=11459713
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 569.72s
+
+whole_test_wall_seconds=569.724748
+peak_rss_kib=591772
+test_exit=0

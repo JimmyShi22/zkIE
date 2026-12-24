@@ -1,0 +1,46 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<path>)
+
+running 9 tests
+test config::instance_tests::instance_sources_are_independent_and_unsupported_mixes_are_rejected ... ok
+test config::instance_tests::individually_changed_instances_are_never_silently_accepted ... ok
+test numeric::tests::deterministic ... ok
+test numeric::tests::recorded_integer_witness_matches_numeric_inputs_and_is_consistent ... ok
+test numeric::tests::rne_sign_and_ties ... ok
+test numeric::tests::softmax_is_causal_and_valid ... ok
+test numeric::tests::later_input_does_not_change_earlier_attention ... ok
+test numeric::tests::explicit_input_is_checked ... ok
+test model::prepared_tests::cached_plan_requires_exact_roots_and_frozen_configuration ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+   Compiling zkie-graph v0.1.0 (<path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.39s
+     Running tests/builder_parameters.rs (<path>)
+
+running 5 tests
+test invalid_primitive_layouts_return_errors_before_building ... ok
+test primitive_builders_reject_unknown_slots ... ok
+test unsupported_linear_layout_returns_error ... ok
+test feature_axis_width_controls_layernorm ... ok
+test key_axis_width_controls_softmax ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/v13_full_block_model.rs (<path>)
+
+running 1 test
+test model_commit_inference_and_request_binding ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.19s
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/instance_precision.rs (<path>)
+
+running 1 test
+test independent_precision_instances_are_bound_and_execute ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.05s

@@ -42,3 +42,8 @@ range propagation, as Add and Mul did previously. Division, square root, EXP
 and GELU retain the recorded common fallback. Experimental widths and table
 implementations remain deliberately specialized, and the current Rc-based
 graph is not a thread-safe scheduler or parallel implementation.
+
+`numeric_bounds::infer` is the remaining fallback, not a complete registry of
+operator-owned rules; callers needing the complete dispatch must use
+`Plan::infer_numeric_bound`. Low-level port storage currently uses a fixed
+62-bit width; per-node arbitrary total-width support is not claimed.

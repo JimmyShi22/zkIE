@@ -1,0 +1,8 @@
+base total n=60 min_ms=148.943314 median_ms=149.931705 max_ms=150.560416
+base node n=60 min_ms=3.710102 median_ms=3.766728 max_ms=3.844472
+base key n=20 min_ms=57.166346 median_ms=57.501817 max_ms=57.945969
+base compute n=20 min_ms=91.980515 median_ms=92.542778 max_ms=93.042092
+candidate total n=60 min_ms=4.373290 median_ms=4.424853 max_ms=4.507624
+candidate node n=60 min_ms=3.718564 median_ms=3.769656 max_ms=3.836477
+candidate key n=20 min_ms=0.101558 median_ms=0.103060 max_ms=0.109912
+candidate compute n=20 min_ms=4.277395 median_ms=4.340130 max_ms=4.395872

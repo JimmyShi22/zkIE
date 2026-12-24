@@ -30,3 +30,8 @@ See [node precision](node-precision.md) and
 [the model guide](v13-adding-model.md). Static declarations do not by
 themselves prove ranges. Committed/virtual data and every required claim must
 still be routed, reduced or authenticated by the graph's real relations.
+
+The reduced Block reuses a previously validated, commitment/spec-bound plan
+and Compute program; a mismatch is fully revalidated. The Scheduler still
+drives execution and the graph's actual relations remain responsible for
+their checks. Builder primitive interfaces return errors for invalid slots.

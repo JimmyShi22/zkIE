@@ -36,3 +36,13 @@ No automatic precision search, error-budget optimization, production-scale
 bounds or native FP32 equivalence is implemented. Adding another supported
 operator configuration requires implementing and proving its numerical and
 conversion semantics, not only adding metadata.
+
+## Step 4.1.4 implementation
+
+Block static tensor scales now come from their owning instance. Compile-time
+checks compare the connected instance ports and every shared scale consumer;
+unsupported combinations return errors. Composite output scales are checked
+against graph-derived bounds. The full per-instance high-level configuration
+is encoded in versioned ProofDAGId rules as well as the low-level contracts.
+The supported Block remains the fixed Q8 experiment; see the
+[design and limits](../research/step414-architecture/DESIGN.md).

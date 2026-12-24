@@ -1,0 +1,23 @@
+   Compiling zkie-graph v0.1.0 (<path>)
+   Compiling zkie-engine v0.1.0 (<path>)
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.57s
+     Running unittests src/lib.rs (<path>)
+
+running 2 tests
+test config::instance_tests::instance_sources_are_independent_and_unsupported_mixes_are_rejected ... ok
+test config::instance_tests::individually_changed_instances_are_never_silently_accepted ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.60s
+     Running tests/v13_full_block_model.rs (<path>)
+
+running 1 test
+test model_commit_inference_and_request_binding ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.19s
+
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.72s

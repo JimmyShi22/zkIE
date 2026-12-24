@@ -8,6 +8,7 @@ native FP32 equivalence or a production release.
 - [Workspace architecture](docs/v13-workspace.md)
 - [Node precision configuration](docs/node-precision.md)
 - [Adding a Model](docs/v13-adding-model.md)
+- [Step 4.1.4 plan](research/step414-architecture/PLAN.md), [results](research/step414-architecture/RESULTS.md)
 - [Step 4.1.3 plan](research/step413-architecture/PLAN.md), [results](research/step413-architecture/RESULTS.md)
 - [Prior Step 4.1.2 evidence](research/step412-architecture/RESULTS.md)
 
