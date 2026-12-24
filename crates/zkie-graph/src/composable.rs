@@ -44,6 +44,10 @@ use exponential::Q8ExpProof;
 mod integer_sqrt;
 pub use integer_sqrt::ISqrt;
 use integer_sqrt::ISqrtProof;
+#[path = "composable/operator/floor_division.rs"]
+mod floor_division;
+pub use floor_division::DivFloor;
+use floor_division::DivFloorProof;
 #[path = "composable/operator/rounded_division.rs"]
 mod rounded_division;
 pub use rounded_division::DivRne;

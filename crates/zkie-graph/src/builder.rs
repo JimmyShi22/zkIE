@@ -19,6 +19,11 @@ impl Builder{
  pub fn mul(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{self.binary(2,a,b)}
  pub fn max(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{self.binary(3,a,b)}
  pub fn div(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{self.binary(4,a,b)}
+ pub fn floor_div(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{
+  if !self.kind.contains_key(&a)||!self.kind.contains_key(&b){return Err("unknown slot");}
+  let numerator=self.edge(a)?;let denominator=self.edge(b)?;let out=self.slot();
+  Ok(self.add(Box::new(c::DivFloor{out,numerator,denominator})))
+ }
  fn binary(&mut self,kind:u8,a:Slot,b:Slot)->Result<Slot,&'static str>{
   if !self.kind.contains_key(&a)||!self.kind.contains_key(&b){return Err("unknown slot");}
   let a=self.edge(a)?;let b=self.edge(b)?;let out=self.slot();

@@ -624,3 +624,6 @@ pub mod claim_merge;
 
 /// Compile and canonically encode complete per-instance numeric specifications.
 pub mod node_config;
+
+#[path = "relations/floor_division.rs"]
+pub mod floor_division;

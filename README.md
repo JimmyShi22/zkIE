@@ -26,3 +26,5 @@ reference entry points. Historical reports describe earlier source revisions;
 use the commit recorded by a report when reproducing a historical command.
 Native Hint files and calibration research are offline quality evidence, not
 inputs to the deterministic proof-mode execution.
+
+The real GPT-2 124M Block 0 LN1 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It currently covers only two-token LayerNorm, not the rest of a GPT-2 block.
