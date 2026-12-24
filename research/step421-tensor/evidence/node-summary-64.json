@@ -1,0 +1,75 @@
+{
+  "node_prove_nanos": 53920465677,
+  "relations": [
+    {
+      "name": "constant-floor-pow2-v1",
+      "nanos": 17704710982,
+      "share": 0.3283486290355244
+    },
+    {
+      "name": "division-floor-bounded-v1",
+      "nanos": 10444357171,
+      "share": 0.1936993132359961
+    },
+    {
+      "name": "isqrt-bounded-research-v1",
+      "nanos": 8954201923,
+      "share": 0.16606314152845775
+    },
+    {
+      "name": "pair-max-bounded-research-v1",
+      "nanos": 7461625975,
+      "share": 0.1383820759208092
+    },
+    {
+      "name": "range",
+      "nanos": 5506292560,
+      "share": 0.10211878719639345
+    },
+    {
+      "name": "constant-divisor-v1",
+      "nanos": 2984389253,
+      "share": 0.05534798736489777
+    },
+    {
+      "name": "whir-terminal-v1",
+      "nanos": 270555834,
+      "share": 0.005017683556753976
+    },
+    {
+      "name": "mul-cubic-v1",
+      "nanos": 239152726,
+      "share": 0.004435286731991478
+    },
+    {
+      "name": "sum-bit-256-v1",
+      "nanos": 184331314,
+      "share": 0.003418577931136587
+    },
+    {
+      "name": "whir-static-terminal-v1",
+      "nanos": 129179607,
+      "share": 0.002395743534075265
+    },
+    {
+      "name": "sub-field-v1",
+      "nanos": 21699715,
+      "share": 0.0004024393099641961
+    },
+    {
+      "name": "add-v1",
+      "nanos": 16428761,
+      "share": 0.00030468507261070923
+    },
+    {
+      "name": "broadcast-bit-256-v1",
+      "nanos": 3250882,
+      "share": 6.029031758504781e-05
+    },
+    {
+      "name": "virtual-v1",
+      "nanos": 288974,
+      "share": 5.359263804045058e-06
+    }
+  ]
+}

@@ -5,6 +5,7 @@ GPT-2 Transformer Block. The Block uses fixed research dimensions, Q8
 arithmetic and experimental security parameters; it is not real-size GPT-2,
 native FP32 equivalence or a production release.
 
+- [Tensor LayerNorm design](research/step421-tensor/DESIGN.md), [results](research/step421-tensor/RESULTS.md)
 - [Workspace architecture](docs/v13-workspace.md)
 - [Node precision configuration](docs/node-precision.md)
 - [Adding a Model](docs/v13-adding-model.md)
@@ -27,4 +28,4 @@ use the commit recorded by a report when reproducing a historical command.
 Native Hint files and calibration research are offline quality evidence, not
 inputs to the deterministic proof-mode execution.
 
-The real GPT-2 124M Block 0 LN1 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It currently covers only two-token LayerNorm, not the rest of a GPT-2 block.
+The real GPT-2 124M Block 0 LN1 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It covers only LayerNorm, with real-input 2/16/32/64-token tensor experiments; it does not cover the rest of a GPT-2 block.

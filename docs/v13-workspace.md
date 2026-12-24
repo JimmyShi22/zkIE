@@ -35,3 +35,7 @@ The reduced Block reuses a previously validated, commitment/spec-bound plan
 and Compute program; a mismatch is fully revalidated. The Scheduler still
 drives execution and the graph's actual relations remain responsible for
 their checks. Builder primitive interfaces return errors for invalid slots.
+
+## Tensor operator granularity
+
+The default graph operator represents a complete tensor-level mathematical relation. Its implementation owns the internal compute and proof relations. Split an operator only when there is a concrete benefit such as independent scheduling, shared data, commitment boundaries, or Claim reduction. The current LayerNorm operator is an experimental example; its tensor plans and measured limits are documented in the tensor research directory.
