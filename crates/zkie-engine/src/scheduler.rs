@@ -1,21 +1,23 @@
-//! Generic execution strategy for a caller-owned executable graph.
-//! Strategies must respect the program's validated dependency order.
-use crate::serial;
+//! Replaceable graph traversal. Schedulers must respect validated dependencies.
+use crate::{serial,timing::{self,NodeTiming}};
+use zkie_graph::{Graph,NodeId,NodeKind};
 use zkie_graph::executable::{DispatchError,Phase,Program};
-
-/// Executes one phase using the same graph-owned node and relation interfaces.
-/// Implementations must propagate node failures and preserve all dependencies.
-pub trait Scheduler<C,E> {
-    fn execute(&self,program:&Program<C,E>,phase:Phase,context:&mut C)
-        -> Result<(),serial::Error<DispatchError<E>>>;
+/// Model-independent scheduling strategy. Implementations validate the graph
+/// order and visit each node once, stopping and propagating the first failure.
+pub trait Scheduler<E> {
+ fn execute(&self,graph:&Graph,order:&[NodeId],node:&mut dyn FnMut(NodeId,NodeKind)->Result<(),E>)->Result<(),serial::Error<E>>;
 }
-
-/// Default single-threaded traversal; no model or operator-specific behavior.
-#[derive(Default,Clone,Copy)]
-pub struct Sequential;
-impl<C,E> Scheduler<C,E> for Sequential {
-    fn execute(&self,program:&Program<C,E>,phase:Phase,context:&mut C)
-        -> Result<(),serial::Error<DispatchError<E>>> {
-        serial::execute(program.graph(),program.order(),|id,_|program.run_node(id,phase,context))
-    }
+#[derive(Default,Clone,Copy)] pub struct Sequential;
+impl<E> Scheduler<E> for Sequential {
+ fn execute(&self,graph:&Graph,order:&[NodeId],node:&mut dyn FnMut(NodeId,NodeKind)->Result<(),E>)->Result<(),serial::Error<E>>{
+  serial::execute(graph,order,node)
+ }
+}
+/// Route both normal and observed execution through the caller's strategy.
+pub fn execute<C,E>(strategy:&dyn Scheduler<DispatchError<E>>,program:&Program<C,E>,phase:Phase,context:&mut C,mut observer:Option<&mut dyn FnMut(NodeTiming)>)->Result<(),serial::Error<DispatchError<E>>>{
+ let label=match phase {Phase::Compute=>"inference",Phase::Prove=>"prove",Phase::Verify=>"verify"};
+ strategy.execute(program.graph(),program.order(),&mut |id,_| match observer.as_mut(){
+  Some(sink)=>{let (result,event)=timing::measure_node(label,id.0 as u64,||program.run_node(id,phase,context));sink(event);result},
+  None=>program.run_node(id,phase,context),
+ })
 }

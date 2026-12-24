@@ -1,50 +1,32 @@
 # V2 workspace architecture
 
-The dependency direction is model crates to Engine, Graph, and Core. Graph
-owns node relations, claim execution, numeric propagation and reusable packed
-builders; Engine owns the common deterministic Model contract and generic
-execution. No GPT-2-specific branch is added to Engine.
+Dependencies run from Models through Engine and Graph to Core.
 
-- `crates/zkie-core`: field, transcript, PCS, sumcheck and reusable fixed-size indexed lookup, affine, range/bit decomposition, Boolean, pointwise product, dot product, vector projection and multipoint reduction protocols. Core takes a caller-owned opening boundary and has no Graph, Engine or model dependency.
-- `crates/zkie-graph`: DataNodes, per-relation OpNodes, execution, claim
-  routing, proof serialization, static numeric propagation and packed builders.
-- `crates/zkie-engine`: `Model`, request-bound contexts, a generic scheduler boundary, sequential execution and read-only mapped storage. The mapping caller must guarantee the backing file stays immutable; the reduced generated-weight model does not yet load weights from files.
-- `models/gpt2-block`: reduced deterministic block, explicit supported
-  configuration, separate lifecycle implementation and integer reference.
-- `models/poc-arithmetic`, `poc-attention`, `poc-two-query` and
-  `poc-linear-lookup`: separate integer Model POCs.
-- `models/poc-mul`: deterministic arithmetic entry and compatibility
-  re-exports for historical examples and tests.
-- `research/legacy-models`: historical native/Hint LegacyModel experiments;
-  these are not the deterministic proof-mode Model interface.
-- `research/step41-*`: preserved experiments, measurements and references.
+- `zkie-core` owns reusable mathematical and proof components. Range,
+  Boolean and multipoint components use checked multilinear shapes; 256-lane
+  legacy transcript domains remain unchanged and other shapes use versioned
+  domains. Core has no Graph, Engine or model dependency. Its current backend
+  boundary still uses concrete WHIR and Goldilocks types.
+- `zkie-graph` owns DataNodes, OpNodes, graph construction, Claim routing,
+  relation semantics and numerical constraints. The composable execution,
+  plan, state and serialization now have separate module scopes; this is not
+  a general plugin ABI. Range propagation remains conditional on the runtime
+  constraints actually enforced by relations.
+- `zkie-engine` owns the deterministic Model contract, request-bound integer
+  context, replaceable scheduling boundary, timing and generic storage. Both
+  observed and unobserved dispatch use a supplied Scheduler. Current relation
+  objects use `Rc`; no parallel, GPU or heterogeneous execution is claimed.
+- `models/gpt2-block` is the reduced full Block, with explicit per-instance
+  configurations and only the validated 3-token, width-4, two-head, Q8 shape.
+- `models/poc-arithmetic` is a small configurable exact fixed-point Model
+  using the same Model and composable Claim execution interfaces.
 
-`composable.rs` exposes Rust modules for individual operators and data nodes;
-state, plan, execution and proof serialization still share a lexical scope.
-This is not a general plugin ABI. Stable relation aliases and old research
-module paths remain available. Graph owns operator-specific semantics, Claim
-routing and its opening-audit adapter; Core protocols do not authenticate
-Graph routing on their own. The small legacy POCs' opening-coverage audit is
-not a substitute for the composable graph's per-claim closure mechanism.
+The old native-Hint execution path, LegacyModel, opening-only legacy POCs and
+compatibility forwards have been removed. Offline calibration and historical
+research reports remain. Historical reports and scripts refer to their own
+source revisions, not necessarily to commands available in this revision.
 
-The current full block accepts only sequence length 3, hidden width 4, two
-heads, MLP width 16, 256 lanes and Q8. Unsupported settings are rejected.
-Packed LayerNorm and Softmax builders accept an axis width; their callers must
-bind compatible dimensions, counts and masks. Alternate widths have numerical
-unit coverage, not full-model proof acceptance. Static propagated bounds remain
-conditional on each relation's enforced domain. The 32-bit backend parameters
-and fixed shape are experimental; no native FP32 equivalence or production
-security is claimed.
-
-The old Step 4.1 commands remain available through compatibility exports;
-`cargo test --workspace --offline --locked` runs workspace tests. The saved
-proof verifier takes an externally approved graph identity and does not rerun
-inference. See the individual research reports for evidence and limitations.
-
-
-The full block's owning crate now contains the complete tests and examples.
-Historical `poc-mul` entry points are retained as compatibility forwards.
-See [the Step 4.1.2 audit](../research/step412-architecture/PLAN.md) and its
-implementation record for the actual boundaries and remaining limitations.
-
-For a new deterministic Model, see [the V2 model guide](v13-adding-model.md).
+See [node precision](node-precision.md) and
+[the model guide](v13-adding-model.md). Static declarations do not by
+themselves prove ranges. Committed/virtual data and every required claim must
+still be routed, reduced or authenticated by the graph's real relations.

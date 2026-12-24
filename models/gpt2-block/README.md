@@ -1,12 +1,11 @@
-# Reduced GPT-2 block
+# Reduced GPT-2 Block
 
-This experimental integer Model implements Commit, Inference, Prove and Verify
-using generic Engine and Graph components. `BlockConfig` records the supported
-fixed shape; unsupported shapes are rejected. Phase implementations live under
-`src/model/`. The original numeric replay remains available as `numeric`.
+This research Model implements Commit, Inference, Prove and Verify through
+generic Engine and Graph components. Its explicitly configured node instances
+currently support only the reviewed Q8 and reduced-shape configuration;
+unsupported values are rejected. `numeric` provides an independent replay.
 
-Run `cargo test --locked -p zkie-gpt2-block` for the complete model tests, including end-to-end proof acceptance. The
-historical `poc-mul --test v13_full_block_model` entry remains available.
-The independent-process saved-proof verifier is the
-`gpt2_step41_verify_saved` example in this crate.
-The proof and limitations are documented under `research/step41-full-block`.
+Run `cargo test --locked --offline -p zkie-gpt2-block` for its tests. The
+`gpt2_step41_verify_saved` example verifies a saved proof in a new process
+using an independently supplied approved graph identity. See
+`research/step413-architecture` for the current acceptance record.

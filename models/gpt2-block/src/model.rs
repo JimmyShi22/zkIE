@@ -18,12 +18,16 @@ fn generate(seed:u64)->(Vec<Vec<i64>>,Weights){
  (input,Weights{mat,bias,gamma:vec![gamma1,gamma2],beta:vec![beta1,beta2]})
 }
 pub fn values(seed:u64)->HashMap<&'static str,Vec<Scalar>>{
+ configured_values(seed,crate::config::BlockConfig::default())
+}
+fn configured_values(seed:u64,config:crate::config::BlockConfig)->HashMap<&'static str,Vec<Scalar>>{
  let (input,w)=generate(seed);let mut m=HashMap::new();
  let (ga,gb)=zkie_graph::gelu_q8::tables();
  m.insert("exp_lut",zkie_graph::exp_q8::static_table().into_iter().map(Scalar::new).collect());
  m.insert("gelu_a",ga.into_iter().map(scalar).collect());m.insert("gelu_b",gb.into_iter().map(scalar).collect());
  m.insert("input",(0..256).map(|i|{let f=i&3;let row=(i>>4)&3;scalar(if row<3{input[row][f]}else{0})}).collect());
- m.insert("q",vec![scalar(256);256]);m.insert("epsilon",vec![scalar(256);256]);m.insert("four",vec![scalar(4);256]);m.insert("scale_rad",vec![scalar(131072);256]);
+ let scale=1i64<<config.nodes.ln1.input_fraction_bits;
+ m.insert("q",vec![scalar(scale);256]);m.insert("epsilon",vec![scalar(scale);256]);m.insert("four",vec![scalar(4);256]);m.insert("scale_rad",vec![scalar(131072);256]);
  m.insert("mask",(0..256).map(|i|{let key=i&3;let row=(i>>2)&3;scalar(i64::from(if row<3{key<=row}else{key==0}))}).collect());
  for (idx,(gn,bn)) in [("g1","n1"),("g2","n2")].into_iter().enumerate(){
   m.insert(gn,(0..256).map(|i|scalar(w.gamma[idx][i&3])).collect());
@@ -41,9 +45,9 @@ pub fn try_build(b:&Backend,spec:Option<&zkie_graph::numeric_contract::CompiledS
  for name in ["input","q","epsilon","four","scale_rad","mask","exp_lut","gelu_a","gelu_b","g1","n1","g2","n2","wq","bq","wk","bk","wv","bv","wo","bo","w1","bf","w2","b2"]{roots.insert(name,if name=="input"{g.terminal()}else{g.static_terminal()});}
  let t=|name|roots[name];let mut stages=HashMap::new();let x=t("input");
  let ln1=g.layernorm(x,t("g1"),t("n1"),t("four"),t("q"),t("epsilon"));stages.insert("layernorm1",ln1);
- let q=g.linear(ln1,t("wq"),t("bq"),t("q"),2,2);stages.insert("q",q);
- let k=g.linear(ln1,t("wk"),t("bk"),t("q"),2,2);stages.insert("k",k);
- let v=g.linear(ln1,t("wv"),t("bv"),t("q"),2,2);stages.insert("v",v);
+ let q=g.linear(ln1,t("wq"),t("bq"),t("q"),2,2)?;stages.insert("q",q);
+ let k=g.linear(ln1,t("wk"),t("bk"),t("q"),2,2)?;stages.insert("k",k);
+ let v=g.linear(ln1,t("wv"),t("bv"),t("q"),2,2)?;stages.insert("v",v);
  let qp=g.permute(q,[0,1,4,5,2,3,6,7]);let prod=g.mul(qp,k);let sum=g.sum(prod,0);
  let scale=g.sqrt(t("scale_rad"));let score=g.div(sum,scale);
  let soft_scores=g.permute(score,[5,4,2,3,0,1,6,7]);stages.insert("scores",soft_scores);
@@ -51,12 +55,12 @@ pub fn try_build(b:&Backend,spec:Option<&zkie_graph::numeric_contract::CompiledS
  let attp=g.permute(probs,[4,5,2,3,1,0,6,7]);let pv=g.mul(attp,v);
  let v0=g.sum(pv,4);let v1=g.sum(v0,5);let att=g.div(v1,t("q"));
  let att=g.permute(att,[0,1,4,5,2,3,6,7]);stages.insert("attention",att);
- let proj=g.linear(att,t("wo"),t("bo"),t("q"),2,2);stages.insert("projection",proj);
+ let proj=g.linear(att,t("wo"),t("bo"),t("q"),2,2)?;stages.insert("projection",proj);
  let res1=g.add_op(x,proj);stages.insert("residual1",res1);
  let ln2=g.layernorm(res1,t("g2"),t("n2"),t("four"),t("q"),t("epsilon"));stages.insert("layernorm2",ln2);
- let expand=g.linear(ln2,t("w1"),t("bf"),t("q"),2,4);stages.insert("expansion",expand);
+ let expand=g.linear(ln2,t("w1"),t("bf"),t("q"),2,4)?;stages.insert("expansion",expand);
  let gelu=g.gelu_with_tables(expand,b,t("gelu_a"),t("gelu_b"));stages.insert("gelu",gelu);
- let mlp=g.linear(gelu,t("w2"),t("b2"),t("q"),4,2);stages.insert("mlp_projection",mlp);
+ let mlp=g.linear(gelu,t("w2"),t("b2"),t("q"),4,2)?;stages.insert("mlp_projection",mlp);
  let output=g.add_op(res1,mlp);stages.insert("output",output);
  Ok((if let Some(spec)=spec{g.finish_numeric(output,spec)?}else{g.finish(output,true)?},roots,stages,output))
 }
@@ -105,7 +109,7 @@ impl Commitments{
  }
 }
 pub use zkie_engine::timing::NodeTiming;
-pub struct Block{backend:Backend,params:Parameters,config:crate::config::BlockConfig,seed:u64,approved:Option<ProofDagId>,timings:std::cell::RefCell<Vec<NodeTiming>>,calls:std::cell::Cell<usize>}
+pub struct Block{scheduler:Box<dyn zkie_engine::scheduler::Scheduler<zkie_graph::executable::DispatchError<&'static str>>>,backend:Backend,params:Parameters,config:crate::config::BlockConfig,seed:u64,approved:Option<ProofDagId>,timings:std::cell::RefCell<Vec<NodeTiming>>,calls:std::cell::Cell<usize>}
 impl Block{
  pub fn new(seed:u64,params:Parameters)->Result<Self,&'static str>{
   Self::new_with_config(seed,params,crate::config::BlockConfig::default())
@@ -113,9 +117,10 @@ impl Block{
  pub fn new_with_config(seed:u64,params:Parameters,config:crate::config::BlockConfig)->Result<Self,&'static str>{
   config.validate()?;
   if params.num_variables!=8{return Err("backend shape");}
-  Ok(Self{backend:Backend::new(params).map_err(|_|"backend")?,params,config,seed,approved:None,timings:std::cell::RefCell::new(Vec::new()),calls:std::cell::Cell::new(0)})
+  Ok(Self{scheduler:Box::new(zkie_engine::scheduler::Sequential),backend:Backend::new(params).map_err(|_|"backend")?,params,config,seed,approved:None,timings:std::cell::RefCell::new(Vec::new()),calls:std::cell::Cell::new(0)})
  }
  pub fn config(&self)->crate::config::BlockConfig{self.config}
+ pub fn with_scheduler(mut self,scheduler:Box<dyn zkie_engine::scheduler::Scheduler<zkie_graph::executable::DispatchError<&'static str>>>)->Self{self.scheduler=scheduler;self}
  pub fn new_verifier(seed:u64,params:Parameters,approved:ProofDagId)->Result<Self,&'static str>{
   Self::new_verifier_with_config(seed,params,crate::config::BlockConfig::default(),approved)
  }
@@ -126,14 +131,14 @@ impl Block{
  pub fn timings(&self)->Vec<NodeTiming>{self.timings.borrow().clone()}
  pub fn clear_timings(&self){self.timings.borrow_mut().clear();}
  fn drive<C>(&self,p:&zkie_graph::executable::Program<C,&'static str>,s:&mut C,phase:zkie_graph::executable::Phase)->Result<(),&'static str>{
-  zkie_engine::serial::execute_program_observed(p,phase,s,|event|{
+  zkie_engine::scheduler::execute(&*self.scheduler,p,phase,s,Some(&mut |event|{
    self.timings.borrow_mut().push(event);
-  }).map_err(|_|"graph traversal")
+  })).map_err(|_|"graph traversal")
  }
  fn check(&self,input:&Input,c:&Commitments)->Result<(),&'static str>{
   if input.0.len()!=self.config.sequence_len||input.0.iter().any(|r|r.len()!=self.config.hidden||r.iter().any(|x|!(-32..=32).contains(x))){return Err("input domain");}
   if c.spec.id().map_err(|_|"spec")?!=c.dag{return Err("dag");}
-  let (expected,id)=numeric_spec(&self.backend,self.params,self.seed,&c.roots)?;
+  let (expected,id)=numeric_spec(&self.backend,self.params,self.seed,self.config,&c.roots)?;
   if expected!=c.spec||id!=c.dag{return Err("static configuration");}
   let (_,slots,_,_)=try_build(&self.backend,Some(&c.spec))?;
   if c.roots.len()+1!=slots.len()||slots.iter().any(|(name,slot)|*name!="input"&&!c.roots.contains_key(slot)){return Err("static roots");}
@@ -148,10 +153,11 @@ fn signed_value(x:Scalar)->i64{
  if n>P/2{(i128::from(n)-i128::from(P)) as i64}else{n as i64}
 }
 use zkie_graph::numeric_bounds::Bound;
-fn numeric_spec(b:&Backend,params:Parameters,seed:u64,roots:&HashMap<Slot,Commitment>)->Result<(CompiledSpec,ProofDagId),&'static str>{
- let (plan,slots,_,_)=try_build(b,None)?;let vals=values(seed);let mut map=HashMap::<Slot,Bound>::new();
+fn numeric_spec(b:&Backend,params:Parameters,seed:u64,config:crate::config::BlockConfig,roots:&HashMap<Slot,Commitment>)->Result<(CompiledSpec,ProofDagId),&'static str>{
+ config.validate()?;
+ let (plan,slots,_,_)=try_build(b,None)?;let vals=configured_values(seed,config);let mut map=HashMap::<Slot,Bound>::new();
  for (name,slot) in &slots{
-  let frac=match *name{"input"|"q"|"g1"|"n1"|"g2"|"n2"|"wq"|"bq"|"wk"|"bk"|"wv"|"bv"|"wo"|"bo"|"w1"|"bf"|"w2"|"b2"=>8,
+  let frac=match *name{"input"|"q"|"g1"|"n1"|"g2"|"n2"|"wq"|"bq"|"wk"|"bk"|"wv"|"bv"|"wo"|"bo"|"w1"|"bf"|"w2"|"b2"=>config.nodes.ln1.input_fraction_bits,
    "epsilon"|"scale_rad"|"exp_lut"=>16,"gelu_a"|"gelu_b"=>8,"four"|"mask"=>0,_=>return Err("terminal precision")};
   let (lo,hi)=if *name=="input"{(-32,32)}else{
    let vs:Vec<_>=vals[name].iter().copied().map(signed_value).collect();
@@ -165,6 +171,22 @@ fn numeric_spec(b:&Backend,params:Parameters,seed:u64,roots:&HashMap<Slot,Commit
   let bound=zkie_graph::numeric_bounds::infer(version,&bounds,same_input)?;
   map.insert(out,bound);
  }
+ // Freeze the effective input/output contract of every actual graph instance,
+ // including the root, in addition to the separately bound port contracts.
+ use zkie_graph::node_config::{FrozenNodeConfigs,NodeConfig,Parameter as NodeParameter};
+ let fixed=|bound:Bound|NodeParameter::Fixed{total_bits:62,fraction_bits:bound.frac,
+  min:bound.lo as i64,max:bound.hi as i64,rounding:Rounding::Exact};
+ let mut node_specs=Vec::new();
+ for (slot,inputs,version) in plan.numeric_nodes()? {
+  let mut parameters=vec![("output".to_string(),fixed(*map.get(&slot).ok_or("node output metadata")?))];
+  for (i,input) in inputs.iter().enumerate(){
+   parameters.push((format!("input-{i}"),fixed(*map.get(input).ok_or("node input metadata")?)));
+  }
+  node_specs.push(NodeConfig{instance:slot.0 as u64,relation:String::from_utf8(version.to_vec()).map_err(|_|"node version")?,parameters});
+ }
+ let frozen_nodes=FrozenNodeConfigs::compile(node_specs).map_err(|_|"node configuration")?;
+ let instances:Vec<_>=plan.numeric_nodes()?.iter().map(|(slot,_,_)|slot.0 as u64).collect();
+ frozen_nodes.require_instances(&instances).map_err(|_|"node coverage")?;
  let mut ports=Vec::new();
  for (node,port,slot) in plan.numeric_port_slots()?{
   let v=*map.get(&slot).ok_or("port metadata")?;
@@ -180,8 +202,10 @@ fn numeric_spec(b:&Backend,params:Parameters,seed:u64,roots:&HashMap<Slot,Commit
  let mut model=b"fixed-q8-transformer-block-research-v1".to_vec();model.extend(seed.to_le_bytes());
  model.extend(params.version.to_le_bytes());model.extend((params.num_variables as u64).to_le_bytes());
  model.extend((params.security_bits as u64).to_le_bytes());model.extend((params.pow_bits as u64).to_le_bytes());
+ let mut rules=b"3x4;2-head;ff16;q8;rne;causal;fixed-tables;merged-claims;per-node-config-v1".to_vec();
+ rules.extend((frozen_nodes.canonical_bytes().len() as u64).to_le_bytes());rules.extend(frozen_nodes.canonical_bytes());
  let spec=CompiledSpec{approved_graph:plan.proof_graph_layout()?.canonical_topology(),model,relation_versions:plan.relation_versions()?,
-  static_commitments:static_data,rules:b"3x4;2-head;ff16;q8;rne;causal;fixed-tables;merged-claims".to_vec(),ports};
+  static_commitments:static_data,rules,ports};
  let id=spec.id().map_err(|_|"numeric spec")?;Ok((spec,id))
 }
 mod commit;

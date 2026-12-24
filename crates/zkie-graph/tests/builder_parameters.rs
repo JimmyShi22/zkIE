@@ -32,3 +32,10 @@ fn key_axis_width_controls_softmax(){
  let tables=p.compute_from_terminals(&[(x,&zero),(mask,&ones),(q,&scale),(table,&lut)],compute).unwrap();
  assert!(tables[&out].iter().all(|v|*v==Scalar::new(128)));
 }
+
+#[test]
+fn unsupported_linear_layout_returns_error(){
+ let mut g=Builder::new();let x=g.terminal();let w=g.terminal();let b=g.terminal();let q=g.terminal();
+ assert!(matches!(g.linear(x,w,b,q,3,2),Err("unsupported linear dimensions")));
+ assert!(matches!(g.linear(zkie_graph::executable::Slot(9999),w,b,q,2,2),Err("unknown slot")));
+}

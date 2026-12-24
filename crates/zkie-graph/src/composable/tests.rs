@@ -1,3 +1,4 @@
+use super::*;
 #[cfg(test)]
 mod shared_terminal_tests {
  use super::*;
@@ -40,7 +41,7 @@ mod shared_terminal_tests {
   let mut roots=HashMap::new();let mut openings=HashMap::new();
   for (slot,t) in [(Slot(3),&a),(Slot(4),&b),(Slot(5),&c)]{let (root,data)=backend.commit(t,&mut backend.context()).unwrap();roots.insert(slot,root);openings.insert(slot,data);}
   let points=Rc::new(RefCell::new(Vec::new()));let p=plan(points.clone());
-  let tables=p.compute(&[(Slot(0),&output),(Slot(3),&a),(Slot(4),&b),(Slot(5),&c)],compute).unwrap();
+  let tables=p.compute_from_terminals(&[(Slot(3),&a),(Slot(4),&b),(Slot(5),&c)],compute).unwrap();
   let witness=Witness{tables:tables.iter().map(|(s,t)|(*s,t.as_slice())).collect(),openings};
   let mut proof=p.prove(&backend,&roots,witness,&output,drive).unwrap();
   let seen=points.borrow();assert_eq!(seen.len(),2);assert_ne!(seen[0],seen[1]);drop(seen);
@@ -136,7 +137,7 @@ mod broadcast_sum_tests {
   let (offset_root,offset_data)=backend.commit(&offset,&mut backend.context()).unwrap();
   let roots=HashMap::from([(Slot(2),root),(Slot(3),offset_root)]);
   let openings=HashMap::from([(Slot(2),data),(Slot(3),offset_data)]);
-  let p=plan();let tables=p.compute(&[(Slot(2),&input),(Slot(3),&offset)],compute).unwrap();
+  let p=plan();let tables=p.compute_from_terminals(&[(Slot(2),&input),(Slot(3),&offset)],compute).unwrap();
   assert_eq!(tables[&Slot(0)],output);assert!(tables[&Slot(1)].iter().all(|v|*v==sum));
   let witness=Witness{tables:tables.iter().map(|(s,t)|(*s,t.as_slice())).collect(),openings};
   let mut proof=p.prove(&backend,&roots,witness,&output,drive).unwrap();
@@ -184,7 +185,7 @@ mod sub_relation_tests {
   let (right_root,right_data)=backend.commit(&right,&mut backend.context()).unwrap();
   let roots=HashMap::from([(Slot(1),left_root),(Slot(2),right_root)]);
   let openings=HashMap::from([(Slot(1),left_data),(Slot(2),right_data)]);
-  let p=plan(false);let tables=p.compute(&[(Slot(1),&left),(Slot(2),&right)],compute).unwrap();
+  let p=plan(false);let tables=p.compute_from_terminals(&[(Slot(1),&left),(Slot(2),&right)],compute).unwrap();
   assert_eq!(tables[&Slot(0)],output);
   let witness=Witness{tables:tables.iter().map(|(s,t)|(*s,t.as_slice())).collect(),openings};
   let mut proof=p.prove(&backend,&roots,witness,&output,drive).unwrap();

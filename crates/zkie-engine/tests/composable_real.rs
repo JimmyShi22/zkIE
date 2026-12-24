@@ -41,8 +41,8 @@ fn run_case(e:Expr,alter_output:bool)->bool{
  let mut output:Vec<_>=native(&e).into_iter().map(|x|Scalar::new(x as u64)).collect();
  let mut roots:HashMap<Slot,Commitment>=HashMap::new();let mut openings=HashMap::new();
  for (slot,table) in &tables {let (r,d)=backend.commit(table,&mut backend.context()).unwrap();roots.insert(*slot,r);openings.insert(*slot,d);}
- let mut hints:Vec<_>=roots.keys().map(|s|(*s,tables[s].as_slice())).collect();hints.push((Slot(0),output.as_slice()));
- let computed=plan.compute(&hints,drive_compute).unwrap();
+ let inputs:Vec<_>=roots.keys().map(|s|(*s,tables[s].as_slice())).collect();
+ let computed=plan.compute_from_terminals(&inputs,drive_compute).unwrap();
  let witness=Witness{tables:computed.iter().map(|(s,t)|(*s,t.as_slice())).collect(),openings};
  let proof=plan.prove(&backend,&roots,witness,&output,drive).unwrap();if alter_output{output[0]+=Scalar::new(1);}
  let verifier=verifier_plan(&e);verifier.verify(&backend,&roots,&output,&proof,drive).is_ok()
@@ -82,34 +82,6 @@ fn leaf_hints(e:&Expr,out:Slot,next:&mut usize,leaves:&mut HashMap<Slot,Vec<Scal
 }
 fn leaf_child(e:&Expr,slot:Slot,next:&mut usize,leaves:&mut HashMap<Slot,Vec<Scalar>>){let s=if matches!(e,Expr::Leaf(_)){slot}else{fresh(next)};leaf_hints(e,s,next,leaves);}
 fn only_leaves(e:&Expr)->HashMap<Slot,Vec<Scalar>>{let mut values=HashMap::new();leaf_hints(e,Slot(0),&mut 1,&mut values);values}
-struct TreeModel {expr:Expr, backend:Backend, calls:Cell<usize>, corrupt_hint:bool}
-struct TreeCommits {roots:HashMap<Slot,Commitment>, data:HashMap<Slot,zkie_core::pcs::whir::ProverData>}
-impl zkie_engine::LegacyModel for TreeModel {
- type Input=();type Statement=Vec<Scalar>;type Output=Vec<Scalar>;type Commitments=TreeCommits;type Proof=zkie_graph::composable::Proof;type Error=&'static str;
- fn commit(&self)->Result<Self::Commitments,Self::Error>{let tables=only_leaves(&self.expr);let mut roots=HashMap::new();let mut data=HashMap::new();for (slot,table) in tables {let (r,d)=self.backend.commit(&table,&mut self.backend.context()).map_err(|_|"commit")?;roots.insert(slot,r);data.insert(slot,d);}Ok(TreeCommits{roots,data})}
- fn inference(&self,_:&())->Result<Self::Output,Self::Error>{self.calls.set(self.calls.get()+1);Ok(native(&self.expr).into_iter().map(|x|Scalar::new(x as u64)).collect())}
- fn prove_observed(&self,_:&(),c:&TreeCommits,_:Option<&mut dyn FnMut(zkie_engine::execution::Event)>)->Result<(Self::Output,Self::Proof),Self::Error>{
-  let mut output=self.inference(&())?;if self.corrupt_hint{output[0]+=Scalar::new(1);}
-  let plan=verifier_plan(&self.expr);let tables=only_leaves(&self.expr);
-  let mut hints:Vec<_>=tables.iter().map(|(slot,table)|(*slot,table.as_slice())).collect();hints.push((Slot(0),output.as_slice()));
-  let computed=plan.compute(&hints,drive_compute)?;
-  if computed.get(&Slot(0))!=Some(&output){return Err("hint overwritten");}
-  let witness=Witness{tables:computed.iter().map(|(k,v)|(*k,v.as_slice())).collect(),openings:c.data.clone()};let p=plan.prove(&self.backend,&c.roots,witness,&output,drive)?;Ok((output,p))
- }
- fn verify(&self,statement:&Vec<Scalar>,c:&TreeCommits,p:&Self::Proof)->Result<(),Self::Error>{let plan=verifier_plan(&self.expr);plan.verify(&self.backend,&c.roots,statement,p,drive)}
-}
-#[test] fn same_real_path_through_model_entry(){
- use zkie_engine::LegacyModel;
- let expr=mul(add(mul(leaf(1),leaf(2)),leaf(3)),leaf(4));
- let params=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};
- let prover=TreeModel{expr:expr.clone(),backend:Backend::new(params).unwrap(),calls:Cell::new(0),corrupt_hint:false};
- let c=prover.commit().unwrap();let (out,p)=prover.prove(&(),&c).unwrap();
- assert_eq!(prover.calls.get(),1);
- let verifier=TreeModel{expr:expr.clone(),backend:Backend::new(params).unwrap(),calls:Cell::new(0),corrupt_hint:false};
- let verifier_c=TreeCommits{roots:c.roots.clone(),data:HashMap::new()};assert!(verifier.verify(&out,&verifier_c,&p).is_ok());assert_eq!(verifier.calls.get(),0);
- let bad_prover=TreeModel{expr,backend:Backend::new(params).unwrap(),calls:Cell::new(0),corrupt_hint:true};assert!(bad_prover.prove(&(),&c).is_err());assert_eq!(bad_prover.calls.get(),1);
- let mut bad=out;bad[0]+=Scalar::new(1);assert!(verifier.verify(&bad,&verifier_c,&p).is_err());
-}
 #[test] fn missing_transcript_edges_rejected_and_shared_claim_allowed(){
  let expr=mul(mul(leaf(1),leaf(2)),leaf(3));let mut nodes:Vec<Box<dyn Relation>>=vec![];let mut next=1;skeleton(&expr,Slot(0),&mut next,&mut nodes);
  assert!(Plan::new(nodes,Slot(0),vec![]).is_err());
@@ -150,7 +122,7 @@ fn edge_plan(message:u64,observed:Rc<Cell<Option<Scalar>>>)->Plan{
  let roots=HashMap::from([(Slot(3),root)]);
  let run=|message|{
   let prover_challenge=Rc::new(Cell::new(None));let plan=edge_plan(message,prover_challenge.clone());
-  let computed=plan.compute(&[(Slot(0),&table),(Slot(3),&table)],drive_compute).unwrap();
+  let computed=plan.compute_from_terminals(&[(Slot(3),&table)],drive_compute).unwrap();
   let witness=Witness{tables:computed.iter().map(|(k,v)|(*k,v.as_slice())).collect(),openings:HashMap::from([(Slot(3),data.clone())])};
   let proof=plan.prove(&backend,&roots,witness,&table,drive).unwrap();
   let verifier_challenge=Rc::new(Cell::new(None));let verifier=edge_plan(0,verifier_challenge.clone());
@@ -161,23 +133,19 @@ fn edge_plan(message:u64,observed:Rc<Cell<Option<Scalar>>>)->Plan{
 }
 
 #[test]
-fn wrong_virtual_intermediate_hint_is_rejected_by_real_graph_proof(){
+fn substituted_virtual_witness_is_rejected_after_terminal_compute(){
  let expr=mul(add(leaf(1),leaf(2)),leaf(3));
  let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
  let plan=verifier_plan(&expr);let tables=only_leaves(&expr);
- let output:Vec<_>=native(&expr).into_iter().map(|x|Scalar::new(x as u64)).collect();
- let wrong_mid=vec![Scalar::new(0);256];
+ let inputs:Vec<_>=tables.iter().map(|(slot,table)|(*slot,table.as_slice())).collect();
+ let mut computed=plan.compute_from_terminals(&inputs,drive_compute).unwrap();
+ let output=computed[&Slot(0)].clone();
  let mut roots=HashMap::new();let mut openings=HashMap::new();
  for (slot,table) in &tables {let (root,data)=backend.commit(table,&mut backend.context()).unwrap();roots.insert(*slot,root);openings.insert(*slot,data);}
- // The first child of the final multiplication is the Virtual node carrying
- // the preceding addition. The graph must retain this hint, then reject it.
- let mut hints:Vec<_>=tables.iter().map(|(slot,table)|(*slot,table.as_slice())).collect();
- hints.push((Slot(0),output.as_slice()));hints.push((Slot(1),wrong_mid.as_slice()));
- let computed=plan.compute(&hints,drive_compute).unwrap();
- assert_eq!(computed.get(&Slot(1)),Some(&wrong_mid));
+ computed.insert(Slot(1),vec![Scalar::new(0);256]);
  let witness=Witness{tables:computed.iter().map(|(slot,table)|(*slot,table.as_slice())).collect(),openings};
- let outcome=plan.prove(&backend,&roots,witness,&output,drive);
- if let Ok(proof)=outcome {assert!(verifier_plan(&expr).verify(&backend,&roots,&output,&proof,drive).is_err());}
+ let result=plan.prove(&backend,&roots,witness,&output,drive);
+ if let Ok(proof)=result {assert!(verifier_plan(&expr).verify(&backend,&roots,&output,&proof,drive).is_err());}
 }
 
 #[test]
@@ -229,7 +197,6 @@ fn configured_plan_binds_metadata_and_rejects_legacy_injection() {
  let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
  let tables=only_leaves(&e);let inputs:Vec<_>=tables.iter().map(|(s,v)|(*s,v.as_slice())).collect();
  let p=make_plan(&spec);
- assert!(matches!(p.compute(&inputs,drive_compute),Err("legacy hints forbidden for numeric plan")));
  let values=p.compute_from_terminals(&inputs,drive_compute).unwrap();
  let output=values[&Slot(0)].clone();let mut roots=HashMap::new();let mut openings=HashMap::new();
  for (slot,table) in &tables {let (r,d)=backend.commit(table,&mut backend.context()).unwrap();roots.insert(*slot,r);openings.insert(*slot,d);}

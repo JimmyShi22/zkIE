@@ -11,9 +11,9 @@ use zkie_core::{Transcript, mul_reduction, sumcheck::Field};
 use zkie_core::pcs::whir::{Backend,Commitment,Context,GoldilocksSumcheckField as F,Opening,ProverData,Scalar};
 
 
-// These files share one module so relation proof types and the existing wire
-// encoding remain unchanged. Public access continues through composable.
-include!("composable/state.rs");
+#[path = "composable/state.rs"] mod state;
+pub use state::{Item,Relation,Witness,State};
+use state::{C,bind_slot,bind_pair,eval};
 #[path = "composable/operator/add.rs"]
 mod add;
 pub use add::Add;
@@ -74,7 +74,11 @@ pub use dynamic_data::Terminal;
 #[path = "composable/data/static_data.rs"]
 mod static_data;
 pub use static_data::StaticTerminal;
-include!("composable/execution.rs");
-include!("composable/plan.rs");
-include!("composable/serialization.rs");
-include!("composable/tests.rs");
+#[path = "composable/execution.rs"] mod execution;
+pub use execution::ComputeState;
+use execution::{ComputeNode,Adapter,Skipped,BatchedProof};
+#[path = "composable/plan.rs"] mod plan;
+pub use plan::Plan;
+#[path = "composable/serialization.rs"] mod serialization;
+pub use serialization::Proof;
+#[cfg(test)] #[path = "composable/tests.rs"] mod tests;

@@ -21,7 +21,7 @@ pub fn execute<E>(graph:&Graph,order:&[NodeId],mut node:impl FnMut(NodeId,NodeKi
 /// Dispatch a reviewed executable graph. A node failure stops the traversal;
 /// this function does not itself authenticate claims or define a protocol.
 pub fn execute_program<C, E>(program: &zkie_graph::executable::Program<C, E>, phase: zkie_graph::executable::Phase, context: &mut C) -> Result<(), Error<zkie_graph::executable::DispatchError<E>>> {
-    crate::scheduler::Scheduler::execute(&crate::scheduler::Sequential, program, phase, context)
+    crate::scheduler::execute(&crate::scheduler::Sequential, program, phase, context, None)
 }
 
 #[cfg(test)]
@@ -82,10 +82,5 @@ pub fn execute_program_observed<C,E>(
  program:&zkie_graph::executable::Program<C,E>,phase:zkie_graph::executable::Phase,
  context:&mut C,mut observe:impl FnMut(crate::timing::NodeTiming),
 )->Result<(),Error<zkie_graph::executable::DispatchError<E>>>{
- use zkie_graph::executable::Phase;
- let label=match phase{Phase::Compute=>"inference",Phase::Prove=>"prove",Phase::Verify=>"verify"};
- execute(program.graph(),program.order(),|id,_|{
-  let (result,event)=crate::timing::measure_node(label,id.0 as u64,||program.run_node(id,phase,context));
-  observe(event);result
- })
+ crate::scheduler::execute(&crate::scheduler::Sequential,program,phase,context,Some(&mut observe))
 }

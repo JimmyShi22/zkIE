@@ -37,6 +37,7 @@ impl Builder{
  /// The caller must bind count to 2^feature_bits and supply a compatible layout.
  pub fn layernorm_with_feature_bits(&mut self,x:Slot,gamma:Slot,beta:Slot,count:Slot,q:Slot,epsilon:Slot,feature_bits:u8)->Result<Slot,&'static str>{
   if !(1..=8).contains(&feature_bits){return Err("feature bits");}
+  if [x,gamma,beta,count,q,epsilon].iter().any(|s|!self.kind.contains_key(s)){return Err("unknown slot");}
   let mut sum=x;for bit in 0..feature_bits{sum=self.sum(sum,bit);}
   let mean=self.div(sum,count);let delta=self.sub(x,mean);
   let square=self.mul(delta,delta);let mut variance_sum=square;for bit in 0..feature_bits{variance_sum=self.sum(variance_sum,bit);}
@@ -45,20 +46,21 @@ impl Builder{
   let affine=self.div(num,q);Ok(self.add_op(affine,beta))
  }
  /// Dimensions (4,4), (4,16), (16,4) with packed weights and bias.
- pub fn linear(&mut self,x:Slot,w:Slot,bias:Slot,q:Slot,input_bits:u8,output_bits:u8)->Slot{
+ pub fn linear(&mut self,x:Slot,w:Slot,bias:Slot,q:Slot,input_bits:u8,output_bits:u8)->Result<Slot,&'static str>{
+  if [x,w,bias,q].iter().any(|s|!self.kind.contains_key(s)){return Err("unknown slot");}
   let packed=match (input_bits,output_bits){
    (2,2)=>x,
    (2,4)|(4,2)=>self.permute(x,[0,1,2,3,6,7,4,5]),
-   _=>panic!("unsupported linear dimensions"),
+   _=>return Err("unsupported linear dimensions"),
   };
   let mut sum=self.mul(packed,w);for bit in 0..input_bits{sum=self.sum(sum,bit);}
   let rounded=self.div(sum,q);let biased=self.add_op(rounded,bias);
-  match (input_bits,output_bits){
+  Ok(match (input_bits,output_bits){
    (2,2)=>self.permute(biased,[2,3,0,1,4,5,6,7]),
    (2,4)=>self.permute(biased,[6,7,0,1,2,3,4,5]),
    (4,2)=>self.permute(biased,[2,3,6,7,0,1,4,5]),
-   _=>unreachable!(),
-  }
+   _=>return Err("unsupported linear dimensions"),
+  })
  }
  /// Scores layout: key bits 0..1, query bits 2..3, head bit 4.
  pub fn softmax(&mut self,x:Slot,mask:Slot,q:Slot,b:&Backend)->Slot{self.softmax_impl(x,mask,q,b,None,2).expect("fixed key bits")}
@@ -69,6 +71,8 @@ impl Builder{
  }
  fn softmax_impl(&mut self,x:Slot,mask:Slot,q:Slot,b:&Backend,table:Option<Slot>,key_bits:u8)->Result<Slot,&'static str>{
   if !(1..=8).contains(&key_bits){return Err("key bits");}
+  if b.num_variables()!=8{return Err("unsupported lookup dimensions");}
+  if [Some(x),Some(mask),Some(q),table].into_iter().flatten().any(|s|!self.kind.contains_key(&s)){return Err("unknown slot");}
   let mut base=x;for bit in 0..key_bits{base=self.broadcast(base,bit,false);}
   let diff=self.sub(x,base);let selected=self.mul(mask,diff);let masked=self.add_op(base,selected);
   let mut max=masked;for bit in 0..key_bits{let a=self.broadcast(max,bit,false);let z=self.broadcast(max,bit,true);max=self.max(a,z);}

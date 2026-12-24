@@ -1,0 +1,37 @@
+# Node precision and frozen numeric contracts
+
+The model supplies complete, explicit instance settings; there is no
+operator-type or model-level inheritance of a precision value. Graph's
+`FrozenNodeConfigs::compile` checks and canonically orders per-instance
+specifications. Its caller checks required instance coverage; it rejects empty declarations, duplicate identifiers or
+parameter names, invalid fixed widths, ranges outside their representation or
+the centered field capacity. The resulting immutable bytes are included in the
+approved numeric specification and therefore in ProofDAGId. Graph port
+contracts separately carry static error budgets and conversions. A static
+contract is not a proof that private runtime values lie in range.
+
+The arithmetic Model supports an optional Add instance and a Mul instance.
+Each has a typed input configuration; the multiplier also has an independently
+configured weight representation. Inputs and weights are nonnegative and
+bounded. The sum and product use exact integer operations; their scales and
+conservative bounds are derived before construction. No implicit rounding or
+rescaling is performed. An unsupported conversion is rejected. Compute,
+Prove and Verify use the same model-owned configuration; their commitment and
+request identities include it. The verifier must independently approve its
+ProofDAGId. The test exercises two fixed-point settings, cross-configuration
+rejection, unequal input/weight fractions and invalid configurations.
+
+The reduced Block exposes separate LayerNorm, Q/K/V, projection, attention,
+Softmax, GELU and residual instance settings. It currently accepts only its
+reviewed Q8 instance values and table versions; any other value is an error,
+not a promise of arbitrary precision support. At compilation its actual
+low-level graph instances receive frozen input/output ranges and precisions
+derived from the existing enforced relations and static propagation. Their
+contracts, relation versions, table commitments and port budgets are bound to
+the new ProofDAGId. Changing this canonical description changes the ID;
+previous Block Proofs require the previously approved version to verify.
+
+No automatic precision search, error-budget optimization, production-scale
+bounds or native FP32 equivalence is implemented. Adding another supported
+operator configuration requires implementing and proving its numerical and
+conversion semantics, not only adding metadata.

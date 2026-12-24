@@ -121,6 +121,8 @@ impl Backend {
         if binding.is_empty(){return Err(Error::InvalidParameters);}
         let mut backend=Self::new(params)?;backend.binding=binding;Ok(backend)
     }
+    /// Number of variables bound to the configured PCS table shape.
+    pub fn num_variables(&self)->usize { self.params.num_variables }
     pub fn context(&self) -> Context {
         let mut challenger = Challenger::new(self.permutation.clone());
         let mut domain = DomainSeparator::new(vec![]);

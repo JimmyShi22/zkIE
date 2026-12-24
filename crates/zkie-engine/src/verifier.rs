@@ -156,31 +156,6 @@ mod tests {
 
 
     #[test]
-    fn graph_data_and_public_verifier_remain_independent() {
-        use crate::witness::{GraphWitness, NodeAccessError, ComputeError, Origin};
-        use zkie_graph::{Graph, NodeId, NodeKind};
-        let mut graph = Graph::default();
-        let data = graph.add_node(NodeKind::Data);
-        let op = graph.add_node(NodeKind::Op);
-        let mut witness = GraphWitness::new(&graph).unwrap();
-        witness.insert_hint(data, 8_i64).unwrap();
-        assert_eq!(witness.get(op), Err(NodeAccessError::NotDataNode));
-        assert_eq!(witness.get(NodeId(999)), Err(NodeAccessError::UnknownNode));
-        assert_eq!(witness.get_or_try_compute(op, || -> Result<i64, ()> { panic!("must not compute") }),
-                   Err(ComputeError::Node(NodeAccessError::NotDataNode)));
-        let (value, origin) = witness.get(data).unwrap().unwrap();
-        assert_eq!(origin, Origin::Hint);
-        let proof = PublicProof { claim: zkie_graph::Claim { point: 2, value: *value }, output: 10 };
-        let mut registry = VerifierRegistry::default();
-        registry.register(1_u8, Box::new(PublicRelation)).unwrap();
-        let correct = PublicStatement { coefficients: [2, 3], expected_output: 10 };
-        let different_public_data = PublicStatement { coefficients: [3, 3], expected_output: 10 };
-        assert_eq!(registry.verify(&1, &correct, &proof), Ok(()));
-        assert_eq!(registry.verify(&1, &different_public_data, &proof), Err(DispatchError::Rejected("terminal")));
-    }
-
-
-    #[test]
     fn complete_claim_coverage_is_not_terminal_authentication() {
         use zkie_graph::{AllActiveClaims, Claim, Direction, Edge, EdgeKind, Graph, NodeKind, Port};
         let mut graph = Graph::default();

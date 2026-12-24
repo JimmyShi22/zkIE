@@ -738,78 +738,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zkie-legacy-research"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "p3-field",
- "serde",
- "sha2",
- "zkie-core",
- "zkie-engine",
- "zkie-graph",
-]
-
-[[package]]
 name = "zkie-poc-arithmetic"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "p3-field",
- "serde",
- "sha2",
- "zkie-core",
- "zkie-engine",
- "zkie-graph",
-]
-
-[[package]]
-name = "zkie-poc-attention"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "p3-field",
- "serde",
- "sha2",
- "zkie-core",
- "zkie-engine",
- "zkie-graph",
-]
-
-[[package]]
-name = "zkie-poc-linear-lookup"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "p3-field",
- "serde",
- "sha2",
- "zkie-core",
- "zkie-engine",
- "zkie-graph",
-]
-
-[[package]]
-name = "zkie-poc-mul"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "p3-field",
- "serde",
- "sha2",
- "zkie-core",
- "zkie-engine",
- "zkie-gpt2-block",
- "zkie-graph",
- "zkie-legacy-research",
- "zkie-poc-arithmetic",
- "zkie-poc-attention",
- "zkie-poc-linear-lookup",
- "zkie-poc-two-query",
-]
-
-[[package]]
-name = "zkie-poc-two-query"
 version = "0.1.0"
 dependencies = [
  "bincode",

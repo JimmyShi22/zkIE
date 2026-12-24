@@ -8,3 +8,4 @@ pub mod opening;
 pub mod dot_product;
 pub mod vector_projection;
 pub mod boolean;
+pub mod shape;

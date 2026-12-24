@@ -1,3 +1,7 @@
-# deterministic Mul/AddMul POC
+# Deterministic Mul/AddMul model
 
-This experimental model implements the common `zkie_engine::Model` interface. Historical test entry points remain available from `zkie-poc-mul`.
+This research Model uses the common Engine interface and complete composable
+Claim routing. It supports explicitly configured bounded fixed-point input and
+weight representations, exact addition and exact multiplication without
+implicit rescaling. See `docs/node-precision.md` and the
+`instance_precision` integration test.

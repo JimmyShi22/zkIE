@@ -12,13 +12,13 @@ impl ExecutableNode<Vec<Phase>> for Node {
  fn verify(&self,c:&mut Vec<Phase>)->Result<(),()>{c.push(Phase::Verify);Ok(())}
 }
 struct CountingScheduler(Cell<usize>);
-impl Scheduler<Vec<Phase>,()> for CountingScheduler {
- fn execute(&self,p:&Program<Vec<Phase>,()>,phase:Phase,c:&mut Vec<Phase>)->Result<(),serial::Error<DispatchError<()>>>{
-  self.0.set(self.0.get()+1);Sequential.execute(p,phase,c)
+impl Scheduler<DispatchError<()>> for CountingScheduler {
+ fn execute(&self,g:&Graph,o:&[zkie_graph::NodeId],n:&mut dyn FnMut(zkie_graph::NodeId,NodeKind)->Result<(),DispatchError<()>>)->Result<(),serial::Error<DispatchError<()>>>{
+  self.0.set(self.0.get()+1);Sequential.execute(g,o,n)
  }
 }
-fn drive<S:Scheduler<Vec<Phase>,()>>(strategy:&S,p:&Program<Vec<Phase>,()>,context:&mut Vec<Phase>){
- for phase in [Phase::Compute,Phase::Prove,Phase::Verify] {strategy.execute(p,phase,context).unwrap();}
+fn drive<S:Scheduler<DispatchError<()>>>(strategy:&S,p:&Program<Vec<Phase>,()>,context:&mut Vec<Phase>){
+ for phase in [Phase::Compute,Phase::Prove,Phase::Verify] {zkie_engine::scheduler::execute(strategy,p,phase,context,None).unwrap();}
 }
 #[test]
 fn external_strategy_drives_the_same_generic_program(){
@@ -56,4 +56,13 @@ fn observed_dispatch_reports_and_propagates_node_failure(){
  let result=serial::execute_program_observed(&program,Phase::Prove,&mut (),|event|events.push(event));
  assert!(result.is_err());
  assert_eq!(events.len(),1);assert_eq!(events[0].phase,"prove");assert_eq!(events[0].node,id.0 as u64);
+}
+
+#[test]
+fn custom_strategy_also_drives_observed_execution(){
+ let mut graph=Graph::default();let id=graph.add_node(NodeKind::Data);
+ let program=Program::new(graph,vec![id],vec![(id,Box::new(Node))]).unwrap();
+ let scheduler=CountingScheduler(Cell::new(0));let mut phases=Vec::new();let mut events=Vec::new();
+ zkie_engine::scheduler::execute(&scheduler,&program,Phase::Compute,&mut phases,Some(&mut |e|events.push(e))).unwrap();
+ assert_eq!(scheduler.0.get(),1);assert_eq!(events.len(),1);assert_eq!(phases,[Phase::Compute]);
 }

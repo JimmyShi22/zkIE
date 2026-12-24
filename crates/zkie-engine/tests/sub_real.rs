@@ -37,7 +37,7 @@ fn serial_engine_proves_sub_mul_graph_and_rejects_changed_statement() {
         openings.insert(slot, data);
     }
     let p = plan();
-    let tables = p.compute(&[(Slot(3), &a), (Slot(5), &b), (Slot(2), &c)], compute).unwrap();
+    let tables = p.compute_from_terminals(&[(Slot(3), &a), (Slot(5), &b), (Slot(2), &c)], compute).unwrap();
     assert_eq!(tables[&Slot(0)], expected);
     let witness = Witness { tables: tables.iter().map(|(slot, table)| (*slot, table.as_slice())).collect(), openings };
     let proof = p.prove(&backend, &roots, witness, &expected, drive).unwrap();

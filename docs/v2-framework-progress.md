@@ -1,3 +1,5 @@
+> Historical progress record. For the current workspace and commands, see [workspace architecture](v13-workspace.md).
+
 # V2 framework: initial structural slice
 
 This is the first reviewable increment, not a completed proof framework.

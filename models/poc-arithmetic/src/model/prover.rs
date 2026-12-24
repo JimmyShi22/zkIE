@@ -8,7 +8,7 @@ pub(super) fn prove_witness_model(&self,input:&Input,c:&Commitments,execution:Pr
    let (r,d)=self.backend.commit(&scalar(v),&mut self.backend.context()).map_err(|_|"input commit")?;roots.insert(slot,r);data.insert(slot,d);
   }
   let witness=composable::Witness{tables:witness.tables.iter().map(|(s,v)|(*s,v.as_slice())).collect(),openings:data};
-  let (plan,_)=configured(self.op,&c.identity,Some(&c.root))?;
-  plan.prove(&self.backend,&roots,witness,&scalar(&output.0),|p,s,phase|zkie_engine::serial::execute_program(p,phase,s).map_err(|_|"prove traversal"))
+  let (plan,_)=configured(self.op,self.config,&self.frozen,&c.identity,Some(&c.root))?;
+  plan.prove(&self.backend,&roots,witness,&scalar(&output.0),|p,s,phase|self.drive(p,s,phase))
  }
 }

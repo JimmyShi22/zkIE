@@ -83,7 +83,7 @@ pub fn whir_verify(b:&zkie_core::pcs::whir::Backend,kind:DataKind,root:&zkie_cor
  let node=DataNode::new(kind,Precision::new(1).unwrap(),Some(root.clone())).map_err(|_|"data node")?;
  let claim=crate::Claim{point:point.clone(),value:*value};
  node.verify_committed(b,&claim,opening,ctx).map_err(|_|"data opening")?;
- crate::claim_audit::record(root,point,*value);Ok(())
+ Ok(())
 }
 
 // Shared adapter keeps graph opening audits outside reusable Core protocols.

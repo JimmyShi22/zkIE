@@ -1,4 +1,5 @@
-pub struct Proof {items:Vec<Option<Item>>}
+use super::*;
+pub struct Proof {pub(super) items:Vec<Option<Item>>}
 
 // Versioned serialization for built-in research relations only.
 #[derive(serde::Serialize)]

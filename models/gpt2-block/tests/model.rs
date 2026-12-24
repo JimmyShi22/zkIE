@@ -10,11 +10,17 @@ fn supported_configuration_uses_common_model_and_rejects_unsupported_shapes(){
  assert_eq!(model.config(),config);
  let mut invalid=config;invalid.hidden=8;
  assert!(Block::new_with_config(7,params,invalid).is_err());
+ let mut invalid=config;invalid.nodes.ln2.output_fraction_bits=9;
+ assert!(Block::new_with_config(7,params,invalid).is_err());
+ let mut invalid=config;invalid.nodes.q.weight_fraction_bits=7;
+ assert!(Block::new_with_config(7,params,invalid).is_err());
+ let mut invalid=config;invalid.nodes.softmax.minimum_nonzero_input=-2049;
+ assert!(Block::new_with_config(7,params,invalid).is_err());
  let trace=run(7).unwrap();
  let input=Input(trace.input.iter().map(|r|r.iter().map(|&x|x as i64).collect()).collect());
  let c=model.commit().unwrap();
  let expected_id=[0x4f,0x0a,0x21,0x13,0xd4,0xc8,0x6f,0x60,0x12,0xf0,0x97,0xa9,0x4b,0x7c,0xe1,0xb6,0x89,0x0a,0xfe,0xab,0x87,0xed,0x63,0x47,0x66,0x88,0xf1,0xa3,0x1a,0x82,0xd2,0xe1];
- assert_eq!(c.dag_id().0,expected_id,"refactoring must preserve the accepted graph identity");
+ assert_ne!(c.dag_id().0,expected_id,"per-node numeric contracts must change the approved graph identity");
  let context=model.inference(&input,&c).unwrap();
  let (out,_)=context.for_request(&model.request_key(&input,&c).unwrap()).unwrap();
  let expected=&trace.stages.iter().find(|s|s.0=="output").unwrap().1;

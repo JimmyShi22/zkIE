@@ -6,7 +6,7 @@ impl Relation for Terminal {
  fn kind(&self)->NodeKind{NodeKind::Data} fn output(&self)->Slot{self.slot} fn inputs(&self)->Vec<Slot>{vec![]}
  fn numeric_version(&self)->Option<&'static [u8]>{Some(b"whir-terminal-v1")}
  fn bind(&self,c:&mut Context){c.append(b"node-type",b"whir-terminal-v1");}
- fn compute(&self,_:&mut ComputeState)->Result<(),&'static str>{Err("missing terminal hint")}
+ fn compute(&self,_:&mut ComputeState)->Result<(),&'static str>{Err("missing terminal input")}
  fn prove(&self,s:&mut State<'_>)->Result<Item,&'static str>{
   let claims=s.claims.remove(&self.slot).ok_or("missing terminal claims")?;if claims.is_empty(){return Err("empty terminal claims");}
   let root=s.roots.get(&self.slot).ok_or("root")?.clone();let data=s.witness.as_mut().ok_or("witness")?.openings.remove(&self.slot).ok_or("opening data")?;

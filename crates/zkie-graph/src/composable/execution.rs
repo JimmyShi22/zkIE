@@ -1,11 +1,12 @@
-/// Per-node restricted computation state. A hint is already present before
-/// dispatch and causes that node to be skipped; a node cannot replace it.
-pub struct ComputeState{tables:HashMap<Slot,Vec<Scalar>>,active:Option<(Slot,Vec<Slot>)>,cursor:usize,bad:bool}
+use super::*;
+/// Per-node restricted computation state. Only terminal data is preloaded;
+/// every nonterminal output must be computed by its relation.
+pub struct ComputeState{pub(super) tables:HashMap<Slot,Vec<Scalar>>,pub(super) active:Option<(Slot,Vec<Slot>)>,pub(super) cursor:usize,pub(super) bad:bool}
 impl ComputeState{
  pub fn input(&self,slot:Slot)->Result<&[Scalar],&'static str>{if !self.active.as_ref().is_some_and(|x|x.1.contains(&slot)){return Err("wrong input port");}self.tables.get(&slot).map(Vec::as_slice).ok_or("missing input")}
  pub fn output(&mut self,slot:Slot,value:Vec<Scalar>)->Result<(),&'static str>{if self.active.as_ref().map(|x|x.0)!=Some(slot)||value.len()!=256||self.tables.contains_key(&slot){return Err("invalid output");}self.tables.insert(slot,value);Ok(())}
 }
-struct ComputeNode{index:usize,rel:Rc<dyn Relation>,ports:Vec<(PortId,Slot)>}
+pub(super) struct ComputeNode{pub(super) index:usize,pub(super) rel:Rc<dyn Relation>,pub(super) ports:Vec<(PortId,Slot)>}
 impl ExecutableNode<ComputeState> for ComputeNode{
  type Error=&'static str;
  fn kind(&self)->NodeKind{self.rel.kind()}
@@ -22,16 +23,16 @@ impl ExecutableNode<ComputeState> for ComputeNode{
  fn prove(&self,_:&mut ComputeState)->Result<(),Self::Error>{Err("compute only")}
  fn verify(&self,_:&mut ComputeState)->Result<(),Self::Error>{Err("compute only")}
 }
-struct Adapter {index:usize,rel:Rc<dyn Relation>,ports:Vec<(PortId,Slot)>,transcript:bool,next:Option<usize>,merge:bool,inactive:bool}
-#[derive(Clone)]struct Skipped;
-struct BatchedProof{merge:crate::claim_merge::Proof,child:Item}
+pub(super) struct Adapter {pub(super) index:usize,pub(super) rel:Rc<dyn Relation>,pub(super) ports:Vec<(PortId,Slot)>,pub(super) transcript:bool,pub(super) next:Option<usize>,pub(super) merge:bool,pub(super) inactive:bool}
+#[derive(Clone)]pub(super) struct Skipped;
+pub(super) struct BatchedProof{pub(super) merge:crate::claim_merge::Proof,pub(super) child:Item}
 impl Adapter {
- fn enter(&self,s:&mut State<'_>)->Result<(),&'static str>{
+ pub(super) fn enter(&self,s:&mut State<'_>)->Result<(),&'static str>{
   if s.bad||s.cursor!=self.index{s.bad=true;return Err("node order");}
   if self.transcript {if s.target!=Some(self.index){s.bad=true;return Err("transcript edge");}s.ctx=Some(s.handoff.take().ok_or("transcript missing")?);}
   Ok(())
  }
- fn leave(&self,s:&mut State<'_>)->Result<(),&'static str>{
+ pub(super) fn leave(&self,s:&mut State<'_>)->Result<(),&'static str>{
   if self.transcript {s.handoff=Some(s.ctx.take().ok_or("transcript missing")?);s.target=self.next;}
   Ok(())
  }

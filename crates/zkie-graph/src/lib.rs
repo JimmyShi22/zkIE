@@ -661,7 +661,6 @@ pub use link512_research as link512;
 
 pub mod transcript_router;
 
-pub mod claim_audit;
 
 #[path = "relations/rounded_division.rs"]
 pub mod variable_rne_research;
@@ -684,3 +683,6 @@ pub mod pair_max_research;
 pub use pair_max_research as pair_max;
 
 pub mod claim_merge;
+
+/// Compile and canonically encode complete per-instance numeric specifications.
+pub mod node_config;

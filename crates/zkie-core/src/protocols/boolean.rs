@@ -1,9 +1,9 @@
-//! Fixed-size Boolean vector relation used by the range protocol.
+//! Boolean vector relation using the PCS-configured table shape.
 //! The caller must domain-separate and bind its statement and commitment before deriving challenges,
 //! and must route/authenticate all resulting openings via the supplied boundary.
 use crate::{Transcript,mul_reduction};
 use crate::pcs::whir::{Backend,Commitment,Context,GoldilocksSumcheckField as F,Opening,ProverData,Scalar};
-use super::opening::{OpeningBoundary,OpeningRole};
+use super::{opening::{OpeningBoundary,OpeningRole},shape::Shape};
 
 #[derive(serde::Serialize,serde::Deserialize)]
 pub struct BooleanProof {
@@ -11,13 +11,14 @@ pub struct BooleanProof {
  pub(super) bit_value:Scalar,
  bit_opening:Opening,
 }
-fn point(ctx:&mut Context)->Vec<Scalar>{(0..8).map(|_|ctx.challenge(b"boolean-point")).collect()}
+fn point(ctx:&mut Context,variables:usize)->Vec<Scalar>{(0..variables).map(|_|ctx.challenge(b"boolean-point")).collect()}
 
-/// Prove the fixed 256-lane Boolean relation after binding the commitment.
+/// Prove the Boolean relation after the caller binds the commitment and shape.
 pub fn prove(boundary:&impl OpeningBoundary,backend:&Backend,ctx:&mut Context,
  plane:&[Scalar],data:&ProverData,root:&Commitment)->Result<BooleanProof,&'static str>{
- if plane.len()!=256{return Err("shape");}
- let r=point(ctx);
+ let shape=Shape::new(backend.num_variables())?;let n=shape.variables();
+ if plane.len()!=shape.lanes(){return Err("shape");}
+ let r=point(ctx,n);
  let minus:Vec<_>=plane.iter().map(|x|*x-Scalar::new(1)).collect();
  let (sum,reduction,end)=mul_reduction::prove::<F,Context>(plane,&minus,&r,ctx).map_err(|_|"boolean reduction")?;
  if sum!=Scalar::new(0){return Err("not boolean");}
@@ -29,7 +30,8 @@ pub fn prove(boundary:&impl OpeningBoundary,backend:&Backend,ctx:&mut Context,
 /// Verify the Boolean relation and its caller-owned committed opening.
 pub fn verify(boundary:&impl OpeningBoundary,backend:&Backend,ctx:&mut Context,
  root:&Commitment,proof:&BooleanProof)->Result<(),&'static str>{
- let r=point(ctx);
+ let n=Shape::new(backend.num_variables())?.variables();
+ let r=point(ctx,n);
  let end=mul_reduction::verify::<F,Context>(&r,&Scalar::new(0),&proof.reduction,ctx).map_err(|_|"boolean reduction")?;
  boundary.verify(backend,OpeningRole::Dynamic,root,&end.point,&proof.bit_value,&proof.bit_opening,ctx).map_err(|_|"boolean opening")?;
  if end.claim!=end.weight*proof.bit_value*(proof.bit_value-Scalar::new(1)){return Err("boolean terminal");}

@@ -1,3 +1,4 @@
+use super::*;
 /// Constructs a reviewed, explicitly ordered proof DAG. Claims are reduced
 /// independently by default; optional operator-level multi-point merging is
 /// transcript-bound. Optional inactive edges require a reviewed relation that
@@ -25,13 +26,7 @@ impl Plan {
   }
   self.compute_impl(inputs,drive)
  }
- /// Execute the same configured nodes in the opposite direction. Existing
- /// hints are never replaced; all proof relations still have to verify.
- pub fn compute(&self,hints:&[(Slot,&[Scalar])],drive:impl FnOnce(&Program<ComputeState,&'static str>,&mut ComputeState,Phase)->Result<(),&'static str>)->Result<HashMap<Slot,Vec<Scalar>>,&'static str>{
-  if self.numeric_id.is_some(){return Err("legacy hints forbidden for numeric plan");}
-  self.compute_impl(hints,drive)
- }
- fn compute_impl(&self,hints:&[(Slot,&[Scalar])],drive:impl FnOnce(&Program<ComputeState,&'static str>,&mut ComputeState,Phase)->Result<(),&'static str>)->Result<HashMap<Slot,Vec<Scalar>>,&'static str>{
+ fn compute_impl(&self,inputs:&[(Slot,&[Scalar])],drive:impl FnOnce(&Program<ComputeState,&'static str>,&mut ComputeState,Phase)->Result<(),&'static str>)->Result<HashMap<Slot,Vec<Scalar>>,&'static str>{
   let mut graph=Graph::default();let ids:Vec<_>=self.nodes.iter().map(|n|graph.add_node(n.kind())).collect();let mut ports=vec![Vec::new();ids.len()];
   for (i,n) in self.nodes.iter().enumerate(){for child in n.inputs(){
    let j=self.nodes.iter().position(|x|x.output()==child).ok_or("child")?;
@@ -43,8 +38,8 @@ impl Plan {
   let entries=self.nodes.iter().enumerate().map(|(i,n)|(ids[i],Box::new(ComputeNode{index:ids.len()-1-i,rel:n.clone(),ports:ports[i].clone()}) as Box<dyn ExecutableNode<ComputeState,Error=&'static str>>)).collect();
   let p=Program::new(graph,order,entries).map_err(|_|"compute program")?;
   let mut state=ComputeState{tables:HashMap::new(),active:None,cursor:0,bad:false};
-  for &(slot,table) in hints {
-   if table.len()!=256||!self.nodes.iter().any(|n|n.output()==slot)||state.tables.insert(slot,table.to_vec()).is_some(){return Err("invalid hint");}
+  for &(slot,table) in inputs {
+   if table.len()!=256||!self.nodes.iter().any(|n|n.output()==slot)||state.tables.insert(slot,table.to_vec()).is_some(){return Err("invalid terminal");}
   }
   drive(&p,&mut state,Phase::Compute)?;
   if state.bad||state.cursor!=p.order().len()||self.nodes.iter().any(|n|!state.tables.contains_key(&n.output())){return Err("incomplete compute");}
