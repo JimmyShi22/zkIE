@@ -4,8 +4,9 @@ use zkie_core::pcs::whir::{Backend,ProverData};
 use zkie_core::protocols::affine::{self as core,Version};
 use crate::data_node::GraphBoundary;
 pub use core::{Statement,Proof};
-pub fn prove(b:&Backend,s:&Statement,d:&[ProverData])->Result<Proof,&'static str>{ core::prove(&GraphBoundary,Version::Rows256,b,s,d) }
-pub fn verify(b:&Backend,s:&Statement,p:&Proof)->Result<(),&'static str>{ core::verify(&GraphBoundary,Version::Rows256,b,s,p) }
+fn version(b:&Backend)->Result<Version,&'static str>{match b.num_variables(){8=>Ok(Version::Rows256),9=>Ok(Version::Rows512),_=>Err("shape")}}
+pub fn prove(b:&Backend,s:&Statement,d:&[ProverData])->Result<Proof,&'static str>{ core::prove(&GraphBoundary,version(b)?,b,s,d) }
+pub fn verify(b:&Backend,s:&Statement,p:&Proof)->Result<(),&'static str>{ core::verify(&GraphBoundary,version(b)?,b,s,p) }
 #[cfg(test)]
 mod tests {
     use super::*;

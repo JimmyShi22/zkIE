@@ -4,6 +4,7 @@ use zkie_core::pcs::whir::{Backend,Commitment,ProverData,Scalar};
 use crate::{linear_research as linear,product_research as product,range8_research as range};
 const N:usize=0;const D:usize=1;const Q:usize=2;const R:usize=3;const DQ:usize=4;const SLACK:usize=5;
 const COUNT:usize=6;
+fn lanes(b:&Backend)->Result<usize,&'static str>{match b.num_variables(){8=>Ok(256),9=>Ok(512),_=>Err("shape")}}
 pub const NUMERATOR:usize=N;pub const DENOMINATOR:usize=D;pub const QUOTIENT:usize=Q;
 const RANGES:[(usize,i64,u8);COUNT]=[
  (N,-(1i64<<43),44),(D,1,20),(Q,-(1i64<<23),24),(R,0,20),(DQ,-(1i64<<43),44),(SLACK,0,20),
@@ -14,8 +15,8 @@ pub struct Data{pub columns:Vec<ProverData>}
 pub struct Witness{pub columns:Vec<Vec<i64>>}
 #[derive(serde::Serialize,serde::Deserialize)] pub struct Proof{ranges:Vec<range::Proof>,linears:Vec<linear::Proof>,product:product::Proof}
 pub fn compute(n:&[i64],d:&[i64])->Result<Witness,&'static str>{
- if n.len()!=256||d.len()!=256{return Err("shape");}
- let mut out=vec![Vec::with_capacity(256);COUNT];
+ if !matches!(n.len(),256|512)||d.len()!=n.len(){return Err("shape");}
+ let mut out=vec![Vec::with_capacity(n.len());COUNT];
  for (&n,&d) in n.iter().zip(d){
   if !(-(1i64<<43)..(1i64<<43)).contains(&n)||!(1..=(1i64<<20)).contains(&d){return Err("input range");}
   let q=n.div_euclid(d);let r=n.rem_euclid(d);
@@ -27,7 +28,8 @@ pub fn compute(n:&[i64],d:&[i64])->Result<Witness,&'static str>{
  Ok(Witness{columns:out})
 }
 pub fn commit_witness(b:&Backend,w:&Witness)->Result<(Roots,Data),&'static str>{
- if w.columns.len()!=COUNT||w.columns.iter().any(|v|v.len()!=256){return Err("shape");}
+ let count=lanes(b)?;
+ if w.columns.len()!=COUNT||w.columns.iter().any(|v|v.len()!=count){return Err("shape");}
  let(mut roots,mut data)=(Vec::new(),Vec::new());
  for col in &w.columns{let v:Vec<_>=col.iter().copied().map(signed).collect();let(r,d)=b.commit(&v,&mut b.context()).map_err(|_|"commit")?;roots.push(r);data.push(d);}
  Ok((Roots{columns:roots},Data{columns:data}))
@@ -41,7 +43,8 @@ fn affine(r:&Roots,f:&[(usize,i64)],c:i64)->linear::Statement{linear::Statement{
 fn pr(r:&Roots)->product::Roots{product::Roots{left:r.columns[D].clone(),right:r.columns[Q].clone(),output:r.columns[DQ].clone()}}
 fn pd(d:&Data)->product::Data{product::Data{left:d.columns[D].clone(),right:d.columns[Q].clone(),output:d.columns[DQ].clone()}}
 pub fn prove(b:&Backend,r:&Roots,d:&Data,w:&Witness)->Result<Proof,&'static str>{
- if r.columns.len()!=COUNT||d.columns.len()!=COUNT||w.columns.len()!=COUNT||w.columns.iter().any(|v|v.len()!=256){return Err("shape");}
+ let count=lanes(b)?;
+ if r.columns.len()!=COUNT||d.columns.len()!=COUNT||w.columns.len()!=COUNT||w.columns.iter().any(|v|v.len()!=count){return Err("shape");}
  let mut ranges=Vec::new();for &(i,min,width) in &RANGES{ranges.push(range::prove(b,&r.columns[i],d.columns[i].clone(),&w.columns[i],min,width)?);}
  let mut linears=Vec::new();for (f,c) in forms(){let ds:Vec<_>=f.iter().map(|(i,_)|d.columns[*i].clone()).collect();linears.push(linear::prove(b,&affine(r,&f,c),&ds)?);}
  let a:Vec<_>=w.columns[D].iter().copied().map(signed).collect();let c:Vec<_>=w.columns[Q].iter().copied().map(signed).collect();

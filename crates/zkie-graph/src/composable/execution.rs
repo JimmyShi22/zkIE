@@ -1,10 +1,10 @@
 use super::*;
 /// Per-node restricted computation state. Only terminal data is preloaded;
 /// every nonterminal output must be computed by its relation.
-pub struct ComputeState{pub(super) tables:HashMap<Slot,Vec<Scalar>>,pub(super) active:Option<(Slot,Vec<Slot>)>,pub(super) cursor:usize,pub(super) bad:bool}
+pub struct ComputeState{pub(super) tables:HashMap<Slot,Vec<Scalar>>,pub(super) active:Option<(Slot,Vec<Slot>)>,pub(super) cursor:usize,pub(super) bad:bool,pub(super) lanes:usize}
 impl ComputeState{
  pub fn input(&self,slot:Slot)->Result<&[Scalar],&'static str>{if !self.active.as_ref().is_some_and(|x|x.1.contains(&slot)){return Err("wrong input port");}self.tables.get(&slot).map(Vec::as_slice).ok_or("missing input")}
- pub fn output(&mut self,slot:Slot,value:Vec<Scalar>)->Result<(),&'static str>{if self.active.as_ref().map(|x|x.0)!=Some(slot)||value.len()!=256||self.tables.contains_key(&slot){return Err("invalid output");}self.tables.insert(slot,value);Ok(())}
+ pub fn output(&mut self,slot:Slot,value:Vec<Scalar>)->Result<(),&'static str>{if self.active.as_ref().map(|x|x.0)!=Some(slot)||value.len()!=self.lanes||self.tables.contains_key(&slot){return Err("invalid output");}self.tables.insert(slot,value);Ok(())}
 }
 pub(super) struct ComputeNode{pub(super) index:usize,pub(super) rel:Rc<dyn Relation>,pub(super) ports:Vec<(PortId,Slot)>}
 impl ExecutableNode<ComputeState> for ComputeNode{

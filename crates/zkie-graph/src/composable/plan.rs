@@ -45,9 +45,11 @@ impl Plan {
  }
  fn compute_impl(&self,inputs:&[(Slot,&[Scalar])],drive:impl FnOnce(&Program<ComputeState,&'static str>,&mut ComputeState,Phase)->Result<(),&'static str>)->Result<HashMap<Slot,Vec<Scalar>>,&'static str>{
   let p=self.compute_program()?;
-  let mut state=ComputeState{tables:HashMap::new(),active:None,cursor:0,bad:false};
+  let lanes=inputs.first().map(|(_,table)|table.len()).ok_or("missing terminals")?;
+  if lanes!=256&&lanes!=512{return Err("unsupported shape");}
+  let mut state=ComputeState{tables:HashMap::new(),active:None,cursor:0,bad:false,lanes};
   for &(slot,table) in inputs {
-   if table.len()!=256||!self.nodes.iter().any(|n|n.output()==slot)||state.tables.insert(slot,table.to_vec()).is_some(){return Err("invalid terminal");}
+   if table.len()!=lanes||!self.nodes.iter().any(|n|n.output()==slot)||state.tables.insert(slot,table.to_vec()).is_some(){return Err("invalid terminal");}
   }
   drive(&p,&mut state,Phase::Compute)?;
   if state.bad||state.cursor!=p.order().len()||self.nodes.iter().any(|n|!state.tables.contains_key(&n.output())){return Err("incomplete compute");}
@@ -199,7 +201,7 @@ impl Plan {
   if s.bad||s.cursor!=program.order().len()||!s.claims.is_empty()||s.proof.iter().any(Option::is_some)||s.target.is_some()||s.handoff.is_none(){return Err("incomplete");}Ok(())
  }
  fn start<'a>(self,backend:&'a Backend,roots:&'a HashMap<Slot,Commitment>,output:&[Scalar],witness:Option<Witness<'a>>)->Result<(Program<State<'a>,&'static str>,State<'a>),&'static str>{
-  if output.len()!=256{return Err("shape");}
+  if !matches!(backend.num_variables(),8|9)||output.len()!=(1usize<<backend.num_variables()){return Err("shape");}
   let mut ctx=backend.context();ctx.append(b"composable-tree-v2",b"");
   if let Some(id)=self.numeric_id {ctx.append(b"numeric-proofdag-id-v1",&id.0);}
   if self.merge {ctx.append(b"claim-merging",b"v1");}
@@ -228,7 +230,7 @@ impl Plan {
   if expected_roots.len()!=roots.len()||!expected_roots.iter().all(|s|roots.contains_key(s)){return Err("roots");}
   for n in &self.nodes {if n.inputs().is_empty(){let slot=n.output();bind_slot(&mut ctx,b"root-slot",slot);backend.bind_commitment(&roots[&slot],&mut ctx).map_err(|_|"bind root")?;}}
   ctx.append(b"output-length",&(output.len() as u64).to_le_bytes());for v in output{ctx.append(b"output-value",&F::encode(v));}
-  let point:Vec<_>=(0..8).map(|_|ctx.challenge(b"output-point")).collect();let claim=C{value:eval(output,&point)?,point};let mut claims=HashMap::new();claims.insert(self.root,vec![claim]);
+  let point:Vec<_>=(0..backend.num_variables()).map(|_|ctx.challenge(b"output-point")).collect();let claim=C{value:eval(output,&point)?,point};let mut claims=HashMap::new();claims.insert(self.root,vec![claim]);
   // All operator relations first, then a fixed sequential PCS-opening tail.
   // Virtual nodes do not touch the transcript.
   let mut schedule:Vec<usize>=(0..self.nodes.len()).filter(|&i|!self.nodes[i].inputs().is_empty()).collect();

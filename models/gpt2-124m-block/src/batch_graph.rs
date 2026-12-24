@@ -4,13 +4,13 @@ use zkie_graph::{builder::Builder,composable::Plan,executable::Slot};
 use crate::Config;
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub struct Layout { pub tokens:usize, pub feature_bits:u8, pub features_per_chunk:usize, pub chunks:usize }
+pub struct Layout { pub tokens:usize, pub lanes:usize, pub feature_bits:u8, pub features_per_chunk:usize, pub chunks:usize }
 impl Layout {
  pub fn new(tokens:usize)->Result<Self,&'static str>{
-  if !tokens.is_power_of_two() || !(2..=64).contains(&tokens){return Err("unsupported token batch");}
-  let features_per_chunk=256/tokens;
+  if !tokens.is_power_of_two() || !(2..=512).contains(&tokens){return Err("unsupported token batch");}
+  let lanes=if tokens<=256{256}else{512};let features_per_chunk=lanes/tokens;
   if 768%features_per_chunk!=0{return Err("unsupported feature layout");}
-  Ok(Self{tokens,feature_bits:features_per_chunk.trailing_zeros() as u8,features_per_chunk,chunks:768/features_per_chunk})
+  Ok(Self{tokens,lanes,feature_bits:features_per_chunk.trailing_zeros() as u8,features_per_chunk,chunks:768/features_per_chunk})
  }
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]

@@ -3,10 +3,11 @@ use zkie_core::pcs::whir::{Backend,Scalar};
 use zkie_core::protocols::pointwise_product::{self as core,Version};
 use crate::data_node::GraphBoundary;
 pub use core::{Roots,Data,Proof};
-pub fn prove(b:&Backend,r:&Roots,d:&Data,l:&[Scalar],rr:&[Scalar])->Result<Proof,&'static str>{core::prove(&GraphBoundary,Version::Rows256,b,r,d,l,rr)}
-pub fn prove_static_right(b:&Backend,r:&Roots,d:&Data,l:&[Scalar],rr:&[Scalar])->Result<Proof,&'static str>{core::prove_static_right(&GraphBoundary,Version::Rows256,b,r,d,l,rr)}
-pub fn verify(b:&Backend,r:&Roots,p:&Proof)->Result<(),&'static str>{core::verify(&GraphBoundary,Version::Rows256,b,r,p)}
-pub fn verify_static_right(b:&Backend,r:&Roots,p:&Proof)->Result<(),&'static str>{core::verify_static_right(&GraphBoundary,Version::Rows256,b,r,p)}
+fn version(b:&Backend)->Result<Version,&'static str>{match b.num_variables(){8=>Ok(Version::Rows256),9=>Ok(Version::Rows512),_=>Err("shape")}}
+pub fn prove(b:&Backend,r:&Roots,d:&Data,l:&[Scalar],rr:&[Scalar])->Result<Proof,&'static str>{core::prove(&GraphBoundary,version(b)?,b,r,d,l,rr)}
+pub fn prove_static_right(b:&Backend,r:&Roots,d:&Data,l:&[Scalar],rr:&[Scalar])->Result<Proof,&'static str>{core::prove_static_right(&GraphBoundary,version(b)?,b,r,d,l,rr)}
+pub fn verify(b:&Backend,r:&Roots,p:&Proof)->Result<(),&'static str>{core::verify(&GraphBoundary,version(b)?,b,r,p)}
+pub fn verify_static_right(b:&Backend,r:&Roots,p:&Proof)->Result<(),&'static str>{core::verify_static_right(&GraphBoundary,version(b)?,b,r,p)}
 #[cfg(test)]
 mod tests {
  use super::*;use zkie_core::pcs::whir::Parameters;

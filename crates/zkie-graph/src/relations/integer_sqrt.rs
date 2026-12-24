@@ -4,6 +4,7 @@ use zkie_core::pcs::whir::{Backend,Commitment,ProverData,Scalar};
 use crate::{linear_research as linear,product_research as product,range8_research as range};
 const T:usize=0;const S:usize=1;const S2:usize=2;const LOW:usize=3;const HIGH:usize=4;
 const COUNT:usize=5;
+fn lanes(b:&Backend)->Result<usize,&'static str>{match b.num_variables(){8=>Ok(256),9=>Ok(512),_=>Err("shape")}}
 pub const RADICAND_COLUMN:usize=T;
 pub const ROOT_COLUMN:usize=S;
 const RANGE:[(usize,i64,u8);5]=[(T,0,40),(S,0,20),(S2,0,40),(LOW,0,21),(HIGH,0,21)];
@@ -18,8 +19,8 @@ pub struct Witness{pub columns:Vec<Vec<i64>>}
 pub struct Proof{ranges:Vec<range::Proof>,linears:Vec<linear::Proof>,product:product::Proof}
 
 pub fn compute(values:&[i64])->Result<Witness,&'static str>{
- if values.len()!=256{return Err("shape");}
- let mut columns=vec![Vec::with_capacity(256);COUNT];
+ if !matches!(values.len(),256|512){return Err("shape");}
+ let mut columns=vec![Vec::with_capacity(values.len());COUNT];
  for &t in values {
   if !(0..(1i64<<40)).contains(&t){return Err("input range");}
   let mut lo=0i64;let mut hi=1i64<<20;
@@ -30,7 +31,8 @@ pub fn compute(values:&[i64])->Result<Witness,&'static str>{
  Ok(Witness{columns})
 }
 pub fn commit_witness(b:&Backend,w:&Witness)->Result<(Roots,Data),&'static str>{
- if w.columns.len()!=COUNT||w.columns.iter().any(|v|v.len()!=256){return Err("shape");}
+ let count=lanes(b)?;
+ if w.columns.len()!=COUNT||w.columns.iter().any(|v|v.len()!=count){return Err("shape");}
  let mut roots=Vec::new();let mut data=Vec::new();
  for column in &w.columns {
   let values:Vec<_>=column.iter().map(|&x|signed(x)).collect();
@@ -53,8 +55,9 @@ fn product_data(data:&Data)->product::Data{
  product::Data{left:data.columns[S].clone(),right:data.columns[S].clone(),output:data.columns[S2].clone()}
 }
 pub fn prove(b:&Backend,roots:&Roots,data:&Data,w:&Witness)->Result<Proof,&'static str>{
+ let count=lanes(b)?;
  if roots.columns.len()!=COUNT||data.columns.len()!=COUNT||w.columns.len()!=COUNT||
-    w.columns.iter().any(|v|v.len()!=256){return Err("shape");}
+    w.columns.iter().any(|v|v.len()!=count){return Err("shape");}
  for &(i,min,width) in &RANGE {
   let lo=i128::from(min);let hi=lo+(1i128<<width);
   if w.columns[i].iter().any(|&x|i128::from(x)<lo||i128::from(x)>=hi){return Err("range");}

@@ -18,7 +18,7 @@ impl Commitments{pub fn dag_id(&self)->ProofDagId{self.dag} pub fn public(&self)
 #[derive(serde::Serialize,serde::Deserialize)]pub struct Proof{dag:[u8;32],dynamic:BTreeMap<String,Commitment>,ranges:Vec<zkie_graph::range8::Proof>,graphs:Vec<Vec<u8>>}
 impl Proof {
  pub fn to_bytes(&self)->Result<Vec<u8>,&'static str>{bincode::serialize(self).map_err(|_|"proof encode")}
- pub fn from_bytes(bytes:&[u8])->Result<Self,&'static str>{use bincode::Options;bincode::DefaultOptions::new().with_fixint_encoding().with_limit(2*1024*1024*1024).reject_trailing_bytes().deserialize(bytes).map_err(|_|"proof decode")}
+ pub fn from_bytes(bytes:&[u8])->Result<Self,&'static str>{use bincode::Options;bincode::DefaultOptions::new().with_fixint_encoding().with_limit(8*1024*1024*1024).reject_trailing_bytes().deserialize(bytes).map_err(|_|"proof decode")}
  #[cfg(any(debug_assertions,feature="research-test-hooks"))] pub fn omit_graph(&mut self)->Result<(),&'static str>{self.graphs.pop().ok_or("graph")?;Ok(())}
  #[cfg(any(debug_assertions,feature="research-test-hooks"))] pub fn replace_dynamic(&mut self,name:&str,root:Commitment)->Result<(),&'static str>{if !self.dynamic.contains_key(name){return Err("root");}self.dynamic.insert(name.into(),root);Ok(())}
  #[cfg(any(debug_assertions,feature="research-test-hooks"))] pub fn omit_item(&mut self,index:usize,item:usize)->Result<(),&'static str>{let bytes=self.graphs.get_mut(index).ok_or("graph")?;let mut p=comp::Proof::from_bytes(bytes)?;p.research_omit_item(item)?;*bytes=p.to_bytes()?;Ok(())}
@@ -30,8 +30,8 @@ impl LayerNorm {
  pub fn new(gamma:Vec<i64>,beta:Vec<i64>,params:Parameters,config:Config,tokens:usize)->Result<Self,&'static str>{
   if config!=q8_config()&&config!=q12_config(){return Err("unsupported precision");}
   let w=4096i64<<(config.fg-8);if gamma.len()!=768||beta.len()!=768||gamma.iter().chain(&beta).any(|x|!(-w..=w).contains(x)){return Err("weights");}
-  if params.num_variables!=8{return Err("backend shape");}
-  Ok(Self{active:RefCell::new("model".into()),backend:Backend::new(params).map_err(|_|"backend")?,params,gamma,beta,config,layout:Layout::new(tokens)?,approved:None,timings:RefCell::new(Vec::new())})
+  let layout=Layout::new(tokens)?;if (1usize.checked_shl(params.num_variables as u32))!=Some(layout.lanes){return Err("backend shape");}
+  Ok(Self{active:RefCell::new("model".into()),backend:Backend::new(params).map_err(|_|"backend")?,params,gamma,beta,config,layout,approved:None,timings:RefCell::new(Vec::new())})
  }
  pub fn verifier(gamma:Vec<i64>,beta:Vec<i64>,params:Parameters,config:Config,tokens:usize,approved:ProofDagId)->Result<Self,&'static str>{
   let mut m=Self::new(gamma,beta,params,config,tokens)?;m.approved=Some(approved);Ok(m)
@@ -42,9 +42,9 @@ impl LayerNorm {
  fn names(&self)->Vec<String>{let mut v:Vec<_>=(0..self.layout.chunks).map(|i|format!("x{i}")).collect();v.extend(["a".into(),"b".into()]);v}
  fn input_ok(&self,input:&Input)->Result<(),&'static str>{let lo=input_min(self.config);let hi=-lo-1;if input.0.len()!=self.layout.tokens||input.0.iter().any(|r|r.len()!=768||r.iter().any(|x|!(lo..=hi).contains(x))){Err("input domain")}else{Ok(())}}
  fn static_values(&self)->BTreeMap<String,Vec<i64>>{
-  let mut m=BTreeMap::new();for(name,value)in[("count",768),("epsilon",self.config.epsilon as i64),("one",1),("lmin",self.config.l_min as i64),("target",self.config.target as i64)]{m.insert(name.into(),vec![value;256]);}
+  let mut m=BTreeMap::new();for(name,value)in[("count",768),("epsilon",self.config.epsilon as i64),("one",1),("lmin",self.config.l_min as i64),("target",self.config.target as i64)]{m.insert(name.into(),vec![value;self.layout.lanes]);}
   let f=self.layout.features_per_chunk;
-  for i in 0..self.layout.chunks{m.insert(format!("gamma{i}"),(0..256).map(|j|self.gamma[i*f+j%f]).collect());m.insert(format!("beta{i}"),(0..256).map(|j|self.beta[i*f+j%f]).collect());}m
+  for i in 0..self.layout.chunks{m.insert(format!("gamma{i}"),(0..self.layout.lanes).map(|j|self.gamma[i*f+j%f]).collect());m.insert(format!("beta{i}"),(0..self.layout.lanes).map(|j|self.beta[i*f+j%f]).collect());}m
  }
  fn spec(&self,kind:Kind,roots:&BTreeMap<String,Commitment>,values:&BTreeMap<String,Vec<i64>>)->Result<CompiledSpec,&'static str>{
   let built=batch_graph::build(self.layout,kind,self.config,None)?;let mut bounds=HashMap::<Slot,Bound>::new();
@@ -70,8 +70,8 @@ impl LayerNorm {
   Ok(CompiledSpec{approved_graph:built.plan.topology_bytes()?,model,relation_versions:built.plan.relation_versions()?,static_commitments,rules,node_configs,ports})
  }
  fn dag(specs:&[CompiledSpec])->Result<ProofDagId,&'static str>{let mut h=Sha256::new();h.update(b"gpt2-ln1-batched-composed-v1");for s in specs{h.update(s.id().map_err(|_|"spec")?.0);}Ok(ProofDagId(h.finalize().into()))}
- fn packed(&self,input:&Input)->BTreeMap<String,Vec<i64>>{let mut m=BTreeMap::new();let f=self.layout.features_per_chunk;for i in 0..self.layout.chunks{m.insert(format!("x{i}"),(0..256).map(|j|input.0[j/f][i*f+j%f]).collect());}m}
- fn dynamic_values(&self,input:&Input,w:&Witness)->BTreeMap<String,Vec<i64>>{let mut m=self.packed(input);let f=self.layout.features_per_chunk;for(name,v)in[("a",&w.a),("b",&w.b)]{m.insert(name.into(),(0..256).map(|j|if j%f==0{v[j/f]}else{0}).collect());}m}
+ fn packed(&self,input:&Input)->BTreeMap<String,Vec<i64>>{let mut m=BTreeMap::new();let f=self.layout.features_per_chunk;for i in 0..self.layout.chunks{m.insert(format!("x{i}"),(0..self.layout.lanes).map(|j|input.0[j/f][i*f+j%f]).collect());}m}
+ fn dynamic_values(&self,input:&Input,w:&Witness)->BTreeMap<String,Vec<i64>>{let mut m=self.packed(input);let f=self.layout.features_per_chunk;for(name,v)in[("a",&w.a),("b",&w.b)]{m.insert(name.into(),(0..self.layout.lanes).map(|j|if j%f==0{v[j/f]}else{0}).collect());}m}
  fn graph_values(&self,built:&batch_graph::Built,dynamic:&BTreeMap<String,Vec<i64>>,statics:&BTreeMap<String,Vec<i64>>)->Result<HashMap<Slot,Vec<Scalar>>,&'static str>{built.slots.iter().map(|(name,slot)|Ok((*slot,vals(dynamic.get(name).or_else(||statics.get(name)).ok_or("table")?)))).collect()}
  fn run_graph(&self,kind:Kind,spec:&CompiledSpec,dynamic:&BTreeMap<String,Vec<i64>>)->Result<(batch_graph::Built,HashMap<Slot,Vec<Scalar>>),&'static str>{
   self.active.replace(format!("{kind:?}"));let built=batch_graph::build(self.layout,kind,self.config,Some(spec))?;let entries=self.graph_values(&built,dynamic,&self.static_values())?;
@@ -84,7 +84,7 @@ impl LayerNorm {
   for(i,kind)in kinds.into_iter().enumerate(){if self.spec(kind,&roots,&values)?!=c.specs[i]{return Err("static spec");}}Ok(())
  }
  fn packed_output(&self,out:&Output,kind:Kind)->Result<Vec<Scalar>,&'static str>{let limit=output_limit(self.config);if out.0.len()!=self.layout.tokens||out.0.iter().any(|r|r.len()!=768||r.iter().any(|x|!(-limit..=limit).contains(x))){return Err("output domain");}
-  let f=self.layout.features_per_chunk;Ok(match kind{Kind::Mean|Kind::Scale=>vec![scalar(0);256],Kind::Output(i)=>(0..256).map(|j|scalar(out.0[j/f][i*f+j%f])).collect()})
+  let f=self.layout.features_per_chunk;Ok(match kind{Kind::Mean|Kind::Scale=>vec![scalar(0);self.layout.lanes],Kind::Output(i)=>(0..self.layout.lanes).map(|j|scalar(out.0[j/f][i*f+j%f])).collect()})
  }
  fn range_config(&self,name:&str)->(i64,u8){if name=="b"{(0,b_width(self.config))}else{(input_min(self.config),input_width(self.config))}}
 }
