@@ -8,10 +8,10 @@ use zkie_graph::builder::Builder;
 fn scalar(x:i64)->Scalar{if x>=0{Scalar::new(x as u64)}else{Scalar::new(0)-Scalar::new(x.unsigned_abs())}}
 fn build()->(c::Plan,[Slot;5],Slot){
  let mut g=Builder::new();let x=g.terminal();let gamma=g.terminal();let beta=g.terminal();let four=g.terminal();let q=g.terminal();
- let s0=g.sum(x,0).unwrap();let s1=g.sum(s0,1).unwrap();let mean=g.div(s1,four);let d=g.sub(x,mean);let square=g.mul(d,d);
- let v0=g.sum(square,0).unwrap();let v1=g.sum(v0,1).unwrap();let var=g.div(v1,four);let rad=g.add_op(var,q);let sd=g.sqrt(rad);
- let num=g.mul(d,q);let norm=g.div(num,sd);let affine_num=g.mul(norm,gamma);let affine=g.div(affine_num,q);
- let output=g.add_op(affine,beta);(g.finish(output,true).unwrap(),[x,gamma,beta,four,q],output)
+ let s0=g.sum(x,0).unwrap();let s1=g.sum(s0,1).unwrap();let mean=g.div(s1,four).unwrap();let d=g.sub(x,mean).unwrap();let square=g.mul(d,d).unwrap();
+ let v0=g.sum(square,0).unwrap();let v1=g.sum(v0,1).unwrap();let var=g.div(v1,four).unwrap();let rad=g.add_op(var,q).unwrap();let sd=g.sqrt(rad).unwrap();
+ let num=g.mul(d,q).unwrap();let norm=g.div(num,sd).unwrap();let affine_num=g.mul(norm,gamma).unwrap();let affine=g.div(affine_num,q).unwrap();
+ let output=g.add_op(affine,beta).unwrap();(g.finish(output,true).unwrap(),[x,gamma,beta,four,q],output)
 }
 fn layernorm_weights(seed:u64)->([i64;4],[i64;4]){
  let mut state=seed;let mut next=||{state=state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);((state>>32)%65) as i64-32};

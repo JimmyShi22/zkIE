@@ -5,7 +5,15 @@ pub struct PairMax{pub out:Slot,pub left:Slot,pub right:Slot}
 #[derive(serde::Serialize,serde::Deserialize)]
 pub(super) struct PairMaxProof{roots:crate::pair_max::Roots,component:crate::pair_max::Proof,
  left_open:Opening,right_open:Opening,output_open:Opening,left_value:Scalar,right_value:Scalar}
-impl Relation for PairMax{
+impl Relation for PairMax {
+ fn infer_numeric_bounds(&self,inputs:&[crate::numeric_bounds::Bound],same_input:bool)->Result<crate::numeric_bounds::Bound,&'static str>{
+  use crate::numeric_bounds::{Bound,validate_inputs,validate_output};
+  validate_inputs(inputs,same_input)?;
+  let a=*inputs.first().ok_or("input metadata")?;let b=*inputs.get(1).ok_or("input metadata")?;
+  if a.frac!=b.frac{return Err("max precision");}
+  validate_output(Bound{lo:a.lo.max(b.lo),hi:a.hi.max(b.hi),frac:a.frac})
+ }
+
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out}
  fn inputs(&self)->Vec<Slot>{vec![self.left,self.right]}
  fn numeric_version(&self)->Option<&'static [u8]>{Some(b"pair-max-bounded-research-v1")}

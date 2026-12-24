@@ -2,7 +2,7 @@ use super::*;
 
 impl Block {
 pub(super) fn commit_model(&self)->Result<Commitments,&'static str>{
-  let (_,slots,_,_)=try_build(&self.backend,None)?;let entries=configured_values(self.seed,self.config);let mut roots=HashMap::new();let mut data=HashMap::new();
+  let (_,slots,_,_)=try_build_configured(&self.backend,None,self.config)?;let entries=configured_values(self.seed,self.config);let mut roots=HashMap::new();let mut data=HashMap::new();
   for (name,slot) in &slots{if *name=="input"{continue;}
    let (result,timing)=zkie_engine::timing::measure_node("commit",slot.0 as u64,||
     self.backend.commit(&entries[name],&mut self.backend.context()));
@@ -10,7 +10,10 @@ pub(super) fn commit_model(&self)->Result<Commitments,&'static str>{
    self.timings.borrow_mut().push(timing);
    roots.insert(*slot,r);data.insert(*slot,d);}
   let (spec,dag)=numeric_spec(&self.backend,self.params,self.seed,self.config,&roots)?;
-  let _=try_build(&self.backend,Some(&spec))?;
+  let (plan,compiled_slots,_,root)=try_build_configured(&self.backend,Some(&spec),self.config)?;
+  if slots!=compiled_slots{return Err("compiled slots");}
+  self.prepared.replace(Some(std::rc::Rc::new(PreparedExecution{roots:roots.clone(),spec:spec.clone(),dag,
+   plan,slots:compiled_slots,root,values:entries})));
   Ok(Commitments{roots,data:Some(data),spec,dag})
  }
 }

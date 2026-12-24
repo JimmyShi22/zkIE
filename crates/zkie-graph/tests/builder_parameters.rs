@@ -52,3 +52,18 @@ fn invalid_primitive_layouts_return_errors_before_building(){
  assert!(matches!(g.permute(missing,[0,1,2,3,4,5,6,7]),Err("unknown slot")));
  let y=g.sum(x,0).unwrap();assert!(g.finish(y,true).is_ok());
 }
+
+#[test]
+fn primitive_builders_reject_unknown_slots(){
+ let mut g=Builder::new();let x=g.terminal();let bad=zkie_graph::executable::Slot(9999);
+ assert!(matches!(g.add_op(x,bad),Err("unknown slot")));
+ assert!(matches!(g.sub(bad,x),Err("unknown slot")));
+ assert!(matches!(g.mul(x,bad),Err("unknown slot")));
+ assert!(matches!(g.max(bad,x),Err("unknown slot")));
+ assert!(matches!(g.div(x,bad),Err("unknown slot")));
+ assert!(matches!(g.sqrt(bad),Err("unknown slot")));
+ let y=g.add_op(x,x).unwrap();
+ assert!(matches!(g.mul(y,bad),Err("unknown slot")));
+ assert!(g.finish(y,true).is_ok());
+ let g=Builder::new();assert!(g.finish(bad,true).is_err());
+}

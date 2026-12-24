@@ -13,7 +13,14 @@ impl SumBit{
   s.put(self.input,C{point:p,value:b})
  }
 }
-impl Relation for SumBit{
+impl Relation for SumBit {
+ fn infer_numeric_bounds(&self,inputs:&[crate::numeric_bounds::Bound],same_input:bool)->Result<crate::numeric_bounds::Bound,&'static str>{
+  use crate::numeric_bounds::{Bound,validate_inputs,validate_output};
+  validate_inputs(inputs,same_input)?;
+  let a=*inputs.first().ok_or("input metadata")?;
+  validate_output(Bound{lo:a.lo*2,hi:a.hi*2,frac:a.frac})
+ }
+
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out}
  fn inputs(&self)->Vec<Slot>{vec![self.input,self.input]}
  fn numeric_version(&self)->Option<&'static [u8]>{Some(b"sum-bit-256-v1")}

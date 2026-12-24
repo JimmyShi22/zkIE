@@ -17,14 +17,8 @@ pub fn infer(version:&[u8],inputs:&[Bound],same_input:bool)->Result<Bound,&'stat
  let a=*inputs.first().ok_or("input metadata")?;
  let other=||inputs.get(1).copied().ok_or("input metadata");
   let bound=match version{
-   b"virtual-v1"|b"bit-permutation-256-v1"|b"broadcast-bit-256-v1"=>a,
-   b"sum-bit-256-v1"=>Bound{lo:a.lo*2,hi:a.hi*2,frac:a.frac},
    b"add-v1"=>return crate::composable::add::infer_bounds(inputs,same_input),
    b"mul-cubic-v1"=>return crate::composable::multiply::infer_bounds(inputs,same_input),
-   b"sub-field-v1"=>{
-    let c=other()?;if a.frac!=c.frac{return Err("addition precision");}
-    Bound{lo:a.lo-c.hi,hi:a.hi-c.lo,frac:a.frac}
-   },
    b"division-rne-bounded-research-v1"=>{let c=other()?;
     // The relation verifies its positive denominator and signed quotient ranges.
     let dl=c.lo.max(1);let dh=c.hi.min(1<<20);if dl>dh{return Err("division domain");}
@@ -37,8 +31,6 @@ pub fn infer(version:&[u8],inputs:&[Bound],same_input:bool)->Result<Bound,&'stat
     let lo=a.lo.max(0);let hi=a.hi.min((1i128<<40)-1);if lo>hi{return Err("sqrt domain");}
     let root=|x:i128|{let(mut l,mut h)=(0i128,1i128<<20);while l+1<h{let m=(l+h)/2;if m*m<=x{l=m}else{h=m}}l};
     Bound{lo:root(lo),hi:root(hi),frac:a.frac/2}},
-   b"pair-max-bounded-research-v1"=>{let c=other()?;if a.frac!=c.frac{return Err("max precision");}
-    Bound{lo:a.lo.max(c.lo),hi:a.hi.max(c.hi),frac:a.frac}},
    b"exp-q8-research-v1"|b"exp-q8-linked-v1"=>{if a.frac!=8{return Err("exp precision");}Bound{lo:0,hi:65536,frac:16}},
    b"gelu-q8-research-v1"|b"gelu-q8-linked-v1"=>{if a.frac!=8{return Err("gelu precision");}Bound{lo:-(1<<30),hi:1<<30,frac:8}},
    _=>return Err("numeric relation metadata")

@@ -3,6 +3,7 @@ use super::*;
 /// independently by default; optional operator-level multi-point merging is
 /// transcript-bound. Optional inactive edges require a reviewed relation that
 /// verifies their condition; arbitrary conditional routing is not implemented.
+#[derive(Clone)]
 pub struct Plan {nodes:Vec<Rc<dyn Relation>>,root:Slot,links:Vec<(Slot,Slot)>,numeric_id:Option<crate::numeric_contract::ProofDagId>,numeric_spec:Option<crate::numeric_contract::CompiledSpec>,merge:bool,inactive:bool}
 impl Plan {
  /// Opt in to experimental batching of claims at operator outputs. This

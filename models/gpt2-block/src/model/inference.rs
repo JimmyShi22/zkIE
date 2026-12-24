@@ -6,10 +6,10 @@ pub(super) fn request_key_model(&self,input:&Input,c:&Commitments)->Result<Reque
   Ok(RequestKey{dag:c.dag,static_commitments:c.spec.static_commitments.clone(),input:bytes,parameters:Vec::new(),randomness:Vec::new(),segment_state:Vec::new()})
  }
 pub(super) fn compute_model(&self,input:&Input,c:&Commitments)->Result<(Output,Witness),&'static str>{
-  self.check(input,c)?;self.calls.set(self.calls.get()+1);let (plan,slots,_,root)=try_build(&self.backend,Some(&c.spec))?;let mut entries=values(self.seed);
-  entries.insert("input",packed_input(input));let inputs:Vec<_>=slots.iter().map(|(name,slot)|(*slot,entries[name].as_slice())).collect();
-  let tables=plan.compute_from_terminals(&inputs,|p,s,phase|self.drive(p,s,phase))?;
-  let output=Output(tables.get(&root).ok_or("output")?.iter().copied().map(signed_value).collect());
+  let prepared=self.check(input,c)?;self.calls.set(self.calls.get()+1);let mut entries=prepared.values.clone();
+  entries.insert("input",packed_input(input));let inputs:Vec<_>=prepared.slots.iter().map(|(name,slot)|(*slot,entries[name].as_slice())).collect();
+  let tables=prepared.plan.compute_from_terminals(&inputs,|p,s,phase|self.drive(p,s,phase))?;
+  let output=Output(tables.get(&prepared.root).ok_or("output")?.iter().copied().map(signed_value).collect());
   Ok((output,Witness{tables}))
  }
 }

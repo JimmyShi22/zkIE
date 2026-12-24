@@ -9,7 +9,13 @@ impl BroadcastBit{
   claim.point[self.bit as usize]=Scalar::new(u64::from(self.value));s.put(self.input,claim)
  }
 }
-impl Relation for BroadcastBit{
+impl Relation for BroadcastBit {
+ fn infer_numeric_bounds(&self,inputs:&[crate::numeric_bounds::Bound],same_input:bool)->Result<crate::numeric_bounds::Bound,&'static str>{
+  use crate::numeric_bounds::{validate_inputs,validate_output};
+  validate_inputs(inputs,same_input)?;
+  let a=*inputs.first().ok_or("input metadata")?;validate_output(a)
+ }
+
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out} fn inputs(&self)->Vec<Slot>{vec![self.input]}
  fn numeric_version(&self)->Option<&'static [u8]>{Some(b"broadcast-bit-256-v1")}
  fn numeric_configuration(&self)->Vec<u8>{vec![self.bit,self.value as u8]}

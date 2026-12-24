@@ -10,30 +10,32 @@ impl Builder{
  fn add(&mut self,n:Box<dyn Relation>)->Slot{let s=n.output();assert!(self.kind.insert(s,n.kind()).is_none());self.nodes.push(Some(n));s}
  pub fn terminal(&mut self)->Slot{let s=self.slot();self.add(Box::new(c::Terminal{slot:s}))}
  pub fn static_terminal(&mut self)->Slot{let s=self.slot();self.add(Box::new(c::StaticTerminal{slot:s}))}
- fn edge(&mut self,s:Slot)->Slot{
-  if self.kind[&s]==NodeKind::Op{let v=self.slot();self.add(Box::new(c::Virtual{out:v,upstream:s}))}else{s}
+ fn edge(&mut self,s:Slot)->Result<Slot,&'static str>{
+  let kind=*self.kind.get(&s).ok_or("unknown slot")?;
+  if kind==NodeKind::Op{let v=self.slot();Ok(self.add(Box::new(c::Virtual{out:v,upstream:s})))}else{Ok(s)}
  }
- pub fn add_op(&mut self,a:Slot,b:Slot)->Slot{self.binary(0,a,b)}
- pub fn sub(&mut self,a:Slot,b:Slot)->Slot{self.binary(1,a,b)}
- pub fn mul(&mut self,a:Slot,b:Slot)->Slot{self.binary(2,a,b)}
- pub fn max(&mut self,a:Slot,b:Slot)->Slot{self.binary(3,a,b)}
- pub fn div(&mut self,a:Slot,b:Slot)->Slot{self.binary(4,a,b)}
- fn binary(&mut self,kind:u8,a:Slot,b:Slot)->Slot{
-  let a=self.edge(a);let b=self.edge(b);let out=self.slot();
-  self.add(match kind{0=>Box::new(c::Add{out,left:a,right:b}),1=>Box::new(c::Sub{out,left:a,right:b}),
+ pub fn add_op(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{self.binary(0,a,b)}
+ pub fn sub(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{self.binary(1,a,b)}
+ pub fn mul(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{self.binary(2,a,b)}
+ pub fn max(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{self.binary(3,a,b)}
+ pub fn div(&mut self,a:Slot,b:Slot)->Result<Slot,&'static str>{self.binary(4,a,b)}
+ fn binary(&mut self,kind:u8,a:Slot,b:Slot)->Result<Slot,&'static str>{
+  if !self.kind.contains_key(&a)||!self.kind.contains_key(&b){return Err("unknown slot");}
+  let a=self.edge(a)?;let b=self.edge(b)?;let out=self.slot();
+  Ok(self.add(match kind{0=>Box::new(c::Add{out,left:a,right:b}),1=>Box::new(c::Sub{out,left:a,right:b}),
    2=>Box::new(c::Mul{out,left:a,right:b}),3=>Box::new(c::PairMax{out,left:a,right:b}),
-   4=>Box::new(c::DivRne{out,numerator:a,denominator:b}),_=>unreachable!()})
+   4=>Box::new(c::DivRne{out,numerator:a,denominator:b}),_=>return Err("unknown relation")}))
  }
  pub fn broadcast(&mut self,a:Slot,bit:u8,value:bool)->Result<Slot,&'static str>{
   if !self.kind.contains_key(&a){return Err("unknown slot");} if bit>=8{return Err("bit");}
-  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::BroadcastBit::new(out,input,bit,value)?)))}
+  let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::BroadcastBit::new(out,input,bit,value)?)))}
  pub fn sum(&mut self,a:Slot,bit:u8)->Result<Slot,&'static str>{
   if !self.kind.contains_key(&a){return Err("unknown slot");} if bit>=8{return Err("bit");}
-  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::SumBit::new(out,input,bit)?)))}
+  let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::SumBit::new(out,input,bit)?)))}
  pub fn permute(&mut self,a:Slot,source:[u8;8])->Result<Slot,&'static str>{
   if !self.kind.contains_key(&a){return Err("unknown slot");}
   let mut seen=[false;8];for &bit in &source{if bit>=8||seen[bit as usize]{return Err("permutation");}seen[bit as usize]=true;}
-  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::BitPermute::new(out,input,source,0)?)))}
+  let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::BitPermute::new(out,input,source,0)?)))}
  /// Canonical layout: features in bits 0..3 and rows in bits 4..5.
  pub fn layernorm(&mut self,x:Slot,gamma:Slot,beta:Slot,four:Slot,q:Slot,epsilon:Slot)->Result<Slot,&'static str>{
   self.layernorm_with_feature_bits(x,gamma,beta,four,q,epsilon,2)
@@ -43,11 +45,11 @@ impl Builder{
   if !(1..=8).contains(&feature_bits){return Err("feature bits");}
   if [x,gamma,beta,count,q,epsilon].iter().any(|s|!self.kind.contains_key(s)){return Err("unknown slot");}
   let mut sum=x;for bit in 0..feature_bits{sum=self.sum(sum,bit)?;}
-  let mean=self.div(sum,count);let delta=self.sub(x,mean);
-  let square=self.mul(delta,delta);let mut variance_sum=square;for bit in 0..feature_bits{variance_sum=self.sum(variance_sum,bit)?;}
-  let var=self.div(variance_sum,count);let rad=self.add_op(var,epsilon);let sd=self.sqrt(rad);
-  let numerator=self.mul(delta,q);let norm=self.div(numerator,sd);let num=self.mul(norm,gamma);
-  let affine=self.div(num,q);Ok(self.add_op(affine,beta))
+  let mean=self.div(sum,count)?;let delta=self.sub(x,mean)?;
+  let square=self.mul(delta,delta)?;let mut variance_sum=square;for bit in 0..feature_bits{variance_sum=self.sum(variance_sum,bit)?;}
+  let var=self.div(variance_sum,count)?;let rad=self.add_op(var,epsilon)?;let sd=self.sqrt(rad)?;
+  let numerator=self.mul(delta,q)?;let norm=self.div(numerator,sd)?;let num=self.mul(norm,gamma)?;
+  let affine=self.div(num,q)?;Ok(self.add_op(affine,beta)?)
  }
  /// Dimensions (4,4), (4,16), (16,4) with packed weights and bias.
  pub fn linear(&mut self,x:Slot,w:Slot,bias:Slot,q:Slot,input_bits:u8,output_bits:u8)->Result<Slot,&'static str>{
@@ -57,8 +59,8 @@ impl Builder{
    (2,4)|(4,2)=>self.permute(x,[0,1,2,3,6,7,4,5])?,
    _=>return Err("unsupported linear dimensions"),
   };
-  let mut sum=self.mul(packed,w);for bit in 0..input_bits{sum=self.sum(sum,bit)?;}
-  let rounded=self.div(sum,q);let biased=self.add_op(rounded,bias);
+  let mut sum=self.mul(packed,w)?;for bit in 0..input_bits{sum=self.sum(sum,bit)?;}
+  let rounded=self.div(sum,q)?;let biased=self.add_op(rounded,bias)?;
   Ok(match (input_bits,output_bits){
    (2,2)=>self.permute(biased,[2,3,0,1,4,5,6,7])?,
    (2,4)=>self.permute(biased,[6,7,0,1,2,3,4,5])?,
@@ -78,28 +80,28 @@ impl Builder{
   if b.num_variables()!=8{return Err("unsupported lookup dimensions");}
   if [Some(x),Some(mask),Some(q),table].into_iter().flatten().any(|s|!self.kind.contains_key(&s)){return Err("unknown slot");}
   let mut base=x;for bit in 0..key_bits{base=self.broadcast(base,bit,false)?;}
-  let diff=self.sub(x,base);let selected=self.mul(mask,diff);let masked=self.add_op(base,selected);
-  let mut max=masked;for bit in 0..key_bits{let a=self.broadcast(max,bit,false)?;let z=self.broadcast(max,bit,true)?;max=self.max(a,z);}
-  let centered=self.sub(masked,max);let e=if let Some(t)=table{self.exp_with_table(centered,b,t)?}else{self.exp(centered,b)?};let terms=self.mul(e,mask);
+  let diff=self.sub(x,base)?;let selected=self.mul(mask,diff)?;let masked=self.add_op(base,selected)?;
+  let mut max=masked;for bit in 0..key_bits{let a=self.broadcast(max,bit,false)?;let z=self.broadcast(max,bit,true)?;max=self.max(a,z)?;}
+  let centered=self.sub(masked,max)?;let e=if let Some(t)=table{self.exp_with_table(centered,b,t)?}else{self.exp(centered,b)?};let terms=self.mul(e,mask)?;
   let mut total=terms;for bit in 0..key_bits{total=self.sum(total,bit)?;}
-  let num=self.mul(terms,q);Ok(self.div(num,total))
+  let num=self.mul(terms,q)?;Ok(self.div(num,total)?)
  }
- pub fn sqrt(&mut self,a:Slot)->Slot{let input=self.edge(a);let out=self.slot();self.add(Box::new(c::ISqrt{out,input}))}
+ pub fn sqrt(&mut self,a:Slot)->Result<Slot,&'static str>{let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::ISqrt{out,input})))}
  pub fn exp(&mut self,a:Slot,b:&Backend)->Result<Slot,&'static str>{
   if b.num_variables()!=8||!self.kind.contains_key(&a){return Err("unsupported exp configuration");}
-  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::Q8Exp::new(b,out,input)?)))
+  let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::Q8Exp::new(b,out,input)?)))
  }
  pub fn exp_with_table(&mut self,a:Slot,b:&Backend,table:Slot)->Result<Slot,&'static str>{
   if b.num_variables()!=8||[a,table].iter().any(|s|!self.kind.contains_key(s)){return Err("unsupported exp configuration");}
-  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::Q8Exp::new(b,out,input)?.with_table_slot(table))))
+  let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::Q8Exp::new(b,out,input)?.with_table_slot(table))))
  }
  pub fn gelu_with_tables(&mut self,a:Slot,b:&Backend,ta:Slot,tb:Slot)->Result<Slot,&'static str>{
   if b.num_variables()!=8||[a,ta,tb].iter().any(|s|!self.kind.contains_key(s)){return Err("unsupported gelu configuration");}
-  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::Gelu::new(b,out,input)?.with_table_slots(ta,tb))))
+  let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::Gelu::new(b,out,input)?.with_table_slots(ta,tb))))
  }
  pub fn gelu(&mut self,a:Slot,b:&Backend)->Result<Slot,&'static str>{
   if b.num_variables()!=8||!self.kind.contains_key(&a){return Err("unsupported gelu configuration");}
-  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::Gelu::new(b,out,input)?)))
+  let input=self.edge(a)?;let out=self.slot();Ok(self.add(Box::new(c::Gelu::new(b,out,input)?)))
  }
  fn ordered(mut self)->Result<(Vec<Box<dyn Relation>>,Vec<(Slot,Slot)>),&'static str>{
   let mut count:HashMap<Slot,usize>=self.kind.keys().map(|&s|(s,0)).collect();
