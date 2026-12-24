@@ -89,6 +89,13 @@ impl Plan {
  pub fn numeric_nodes(&self)->Result<Vec<(Slot,Vec<Slot>,&'static [u8])>,&'static str>{
   self.nodes.iter().rev().map(|n|Ok((n.output(),n.inputs(),n.numeric_version().ok_or("missing numeric version")?))).collect()
  }
+ /// Dispatch range propagation to the actual relation instance.
+ pub fn infer_numeric_bound(&self,output:Slot,inputs:&[crate::numeric_bounds::Bound])->Result<crate::numeric_bounds::Bound,&'static str>{
+  let relation=self.nodes.iter().find(|n|n.output()==output).ok_or("unknown numeric node")?;
+  let slots=relation.inputs();if slots.len()!=inputs.len(){return Err("numeric input count");}
+  let same_input=slots.len()>1&&slots[0]==slots[1];
+  relation.infer_numeric_bounds(inputs,same_input)
+ }
  /// Every Claim-edge endpoint and its shared value slot.
  pub fn numeric_port_slots(&self)->Result<Vec<(u64,u64,Slot)>,&'static str>{
   let graph=self.proof_graph_layout()?;let mut edges=graph.edges().filter(|e|e.kind==EdgeKind::Claim);

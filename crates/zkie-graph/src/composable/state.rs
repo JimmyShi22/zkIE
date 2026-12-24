@@ -13,6 +13,11 @@ pub trait Relation: Any {
  fn numeric_version(&self)->Option<&'static [u8]>{None}
  /// Verifier-owned per-relation parameters used in merged numeric identity.
  fn numeric_configuration(&self)->Vec<u8>{Vec::new()}
+ /// An operator can own its numeric range propagation; legacy relations use
+ /// the explicitly limited shared fallback until individually migrated.
+ fn infer_numeric_bounds(&self,inputs:&[crate::numeric_bounds::Bound],same_input:bool)->Result<crate::numeric_bounds::Bound,&'static str>{
+  crate::numeric_bounds::infer(self.numeric_version().ok_or("missing numeric version")?,inputs,same_input)
+ }
  /// Only a reviewed relation that proves its branch condition may opt in.
  fn permits_inactive(&self)->bool{false}
  fn compute(&self,s:&mut ComputeState)->Result<(),&'static str>;

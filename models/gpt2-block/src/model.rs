@@ -165,11 +165,10 @@ fn numeric_spec(b:&Backend,params:Parameters,seed:u64,config:crate::config::Bloc
    (i128::from(*vs.iter().min().ok_or("empty")?),i128::from(*vs.iter().max().ok_or("empty")?))
   };map.insert(*slot,Bound{lo,hi,frac});
  }
- for (out,inputs,version) in plan.numeric_nodes()?{
+ for (out,inputs,_version) in plan.numeric_nodes()?{
   if inputs.is_empty(){if !map.contains_key(&out){return Err("terminal metadata");}continue;}
   let bounds:Vec<_>=inputs.iter().map(|slot|map.get(slot).copied().ok_or("input metadata")).collect::<Result<_,_>>()?;
-  let same_input=inputs.len()>1&&inputs[0]==inputs[1];
-  let bound=zkie_graph::numeric_bounds::infer(version,&bounds,same_input)?;
+  let bound=plan.infer_numeric_bound(out,&bounds)?;
   map.insert(out,bound);
  }
  // Freeze the effective input/output contract of every actual graph instance,

@@ -3,7 +3,14 @@ use super::*;
 /// Exact elementwise linear relation; both child values are bound before any
 /// later node can draw challenges.
 pub struct Add {pub out:Slot,pub left:Slot,pub right:Slot}
+pub(crate) fn infer_bounds(inputs:&[crate::numeric_bounds::Bound],same_input:bool)->Result<crate::numeric_bounds::Bound,&'static str>{
+ use crate::numeric_bounds::{Bound,validate_inputs,validate_output};
+ validate_inputs(inputs,same_input)?;if inputs.len()!=2{return Err("addition inputs");}
+ let (a,b)=(inputs[0],inputs[1]);if a.frac!=b.frac{return Err("addition precision");}
+ validate_output(Bound{lo:a.lo+b.lo,hi:a.hi+b.hi,frac:a.frac})
+}
 impl Relation for Add {
+ fn infer_numeric_bounds(&self,inputs:&[crate::numeric_bounds::Bound],same_input:bool)->Result<crate::numeric_bounds::Bound,&'static str>{infer_bounds(inputs,same_input)}
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out} fn inputs(&self)->Vec<Slot>{vec![self.left,self.right]}
  fn numeric_version(&self)->Option<&'static [u8]>{Some(b"add-v1")}
  fn bind(&self,c:&mut Context){c.append(b"node-type",b"add-v1");}

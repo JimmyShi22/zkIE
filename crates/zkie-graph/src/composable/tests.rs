@@ -670,3 +670,30 @@ mod linked_static_lookup_tests {
   assert!(plan(&b).compute_from_terminals(&badrefs,compute).is_err());
  }
 }
+
+#[cfg(test)]
+mod operator_owned_range_tests {
+ use super::*;
+ struct Custom {out:Slot,input:Slot}
+ impl Relation for Custom {
+  fn kind(&self)->NodeKind{NodeKind::Op}
+  fn output(&self)->Slot{self.out}
+  fn inputs(&self)->Vec<Slot>{vec![self.input]}
+  fn bind(&self,_:&mut Context){}
+  fn numeric_version(&self)->Option<&'static [u8]>{Some(b"test-custom-range-v1")}
+  fn infer_numeric_bounds(&self,inputs:&[crate::numeric_bounds::Bound],same:bool)->Result<crate::numeric_bounds::Bound,&'static str>{
+   if same||inputs.len()!=1{return Err("custom range inputs");}Ok(inputs[0])
+  }
+  fn compute(&self,_:&mut ComputeState)->Result<(),&'static str>{Err("range-only test")}
+  fn prove(&self,_:&mut State<'_>)->Result<Item,&'static str>{Err("range-only test")}
+  fn verify(&self,_:&mut State<'_>,_:&dyn Any)->Result<(),&'static str>{Err("range-only test")}
+ }
+ #[test]
+ fn new_relation_can_supply_bounds_without_central_type_registration(){
+  let p=Plan::new(vec![Box::new(Custom{out:Slot(0),input:Slot(1)}),Box::new(Terminal{slot:Slot(1)})],Slot(0),vec![]).unwrap();
+  let b=crate::numeric_bounds::Bound{lo:-3,hi:5,frac:2};
+  assert_eq!(p.infer_numeric_bound(Slot(0),&[b]),Ok(b));
+  assert!(p.infer_numeric_bound(Slot(0),&[]).is_err());
+  assert!(p.infer_numeric_bound(Slot(99),&[b]).is_err());
+ }
+}

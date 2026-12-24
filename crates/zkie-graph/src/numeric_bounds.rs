@@ -3,26 +3,28 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bound { pub lo:i128, pub hi:i128, pub frac:u8 }
 
-pub fn infer(version:&[u8],inputs:&[Bound],same_input:bool)->Result<Bound,&'static str>{
+pub(crate) fn validate_inputs(inputs:&[Bound],same_input:bool)->Result<(),&'static str>{
  if inputs.iter().any(|b|b.lo>b.hi||b.lo< -(1i128<<60)||b.hi>=(1i128<<60)||b.frac>=61){return Err("input bound");}
  if same_input&&(inputs.len()<2||inputs[0]!=inputs[1]){return Err("same input metadata");}
+ Ok(())
+}
+pub(crate) fn validate_output(bound:Bound)->Result<Bound,&'static str>{
+ if bound.lo< -(1i128<<60)||bound.hi>=(1i128<<60)||bound.frac>=61{return Err("static wrap bound");}
+ Ok(bound)
+}
+pub fn infer(version:&[u8],inputs:&[Bound],same_input:bool)->Result<Bound,&'static str>{
+ validate_inputs(inputs,same_input)?;
  let a=*inputs.first().ok_or("input metadata")?;
  let other=||inputs.get(1).copied().ok_or("input metadata");
- let mul=|a:Bound,b:Bound|{let v=[a.lo*b.lo,a.lo*b.hi,a.hi*b.lo,a.hi*b.hi];(*v.iter().min().unwrap(),*v.iter().max().unwrap())};
   let bound=match version{
    b"virtual-v1"|b"bit-permutation-256-v1"|b"broadcast-bit-256-v1"=>a,
    b"sum-bit-256-v1"=>Bound{lo:a.lo*2,hi:a.hi*2,frac:a.frac},
-   b"add-v1"|b"sub-field-v1"=>{
+   b"add-v1"=>return crate::composable::add::infer_bounds(inputs,same_input),
+   b"mul-cubic-v1"=>return crate::composable::multiply::infer_bounds(inputs,same_input),
+   b"sub-field-v1"=>{
     let c=other()?;if a.frac!=c.frac{return Err("addition precision");}
-    if version==b"add-v1"{Bound{lo:a.lo+c.lo,hi:a.hi+c.hi,frac:a.frac}}
-    else{Bound{lo:a.lo-c.hi,hi:a.hi-c.lo,frac:a.frac}}
+    Bound{lo:a.lo-c.hi,hi:a.hi-c.lo,frac:a.frac}
    },
-   b"mul-cubic-v1"=>{let c=other()?;
-    let(lo,hi)=if same_input{
-     let lo=if a.lo<=0&&a.hi>=0{0}else{(a.lo*a.lo).min(a.hi*a.hi)};
-     (lo,(a.lo*a.lo).max(a.hi*a.hi))
-    }else{mul(a,c)};
-    Bound{lo,hi,frac:a.frac.checked_add(c.frac).ok_or("precision")?}},
    b"division-rne-bounded-research-v1"=>{let c=other()?;
     // The relation verifies its positive denominator and signed quotient ranges.
     let dl=c.lo.max(1);let dh=c.hi.min(1<<20);if dl>dh{return Err("division domain");}
@@ -41,8 +43,7 @@ pub fn infer(version:&[u8],inputs:&[Bound],same_input:bool)->Result<Bound,&'stat
    b"gelu-q8-research-v1"|b"gelu-q8-linked-v1"=>{if a.frac!=8{return Err("gelu precision");}Bound{lo:-(1<<30),hi:1<<30,frac:8}},
    _=>return Err("numeric relation metadata")
   };
- if bound.lo< -(1i128<<60)||bound.hi>=(1i128<<60)||bound.frac>=61{return Err("static wrap bound");}
- Ok(bound)
+ validate_output(bound)
 }
 
 

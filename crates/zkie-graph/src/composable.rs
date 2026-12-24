@@ -15,13 +15,13 @@ use zkie_core::pcs::whir::{Backend,Commitment,Context,GoldilocksSumcheckField as
 pub use state::{Item,Relation,Witness,State};
 use state::{C,bind_slot,bind_pair,eval};
 #[path = "composable/operator/add.rs"]
-mod add;
+pub(crate) mod add;
 pub use add::Add;
 #[path = "composable/operator/subtract.rs"]
 mod subtract;
 pub use subtract::Sub;
 #[path = "composable/operator/multiply.rs"]
-mod multiply;
+pub(crate) mod multiply;
 pub use multiply::Mul;
 use multiply::MulProof;
 #[path = "composable/operator/broadcast_sum.rs"]

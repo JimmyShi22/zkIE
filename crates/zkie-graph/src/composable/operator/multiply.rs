@@ -3,7 +3,21 @@ use super::*;
 pub struct Mul {pub out:Slot,pub left:Slot,pub right:Slot}
 #[derive(serde::Serialize,serde::Deserialize)]
 pub(super) struct MulProof {proof:mul_reduction::Proof<Scalar>,left:Scalar,right:Scalar}
+pub(crate) fn infer_bounds(inputs:&[crate::numeric_bounds::Bound],same_input:bool)->Result<crate::numeric_bounds::Bound,&'static str>{
+ use crate::numeric_bounds::{Bound,validate_inputs,validate_output};
+ validate_inputs(inputs,same_input)?;if inputs.len()!=2{return Err("multiplication inputs");}
+ let (a,b)=(inputs[0],inputs[1]);
+ let (lo,hi)=if same_input {
+  let lo=if a.lo<=0&&a.hi>=0{0}else{(a.lo*a.lo).min(a.hi*a.hi)};
+  (lo,(a.lo*a.lo).max(a.hi*a.hi))
+ }else{
+  let v=[a.lo*b.lo,a.lo*b.hi,a.hi*b.lo,a.hi*b.hi];
+  (*v.iter().min().ok_or("input metadata")?,*v.iter().max().ok_or("input metadata")?)
+ };
+ validate_output(Bound{lo,hi,frac:a.frac.checked_add(b.frac).ok_or("precision")?})
+}
 impl Relation for Mul {
+ fn infer_numeric_bounds(&self,inputs:&[crate::numeric_bounds::Bound],same_input:bool)->Result<crate::numeric_bounds::Bound,&'static str>{infer_bounds(inputs,same_input)}
  fn kind(&self)->NodeKind{NodeKind::Op} fn output(&self)->Slot{self.out} fn inputs(&self)->Vec<Slot>{vec![self.left,self.right]}
  fn numeric_version(&self)->Option<&'static [u8]>{Some(b"mul-cubic-v1")}
  fn bind(&self,c:&mut Context){c.append(b"node-type",b"mul-cubic-v1");}

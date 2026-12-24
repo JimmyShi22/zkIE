@@ -6,6 +6,9 @@ historical revisions. Representative Core/Graph/Engine relation fixtures were
 moved into the owning crates. Only terminal inputs may now be supplied to
 composable Compute; attempted intermediate injection is rejected.
 
+Add and Mul now own their range inference, dispatched through the relation
+instance. Other relations retain an explicit shared fallback.
+
 Graph exposes checked immutable instance-configuration records, canonicalized
 by instance and parameter name. The compiler checks node coverage, relation
 versions and all connected numeric ports, and rejects unsupported conversions.
