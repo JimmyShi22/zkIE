@@ -1,0 +1,43 @@
+   Compiling zkie-core v0.1.0 (<test-workspace>)
+   Compiling zkie-graph v0.1.0 (<test-workspace>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 21.00s
+     Running unittests src/lib.rs (<test-workspace>)
+
+running 18 tests
+test plan::runtime::tests::bit_permutation_tests::permutation_routes_and_binds ... ok
+test plan::runtime::tests::bit_reduction_tests::bit_reduction_proves_both_claims ... ok
+test plan::runtime::tests::broadcast_sum_tests::broadcast_sum_authenticates_terminal_and_rejects_invalid_proofs ... ok
+test plan::runtime::tests::gelu_graph_tests::gelu_relation_routes_and_opens_graph_claims ... ok
+test plan::runtime::tests::linked_static_lookup_tests::lookup_static_ports_are_routed_and_bound ... ok
+test plan::runtime::tests::merged_identity_tests::relation_configuration_changes_merged_identity_descriptor ... ok
+test plan::runtime::tests::merged_identity_tests::relation_configuration_changes_unmerged_identity_descriptor ... ok
+test plan::runtime::tests::operator_owned_range_tests::new_relation_can_supply_bounds_without_central_type_registration ... ok
+test plan::runtime::tests::packed_linear_tests::packed_3_by_4_to_16_linear_reference_and_proof ... ok
+test plan::runtime::tests::pair_max_graph_tests::maximum_routes_both_inputs ... ok
+test plan::runtime::tests::q8_exp_graph_tests::exp_relation_routes_and_opens_graph_claims ... ok
+test plan::runtime::tests::root_div_graph_tests::division_and_root_route_claims ... ok
+test plan::runtime::tests::runtime_inactive_tests::guarded_inactive_edges_and_shared_terminal ... ok
+test plan::runtime::tests::shared_terminal_tests::shared_committed_node_has_two_independently_authenticated_claims ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::shared_virtual_claims_merge_and_still_close ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::shared_virtual_intermediate_reduces_each_claim_and_roundtrips ... ok
+test plan::runtime::tests::sub_relation_tests::field_subtraction_binds_ordered_inputs_and_output_to_whir_terminals ... ok
+test plan::runtime::tests::transcript_handoff_tests::edge_handoff_is_required_and_only_target_can_receive_it ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 14.24s
+

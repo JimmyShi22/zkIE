@@ -1,0 +1,131 @@
+   Compiling zkie-core v0.1.0 (<test-workspace>)
+   Compiling zkie-graph v0.1.0 (<test-workspace>)
+   Compiling zkie-engine v0.1.0 (<test-workspace>)
+   Compiling zkie-gpt2-block v0.1.0 (<test-workspace>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<test-workspace>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<test-workspace>)
+warning: unused import: `plan::runtime as comp`
+  --> models/gpt2-124m-block/src/model.rs:18:65
+   |
+18 | use zkie_graph::{numeric::bounds::Bound, plan::execution::Slot, plan::runtime as comp};
+   |                                                                 ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib) generated 1 warning (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 2 warnings
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-gpt2-124m-block` (test "model") generated 2 warnings (1 duplicate)
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib test) generated 1 warning (1 duplicate)
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 1 warning
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 25.47s
+  Executable unittests src/lib.rs (<test-workspace>)
+  Executable tests/add_mul_fixture.rs (<test-workspace>)
+  Executable tests/constant_divisor.rs (<test-workspace>)
+  Executable tests/constant_floor.rs (<test-workspace>)
+  Executable tests/multipoint_dimensions.rs (<test-workspace>)
+  Executable tests/range_dimensions.rs (<test-workspace>)
+  Executable tests/two_mul_chain_fixture.rs (<test-workspace>)
+  Executable unittests src/lib.rs (<test-workspace>)
+  Executable tests/broadcast_sum_graph.rs (<test-workspace>)
+  Executable tests/composable_real.rs (<test-workspace>)
+  Executable tests/scheduler.rs (<test-workspace>)
+  Executable tests/sub_real.rs (<test-workspace>)
+  Executable tests/tensor_dimension_graph.rs (<test-workspace>)
+  Executable unittests src/lib.rs (<test-workspace>)
+  Executable tests/batch.rs (<test-workspace>)
+  Executable tests/config_binding.rs (<test-workspace>)
+  Executable tests/graph_compute.rs (<test-workspace>)
+  Executable tests/graph_inventory.rs (<test-workspace>)
+  Executable tests/lmin_branch.rs (<test-workspace>)
+  Executable tests/model.rs (<test-workspace>)
+  Executable tests/numeric_reference.rs (<test-workspace>)
+  Executable tests/shape512.rs (<test-workspace>)
+  Executable unittests src/lib.rs (<test-workspace>)
+  Executable tests/floor_division_graph.rs (<test-workspace>)
+  Executable tests/model.rs (<test-workspace>)
+  Executable tests/v13_block_isqrt.rs (<test-workspace>)
+  Executable tests/v13_block_q8_exp.rs (<test-workspace>)
+  Executable tests/v13_block_q8_gelu.rs (<test-workspace>)
+  Executable tests/v13_block_variable_rne.rs (<test-workspace>)
+  Executable tests/v13_full_block_graph.rs (<test-workspace>)
+  Executable tests/v13_full_block_model.rs (<test-workspace>)
+  Executable tests/v13_packed_layernorm_graph.rs (<test-workspace>)
+  Executable tests/v13_packed_softmax_graph.rs (<test-workspace>)
+  Executable unittests src/lib.rs (<test-workspace>)
+  Executable tests/builder_parameters.rs (<test-workspace>)
+  Executable tests/claim_orientation.rs (<test-workspace>)
+  Executable tests/data_node_real_fixture.rs (<test-workspace>)
+  Executable tests/exp_lookup_research.rs (<test-workspace>)
+  Executable tests/exp_tail_research.rs (<test-workspace>)
+  Executable tests/max_exp_research.rs (<test-workspace>)
+  Executable tests/max_research.rs (<test-workspace>)
+  Executable tests/normalize_research.rs (<test-workspace>)
+  Executable tests/op_node_real_fixture.rs (<test-workspace>)
+  Executable tests/port_binding.rs (<test-workspace>)
+  Executable tests/protocol_versions.rs (<test-workspace>)
+  Executable tests/rescale.rs (<test-workspace>)
+  Executable tests/rescale_exp_research.rs (<test-workspace>)
+  Executable tests/rescale_numeric.rs (<test-workspace>)
+  Executable tests/softmax_proof_research.rs (<test-workspace>)
+  Executable tests/whir_shared_transcript_fixture.rs (<test-workspace>)
+  Executable unittests src/lib.rs (<test-workspace>)
+  Executable tests/instance_precision.rs (<test-workspace>)
+  Executable tests/model_benchmark.rs (<test-workspace>)
+  Executable tests/v13_arithmetic_research.rs (<test-workspace>)

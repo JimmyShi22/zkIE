@@ -1,0 +1,29 @@
+   Compiling zkie-graph v0.1.0 (<test-workspace>)
+   Compiling zkie-engine v0.1.0 (<test-workspace>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<test-workspace>)
+    Finished `release` profile [optimized] target(s) in 9.27s
+     Running tests/batch.rs (<test-workspace>)
+
+running 1 test
+test batch_native_model ... tokens=2 commit=6.436566ms dag=ProofDagId([92, 87, 145, 205, 74, 153, 154, 119, 214, 114, 233, 79, 2, 238, 95, 21, 33, 28, 58, 62, 11, 223, 167, 169, 33, 41, 109, 105, 10, 244, 143, 112])
+inference=13.765216ms
+numeric diagnostic: Topology
+numeric diagnostic: Topology
+numeric diagnostic: Topology
+numeric diagnostic: Topology
+numeric diagnostic: Topology
+diagnostic: Node { node: NodeId(0), source: Node("numeric port coverage") }
+
+thread 'batch_native_model' (3660726) panicked at models/gpt2-124m-block/tests/batch.rs:78:59:
+called `Result::unwrap()` on an `Err` value: "tensor program"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    batch_native_model
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.51s
+
+error: test failed, to rerun pass `-p zkie-gpt2-124m-block --test batch`

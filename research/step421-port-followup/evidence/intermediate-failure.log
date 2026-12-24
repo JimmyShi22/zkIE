@@ -1,0 +1,92 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.189
+   Compiling autocfg v1.5.1
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.229
+   Compiling rand_core v0.10.1
+   Compiling getrandom v0.4.3
+   Compiling paste v1.0.15
+   Compiling cpufeatures v0.3.1
+   Compiling p3-maybe-rayon v0.7.0
+   Compiling either v1.18.0
+   Compiling tracing-core v0.1.36
+   Compiling pin-project-lite v0.2.17
+   Compiling chacha20 v0.10.2
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling version_check v0.9.5
+   Compiling itertools v0.15.0
+   Compiling thiserror v2.0.20
+   Compiling libm v0.2.16
+   Compiling spin v0.12.3
+   Compiling num-traits v0.2.19
+   Compiling typenum v1.20.1
+   Compiling generic-array v0.14.7
+   Compiling allocator-api2 v0.2.21
+   Compiling foldhash v0.2.0
+   Compiling equivalent v1.0.2
+   Compiling cpufeatures v0.2.17
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.154
+   Compiling itoa v1.0.18
+   Compiling syn v3.0.6
+   Compiling syn v2.0.119
+   Compiling hashbrown v0.17.1
+   Compiling memchr v2.8.3
+   Compiling num-integer v0.1.47
+   Compiling memmap2 v0.9.11
+   Compiling num-bigint v0.5.1
+   Compiling rand v0.10.3
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.20
+   Compiling tracing-attributes v0.1.31
+   Compiling tracing v0.1.44
+   Compiling p3-util v0.7.0
+   Compiling bincode v1.3.3
+   Compiling p3-field v0.7.0
+   Compiling p3-matrix v0.7.0
+   Compiling p3-symmetric v0.7.0
+   Compiling p3-challenger v0.7.0
+   Compiling p3-dft v0.7.0
+   Compiling p3-multilinear-util v0.7.0
+   Compiling p3-air v0.7.0
+   Compiling p3-mds v0.7.0
+   Compiling p3-zk-codes v0.7.0
+   Compiling p3-commit v0.7.0
+   Compiling p3-poseidon1 v0.7.0
+   Compiling p3-poseidon2 v0.7.0
+   Compiling p3-security v0.7.0
+   Compiling p3-sumcheck v0.7.0
+   Compiling p3-merkle-tree v0.7.0
+   Compiling p3-goldilocks v0.7.0
+   Compiling p3-whir v0.7.0
+   Compiling zkie-core v0.1.0 (<test-workspace>)
+   Compiling zkie-graph v0.1.0 (<test-workspace>)
+   Compiling zkie-engine v0.1.0 (<test-workspace>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<test-workspace>)
+    Finished `release` profile [optimized] target(s) in 21.35s
+     Running tests/batch.rs (<test-workspace>)
+
+running 1 test
+test batch_native_model ... tokens=2 commit=6.739043ms dag=ProofDagId([154, 59, 199, 105, 24, 143, 223, 248, 227, 139, 135, 201, 229, 114, 198, 207, 69, 109, 0, 21, 246, 146, 126, 36, 34, 242, 73, 20, 181, 21, 150, 190])
+
+thread 'batch_native_model' (3678710) panicked at models/gpt2-124m-block/tests/batch.rs:51:39:
+called `Result::unwrap()` on an `Err` value: "tensor program"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    batch_native_model
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p zkie-gpt2-124m-block --test batch`
