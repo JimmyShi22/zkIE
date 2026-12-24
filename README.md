@@ -17,12 +17,11 @@ Run on a provisioned Linux development host with the required Rust
 dependencies available:
 
 ```sh
-cargo test --locked --offline --workspace -- --test-threads=1
-cargo test --locked --offline -p zkie-poc-arithmetic --test instance_precision
-cargo test --locked --offline -p zkie-gpt2-block --test v13_full_block_model
+cargo test --release --locked --offline --workspace --no-run
+bash research/step421-tensor/reproduce.sh OUTPUT_DIRECTORY
 ```
 
-The Block crate contains the saved-proof verifier and independent integer
+The focused reproduction covers the current real-input LayerNorm and affected protocols; historical long regressions are reserved for stage gates. The Block crate contains the saved-proof verifier and independent integer
 reference entry points. Historical reports describe earlier source revisions;
 use the commit recorded by a report when reproducing a historical command.
 Native Hint files and calibration research are offline quality evidence, not
