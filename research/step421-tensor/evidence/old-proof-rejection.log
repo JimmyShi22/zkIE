@@ -1,0 +1,19 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/batch.rs (<test-path>)
+
+running 1 test
+
+thread 'batch_saved_proof' (3607971) panicked at models/gpt2-124m-block/tests/batch.rs:56:63:
+called `Result::unwrap()` on an `Err` value: "proof identity"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test batch_saved_proof ... FAILED
+
+failures:
+
+failures:
+    batch_saved_proof
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.81s
+
+error: test failed, to rerun pass `-p zkie-gpt2-124m-block --test batch`
+old_proof_test_exit=101

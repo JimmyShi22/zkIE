@@ -1,0 +1,18 @@
+warning: unused import: `composable as comp`
+ --> models/gpt2-124m-block/src/batch_model.rs:6:18
+  |
+6 | use zkie_graph::{composable as comp,executable::Slot,numeric_bounds::Bound};
+  |                  ^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib) generated 1 warning (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/shape512.rs (<test-path>)
+
+running 3 tests
+test backend_512_supports_reused_integer_relations ... ok
+test layernorm_512_layout_compiles_and_commits ... ignored, large 512-token commitment; run separately when resources permit
+test token_sizes_keep_tensor_proof_layout_constant ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.07s
