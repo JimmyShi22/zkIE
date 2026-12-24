@@ -98,6 +98,7 @@ pub struct CompiledSpec {
     pub relation_versions: Vec<u8>,
     pub static_commitments: Vec<u8>,
     pub rules: Vec<u8>,
+    pub node_configs: crate::node_config::FrozenNodeConfigs,
     pub ports: Vec<NumericPort>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -109,8 +110,9 @@ impl CompiledSpec {
         let mut seen=BTreeSet::new();
         for p in &self.ports {p.validate()?;if !seen.insert((p.node,p.port)){return Err(Error::DuplicatePort);}}
         let mut ports:Vec<_>=self.ports.iter().collect();ports.sort_by_key(|p|(p.node,p.port));
-        let mut bytes=b"zkie-numeric-proofdag-spec-v1".to_vec();
+        let mut bytes=b"zkie-numeric-proofdag-spec-v2".to_vec();
         for v in [&self.approved_graph,&self.model,&self.relation_versions,&self.static_commitments,&self.rules] {frame(&mut bytes,v);}
+        frame(&mut bytes,self.node_configs.canonical_bytes());
         bytes.extend((ports.len() as u64).to_le_bytes());
         for p in ports {p.append(&mut bytes);}
         Ok(ProofDagId(Sha256::digest(bytes).into()))
@@ -139,7 +141,10 @@ mod tests {
                 domain:"finite".into(),numerator:1,denominator:1000,worst_case:true},evidence:"input contract".into()}
     }
     fn spec()->CompiledSpec {
-        CompiledSpec{approved_graph:vec![1],model:vec![2],relation_versions:vec![9],static_commitments:vec![3],rules:vec![4],ports:vec![port()]}
+        CompiledSpec{approved_graph:vec![1],model:vec![2],relation_versions:vec![9],static_commitments:vec![3],rules:vec![4],
+            node_configs:crate::node_config::FrozenNodeConfigs::compile(vec![crate::node_config::NodeConfig{
+                instance:1,relation:"fixture".into(),parameters:vec![("output".into(),crate::node_config::Parameter::Unsigned(1))]
+            }]).unwrap(),ports:vec![port()]}
     }
     #[test]
     fn identity_binds_numeric_metadata_and_other_components() {

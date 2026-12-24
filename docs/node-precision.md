@@ -3,7 +3,8 @@
 The model supplies complete, explicit instance settings; there is no
 operator-type or model-level inheritance of a precision value. Graph's
 `FrozenNodeConfigs::compile` checks and canonically orders per-instance
-specifications. Its caller checks required instance coverage; it rejects empty declarations, duplicate identifiers or
+specifications. Graph compilation checks required instance coverage, relation versions and
+input/output port agreement. The format rejects empty declarations, duplicate identifiers or
 parameter names, invalid fixed widths, ranges outside their representation or
 the centered field capacity. The resulting immutable bytes are included in the
 approved numeric specification and therefore in ProofDAGId. Graph port

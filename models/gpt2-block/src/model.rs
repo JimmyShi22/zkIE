@@ -44,22 +44,22 @@ pub fn try_build(b:&Backend,spec:Option<&zkie_graph::numeric_contract::CompiledS
  let mut g=Builder::new();let mut roots=HashMap::new();
  for name in ["input","q","epsilon","four","scale_rad","mask","exp_lut","gelu_a","gelu_b","g1","n1","g2","n2","wq","bq","wk","bk","wv","bv","wo","bo","w1","bf","w2","b2"]{roots.insert(name,if name=="input"{g.terminal()}else{g.static_terminal()});}
  let t=|name|roots[name];let mut stages=HashMap::new();let x=t("input");
- let ln1=g.layernorm(x,t("g1"),t("n1"),t("four"),t("q"),t("epsilon"));stages.insert("layernorm1",ln1);
+ let ln1=g.layernorm(x,t("g1"),t("n1"),t("four"),t("q"),t("epsilon"))?;stages.insert("layernorm1",ln1);
  let q=g.linear(ln1,t("wq"),t("bq"),t("q"),2,2)?;stages.insert("q",q);
  let k=g.linear(ln1,t("wk"),t("bk"),t("q"),2,2)?;stages.insert("k",k);
  let v=g.linear(ln1,t("wv"),t("bv"),t("q"),2,2)?;stages.insert("v",v);
  let qp=g.permute(q,[0,1,4,5,2,3,6,7]);let prod=g.mul(qp,k);let sum=g.sum(prod,0);
  let scale=g.sqrt(t("scale_rad"));let score=g.div(sum,scale);
  let soft_scores=g.permute(score,[5,4,2,3,0,1,6,7]);stages.insert("scores",soft_scores);
- let probs=g.softmax_with_table(soft_scores,t("mask"),t("q"),b,t("exp_lut"));stages.insert("probabilities",probs);
+ let probs=g.softmax_with_table(soft_scores,t("mask"),t("q"),b,t("exp_lut"))?;stages.insert("probabilities",probs);
  let attp=g.permute(probs,[4,5,2,3,1,0,6,7]);let pv=g.mul(attp,v);
  let v0=g.sum(pv,4);let v1=g.sum(v0,5);let att=g.div(v1,t("q"));
  let att=g.permute(att,[0,1,4,5,2,3,6,7]);stages.insert("attention",att);
  let proj=g.linear(att,t("wo"),t("bo"),t("q"),2,2)?;stages.insert("projection",proj);
  let res1=g.add_op(x,proj);stages.insert("residual1",res1);
- let ln2=g.layernorm(res1,t("g2"),t("n2"),t("four"),t("q"),t("epsilon"));stages.insert("layernorm2",ln2);
+ let ln2=g.layernorm(res1,t("g2"),t("n2"),t("four"),t("q"),t("epsilon"))?;stages.insert("layernorm2",ln2);
  let expand=g.linear(ln2,t("w1"),t("bf"),t("q"),2,4)?;stages.insert("expansion",expand);
- let gelu=g.gelu_with_tables(expand,b,t("gelu_a"),t("gelu_b"));stages.insert("gelu",gelu);
+ let gelu=g.gelu_with_tables(expand,b,t("gelu_a"),t("gelu_b"))?;stages.insert("gelu",gelu);
  let mlp=g.linear(gelu,t("w2"),t("b2"),t("q"),4,2)?;stages.insert("mlp_projection",mlp);
  let output=g.add_op(res1,mlp);stages.insert("output",output);
  Ok((if let Some(spec)=spec{g.finish_numeric(output,spec)?}else{g.finish(output,true)?},roots,stages,output))
@@ -100,6 +100,7 @@ pub struct Witness{tables:HashMap<Slot,Vec<Scalar>>}
 pub struct Commitments{roots:HashMap<Slot,Commitment>,data:Option<HashMap<Slot,ProverData>>,spec:CompiledSpec,dag:ProofDagId}
 impl Commitments{
  pub fn dag_id(&self)->ProofDagId{self.dag}
+ pub fn node_configs(&self)->&zkie_graph::node_config::FrozenNodeConfigs{&self.spec.node_configs}
  pub fn public(&self)->Self{Self{roots:self.roots.clone(),data:None,spec:self.spec.clone(),dag:self.dag}}
  #[cfg(debug_assertions)]
  pub fn research_replace_static_root(&mut self)->Result<(),&'static str>{
@@ -202,10 +203,9 @@ fn numeric_spec(b:&Backend,params:Parameters,seed:u64,config:crate::config::Bloc
  let mut model=b"fixed-q8-transformer-block-research-v1".to_vec();model.extend(seed.to_le_bytes());
  model.extend(params.version.to_le_bytes());model.extend((params.num_variables as u64).to_le_bytes());
  model.extend((params.security_bits as u64).to_le_bytes());model.extend((params.pow_bits as u64).to_le_bytes());
- let mut rules=b"3x4;2-head;ff16;q8;rne;causal;fixed-tables;merged-claims;per-node-config-v1".to_vec();
- rules.extend((frozen_nodes.canonical_bytes().len() as u64).to_le_bytes());rules.extend(frozen_nodes.canonical_bytes());
+ let rules=b"3x4;2-head;ff16;q8;rne;causal;fixed-tables;merged-claims;per-node-config-v1".to_vec();
  let spec=CompiledSpec{approved_graph:plan.proof_graph_layout()?.canonical_topology(),model,relation_versions:plan.relation_versions()?,
-  static_commitments:static_data,rules,ports};
+  static_commitments:static_data,rules,node_configs:frozen_nodes,ports};
  let id=spec.id().map_err(|_|"numeric spec")?;Ok((spec,id))
 }
 mod commit;

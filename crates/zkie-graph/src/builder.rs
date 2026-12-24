@@ -31,8 +31,8 @@ impl Builder{
  pub fn permute(&mut self,a:Slot,source:[u8;8])->Slot{let input=self.edge(a);let out=self.slot();
   self.add(Box::new(c::BitPermute::new(out,input,source,0).expect("permutation")))}
  /// Canonical layout: features in bits 0..3 and rows in bits 4..5.
- pub fn layernorm(&mut self,x:Slot,gamma:Slot,beta:Slot,four:Slot,q:Slot,epsilon:Slot)->Slot{
-  self.layernorm_with_feature_bits(x,gamma,beta,four,q,epsilon,2).expect("fixed feature bits")
+ pub fn layernorm(&mut self,x:Slot,gamma:Slot,beta:Slot,four:Slot,q:Slot,epsilon:Slot)->Result<Slot,&'static str>{
+  self.layernorm_with_feature_bits(x,gamma,beta,four,q,epsilon,2)
  }
  /// The caller must bind count to 2^feature_bits and supply a compatible layout.
  pub fn layernorm_with_feature_bits(&mut self,x:Slot,gamma:Slot,beta:Slot,count:Slot,q:Slot,epsilon:Slot,feature_bits:u8)->Result<Slot,&'static str>{
@@ -63,8 +63,8 @@ impl Builder{
   })
  }
  /// Scores layout: key bits 0..1, query bits 2..3, head bit 4.
- pub fn softmax(&mut self,x:Slot,mask:Slot,q:Slot,b:&Backend)->Slot{self.softmax_impl(x,mask,q,b,None,2).expect("fixed key bits")}
- pub fn softmax_with_table(&mut self,x:Slot,mask:Slot,q:Slot,b:&Backend,table:Slot)->Slot{self.softmax_impl(x,mask,q,b,Some(table),2).expect("fixed key bits")}
+ pub fn softmax(&mut self,x:Slot,mask:Slot,q:Slot,b:&Backend)->Result<Slot,&'static str>{self.softmax_impl(x,mask,q,b,None,2)}
+ pub fn softmax_with_table(&mut self,x:Slot,mask:Slot,q:Slot,b:&Backend,table:Slot)->Result<Slot,&'static str>{self.softmax_impl(x,mask,q,b,Some(table),2)}
  /// The caller is responsible for binding a compatible mask and packed layout.
  pub fn softmax_with_key_bits(&mut self,x:Slot,mask:Slot,q:Slot,b:&Backend,table:Slot,key_bits:u8)->Result<Slot,&'static str>{
   self.softmax_impl(x,mask,q,b,Some(table),key_bits)
@@ -76,19 +76,27 @@ impl Builder{
   let mut base=x;for bit in 0..key_bits{base=self.broadcast(base,bit,false);}
   let diff=self.sub(x,base);let selected=self.mul(mask,diff);let masked=self.add_op(base,selected);
   let mut max=masked;for bit in 0..key_bits{let a=self.broadcast(max,bit,false);let z=self.broadcast(max,bit,true);max=self.max(a,z);}
-  let centered=self.sub(masked,max);let e=if let Some(t)=table{self.exp_with_table(centered,b,t)}else{self.exp(centered,b)};let terms=self.mul(e,mask);
+  let centered=self.sub(masked,max);let e=if let Some(t)=table{self.exp_with_table(centered,b,t)?}else{self.exp(centered,b)?};let terms=self.mul(e,mask);
   let mut total=terms;for bit in 0..key_bits{total=self.sum(total,bit);}
   let num=self.mul(terms,q);Ok(self.div(num,total))
  }
  pub fn sqrt(&mut self,a:Slot)->Slot{let input=self.edge(a);let out=self.slot();self.add(Box::new(c::ISqrt{out,input}))}
- pub fn exp(&mut self,a:Slot,b:&Backend)->Slot{let input=self.edge(a);let out=self.slot();
-  self.add(Box::new(c::Q8Exp::new(b,out,input).expect("table")))}
- pub fn exp_with_table(&mut self,a:Slot,b:&Backend,table:Slot)->Slot{let input=self.edge(a);let out=self.slot();
-  self.add(Box::new(c::Q8Exp::new(b,out,input).expect("table").with_table_slot(table)))}
- pub fn gelu_with_tables(&mut self,a:Slot,b:&Backend,ta:Slot,tb:Slot)->Slot{let input=self.edge(a);let out=self.slot();
-  self.add(Box::new(c::Gelu::new(b,out,input).expect("table").with_table_slots(ta,tb)))}
- pub fn gelu(&mut self,a:Slot,b:&Backend)->Slot{let input=self.edge(a);let out=self.slot();
-  self.add(Box::new(c::Gelu::new(b,out,input).expect("table")))}
+ pub fn exp(&mut self,a:Slot,b:&Backend)->Result<Slot,&'static str>{
+  if b.num_variables()!=8||!self.kind.contains_key(&a){return Err("unsupported exp configuration");}
+  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::Q8Exp::new(b,out,input)?)))
+ }
+ pub fn exp_with_table(&mut self,a:Slot,b:&Backend,table:Slot)->Result<Slot,&'static str>{
+  if b.num_variables()!=8||[a,table].iter().any(|s|!self.kind.contains_key(s)){return Err("unsupported exp configuration");}
+  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::Q8Exp::new(b,out,input)?.with_table_slot(table))))
+ }
+ pub fn gelu_with_tables(&mut self,a:Slot,b:&Backend,ta:Slot,tb:Slot)->Result<Slot,&'static str>{
+  if b.num_variables()!=8||[a,ta,tb].iter().any(|s|!self.kind.contains_key(s)){return Err("unsupported gelu configuration");}
+  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::Gelu::new(b,out,input)?.with_table_slots(ta,tb))))
+ }
+ pub fn gelu(&mut self,a:Slot,b:&Backend)->Result<Slot,&'static str>{
+  if b.num_variables()!=8||!self.kind.contains_key(&a){return Err("unsupported gelu configuration");}
+  let input=self.edge(a);let out=self.slot();Ok(self.add(Box::new(c::Gelu::new(b,out,input)?)))
+ }
  fn ordered(mut self)->Result<(Vec<Box<dyn Relation>>,Vec<(Slot,Slot)>),&'static str>{
   let mut count:HashMap<Slot,usize>=self.kind.keys().map(|&s|(s,0)).collect();
   for n in self.nodes.iter().flatten(){for i in n.inputs(){*count.get_mut(&i).ok_or("unknown input")?+=1;}}

@@ -17,7 +17,7 @@ pub struct NodeConfig {
  pub parameters:Vec<(String,Parameter)>,
 }
 #[derive(Clone,Debug,PartialEq,Eq)]
-pub enum ConfigError { Empty, DuplicateNode, DuplicateParameter, InvalidPrecision, InvalidRange, Coverage }
+pub enum ConfigError { Empty, DuplicateNode, DuplicateParameter, InvalidPrecision, InvalidRange, Coverage, Relation }
 /// Opaque, canonically ordered representation. There is no mutating accessor.
 #[derive(Clone,Debug,PartialEq,Eq)]
 pub struct FrozenNodeConfigs { nodes:Vec<NodeConfig>, canonical:Vec<u8> }
@@ -58,6 +58,14 @@ impl FrozenNodeConfigs {
   if expected.len()!=instances.len()||expected.len()!=self.nodes.len()||self.nodes.iter().any(|n|!expected.contains(&n.instance)){return Err(ConfigError::Coverage);}
   Ok(())
  }
+ pub fn require_relations(&self,relations:&[(u64,&[u8])])->Result<(),ConfigError>{
+  let ids:Vec<_>=relations.iter().map(|(id,_)|*id).collect();self.require_instances(&ids)?;
+  for (id,relation) in relations {
+   let n=self.nodes.iter().find(|n|n.instance==*id).ok_or(ConfigError::Coverage)?;
+   if n.relation.as_bytes()!=*relation{return Err(ConfigError::Relation);}
+  }
+  Ok(())
+ }
  pub fn nodes(&self)->&[NodeConfig]{&self.nodes}
  pub fn canonical_bytes(&self)->&[u8]{&self.canonical}
 }
@@ -69,6 +77,8 @@ impl FrozenNodeConfigs {
   assert!(matches!(FrozenNodeConfigs::compile(vec![one(),one()]),Err(ConfigError::DuplicateNode)));
   let frozen=FrozenNodeConfigs::compile(vec![one()]).unwrap();
   assert!(frozen.require_instances(&[1]).is_ok());
+  assert!(frozen.require_relations(&[(1,b"mul")]).is_ok());
+  assert!(matches!(frozen.require_relations(&[(1,b"add")]),Err(ConfigError::Relation)));
   assert!(matches!(frozen.require_instances(&[1,2]),Err(ConfigError::Coverage)));
   let mut x=one();x.parameters.push(x.parameters[0].clone());
   assert!(matches!(FrozenNodeConfigs::compile(vec![x]),Err(ConfigError::DuplicateParameter)));

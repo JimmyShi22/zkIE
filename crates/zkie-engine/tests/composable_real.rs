@@ -169,7 +169,15 @@ fn terminal_only_compute_rejects_injected_intermediates() {
 fn configured_plan_binds_metadata_and_rejects_legacy_injection() {
  use zkie_graph::numeric_contract::{CompiledSpec,NumericPort,ErrorBudget,Rounding,Conversion};
  let e=mul(leaf(1),leaf(2));
- let spec=CompiledSpec{approved_graph:vec![1],model:vec![2],relation_versions:vec![9],static_commitments:vec![3],rules:vec![4],
+ let nodes=verifier_plan(&e).numeric_nodes().unwrap();
+ use zkie_graph::node_config::{NodeConfig,FrozenNodeConfigs,Parameter};
+ let fixed=||Parameter::Fixed{total_bits:16,fraction_bits:0,min:0,max:1000,rounding:Rounding::Exact};
+ let configs=nodes.iter().map(|(slot,inputs,version)|{
+  let mut parameters=vec![("output".to_string(),fixed())];
+  parameters.extend((0..inputs.len()).map(|i|(format!("input-{i}"),fixed())));
+  NodeConfig{instance:slot.0 as u64,relation:String::from_utf8(version.to_vec()).unwrap(),parameters}
+ }).collect();
+ let spec=CompiledSpec{approved_graph:vec![1],model:vec![2],relation_versions:vec![9],static_commitments:vec![3],rules:vec![4],node_configs:FrozenNodeConfigs::compile(configs).unwrap(),
   ports:vec![NumericPort{node:0,port:0,min:0,max:1000,total_bits:16,fraction_bits:0,zero_point:0,
    rounding:Rounding::Exact,conversion:Conversion::Identity,
    budget:ErrorBudget{reference:"integer".into(),metric:"exact".into(),aggregation:"item".into(),
@@ -194,6 +202,27 @@ fn configured_plan_binds_metadata_and_rejects_legacy_injection() {
  let mut invalid_nodes:Vec<Box<dyn Relation>>=vec![];let mut next=1;
  skeleton(&e,Slot(0),&mut next,&mut invalid_nodes);
  assert!(Plan::new_numeric_experimental(invalid_nodes,Slot(0),vec![],&invalid).is_err());
+ let mut missing_node=spec.clone();
+ let mut nodes=missing_node.node_configs.nodes().to_vec();nodes.pop();
+ missing_node.node_configs=FrozenNodeConfigs::compile(nodes).unwrap();
+ let mut invalid_nodes:Vec<Box<dyn Relation>>=vec![];let mut next=1;
+ skeleton(&e,Slot(0),&mut next,&mut invalid_nodes);
+ assert!(Plan::new_numeric_experimental(invalid_nodes,Slot(0),vec![],&missing_node).is_err());
+ let mut wrong_relation=spec.clone();
+ let mut nodes=wrong_relation.node_configs.nodes().to_vec();nodes[0].relation="not-the-relation".into();
+ wrong_relation.node_configs=FrozenNodeConfigs::compile(nodes).unwrap();
+ let mut invalid_nodes:Vec<Box<dyn Relation>>=vec![];let mut next=1;
+ skeleton(&e,Slot(0),&mut next,&mut invalid_nodes);
+ assert!(Plan::new_numeric_experimental(invalid_nodes,Slot(0),vec![],&wrong_relation).is_err());
+ let mut changed_node=spec.clone();
+ let mut nodes=changed_node.node_configs.nodes().to_vec();
+ let n=nodes.iter_mut().find(|n|n.relation=="mul-cubic-v1").unwrap();
+ if let Parameter::Fixed{fraction_bits,..}=&mut n.parameters.iter_mut().find(|(name,_)|name=="input-0").unwrap().1{*fraction_bits=1;}else{panic!("fixed input");}
+ changed_node.node_configs=FrozenNodeConfigs::compile(nodes).unwrap();
+ assert_ne!(changed_node.id().unwrap(),spec.id().unwrap());
+ let mut invalid_nodes:Vec<Box<dyn Relation>>=vec![];let mut next=1;
+ skeleton(&e,Slot(0),&mut next,&mut invalid_nodes);
+ assert!(Plan::new_numeric_experimental(invalid_nodes,Slot(0),vec![],&changed_node).is_err());
  let backend=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
  let tables=only_leaves(&e);let inputs:Vec<_>=tables.iter().map(|(s,v)|(*s,v.as_slice())).collect();
  let p=make_plan(&spec);

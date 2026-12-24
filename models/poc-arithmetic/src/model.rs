@@ -77,9 +77,9 @@ fn configured(op:Op,config:ArithmeticConfig,frozen:&zkie_graph::node_config::Fro
    evidence:"public inputs and registered static weights".into()});
  }
  let mut static_data=identity.to_vec();if let Some(root)=root {static_data.extend(bincode::serialize(root).map_err(|_|"root encoding")?);}
- let mut rules=b"bounded-fixed;256;exact-product;no-wrap;wire-v2".to_vec();rules.extend(config.encode());rules.extend((frozen.canonical_bytes().len() as u64).to_le_bytes());rules.extend(frozen.canonical_bytes());
+ let mut rules=b"bounded-fixed;256;exact-product;no-wrap;wire-v2".to_vec();rules.extend(config.encode());
  let spec=CompiledSpec{approved_graph:graph.canonical_topology(),model:vec![match op {Op::Mul=>0,Op::AddMul=>1}],
-  relation_versions:template.relation_versions()?,static_commitments:static_data,rules,ports};
+  relation_versions:template.relation_versions()?,static_commitments:static_data,rules,node_configs:frozen.clone(),ports};
  let id=spec.id().map_err(|_|"numeric spec")?;let (n,r,l)=nodes(op);
  Ok((Plan::new_numeric_experimental(n,r,l,&spec)?,id))
 }
@@ -92,16 +92,17 @@ fn freeze(op:Op,c:ArithmeticConfig)->Result<zkie_graph::node_config::FrozenNodeC
  let summed=FixedPrecision{total_bits:i.total_bits+u8::from(sum),fraction_bits:i.fraction_bits};
  let result=FixedPrecision{total_bits:i.total_bits+w.total_bits+u8::from(sum),fraction_bits:i.fraction_bits+w.fraction_bits};
  let mut configured_nodes=vec![NodeConfig{instance:4,relation:"mul-cubic-v1".into(),parameters:vec![
-  ("input".into(),fixed(summed,xlim*if sum{2}else{1})),("weight".into(),fixed(w,wlim)),
+  ("input-0".into(),if sum{fixed(summed,xlim*2)}else{fixed(w,wlim)}),
+  ("input-1".into(),if sum{fixed(w,wlim)}else{fixed(i,xlim)}),
   ("output".into(),fixed(result,xlim*wlim*if sum{2}else{1}))]}];
  if sum {configured_nodes.push(NodeConfig{instance:5,relation:"add-v1".into(),parameters:vec![
-  ("left".into(),fixed(i,xlim)),("right".into(),fixed(i,xlim)),("output".into(),fixed(summed,xlim*2))]});}
+  ("input-0".into(),fixed(i,xlim)),("input-1".into(),fixed(i,xlim)),("output".into(),fixed(summed,xlim*2))]});}
  configured_nodes.push(NodeConfig{instance:0,relation:"whir-terminal-v1".into(),parameters:vec![("output".into(),fixed(w,wlim))]});
  configured_nodes.push(NodeConfig{instance:1,relation:"whir-terminal-v1".into(),parameters:vec![("output".into(),fixed(i,xlim))]});
  if sum {
   configured_nodes.push(NodeConfig{instance:2,relation:"whir-terminal-v1".into(),parameters:vec![("output".into(),fixed(i,xlim))]});
   configured_nodes.push(NodeConfig{instance:3,relation:"virtual-v1".into(),parameters:vec![
-   ("input".into(),fixed(summed,xlim*2)),("output".into(),fixed(summed,xlim*2))]});
+   ("input-0".into(),fixed(summed,xlim*2)),("output".into(),fixed(summed,xlim*2))]});
  }
  let frozen=FrozenNodeConfigs::compile(configured_nodes).map_err(|_|"node configuration")?;
  let (relations,_,_)=nodes(op);

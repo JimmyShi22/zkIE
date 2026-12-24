@@ -7,7 +7,9 @@ moved into the owning crates. Only terminal inputs may now be supplied to
 composable Compute; attempted intermediate injection is rejected.
 
 Graph exposes checked immutable instance-configuration records, canonicalized
-by instance and parameter name. The arithmetic Model constructs records for
+by instance and parameter name. The compiler checks node coverage, relation
+versions and all connected numeric ports, and rejects unsupported conversions.
+The arithmetic Model constructs records for
 its actual Add and Mul instances; the effective input/weight/output scales,
 ranges and relation names are included in the numeric identity. Its
 independently configured input and weight binary fractions are exact:

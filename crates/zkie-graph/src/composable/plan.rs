@@ -115,6 +115,39 @@ impl Plan {
   }
   Ok(b)
  }
+ /// Enforce coverage, relation versions and every numeric graph endpoint.
+ fn validate_instance_configs(&self,spec:&crate::numeric_contract::CompiledSpec)->Result<(),&'static str>{
+  use crate::node_config::Parameter;
+  use crate::numeric_contract::Conversion;
+  let relations=self.numeric_nodes()?;
+  let identities:Vec<_>=relations.iter().map(|(slot,_,version)|(slot.0 as u64,*version)).collect();
+  spec.node_configs.require_relations(&identities).map_err(|_|"node configurations")?;
+  for (slot,inputs,_) in &relations {
+   let cfg=spec.node_configs.nodes().iter().find(|n|n.instance==slot.0 as u64).ok_or("node configuration")?;
+   for name in std::iter::once("output".to_string()).chain((0..inputs.len()).map(|i|format!("input-{i}"))) {
+    if !cfg.parameters.iter().any(|(key,value)|key==&name&&matches!(value,Parameter::Fixed{..})){return Err("missing numeric parameter");}
+   }
+  }
+  for (node,port,child) in self.numeric_port_slots()? {
+   let relation=self.nodes.get(node as usize).ok_or("node")?;
+   let cfg=spec.node_configs.nodes().iter().find(|n|n.instance==relation.output().0 as u64).ok_or("node configuration")?;
+   let port=spec.ports.iter().find(|p|p.node==node&&p.port==port).ok_or("port configuration")?;
+   if port.zero_point!=0||port.conversion!=Conversion::Identity{return Err("unsupported numeric conversion");}
+   let names:Vec<String>=if relation.output()==child {vec!["output".into()]} else {
+    relation.inputs().iter().enumerate().filter(|(_,s)|**s==child).map(|(i,_)|format!("input-{i}")).collect()
+   };
+   if names.is_empty(){return Err("port relation");}
+   for name in names {
+    let value=cfg.parameters.iter().find(|(key,_)|key==&name).map(|(_,v)|v).ok_or("numeric parameter")?;
+    match value {
+     Parameter::Fixed{total_bits,fraction_bits,min,max,rounding}
+      if *total_bits==port.total_bits&&*fraction_bits==port.fraction_bits&&*min==port.min&&*max==port.max&&*rounding==port.rounding=>{},
+     _=>return Err("numeric port mismatch")
+    }
+   }
+  }
+  Ok(())
+ }
  /// EXPERIMENTAL FIELD PROOF ONLY. Binds reviewed metadata but does not
  /// enforce numeric ranges or establish any signed integer relation.
  pub fn new_numeric_experimental(nodes:Vec<Box<dyn Relation>>,root:Slot,links:Vec<(Slot,Slot)>,spec:&crate::numeric_contract::CompiledSpec)->Result<Self,&'static str>{
@@ -122,6 +155,7 @@ impl Plan {
   let mut plan=Self::new(nodes,root,links)?;
   plan.proof_graph_layout()?.validate_numeric_ports(spec).map_err(|_|"numeric port coverage")?;
   if spec.relation_versions!=plan.relation_versions()? {return Err("numeric relation versions");}
+  plan.validate_instance_configs(spec)?;
   plan.numeric_id=Some(id);
   plan.numeric_spec=Some(spec.clone());
   Ok(plan)
@@ -138,6 +172,7 @@ impl Plan {
   if merge{plan=plan.with_claim_merging()?;}if inactive{plan=plan.with_runtime_inactive()?;}
   plan.proof_graph_layout()?.validate_numeric_ports(spec).map_err(|_|"numeric port coverage")?;
   if spec.relation_versions!=plan.relation_versions()?{return Err("numeric relation versions");}
+  plan.validate_instance_configs(spec)?;
   plan.numeric_id=Some(id);plan.numeric_spec=Some(spec.clone());Ok(plan)
  }
  pub fn prove<'a>(self,backend:&'a Backend,roots:&'a HashMap<Slot,Commitment>,witness:Witness<'a>,output:&[Scalar],drive:impl FnOnce(&Program<State<'a>,&'static str>,&mut State<'a>,Phase)->Result<(),&'static str>)->Result<Proof,&'static str>{
