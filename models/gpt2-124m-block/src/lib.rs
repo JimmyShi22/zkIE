@@ -24,7 +24,7 @@ pub fn compute_row(x:&[i128],gamma:&[i128],beta:&[i128],c:Config)->Result<Ln1Row
  let b=c.target/l;let u=c.target%l;if b==0{return Err("zero scale");}
  let b=i128::try_from(b).map_err(|_|"overflow")?;
  let divisor=1i128.checked_shl(c.k).filter(|v|*v>0).ok_or("precision")?;
- let affine_shift=c.fg.checked_add(c.fx).and_then(|v|v.checked_sub(c.fy)).ok_or("precision")?;
+ let affine_shift=c.fg.checked_add(c.fx).and_then(|v|v.checked_add(c.fb)).and_then(|v|v.checked_sub(c.k)).and_then(|v|v.checked_sub(c.fy)).ok_or("precision")?;
  let affine_divisor=1i128.checked_shl(affine_shift).filter(|v|*v>0).ok_or("precision")?;
  let mut z=Vec::with_capacity(FEATURES);let mut y=Vec::with_capacity(FEATURES);
  for ((&value,&g),&bias) in x.iter().zip(gamma).zip(beta){
@@ -44,6 +44,12 @@ pub fn compute_row(x:&[i128],gamma:&[i128],beta:&[i128],c:Config)->Result<Ln1Row
  }
  #[test]fn signed_floor(){for(n,d,q,r)in[(-7,3,-3,2),(-6,3,-2,0),(-1,3,-1,2),(0,3,0,0),(7,3,2,1)]{assert_eq!(floor_div(n,d).unwrap(),(q,r));}assert!(floor_div(1,0).is_err());}
  #[test]fn sqrt_neighbors(){for q in 0..1000u128{let r=isqrt(q);assert!(r*r<=q);assert!((r+1)*(r+1)>q);}}
+ #[test]fn nondefault_normalization_shift_is_rescaled(){
+  let mut x=vec![0;FEATURES];x[0]=256;let gamma=vec![256;FEATURES];let beta=vec![0;FEATURES];
+  let c=Config{fx:8,fg:8,fb:8,fy:8,k:7,epsilon:503,target:1816186,l_min:64};
+  let row=compute_row(&x,&gamma,&beta,c).unwrap();
+  for i in 0..FEATURES{assert_eq!(row.y[i],(gamma[i]*row.z[i]).div_euclid(512));}
+ }
  #[test]fn errors(){let c=Config{fx:8,fg:8,fb:8,fy:8,k:8,epsilon:503,target:1816186,l_min:64};assert!(compute_row(&[],&[],&[],c).is_err());let mut bad=c;bad.l_min=0;assert!(compute_row(&vec![0;FEATURES],&vec![0;FEATURES],&vec![0;FEATURES],bad).is_err());}
 }
 
