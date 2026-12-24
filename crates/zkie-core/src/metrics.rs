@@ -2,7 +2,7 @@
 //! Counts and durations overlap when protocols call other protocols.
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
-const N: usize = 17;
+const N: usize = 21;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static COUNT: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
 static NANOS: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
@@ -25,6 +25,10 @@ pub enum Event {
     DivisorVerify,
     MulProve,
     MulVerify,
+    LinearSumcheckProve,
+    LinearSumcheckVerify,
+    ProductSumcheckProve,
+    ProductSumcheckVerify,
 }
 const NAMES: [&str; N] = [
     "pcs_commit",
@@ -44,6 +48,10 @@ const NAMES: [&str; N] = [
     "constant_divisor_verify",
     "mul_reduction_prove",
     "mul_reduction_verify",
+    "linear_sumcheck_prove",
+    "linear_sumcheck_verify",
+    "product_sumcheck_prove",
+    "product_sumcheck_verify",
 ];
 pub struct Guard {
     event: Event,

@@ -73,6 +73,7 @@ pub fn prove<F: ProductField, T: Transcript<Challenge = F::Element>>(
     right: &[F::Element],
     t: &mut T,
 ) -> Result<(F::Element, Proof<F::Element>, ProverTerminal<F::Element>), Error> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductSumcheckProve);
     if left.len() != right.len() || !left.len().is_power_of_two() {
         return Err(Error::InvalidShape);
     }
@@ -132,6 +133,7 @@ pub fn verify<F: ProductField, T: Transcript<Challenge = F::Element>>(
     proof: &Proof<F::Element>,
     t: &mut T,
 ) -> Result<Terminal<F::Element>, Error> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductSumcheckVerify);
     let bits = u32::try_from(variables).map_err(|_| Error::DimensionTooLarge)?;
     1_usize.checked_shl(bits).ok_or(Error::DimensionTooLarge)?;
     if proof.rounds.len() != variables {

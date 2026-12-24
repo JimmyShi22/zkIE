@@ -61,6 +61,7 @@ pub fn prove<F: Field, T: Transcript<Challenge = F::Element>>(
     table: &[F::Element],
     t: &mut T,
 ) -> Result<(F::Element, Proof<F::Element>, Terminal<F::Element>), Error> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::LinearSumcheckProve);
     if !table.len().is_power_of_two() {
         return Err(Error::InvalidShape);
     }
@@ -107,6 +108,7 @@ pub fn verify<F: Field, T: Transcript<Challenge = F::Element>>(
     proof: &Proof<F::Element>,
     t: &mut T,
 ) -> Result<Terminal<F::Element>, Error> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::LinearSumcheckVerify);
     let bits = u32::try_from(variables).map_err(|_| Error::DimensionTooLarge)?;
     1_usize.checked_shl(bits).ok_or(Error::DimensionTooLarge)?;
     if proof.rounds.len() != variables {
