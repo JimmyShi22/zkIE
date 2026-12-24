@@ -1,0 +1,18 @@
+   Compiling zkie-gpt2-124m-block v0.1.0 (<authorized-path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.48s
+     Running tests/model.rs (<authorized-path>)
+
+running 1 test
+test native_input_model_commit_and_inference ... commit=152.074063ms dag=ProofDagId([226, 182, 53, 72, 242, 85, 11, 24, 77, 13, 215, 220, 97, 119, 146, 185, 172, 151, 230, 219, 171, 248, 12, 43, 142, 136, 65, 208, 24, 245, 215, 177])
+inference=247.98468ms
+prove=189.188991439s
+proof_bytes=29630892
+verify=24.439227067s
+node_events_prover=2910 node_events_verifier=1549
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 243.31s
+
+whole_test_wall_seconds=244.807323
+peak_rss_kib=351184
+test_exit=0

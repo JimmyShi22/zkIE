@@ -1,6 +1,6 @@
 # Current integer LN1 candidate: floor, square root, floor divide
 
-This is the sole current scheme. It is not yet a verified Model.
+This is the sole current scheme. The bounded Q8 Model and its evidence are described in RESULTS.md.
 
 For N=768 and configured scales fx, fg, fb, fy, K=fb, input X encodes x*2^fx, gamma G encodes gamma*2^fg, and beta C encodes beta*2^fy. E=RNE(N*epsilon*2^(2fx)) is a positive static integer, and T=floor(sqrt(N*2^(2fx+2fb))) is a static integer. The factor sqrt(N) appears because Q represents a sum of squared deviations, rather than variance. L_min is a positive configured integer. All such parameters, domains and rounding rules must bind the ProofDAGId.
 
@@ -23,3 +23,23 @@ For Q8, fx=fg=fb=fy=K=8; E=RNE(768*2^16/100000)=503, T=floor(sqrt(768*2^32))=181
 The floor-division component constrains its numerator and DQ to signed 44-bit ranges, denominator to [1,2^20], quotient to signed 24-bit range, and remainder/slack to [0,2^20). Its identities N=DQ+R, slack=D-R-1 and DQ=D*quotient enforce Euclidean floor, with all products and sums below the centered Goldilocks limit. The square-root component constrains Q below 2^40 and nonnegative R and residual; its Q=R²+D and D<=2R define floor sqrt. The max component selects between R+1 and L_min under bounded signed comparisons. Propagation and individual subrelation bounds keep all intermediate integer expressions far below half the field modulus 9223372034707292160. These are conditional on the frozen domains and proof relations, not sample-derived bounds.
 
 The Graph/Model implementation fixes this one Q8 configuration and rejects other precision configurations. Q10/Q12/Q14 below are offline accuracy studies only. The experiment uses public, unmodified original GPT-2 weights and same-run native FP32 inputs as an accuracy reference; it proves the configured integer computation, not FP32 equivalence or a production security level.
+
+For review, the inclusive Q8 bounds above imply the following magnitude widths (a separate sign bit is needed for signed quantities):
+
+| Quantity | Bound | Magnitude bits |
+| --- | ---: | ---: |
+| X, A | 2048 | 12 |
+| sum X | 1,572,864 | 21 |
+| RA | 767 | 10 |
+| V | 4095 | 12 |
+| Q | 12,878,611,703 | 34 |
+| R, L | 113,484 | 17 |
+| D | 226,966 | 18 |
+| B | 32,767 | 15 |
+| U | 113,483 | 17 |
+| V*B | 134,180,865 | 27 |
+| Z | 524,145 | 19 |
+| G*Z | 2,146,897,920 | 31 |
+| Y | 8,390,416 | 24 |
+
+These bounds follow from the verifier-enforced dynamic ranges and verifier-owned weights, not the observed dataset. Component-internal division and square-root ranges are stated above; their largest arithmetic expressions are also below the centered field limit.

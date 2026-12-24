@@ -1,0 +1,10 @@
+   Compiling zkie-graph v0.1.0 (<authorized-path>)
+   Compiling zkie-engine v0.1.0 (<authorized-path>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<authorized-path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.12s
+     Running tests/lmin_branch.rs (<authorized-path>)
+
+running 1 test
+test small_variance_uses_lmin_and_proves ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.16s
