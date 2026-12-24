@@ -45,7 +45,7 @@ pub fn b_width(c: Config) -> u8 {
 }
 pub fn floor_config(
     c: Config,
-) -> Result<zkie_core::protocols::constant_floor::Config, &'static str> {
+) -> Result<zkie_core::protocols::division::constant_floor::Config, &'static str> {
     let scale = 1u128.checked_shl(c.k).ok_or("scale")?;
     let input_delta = (1u128 << input_width(c)) - 1;
     let bmax = (1u128 << b_width(c)) - 1;
@@ -67,7 +67,7 @@ pub fn floor_config(
     };
     let n = width(maxnum)?;
     let q = width(maxquot)?;
-    Ok(zkie_core::protocols::constant_floor::Config {
+    Ok(zkie_core::protocols::division::constant_floor::Config {
         shift: c.k as u8,
         numerator_min: -(1i64 << (n - 1)),
         numerator_bits: n,

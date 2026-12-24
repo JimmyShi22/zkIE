@@ -77,10 +77,10 @@ fn configured_values(
 ) -> HashMap<&'static str, Vec<Scalar>> {
     let (input, w) = generate(seed, config);
     let mut m = HashMap::new();
-    let (ga, gb) = zkie_graph::node::op_node::gelu_q8::tables();
+    let (ga, gb) = zkie_graph::node::op_node::gelu::relation::tables();
     m.insert(
         "exp_lut",
-        zkie_graph::node::op_node::exp_q8::static_table()
+        zkie_graph::node::op_node::exponential::relation::static_table()
             .into_iter()
             .map(Scalar::new)
             .collect(),

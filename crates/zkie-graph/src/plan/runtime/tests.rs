@@ -1,4 +1,9 @@
 use super::*;
+use crate::node::op_node::{
+    broadcast_sum::BroadcastSumProof, gelu::signed_field, guarded_select::GuardProof,
+};
+use crate::node::*;
+use zkie_core::pcs::whir::Opening;
 #[cfg(test)]
 mod shared_terminal_tests {
     use super::*;
@@ -1745,14 +1750,14 @@ mod linked_static_lookup_tests {
             pow_bits: 10,
         })
         .unwrap();
-        let (a, c) = crate::node::op_node::gelu_q8::tables();
+        let (a, c) = crate::node::op_node::gelu::relation::tables();
         let inputs = vec![
             (Slot(3), vec![signed_field(-256); 256]),
             (Slot(4), a.into_iter().map(signed_field).collect()),
             (Slot(5), c.into_iter().map(signed_field).collect()),
             (
                 Slot(6),
-                crate::node::op_node::exp_q8::static_table()
+                crate::node::op_node::exponential::relation::static_table()
                     .into_iter()
                     .map(Scalar::new)
                     .collect(),

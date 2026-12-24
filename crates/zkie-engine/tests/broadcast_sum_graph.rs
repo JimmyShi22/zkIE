@@ -2,10 +2,9 @@
 use std::collections::HashMap;
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 use zkie_engine::scheduler::serial::execute_program;
+use zkie_graph::node::{Add, BroadcastSum, Terminal, Virtual};
 use zkie_graph::plan::execution::{Phase, Program, Slot};
-use zkie_graph::plan::runtime::{
-    Add, BroadcastSum, ComputeState, Plan, Relation, State, Terminal, Virtual, Witness,
-};
+use zkie_graph::plan::runtime::{ComputeState, Plan, Relation, State, Witness};
 
 fn drive<'a>(
     p: &Program<State<'a>, &'static str>,

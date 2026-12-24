@@ -1,0 +1,280 @@
+use super::*;
+/// Per-node restricted computation state. Only terminal data is preloaded;
+/// every nonterminal output must be computed by its relation.
+pub struct ComputeState {
+    pub(crate) tables: HashMap<Slot, Vec<Scalar>>,
+    pub(crate) active: Option<(Slot, Vec<Slot>)>,
+    pub(crate) cursor: usize,
+    pub(crate) bad: bool,
+    pub(crate) lanes: usize,
+}
+impl ComputeState {
+    pub fn input(&self, slot: Slot) -> Result<&[Scalar], &'static str> {
+        if !self.active.as_ref().is_some_and(|x| x.1.contains(&slot)) {
+            return Err("wrong input port");
+        }
+        self.tables
+            .get(&slot)
+            .map(Vec::as_slice)
+            .ok_or("missing input")
+    }
+    pub fn output(&mut self, slot: Slot, value: Vec<Scalar>) -> Result<(), &'static str> {
+        if self.active.as_ref().map(|x| x.0) != Some(slot)
+            || value.len() != self.lanes
+            || self.tables.contains_key(&slot)
+        {
+            return Err("invalid output");
+        }
+        self.tables.insert(slot, value);
+        Ok(())
+    }
+}
+pub(crate) struct ComputeNode {
+    pub(crate) index: usize,
+    pub(crate) rel: Rc<dyn Relation>,
+    pub(crate) ports: Vec<(PortId, Slot)>,
+}
+impl ExecutableNode<ComputeState> for ComputeNode {
+    type Error = &'static str;
+    fn kind(&self) -> NodeKind {
+        self.rel.kind()
+    }
+    fn claim_ports(&self) -> Vec<(PortId, Slot)> {
+        self.ports.clone()
+    }
+    fn compute(&self, s: &mut ComputeState) -> Result<(), Self::Error> {
+        if s.bad || s.cursor != self.index {
+            s.bad = true;
+            return Err("compute order");
+        }
+        if !s.tables.contains_key(&self.rel.output()) {
+            s.active = Some((self.rel.output(), self.rel.inputs()));
+            let result = self.rel.compute(s);
+            s.active = None;
+            if let Err(e) = result {
+                s.bad = true;
+                return Err(e);
+            }
+            if !s.tables.contains_key(&self.rel.output()) {
+                s.bad = true;
+                return Err("missing computed output");
+            }
+        }
+        s.cursor += 1;
+        Ok(())
+    }
+    fn prove(&self, _: &mut ComputeState) -> Result<(), Self::Error> {
+        Err("compute only")
+    }
+    fn verify(&self, _: &mut ComputeState) -> Result<(), Self::Error> {
+        Err("compute only")
+    }
+}
+pub(crate) struct Adapter {
+    pub(crate) index: usize,
+    pub(crate) rel: Rc<dyn Relation>,
+    pub(crate) ports: Vec<(PortId, Slot)>,
+    pub(crate) transcript: bool,
+    pub(crate) next: Option<usize>,
+    pub(crate) merge: bool,
+    pub(crate) inactive: bool,
+}
+#[derive(Clone)]
+pub(crate) struct Skipped;
+pub(crate) struct BatchedProof {
+    pub(crate) merge: crate::claim::merge::Proof,
+    pub(crate) child: Item,
+}
+impl Adapter {
+    pub(crate) fn enter(&self, s: &mut State<'_>) -> Result<(), &'static str> {
+        if s.bad || s.cursor != self.index {
+            s.bad = true;
+            return Err("node order");
+        }
+        if self.transcript {
+            if s.target != Some(self.index) {
+                s.bad = true;
+                return Err("transcript edge");
+            }
+            s.ctx = Some(s.handoff.take().ok_or("transcript missing")?);
+        }
+        Ok(())
+    }
+    pub(crate) fn leave(&self, s: &mut State<'_>) -> Result<(), &'static str> {
+        if self.transcript {
+            s.handoff = Some(s.ctx.take().ok_or("transcript missing")?);
+            s.target = self.next;
+        }
+        Ok(())
+    }
+}
+impl<'a> ExecutableNode<State<'a>> for Adapter {
+    type Error = &'static str;
+    fn kind(&self) -> NodeKind {
+        self.rel.kind()
+    }
+    fn claim_ports(&self) -> Vec<(PortId, Slot)> {
+        self.ports.clone()
+    }
+    fn compute(&self, _: &mut State<'a>) -> Result<(), Self::Error> {
+        Err("compute unavailable")
+    }
+    fn prove(&self, s: &mut State<'a>) -> Result<(), Self::Error> {
+        self.enter(s)?;
+        let r = (|| {
+            let slot = self.rel.output();
+            let count = s.claims.get(&slot).map(Vec::len).unwrap_or(0);
+            if count == 0 {
+                if !self.inactive {
+                    return Err("missing claim");
+                }
+                if self.transcript {
+                    bind_slot(s.transcript()?, b"inactive-node", slot);
+                }
+                self.leave(s)?;
+                return Ok(Rc::new(Skipped) as Item);
+            }
+            let batch = if self.merge && self.rel.kind() == NodeKind::Op && count > 1 {
+                let claims = s.claims.remove(&slot).ok_or("missing claims")?;
+                let table = s.table(slot)?.to_vec();
+                let (claim, proof) =
+                    crate::claim::merge::prove(s.transcript()?, slot, &claims, &table)?;
+                s.claims.insert(slot, vec![claim]);
+                Some(proof)
+            } else {
+                None
+            };
+            let before = s.claims.clone();
+            let n = before.get(&slot).map(Vec::len).ok_or("missing claim")?;
+            let rounds = if self.rel.inputs().is_empty() { 1 } else { n };
+            let mut items = Vec::with_capacity(rounds);
+            let mut emitted = Vec::new();
+            for _ in 0..rounds {
+                if !self.rel.inputs().is_empty() {
+                    s.begin_ports(self.rel.as_ref());
+                }
+                items.push(self.rel.prove(s)?);
+                if !self.rel.inputs().is_empty() {
+                    emitted.extend(s.finish_ports()?);
+                }
+            }
+            check_transition(&before, &s.claims, self.rel.as_ref(), &emitted)?;
+            self.leave(s)?;
+            let child: Item = if items.len() == 1 {
+                items.remove(0)
+            } else {
+                Rc::new(items)
+            };
+            if let Some(merge) = batch {
+                Ok(Rc::new(BatchedProof { merge, child }) as Item)
+            } else {
+                Ok(child)
+            }
+        })();
+        s.active = None;
+        match r {
+            Ok(p) => {
+                s.proof.push(Some(p));
+                s.cursor += 1;
+                Ok(())
+            }
+            Err(e) => {
+                s.bad = true;
+                Err(e)
+            }
+        }
+    }
+    fn verify(&self, s: &mut State<'a>) -> Result<(), Self::Error> {
+        self.enter(s)?;
+        let p = s
+            .proof
+            .get_mut(s.cursor)
+            .and_then(Option::take)
+            .ok_or("proof length")?;
+        let r = (|| {
+            let slot = self.rel.output();
+            let count = s.claims.get(&slot).map(Vec::len).unwrap_or(0);
+            if count == 0 {
+                if !self.inactive || !p.is::<Skipped>() {
+                    return Err("missing claim");
+                }
+                if self.transcript {
+                    bind_slot(s.transcript()?, b"inactive-node", slot);
+                }
+                return self.leave(s);
+            }
+            let child = if self.merge && self.rel.kind() == NodeKind::Op && count > 1 {
+                let batch = p.downcast_ref::<BatchedProof>().ok_or("batch proof")?;
+                let claims = s.claims.remove(&slot).ok_or("missing claims")?;
+                let claim =
+                    crate::claim::merge::verify(s.transcript()?, slot, &claims, &batch.merge)?;
+                s.claims.insert(slot, vec![claim]);
+                batch.child.clone()
+            } else {
+                p.clone()
+            };
+            let before = s.claims.clone();
+            let n = before.get(&slot).map(Vec::len).ok_or("missing claim")?;
+            let rounds = if self.rel.inputs().is_empty() { 1 } else { n };
+            let mut emitted = Vec::new();
+            if rounds == 1 {
+                if !self.rel.inputs().is_empty() {
+                    s.begin_ports(self.rel.as_ref());
+                }
+                self.rel.verify(s, child.as_ref())?;
+                if !self.rel.inputs().is_empty() {
+                    emitted.extend(s.finish_ports()?);
+                }
+            } else {
+                let items = child
+                    .downcast_ref::<Vec<Item>>()
+                    .ok_or("multiple proof items")?;
+                if items.len() != rounds {
+                    return Err("proof item count");
+                }
+                for item in items {
+                    s.begin_ports(self.rel.as_ref());
+                    self.rel.verify(s, item.as_ref())?;
+                    emitted.extend(s.finish_ports()?);
+                }
+            }
+            check_transition(&before, &s.claims, self.rel.as_ref(), &emitted)?;
+            self.leave(s)
+        })();
+        s.active = None;
+        if r.is_err() {
+            s.bad = true;
+        }
+        s.cursor += 1;
+        r
+    }
+}
+
+fn check_transition(
+    before: &HashMap<Slot, Vec<C>>,
+    after: &HashMap<Slot, Vec<C>>,
+    node: &dyn Relation,
+    emitted: &[Slot],
+) -> Result<(), &'static str> {
+    let mut expected: HashMap<Slot, usize> = before.iter().map(|(k, v)| (*k, v.len())).collect();
+    let count = expected.remove(&node.output()).ok_or("output missing")?;
+    if count == 0 {
+        return Err("empty claims");
+    }
+    for &child in emitted {
+        *expected.entry(child).or_default() += 1;
+    }
+    if expected.len() != after.len()
+        || expected
+            .iter()
+            .any(|(k, n)| after.get(k).map(Vec::len) != Some(*n))
+    {
+        return Err("claim coverage");
+    }
+    for (k, v) in before {
+        if *k != node.output() && after.get(k).is_none_or(|x| !x.starts_with(v)) {
+            return Err("unrelated claim changed");
+        }
+    }
+    Ok(())
+}

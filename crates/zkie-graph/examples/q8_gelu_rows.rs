@@ -6,7 +6,7 @@ fn main() {
         xs.push(0);
     }
     for chunk in xs.chunks(256) {
-        let w = zkie_graph::node::op_node::gelu_q8::prepare(chunk).unwrap();
+        let w = zkie_graph::node::op_node::gelu::relation::prepare(chunk).unwrap();
         for (&x, &y) in chunk.iter().zip(&w.output) {
             println!("{x} {y}");
         }

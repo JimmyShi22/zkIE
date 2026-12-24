@@ -12,3 +12,9 @@ The default OpNode represents a complete tensor mathematical operation. Split it
 Existing version identifiers and transcript domain labels are verification semantics, not cosmetic names. Dimension-specific historical adapters remain where their existing protocol version or layout requires them; they are not claims of arbitrary-shape support. Historical reports describe their recorded commits.
 
 The complete tracked workspace file inventory for this revision is in [directory-tree.txt](directory-tree.txt). The [development guide](../development/guide.md) describes changes by layer.
+
+## Rust module ownership
+
+The module tree follows the files: Core owns its polynomial, transcript, PCS and grouped protocols; Node declares its own DataNode and OpNode modules; Plan calls their interfaces and does not load their source files by path. `node/op_node/layer_norm` exports `LayerNorm`; the GPT-2 model exports `model::Gpt2LayerNorm`. Node, Port, Edge and terminal Claim definitions live in their respective modules. The four bounded integer witness computations reside in Core; graph-specific commitment, opening and Claim adapters remain in Graph.
+
+The existing versioned proof serialization in `claim::serialization` still enumerates the proof variants, and the current planner still identifies committed-terminal kinds. Those existing coupling points are retained to preserve the wire format and execution behavior; removing them needs a separately designed interface change. Graph adapter proofs that rely on `GraphBoundary` also remain in Graph; only their graph-independent integer witness computations moved to Core. These limitations are not claims of a completed protocol redesign.

@@ -1,7 +1,7 @@
 //! Fixed power-of-two Euclidean floor relation on committed integer vectors.
 //! The surrounding graph must bind the input and output commitments.
-use super::{affine, opening::OpeningBoundary, range, shape::Shape};
 use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
+use crate::protocols::{arithmetic::affine, opening::OpeningBoundary, range, shape::Shape};
 
 const CENTER: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

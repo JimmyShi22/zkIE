@@ -128,12 +128,12 @@ struct TensorRun<F, R> {
 impl<F, R> zkie_graph::node::op_node::layer_norm::TensorRuntime for TensorRun<F, R>
 where
     F: FnOnce(
-        &zkie_graph::node::op_node::layer_norm::TensorLayerNorm,
+        &zkie_graph::node::op_node::layer_norm::LayerNorm,
     ) -> Result<(R, zkie_graph::node::op_node::layer_norm::Coverage), &'static str>,
 {
     fn tensor(
         &mut self,
-        op: &zkie_graph::node::op_node::layer_norm::TensorLayerNorm,
+        op: &zkie_graph::node::op_node::layer_norm::LayerNorm,
         phase: zkie_graph::plan::execution::Phase,
     ) -> Result<(), &'static str> {
         if phase != self.phase || self.result.is_some() {
@@ -171,7 +171,7 @@ where
         Ok(())
     }
 }
-pub struct LayerNorm {
+pub struct Gpt2LayerNorm {
     backend: Backend,
     params: Parameters,
     gamma: Vec<i64>,
@@ -181,7 +181,7 @@ pub struct LayerNorm {
     approved: Option<ProofDagId>,
     timings: Mutex<Vec<Timing>>,
 }
-impl LayerNorm {
+impl Gpt2LayerNorm {
     pub fn new(
         gamma: Vec<i64>,
         beta: Vec<i64>,
@@ -233,7 +233,7 @@ impl LayerNorm {
     ) -> Result<R, &'static str>
     where
         F: FnOnce(
-            &zkie_graph::node::op_node::layer_norm::TensorLayerNorm,
+            &zkie_graph::node::op_node::layer_norm::LayerNorm,
         )
             -> Result<(R, zkie_graph::node::op_node::layer_norm::Coverage), &'static str>,
     {
@@ -576,7 +576,7 @@ impl LayerNorm {
         }
     }
 }
-impl Model for LayerNorm {
+impl Model for Gpt2LayerNorm {
     type Input = Input;
     type Statement = Statement;
     type Output = Output;

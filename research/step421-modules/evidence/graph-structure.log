@@ -1,0 +1,28 @@
+   Compiling zkie-graph v0.1.0 (<test-path>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1230:13
+     |
+1230 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1203:25: 1203:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1230 -             drop(check);
+1230 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 8.64s
+     Running unittests src/lib.rs (<test-path>)
+
+running 5 tests
+test graph::tests::accepts_acyclic_claim_and_transcript_dependencies ... ok
+test graph::tests::op_transcript_ports_are_unique_but_allow_fan_in_and_out ... ok
+test graph::tests::rejects_bad_endpoints_and_duplicate ... ok
+test graph::tests::rejects_joint_cycle ... ok
+test graph::tests::rejects_transcript_to_data_and_claim_between_ops ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.00s

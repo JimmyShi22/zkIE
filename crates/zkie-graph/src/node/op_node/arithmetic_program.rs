@@ -1,14 +1,16 @@
 //! Restricted, verifier-configured arithmetic graph. Slot/edge wiring is
 //! structural; relations and every terminal are still checked separately.
 use crate::node::data_node::{DataNode, DataProof, Precision};
-use crate::node::op_node::mul_node::MulNode;
+use crate::node::op_node::multiply::relation::MulNode;
 use crate::plan::execution::{ExecutableNode, Program, Slot};
 use crate::{Claim, DataKind, Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port, PortId};
 use std::collections::HashMap;
 use zkie_core::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,
 };
-use zkie_core::{mul_reduction, sumcheck::Field, Transcript};
+use zkie_core::{
+    protocols::sumcheck::mul_reduction, protocols::sumcheck::sumcheck::Field, Transcript,
+};
 
 /// These are concrete node configurations, not a proof-selected program.
 /// The verifier constructs and holds its own identical graph.
@@ -605,7 +607,7 @@ fn finish(s: &mut State<'_>, input: Slot, weight: Slot) -> Result<(), &'static s
         let downstream = s.pending_virtual.get(&output).ok_or("missing virtual")?;
         let a = s.claims.get(&left).ok_or("missing left")?;
         let b = s.claims.get(&right).ok_or("missing right")?;
-        crate::node::op_node::add_node::AddNode::verify::<F>(downstream, a, b)
+        crate::node::op_node::add::relation::AddNode::verify::<F>(downstream, a, b)
             .map_err(|_| "add relation")?;
         let original = s.claims.get(&output).ok_or("missing source")?;
         let node = DataNode::<Commitment>::new(
@@ -974,7 +976,8 @@ compute_only!(
     |n: &ComputeAdd, s: &mut ComputeState| {
         let a = s.tables.get(&n.left).ok_or("left")?;
         let b = s.tables.get(&n.right).ok_or("right")?;
-        let out = crate::node::op_node::add_node::AddNode::compute::<F>(a, b).map_err(|_| "add")?;
+        let out =
+            crate::node::op_node::add::relation::AddNode::compute::<F>(a, b).map_err(|_| "add")?;
         if s.tables.contains_key(&n.output) {
             return Err("overwrite");
         }

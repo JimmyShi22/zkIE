@@ -1,10 +1,10 @@
 //! Experimental affine constraint over committed fixed-size field vectors.
 //! Not by itself a bounded integer, rounding, or no-wrap proof.
-use super::opening::{OpeningBoundary, OpeningRole};
 use crate::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,
 };
-use crate::{sumcheck::Field, Transcript};
+use crate::protocols::opening::{OpeningBoundary, OpeningRole};
+use crate::{protocols::sumcheck::sumcheck::Field, Transcript};
 pub struct Statement {
     pub roots: Vec<Commitment>,
     pub coefficients: Vec<Scalar>,

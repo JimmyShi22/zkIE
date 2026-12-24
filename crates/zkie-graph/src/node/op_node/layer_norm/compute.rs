@@ -1,5 +1,5 @@
 use super::*;
-impl TensorLayerNorm {
+impl LayerNorm {
     /// Compute one shared mean and scale per row using checked integers.
     pub fn auxiliary(&self, input: &[Vec<i64>]) -> Result<(Vec<i64>, Vec<i64>), &'static str> {
         if input.len() != self.layout.tokens {

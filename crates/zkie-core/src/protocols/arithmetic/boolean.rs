@@ -1,19 +1,19 @@
 //! Boolean vector relation using the PCS-configured table shape.
 //! The caller must domain-separate and bind its statement and commitment before deriving challenges,
 //! and must route/authenticate all resulting openings via the supplied boundary.
-use super::{
-    opening::{OpeningBoundary, OpeningRole},
-    shape::Shape,
-};
 use crate::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,
 };
-use crate::{mul_reduction, Transcript};
+use crate::protocols::{
+    opening::{OpeningBoundary, OpeningRole},
+    shape::Shape,
+};
+use crate::{protocols::sumcheck::mul_reduction, Transcript};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct BooleanProof {
     reduction: mul_reduction::Proof<Scalar>,
-    pub(super) bit_value: Scalar,
+    pub(crate) bit_value: Scalar,
     bit_opening: Opening,
 }
 fn point(ctx: &mut Context, variables: usize) -> Vec<Scalar> {

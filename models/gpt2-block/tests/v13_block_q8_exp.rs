@@ -1,5 +1,5 @@
 use zkie_gpt2_block::numeric::run;
-use zkie_graph::node::op_node::exp_q8 as exp;
+use zkie_graph::node::op_node::exponential::relation as exp;
 
 fn inputs(seed: u64) -> (Vec<i64>, Vec<i64>) {
     let trace = run(seed).unwrap();

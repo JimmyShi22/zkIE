@@ -1,5 +1,5 @@
 use super::*;
-pub(super) type C = Claim<Vec<Scalar>, Scalar>;
+pub(crate) type C = Claim<Vec<Scalar>, Scalar>;
 pub type Item = Rc<dyn Any>;
 
 /// Node logic and statement metadata are verifier-owned; proof objects cannot
@@ -43,7 +43,7 @@ pub struct Witness<'a> {
     pub tables: HashMap<Slot, &'a [Scalar]>,
     pub openings: HashMap<Slot, ProverData>,
 }
-pub(super) struct ActivePorts {
+pub(crate) struct ActivePorts {
     output: Slot,
     inputs: Vec<Slot>,
     next: usize,
@@ -53,16 +53,16 @@ pub(super) struct ActivePorts {
 }
 pub struct State<'a> {
     pub backend: &'a Backend,
-    pub(super) ctx: Option<Context>,
-    pub(super) handoff: Option<Context>,
-    pub(super) target: Option<usize>,
-    pub(super) claims: HashMap<Slot, Vec<C>>,
-    pub(super) roots: &'a HashMap<Slot, Commitment>,
-    pub(super) witness: Option<Witness<'a>>,
-    pub(super) proof: Vec<Option<Item>>,
-    pub(super) cursor: usize,
-    pub(super) bad: bool,
-    pub(super) active: Option<ActivePorts>,
+    pub(crate) ctx: Option<Context>,
+    pub(crate) handoff: Option<Context>,
+    pub(crate) target: Option<usize>,
+    pub(crate) claims: HashMap<Slot, Vec<C>>,
+    pub(crate) roots: &'a HashMap<Slot, Commitment>,
+    pub(crate) witness: Option<Witness<'a>>,
+    pub(crate) proof: Vec<Option<Item>>,
+    pub(crate) cursor: usize,
+    pub(crate) bad: bool,
+    pub(crate) active: Option<ActivePorts>,
 }
 impl State<'_> {
     pub fn transcript(&mut self) -> Result<&mut Context, &'static str> {
@@ -105,7 +105,7 @@ impl State<'_> {
         active.next += 1;
         Ok(())
     }
-    pub(super) fn begin_ports(&mut self, node: &dyn Relation) {
+    pub(crate) fn begin_ports(&mut self, node: &dyn Relation) {
         self.active = Some(ActivePorts {
             output: node.output(),
             inputs: node.inputs(),
@@ -115,7 +115,7 @@ impl State<'_> {
             emitted: Vec::new(),
         });
     }
-    pub(super) fn finish_ports(&mut self) -> Result<Vec<Slot>, &'static str> {
+    pub(crate) fn finish_ports(&mut self) -> Result<Vec<Slot>, &'static str> {
         let p = self.active.take().ok_or("inactive operator")?;
         if !p.taken || p.next != p.inputs.len() {
             return Err("unclosed claim ports");
@@ -129,14 +129,14 @@ impl State<'_> {
             .ok_or("missing witness")
     }
 }
-pub(super) fn bind_slot(ctx: &mut Context, label: &'static [u8], slot: Slot) {
+pub(crate) fn bind_slot(ctx: &mut Context, label: &'static [u8], slot: Slot) {
     ctx.append(label, &(slot.0 as u64).to_le_bytes());
 }
-pub(super) fn bind_pair(ctx: &mut Context, slot: Slot, value: Scalar) {
+pub(crate) fn bind_pair(ctx: &mut Context, slot: Slot, value: Scalar) {
     bind_slot(ctx, b"claim-slot", slot);
     ctx.append(b"claim-value", &F::encode(&value));
 }
-pub(super) fn eval(table: &[Scalar], p: &[Scalar]) -> Result<Scalar, &'static str> {
+pub(crate) fn eval(table: &[Scalar], p: &[Scalar]) -> Result<Scalar, &'static str> {
     if table.len() != 1usize.checked_shl(p.len() as u32).ok_or("size")? {
         return Err("shape");
     }

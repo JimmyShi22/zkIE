@@ -78,7 +78,7 @@ fn key_axis_width_controls_softmax() {
     let zero = vec![Scalar::new(0); 256];
     let ones = vec![Scalar::new(1); 256];
     let scale = vec![Scalar::new(256); 256];
-    let lut: Vec<_> = zkie_graph::node::op_node::exp_q8::static_table()
+    let lut: Vec<_> = zkie_graph::node::op_node::exponential::relation::static_table()
         .into_iter()
         .map(Scalar::new)
         .collect();

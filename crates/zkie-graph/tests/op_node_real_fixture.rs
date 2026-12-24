@@ -2,7 +2,7 @@ use zkie_core::{
     pcs::whir::{Backend, Context, GoldilocksSumcheckField, Parameters, Scalar},
     OpeningVerifier,
 };
-use zkie_graph::node::op_node::mul_node::MulNode;
+use zkie_graph::node::op_node::multiply::relation::MulNode;
 #[test]
 fn mul_reduction_authenticates_real_terminals() {
     type F = GoldilocksSumcheckField;

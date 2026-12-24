@@ -33,17 +33,17 @@ impl Builder {
     }
     pub fn terminal(&mut self) -> Slot {
         let s = self.slot();
-        self.add(Box::new(c::Terminal { slot: s }))
+        self.add(Box::new(crate::node::Terminal { slot: s }))
     }
     pub fn static_terminal(&mut self) -> Slot {
         let s = self.slot();
-        self.add(Box::new(c::StaticTerminal { slot: s }))
+        self.add(Box::new(crate::node::StaticTerminal { slot: s }))
     }
     fn edge(&mut self, s: Slot) -> Result<Slot, &'static str> {
         let kind = *self.kind.get(&s).ok_or("unknown slot")?;
         if kind == NodeKind::Op {
             let v = self.slot();
-            Ok(self.add(Box::new(c::Virtual {
+            Ok(self.add(Box::new(crate::node::Virtual {
                 out: v,
                 upstream: s,
             })))
@@ -69,7 +69,7 @@ impl Builder {
     pub fn floor_div_const(
         &mut self,
         a: Slot,
-        config: zkie_core::protocols::constant_floor::Config,
+        config: zkie_core::protocols::division::constant_floor::Config,
     ) -> Result<Slot, &'static str> {
         config.validate()?;
         if !self.kind.contains_key(&a) {
@@ -77,7 +77,7 @@ impl Builder {
         }
         let numerator = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::ConstantFloor {
+        Ok(self.add(Box::new(crate::node::ConstantFloor {
             out,
             numerator,
             config,
@@ -86,7 +86,7 @@ impl Builder {
     pub fn floor_divisor(
         &mut self,
         a: Slot,
-        config: zkie_core::protocols::constant_divisor::Config,
+        config: zkie_core::protocols::division::constant_divisor::Config,
     ) -> Result<Slot, &'static str> {
         config.validate()?;
         if !self.kind.contains_key(&a) {
@@ -94,7 +94,7 @@ impl Builder {
         }
         let numerator = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::ConstantDivisor {
+        Ok(self.add(Box::new(crate::node::ConstantDivisor {
             out,
             numerator,
             config,
@@ -107,7 +107,7 @@ impl Builder {
         let numerator = self.edge(a)?;
         let denominator = self.edge(b)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::DivFloor {
+        Ok(self.add(Box::new(crate::node::DivFloor {
             out,
             numerator,
             denominator,
@@ -121,27 +121,27 @@ impl Builder {
         let b = self.edge(b)?;
         let out = self.slot();
         Ok(self.add(match kind {
-            0 => Box::new(c::Add {
+            0 => Box::new(crate::node::Add {
                 out,
                 left: a,
                 right: b,
             }),
-            1 => Box::new(c::Sub {
+            1 => Box::new(crate::node::Sub {
                 out,
                 left: a,
                 right: b,
             }),
-            2 => Box::new(c::Mul {
+            2 => Box::new(crate::node::Mul {
                 out,
                 left: a,
                 right: b,
             }),
-            3 => Box::new(c::PairMax {
+            3 => Box::new(crate::node::PairMax {
                 out,
                 left: a,
                 right: b,
             }),
-            4 => Box::new(c::DivRne {
+            4 => Box::new(crate::node::DivRne {
                 out,
                 numerator: a,
                 denominator: b,
@@ -158,7 +158,9 @@ impl Builder {
         }
         let input = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::BroadcastBit::new(out, input, bit, value)?)))
+        Ok(self.add(Box::new(crate::node::BroadcastBit::new(
+            out, input, bit, value,
+        )?)))
     }
     pub fn sum(&mut self, a: Slot, bit: u8) -> Result<Slot, &'static str> {
         if !self.kind.contains_key(&a) {
@@ -169,7 +171,7 @@ impl Builder {
         }
         let input = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::SumBit::new(out, input, bit)?)))
+        Ok(self.add(Box::new(crate::node::SumBit::new(out, input, bit)?)))
     }
     pub fn permute(&mut self, a: Slot, source: [u8; 8]) -> Result<Slot, &'static str> {
         if !self.kind.contains_key(&a) {
@@ -184,7 +186,9 @@ impl Builder {
         }
         let input = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::BitPermute::new(out, input, source, 0)?)))
+        Ok(self.add(Box::new(crate::node::BitPermute::new(
+            out, input, source, 0,
+        )?)))
     }
     /// Canonical layout: features in bits 0..3 and rows in bits 4..5.
     pub fn layernorm(
@@ -353,7 +357,7 @@ impl Builder {
     pub fn sqrt(&mut self, a: Slot) -> Result<Slot, &'static str> {
         let input = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::ISqrt { out, input })))
+        Ok(self.add(Box::new(crate::node::ISqrt { out, input })))
     }
     pub fn exp(&mut self, a: Slot, b: &Backend) -> Result<Slot, &'static str> {
         if b.num_variables() != 8 || !self.kind.contains_key(&a) {
@@ -361,7 +365,7 @@ impl Builder {
         }
         let input = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::Q8Exp::new(b, out, input)?)))
+        Ok(self.add(Box::new(crate::node::Q8Exp::new(b, out, input)?)))
     }
     pub fn exp_with_table(
         &mut self,
@@ -375,7 +379,7 @@ impl Builder {
         let input = self.edge(a)?;
         let out = self.slot();
         Ok(self.add(Box::new(
-            c::Q8Exp::new(b, out, input)?.with_table_slot(table),
+            crate::node::Q8Exp::new(b, out, input)?.with_table_slot(table),
         )))
     }
     pub fn gelu_with_tables(
@@ -391,7 +395,7 @@ impl Builder {
         let input = self.edge(a)?;
         let out = self.slot();
         Ok(self.add(Box::new(
-            c::Gelu::new(b, out, input)?.with_table_slots(ta, tb),
+            crate::node::Gelu::new(b, out, input)?.with_table_slots(ta, tb),
         )))
     }
     pub fn gelu(&mut self, a: Slot, b: &Backend) -> Result<Slot, &'static str> {
@@ -400,7 +404,7 @@ impl Builder {
         }
         let input = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(c::Gelu::new(b, out, input)?)))
+        Ok(self.add(Box::new(crate::node::Gelu::new(b, out, input)?)))
     }
     fn ordered(mut self) -> Result<(Vec<Box<dyn Relation>>, Vec<(Slot, Slot)>), &'static str> {
         let mut count: HashMap<Slot, usize> = self.kind.keys().map(|&s| (s, 0)).collect();

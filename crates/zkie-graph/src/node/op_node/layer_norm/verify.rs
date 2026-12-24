@@ -1,5 +1,5 @@
 use super::*;
-impl TensorLayerNorm {
+impl LayerNorm {
     pub fn verify<F>(
         &self,
         b: &zkie_core::pcs::whir::Backend,

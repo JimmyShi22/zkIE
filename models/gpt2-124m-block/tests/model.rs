@@ -3,7 +3,7 @@ mod legacy_graph;
 use serde_json::Value;
 use zkie_core::pcs::whir::Parameters;
 use zkie_engine::Model;
-use zkie_gpt2_124m_block::model::{Input, LayerNorm, Output, Proof as Ln1Proof, Statement};
+use zkie_gpt2_124m_block::model::{Gpt2LayerNorm, Input, Output, Proof as Ln1Proof, Statement};
 fn arr(v: &Value) -> Vec<i64> {
     v.as_array()
         .unwrap()
@@ -25,7 +25,7 @@ fn native_input_model_commit_and_inference() {
         security_bits: 32,
         pow_bits: 10,
     };
-    let m = LayerNorm::new(
+    let m = Gpt2LayerNorm::new(
         gamma.clone(),
         beta.clone(),
         p,
@@ -35,7 +35,7 @@ fn native_input_model_commit_and_inference() {
     .unwrap();
     let mut unsupported = zkie_gpt2_124m_block::config::q8_config();
     unsupported.l_min += 1;
-    assert!(LayerNorm::new(gamma.clone(), beta.clone(), p, unsupported, 2).is_err());
+    assert!(Gpt2LayerNorm::new(gamma.clone(), beta.clone(), p, unsupported, 2).is_err());
     let t = std::time::Instant::now();
     let c = m.commit().unwrap();
     eprintln!("commit={:?} dag={:?}", t.elapsed(), c.dag_id());
@@ -56,7 +56,7 @@ fn native_input_model_commit_and_inference() {
     if let Ok(path) = std::env::var("ZKIE_LN1_PROOF") {
         std::fs::write(path, &bytes).unwrap();
     }
-    let verifier = LayerNorm::verifier(
+    let verifier = Gpt2LayerNorm::verifier(
         gamma,
         beta,
         p,
@@ -176,7 +176,7 @@ fn verify_saved_in_fresh_process() {
         security_bits: 32,
         pow_bits: 10,
     };
-    let m = LayerNorm::new(
+    let m = Gpt2LayerNorm::new(
         gamma.clone(),
         beta.clone(),
         params,
@@ -185,7 +185,7 @@ fn verify_saved_in_fresh_process() {
     )
     .unwrap();
     let c = m.commit().unwrap();
-    let verifier = LayerNorm::verifier(
+    let verifier = Gpt2LayerNorm::verifier(
         gamma,
         beta,
         params,
@@ -223,7 +223,7 @@ fn native_q12_two_token_model() {
         security_bits: 32,
         pow_bits: 10,
     };
-    let m = LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 2).unwrap();
+    let m = Gpt2LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 2).unwrap();
     let t = std::time::Instant::now();
     let c = m.commit().unwrap();
     eprintln!("commit={:?} dag={:?}", t.elapsed(), c.dag_id());
@@ -245,7 +245,8 @@ fn native_q12_two_token_model() {
     if let Ok(path) = std::env::var("ZKIE_LN1_Q12_PROOF") {
         std::fs::write(path, &bytes).unwrap();
     }
-    let verifier = LayerNorm::verifier(gamma, beta, params, q12_config(), 2, c.dag_id()).unwrap();
+    let verifier =
+        Gpt2LayerNorm::verifier(gamma, beta, params, q12_config(), 2, c.dag_id()).unwrap();
     let stmt = Statement {
         input: input.clone(),
         output: output.clone(),
@@ -272,6 +273,7 @@ fn native_q12_two_token_model() {
         bad.replace_dynamic("a", zero).unwrap();
         assert!(verifier.verify(&stmt, &c.public(), &bad).is_err());
     }
-    let badconfig = LayerNorm::new(vec![256; 768], vec![0; 768], params, q8_config(), 2).unwrap();
+    let badconfig =
+        Gpt2LayerNorm::new(vec![256; 768], vec![0; 768], params, q8_config(), 2).unwrap();
     assert!(badconfig.verify(&stmt, &c.public(), &proof).is_err());
 }

@@ -4,7 +4,7 @@ use p3_field::PrimeField64;
 use zkie_core::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, Parameters, Scalar,
 };
-use zkie_core::{mul_reduction, OpeningVerifier, Transcript};
+use zkie_core::{protocols::sumcheck::mul_reduction, OpeningVerifier, Transcript};
 
 struct Proof {
     mul: mul_reduction::Proof<Scalar>,

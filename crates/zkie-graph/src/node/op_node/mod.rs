@@ -1,53 +1,47 @@
-#[path = "add_node.rs"]
-pub mod add_node;
-#[path = "arithmetic_program.rs"]
 pub mod arithmetic_program;
-#[path = "dot_product.rs"]
 pub mod dot_product;
-#[path = "relations/dot_relation.rs"]
 pub mod dot_relation;
-#[path = "relations/exp_q8.rs"]
-pub mod exp_q8;
-#[path = "relations/exp_tail.rs"]
 pub mod exp_tail;
-#[path = "relations/floor_division.rs"]
 pub mod floor_division;
-#[path = "relations/gelu_q8.rs"]
-pub mod gelu_q8;
-#[path = "relations/integer_sqrt.rs"]
 pub mod integer_sqrt;
 pub mod layer_norm;
-#[path = "relations/linear512.rs"]
 pub mod linear512;
-#[path = "relations/linear_relation.rs"]
 pub mod linear_relation;
-#[path = "relations/link512.rs"]
 pub mod link512;
-#[path = "relations/logup.rs"]
 pub mod logup;
-#[path = "relations/maximum.rs"]
 pub mod maximum;
-#[path = "relations/maximum_exp.rs"]
 pub mod maximum_exp;
-#[path = "mul_node.rs"]
-pub mod mul_node;
-#[path = "relations/normalize.rs"]
 pub mod normalize;
-#[path = "relations/pair_max.rs"]
 pub mod pair_max;
-#[path = "relations/product512.rs"]
 pub mod product512;
-#[path = "relations/product_relation.rs"]
 pub mod product_relation;
-#[path = "public_lookup.rs"]
 pub mod public_lookup;
-#[path = "relations/range8.rs"]
 pub mod range8;
-#[path = "relations/rescale_exp.rs"]
 pub mod rescale_exp;
-#[path = "relations/rne512.rs"]
 pub mod rne512;
-#[path = "relations/rounded_division.rs"]
 pub mod rounded_division;
-#[path = "relations/softmax_proof.rs"]
 pub mod softmax_proof;
+
+pub mod add;
+
+pub mod subtract;
+
+pub mod multiply;
+
+pub mod broadcast_sum;
+
+pub mod gelu;
+
+pub mod exponential;
+
+pub mod constant_floor;
+
+pub mod constant_divisor;
+
+pub mod bit_permutation;
+
+pub mod sum_bit;
+
+pub mod broadcast_bit;
+
+pub mod guarded_select;

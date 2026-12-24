@@ -1,9 +1,9 @@
 //! Experimental committed pointwise field product, not a bounded integer proof.
-use super::opening::{OpeningBoundary, OpeningRole};
 use crate::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,
 };
-use crate::{mul_reduction, Transcript};
+use crate::protocols::opening::{OpeningBoundary, OpeningRole};
+use crate::{protocols::sumcheck::mul_reduction, Transcript};
 pub struct Roots {
     pub left: Commitment,
     pub right: Commitment,

@@ -2,8 +2,9 @@
 //! The test does not prove signed ranges, absence of wraparound, or float semantics.
 use std::collections::HashMap;
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+use zkie_graph::node::{Mul, Sub, Terminal, Virtual};
 use zkie_graph::plan::execution::{Phase, Program, Slot};
-use zkie_graph::plan::runtime::{ComputeState, Mul, Plan, State, Sub, Terminal, Virtual, Witness};
+use zkie_graph::plan::runtime::{ComputeState, Plan, State, Witness};
 
 fn drive<'a>(
     p: &Program<State<'a>, &'static str>,

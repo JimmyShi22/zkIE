@@ -41,12 +41,12 @@ impl Build {
     }
     fn terminal(&mut self) -> Slot {
         let s = self.slot();
-        self.add(Box::new(c::Terminal { slot: s }))
+        self.add(Box::new(zkie_graph::node::Terminal { slot: s }))
     }
     fn edge(&mut self, s: Slot) -> Slot {
         if self.kind[&s] == NodeKind::Op {
             let v = self.slot();
-            self.add(Box::new(c::Virtual {
+            self.add(Box::new(zkie_graph::node::Virtual {
                 out: v,
                 upstream: s,
             }))
@@ -59,27 +59,27 @@ impl Build {
         let b = self.edge(b);
         let out = self.slot();
         self.add(match kind {
-            0 => Box::new(c::Add {
+            0 => Box::new(zkie_graph::node::Add {
                 out,
                 left: a,
                 right: b,
             }),
-            1 => Box::new(c::Sub {
+            1 => Box::new(zkie_graph::node::Sub {
                 out,
                 left: a,
                 right: b,
             }),
-            2 => Box::new(c::Mul {
+            2 => Box::new(zkie_graph::node::Mul {
                 out,
                 left: a,
                 right: b,
             }),
-            3 => Box::new(c::PairMax {
+            3 => Box::new(zkie_graph::node::PairMax {
                 out,
                 left: a,
                 right: b,
             }),
-            4 => Box::new(c::DivRne {
+            4 => Box::new(zkie_graph::node::DivRne {
                 out,
                 numerator: a,
                 denominator: b,
@@ -91,18 +91,22 @@ impl Build {
         let input = self.edge(a);
         let out = self.slot();
         self.add(Box::new(
-            c::BroadcastBit::new(out, input, bit, value).unwrap(),
+            zkie_graph::node::BroadcastBit::new(out, input, bit, value).unwrap(),
         ))
     }
     fn sum(&mut self, a: Slot, bit: u8) -> Slot {
         let input = self.edge(a);
         let out = self.slot();
-        self.add(Box::new(c::SumBit::new(out, input, bit).unwrap()))
+        self.add(Box::new(
+            zkie_graph::node::SumBit::new(out, input, bit).unwrap(),
+        ))
     }
     fn exp(&mut self, a: Slot, b: &Backend) -> Slot {
         let input = self.edge(a);
         let out = self.slot();
-        self.add(Box::new(c::Q8Exp::new(b, out, input).unwrap()))
+        self.add(Box::new(
+            zkie_graph::node::Q8Exp::new(b, out, input).unwrap(),
+        ))
     }
     fn finish(mut self, root: Slot) -> c::Plan {
         let mut count: HashMap<Slot, usize> = self.kind.keys().map(|&s| (s, 0)).collect();

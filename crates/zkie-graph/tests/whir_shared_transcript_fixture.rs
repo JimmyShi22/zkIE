@@ -259,7 +259,7 @@ fn same_committed_node_verifies_two_independent_openings_in_order() {
 #[test]
 fn core_linear_sumcheck_authenticates_whir_terminal() {
     use zkie_core::pcs::whir::GoldilocksSumcheckField as Field;
-    use zkie_core::sumcheck::{self, Proof};
+    use zkie_core::protocols::sumcheck::sumcheck::{self, Proof};
     fn check(
         backend: &Backend,
         root: &Commitment,
@@ -355,7 +355,7 @@ fn core_linear_sumcheck_authenticates_whir_terminal() {
 #[test]
 fn product_sumcheck_two_authenticated_whir_terminals() {
     use zkie_core::pcs::whir::GoldilocksSumcheckField as Field;
-    use zkie_core::product_sumcheck::{self, Proof};
+    use zkie_core::protocols::sumcheck::product_sumcheck::{self, Proof};
     fn check(
         backend: &Backend,
         roots: [&Commitment; 2],
@@ -511,8 +511,8 @@ fn product_sumcheck_two_authenticated_whir_terminals() {
 
 #[test]
 fn elementwise_mul_output_reduces_to_two_authenticated_inputs() {
-    use zkie_core::mul_reduction::{self, Proof};
     use zkie_core::pcs::whir::GoldilocksSumcheckField as F;
+    use zkie_core::protocols::sumcheck::mul_reduction::{self, Proof};
     fn check(
         backend: &Backend,
         roots: [&Commitment; 2],

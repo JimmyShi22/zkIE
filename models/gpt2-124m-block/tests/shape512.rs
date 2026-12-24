@@ -19,7 +19,7 @@ fn backend_512_supports_reused_integer_relations() {
     let q = g.floor_div(x, d).unwrap();
     let r = g.sqrt(q).unwrap();
     let m = g.max(r, min).unwrap();
-    let cfg = zkie_core::protocols::constant_floor::Config {
+    let cfg = zkie_core::protocols::division::constant_floor::Config {
         shift: 2,
         numerator_min: 0,
         numerator_bits: 16,
@@ -109,14 +109,15 @@ fn backend_512_supports_reused_integer_relations() {
 #[ignore = "large 512-token commitment; run separately when resources permit"]
 fn layernorm_512_layout_compiles_and_commits() {
     use zkie_engine::Model;
-    use zkie_gpt2_124m_block::model::LayerNorm;
+    use zkie_gpt2_124m_block::model::Gpt2LayerNorm;
     let params = Parameters {
         version: 1,
         num_variables: 17,
         security_bits: 32,
         pow_bits: 10,
     };
-    let model = LayerNorm::new(vec![4096; 768], vec![0; 768], params, q12_config(), 512).unwrap();
+    let model =
+        Gpt2LayerNorm::new(vec![4096; 768], vec![0; 768], params, q12_config(), 512).unwrap();
     let commitment = model.commit().unwrap();
     eprintln!("512 layout dag={:?}", commitment.dag_id());
 }

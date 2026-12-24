@@ -1,6 +1,6 @@
 //! Reduction of an elementwise product evaluation to two input evaluations.
 //! This does not authenticate the output claim or either input commitment.
-use crate::{product_sumcheck::ProductField, Transcript};
+use crate::{protocols::sumcheck::product_sumcheck::ProductField, Transcript};
 
 /// Characteristic must be neither two nor three; inverse_six is 1/6.
 pub trait CubicField: ProductField {

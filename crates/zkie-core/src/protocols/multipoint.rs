@@ -3,7 +3,9 @@
 //! The returned claim remains pending and must be reduced or authenticated.
 use super::shape::Shape;
 use crate::pcs::whir::{Context, GoldilocksSumcheckField as F, Scalar};
-use crate::{product_sumcheck, sumcheck::Field, Transcript};
+use crate::{
+    protocols::sumcheck::product_sumcheck, protocols::sumcheck::sumcheck::Field, Transcript,
+};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Evaluation {
     pub point: Vec<Scalar>,

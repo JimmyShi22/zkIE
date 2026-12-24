@@ -1,2 +1,5 @@
-#[path = "claim_merge.rs"]
 pub mod merge;
+
+pub mod terminal;
+
+pub(crate) mod serialization;

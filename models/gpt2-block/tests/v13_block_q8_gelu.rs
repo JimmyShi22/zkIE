@@ -1,6 +1,6 @@
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 use zkie_gpt2_block::numeric::run;
-use zkie_graph::node::op_node::gelu_q8::{self as gelu, Data, Statement};
+use zkie_graph::node::op_node::gelu::relation::{self as gelu, Data, Statement};
 fn signed(x: i64) -> Scalar {
     if x >= 0 {
         Scalar::new(x as u64)

@@ -1,4 +1,4 @@
-use zkie_graph::node::op_node::exp_q8::{prepare, static_table};
+use zkie_graph::node::op_node::exponential::relation::{prepare, static_table};
 fn main() {
     let table = static_table();
     let mut values = Vec::new();

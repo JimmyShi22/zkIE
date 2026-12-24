@@ -2,9 +2,11 @@
 //! Uses research-only parameters. The application owns commitment binding.
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
 use zkie_core::protocols::{
-    affine, boolean,
+    arithmetic::affine,
+    arithmetic::boolean,
+    arithmetic::pointwise_product,
     opening::{OpeningBoundary, OpeningRole},
-    pointwise_product, range,
+    range,
 };
 use zkie_core::{OpeningProver, OpeningVerifier, Transcript};
 

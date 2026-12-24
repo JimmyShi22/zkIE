@@ -1,6 +1,6 @@
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
 use zkie_core::protocols::{
-    constant_floor::{self as floor, Config},
+    division::constant_floor::{self as floor, Config},
     opening::{OpeningBoundary, OpeningRole},
 };
 use zkie_core::{OpeningProver, OpeningVerifier};

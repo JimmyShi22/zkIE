@@ -23,7 +23,7 @@ pub type Scalar = Goldilocks;
 
 /// Goldilocks arithmetic and canonical encoding for the Core sumcheck.
 pub struct GoldilocksSumcheckField;
-impl crate::sumcheck::Field for GoldilocksSumcheckField {
+impl crate::protocols::sumcheck::sumcheck::Field for GoldilocksSumcheckField {
     type Element = Scalar;
     fn zero() -> Scalar {
         Scalar::new(0)
@@ -43,12 +43,12 @@ impl crate::sumcheck::Field for GoldilocksSumcheckField {
     }
 }
 
-impl crate::product_sumcheck::ProductField for GoldilocksSumcheckField {
+impl crate::protocols::sumcheck::product_sumcheck::ProductField for GoldilocksSumcheckField {
     fn inverse_two() -> Scalar {
         Scalar::new(2).inverse()
     }
 }
-impl crate::mul_reduction::CubicField for GoldilocksSumcheckField {
+impl crate::protocols::sumcheck::mul_reduction::CubicField for GoldilocksSumcheckField {
     fn inverse_six() -> Scalar {
         Scalar::new(6).inverse()
     }

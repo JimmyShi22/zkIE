@@ -2,7 +2,7 @@
 //! The verifier must independently select/authenticate both expected roots and
 //! the claimed sum. Test parameters are not production security parameters.
 use zkie_core::pcs::whir::{Backend, Commitment, GoldilocksSumcheckField, Opening, Scalar};
-use zkie_core::{product_sumcheck, Transcript};
+use zkie_core::{protocols::sumcheck::product_sumcheck, Transcript};
 
 const VARIABLES: usize = 8;
 const LENGTH: usize = 1 << VARIABLES;

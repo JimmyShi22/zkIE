@@ -1,7 +1,7 @@
 //! Sumcheck for the sum of the product of two multilinear extensions.
 //! This only reduces the relation: both terminal values must be authenticated
 //! against the verifier's expected commitments using the same transcript.
-use crate::{sumcheck::Field, Transcript};
+use crate::{protocols::sumcheck::sumcheck::Field, Transcript};
 
 /// A field of characteristic other than two; inverse_two must equal 1/2.
 pub trait ProductField: Field {

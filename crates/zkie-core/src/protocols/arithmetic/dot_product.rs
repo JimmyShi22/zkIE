@@ -1,9 +1,11 @@
 //! Fixed 256-element field dot product. Integer bounds must be established separately.
-use super::opening::{OpeningBoundary, OpeningRole};
 use crate::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,
 };
-use crate::{product_sumcheck, sumcheck::Field, Transcript};
+use crate::protocols::opening::{OpeningBoundary, OpeningRole};
+use crate::{
+    protocols::sumcheck::product_sumcheck, protocols::sumcheck::sumcheck::Field, Transcript,
+};
 pub struct Statement {
     pub left: Commitment,
     pub right: Commitment,

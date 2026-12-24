@@ -1,0 +1,24 @@
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1230:13
+     |
+1230 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1203:25: 1203:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1230 -             drop(check);
+1230 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running unittests src/lib.rs (<test-path>)
+
+running 2 tests
+test node::op_node::integer_sqrt::relation::tests::floor_root_component_roundtrip ... ok
+test node::op_node::integer_sqrt::relation::tests::root_boundaries ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 1.01s

@@ -5,7 +5,7 @@ use zkie_core::pcs::whir::Parameters;
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::{
     config::q12_config,
-    model::{Input, LayerNorm, Output, Proof, Statement},
+    model::{Gpt2LayerNorm, Input, Output, Proof, Statement},
 };
 fn arr(v: &Value) -> Vec<i64> {
     v.as_array()
@@ -36,8 +36,8 @@ fn batch_native_model() {
         security_bits: 32,
         pow_bits: 10,
     };
-    let m = LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), n).unwrap();
-    assert!(LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 512).is_err());
+    let m = Gpt2LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), n).unwrap();
+    assert!(Gpt2LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 512).is_err());
     let metric_path = std::env::var("ZKIE_PROTOCOL_METRICS").ok();
     let mut metrics = Vec::new();
     zkie_core::metrics::enable(metric_path.is_some());
@@ -90,7 +90,8 @@ fn batch_native_model() {
     if let Ok(path) = std::env::var("ZKIE_BATCH_PROOF") {
         std::fs::write(path, &bytes).unwrap();
     }
-    let verifier = LayerNorm::verifier(gamma, beta, params, q12_config(), n, c.dag_id()).unwrap();
+    let verifier =
+        Gpt2LayerNorm::verifier(gamma, beta, params, q12_config(), n, c.dag_id()).unwrap();
     let stmt = Statement {
         input: input.clone(),
         output: output.clone(),
@@ -128,7 +129,8 @@ fn batch_native_model() {
     let (mut wrong_gamma, wrong_beta, _, _) = setup(n);
     wrong_gamma[0] += 1;
     let wrong_verifier =
-        LayerNorm::verifier(wrong_gamma, wrong_beta, params, q12_config(), n, c.dag_id()).unwrap();
+        Gpt2LayerNorm::verifier(wrong_gamma, wrong_beta, params, q12_config(), n, c.dag_id())
+            .unwrap();
     assert!(wrong_verifier.verify(&stmt, &c.public(), &proof).is_err());
 
     #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
@@ -232,9 +234,10 @@ fn batch_saved_proof() {
         security_bits: 32,
         pow_bits: 10,
     };
-    let m = LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), n).unwrap();
+    let m = Gpt2LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), n).unwrap();
     let c = m.commit().unwrap();
-    let verifier = LayerNorm::verifier(gamma, beta, params, q12_config(), n, c.dag_id()).unwrap();
+    let verifier =
+        Gpt2LayerNorm::verifier(gamma, beta, params, q12_config(), n, c.dag_id()).unwrap();
     let proof =
         Proof::from_bytes(&std::fs::read(std::env::var("ZKIE_BATCH_PROOF").unwrap()).unwrap())
             .unwrap();
@@ -256,7 +259,7 @@ fn q12_zero_variance_epsilon() {
     let gamma = vec![4096; 768];
     let beta = vec![0; 768];
     let input = Input(vec![vec![123; 768]; 2]);
-    let m = LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 2).unwrap();
+    let m = Gpt2LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 2).unwrap();
     let c = m.commit().unwrap();
     let ctx = m.inference(&input, &c).unwrap();
     let (out, w) = ctx
@@ -266,7 +269,8 @@ fn q12_zero_variance_epsilon() {
     assert_eq!(w.b, vec![(q12_config().target / 359) as i64; 2]);
     assert_eq!(out.0, vec![vec![0; 768]; 2]);
     let (out, proof) = m.prove(&input, &c, Some(&ctx)).unwrap();
-    let verifier = LayerNorm::verifier(gamma, beta, params, q12_config(), 2, c.dag_id()).unwrap();
+    let verifier =
+        Gpt2LayerNorm::verifier(gamma, beta, params, q12_config(), 2, c.dag_id()).unwrap();
     verifier
         .verify(&Statement { input, output: out }, &c.public(), &proof)
         .unwrap();
@@ -286,7 +290,7 @@ fn q12_extreme_input_domain_proves_without_wrap() {
         .map(|i| if i % 2 == 0 { -32768 } else { 32767 })
         .collect();
     let input = Input(vec![row.clone(), row]);
-    let m = LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 2).unwrap();
+    let m = Gpt2LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 2).unwrap();
     let c = m.commit().unwrap();
     let ctx = m.inference(&input, &c).unwrap();
     let (_, w) = ctx
@@ -294,7 +298,8 @@ fn q12_extreme_input_domain_proves_without_wrap() {
         .unwrap();
     assert_eq!(w.a, vec![-1; 2]);
     let (out, proof) = m.prove(&input, &c, Some(&ctx)).unwrap();
-    let verifier = LayerNorm::verifier(gamma, beta, params, q12_config(), 2, c.dag_id()).unwrap();
+    let verifier =
+        Gpt2LayerNorm::verifier(gamma, beta, params, q12_config(), 2, c.dag_id()).unwrap();
     verifier
         .verify(&Statement { input, output: out }, &c.public(), &proof)
         .unwrap();

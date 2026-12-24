@@ -1,11 +1,10 @@
 //! Real WHIR proof composition; this is not a production proof encoding.
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 use zkie_core::pcs::whir::{Backend, Commitment, GoldilocksSumcheckField as F, Parameters, Scalar};
-use zkie_core::{sumcheck::Field, Transcript};
+use zkie_core::{protocols::sumcheck::sumcheck::Field, Transcript};
+use zkie_graph::node::{Add, Mul, Terminal, Virtual};
 use zkie_graph::plan::execution::{Phase, Program, Slot};
-use zkie_graph::plan::runtime::{
-    Add, ComputeState, Item, Mul, Plan, Relation, State, Terminal, Virtual, Witness,
-};
+use zkie_graph::plan::runtime::{ComputeState, Item, Plan, Relation, State, Witness};
 use zkie_graph::{Claim, NodeKind};
 
 #[derive(Clone)]

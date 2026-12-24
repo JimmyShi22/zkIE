@@ -6,9 +6,10 @@ use std::collections::HashMap;
 use zkie_core::pcs::whir::{Backend, Commitment, Parameters, ProverData, Scalar};
 use zkie_engine::{execution::context::RequestKey, Model, ProvingInput};
 use zkie_graph::{
+    node::{Add, Mul, Terminal, Virtual},
     numeric::contract::{CompiledSpec, Conversion, ErrorBudget, NumericPort, ProofDagId, Rounding},
     plan::execution::Slot,
-    plan::runtime::{self as composable, Add, Mul, Plan, Relation, Terminal, Virtual},
+    plan::runtime::{self as composable, Plan, Relation},
 };
 
 /// Signed-port width with a nonnegative public input domain.

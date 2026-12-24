@@ -1,13 +1,16 @@
 //! Experimental fixed-size indexed lookup argument; the caller supplies Model integration.
 //! Research parameters only; no privacy or production-security claim.
-use crate::{mul_reduction, product_sumcheck, sumcheck, Transcript};
+use crate::{
+    protocols::sumcheck::mul_reduction, protocols::sumcheck::product_sumcheck,
+    protocols::sumcheck::sumcheck, Transcript,
+};
 use p3_field::Field;
 
 use crate::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,
 };
 
-pub use super::opening::{OpeningBoundary, OpeningRole};
+pub use crate::protocols::opening::{OpeningBoundary, OpeningRole};
 
 type MulProof = mul_reduction::Proof<Scalar>;
 type SumProof = sumcheck::Proof<Scalar>;

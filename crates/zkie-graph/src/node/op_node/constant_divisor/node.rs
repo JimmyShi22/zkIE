@@ -1,0 +1,183 @@
+use crate::node::data_node::GraphBoundary;
+use crate::node::support::*;
+use zkie_core::protocols::division::constant_divisor::{self as core, Config};
+
+/// Euclidean floor division by a fixed positive integer.
+pub struct ConstantDivisor {
+    pub out: Slot,
+    pub numerator: Slot,
+    pub config: Config,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct ConstantDivisorProof {
+    roots: core::Roots,
+    component: core::Proof,
+    numerator_open: Opening,
+    output_open: Opening,
+    numerator_value: Scalar,
+}
+impl Relation for ConstantDivisor {
+    fn infer_numeric_bounds(
+        &self,
+        inputs: &[crate::numeric::bounds::Bound],
+        same: bool,
+    ) -> Result<crate::numeric::bounds::Bound, &'static str> {
+        use crate::numeric::bounds::{validate_inputs, validate_output, Bound};
+        validate_inputs(inputs, same)?;
+        self.config.validate()?;
+        if inputs.len() != 1 {
+            return Err("constant floor inputs");
+        }
+        let a = inputs[0];
+        let c = self.config;
+        let nhi = i128::from(c.numerator_min) + (1i128 << c.numerator_bits) - 1;
+        if a.lo < i128::from(c.numerator_min) || a.hi > nhi {
+            return Err("constant floor numerator range");
+        }
+        let d = c.divisor as i128;
+        let lo = a.lo.div_euclid(d);
+        let hi = a.hi.div_euclid(d);
+        let qhi = i128::from(c.quotient_min) + (1i128 << c.quotient_bits) - 1;
+        if lo < i128::from(c.quotient_min) || hi > qhi {
+            return Err("constant floor quotient range");
+        }
+        validate_output(Bound {
+            lo,
+            hi,
+            frac: a.frac,
+        })
+    }
+    fn kind(&self) -> NodeKind {
+        NodeKind::Op
+    }
+    fn output(&self) -> Slot {
+        self.out
+    }
+    fn inputs(&self) -> Vec<Slot> {
+        vec![self.numerator]
+    }
+    fn numeric_version(&self) -> Option<&'static [u8]> {
+        Some(b"constant-divisor-v1")
+    }
+    fn numeric_configuration(&self) -> Vec<u8> {
+        let c = self.config;
+        let mut v = vec![c.numerator_bits, c.quotient_bits];
+        v.extend(c.divisor.to_le_bytes());
+        v.extend(c.numerator_min.to_le_bytes());
+        v.extend(c.quotient_min.to_le_bytes());
+        v
+    }
+    fn bind(&self, c: &mut Context) {
+        c.append(b"node-type", b"constant-divisor-v1");
+        c.append(b"config", &self.numeric_configuration());
+    }
+    fn compute(&self, s: &mut ComputeState) -> Result<(), &'static str> {
+        let n: Vec<_> = s
+            .input(self.numerator)?
+            .iter()
+            .copied()
+            .map(to_signed)
+            .collect();
+        let w = core::compute(&n, self.config)?;
+        s.output(
+            self.out,
+            w.quotient.iter().copied().map(signed_field).collect(),
+        )
+    }
+    fn prove(&self, s: &mut State<'_>) -> Result<Item, &'static str> {
+        let claim = s.take(self.out)?;
+        let n: Vec<_> = s
+            .table(self.numerator)?
+            .iter()
+            .copied()
+            .map(to_signed)
+            .collect();
+        let w = core::compute(&n, self.config)?;
+        if s.table(self.out)?
+            != w.quotient
+                .iter()
+                .copied()
+                .map(signed_field)
+                .collect::<Vec<_>>()
+        {
+            return Err("constant floor output");
+        }
+        let b = s.backend;
+        let (roots, data) = core::commit(b, &w)?;
+        let component = core::prove(&GraphBoundary, b, self.config, &roots, &data, &w)?;
+        let ctx = s.transcript()?;
+        for root in [&roots.numerator, &roots.quotient] {
+            b.bind_commitment(root, ctx).map_err(|_| "bind")?;
+        }
+        let (output_open, ov) = crate::node::data_node::whir_open(
+            b,
+            DataKind::Dynamic,
+            &roots.quotient,
+            data.quotient.clone(),
+            &claim.point,
+            ctx,
+        )?;
+        if ov != claim.value {
+            return Err("output claim");
+        }
+        let (numerator_open, numerator_value) = crate::node::data_node::whir_open(
+            b,
+            DataKind::Dynamic,
+            &roots.numerator,
+            data.numerator.clone(),
+            &claim.point,
+            ctx,
+        )?;
+        s.put(
+            self.numerator,
+            C {
+                point: claim.point,
+                value: numerator_value,
+            },
+        )?;
+        Ok(Rc::new(ConstantDivisorProof {
+            roots,
+            component,
+            numerator_open,
+            output_open,
+            numerator_value,
+        }))
+    }
+    fn verify(&self, s: &mut State<'_>, proof: &dyn Any) -> Result<(), &'static str> {
+        let p = proof
+            .downcast_ref::<ConstantDivisorProof>()
+            .ok_or("constant floor proof")?;
+        let claim = s.take(self.out)?;
+        let b = s.backend;
+        core::verify(&GraphBoundary, b, self.config, &p.roots, &p.component)?;
+        let ctx = s.transcript()?;
+        for root in [&p.roots.numerator, &p.roots.quotient] {
+            b.bind_commitment(root, ctx).map_err(|_| "bind")?;
+        }
+        crate::node::data_node::whir_verify(
+            b,
+            DataKind::Dynamic,
+            &p.roots.quotient,
+            &claim.point,
+            &claim.value,
+            &p.output_open,
+            ctx,
+        )?;
+        crate::node::data_node::whir_verify(
+            b,
+            DataKind::Dynamic,
+            &p.roots.numerator,
+            &claim.point,
+            &p.numerator_value,
+            &p.numerator_open,
+            ctx,
+        )?;
+        s.put(
+            self.numerator,
+            C {
+                point: claim.point,
+                value: p.numerator_value,
+            },
+        )
+    }
+}

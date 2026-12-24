@@ -6,4 +6,10 @@ Use snake_case for files and directories and PascalCase for types. Put shape, pr
 
 Run workspace Debug and Release test-target compilation and the tests affected by the change. For structural changes to a verifier, verify an existing saved proof with the new verifier as well as running negative controls. Follow [the testing strategy](../testing-strategy.md); old long-running proofs are stage-gate tests, not automatic daily tests. Use the commit recorded in a historical report to reproduce historical measurements.
 
-The current organization and compatibility report is in [the structure research record](../../research/step421-structure/RESULTS.md).
+The earlier organization and compatibility report is in [the structure research record](../../research/step421-structure/RESULTS.md).
+
+## Rust modules
+
+Declare child modules in their owning `mod.rs` or same-name module file; use normal `use` paths rather than loading another layer’s files with `#[path]` or `include!`. Node implementations and their relation modules belong to the relevant Node. Plan consumes the Node interface; it does not declare Node implementation files. Keep Node, Port, Edge and Claim definitions in their respective modules. Document any exception or work that needs an execution-interface or proof-encoding redesign.
+
+The current real-input entry is `zkie_gpt2_124m_block::model::Gpt2LayerNorm`; the graph operator is `zkie_graph::node::op_node::layer_norm::LayerNorm`. Configuration stays per instance. The module ownership and compatibility record is [here](../../research/step421-modules/RESULTS.md).

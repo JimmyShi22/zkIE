@@ -8,8 +8,8 @@ use crate::{
 use std::collections::BTreeMap;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
-    pub floor: zkie_core::protocols::constant_floor::Config,
-    pub mean: zkie_core::protocols::constant_divisor::Config,
+    pub floor: zkie_core::protocols::division::constant_floor::Config,
+    pub mean: zkie_core::protocols::division::constant_divisor::Config,
     pub epsilon: u128,
     pub target: u128,
     pub l_min: u128,
@@ -60,7 +60,7 @@ pub use relations::build;
 /// One tensor relation, internally composed from mean, scale and feature
 /// proofs. All subproofs share the caller's named terminal commitments.
 /// The verifier must authenticate the supplied terminal roots and public output.
-pub struct TensorLayerNorm {
+pub struct LayerNorm {
     pub layout: Layout,
     pub config: Config,
 }
@@ -81,7 +81,7 @@ impl Coverage {
         self.ports[i]
     }
 }
-impl TensorLayerNorm {
+impl LayerNorm {
     pub fn new(layout: Layout, config: Config) -> Result<Self, &'static str> {
         let features = layout
             .chunks
@@ -215,7 +215,7 @@ const TENSOR_PORTS: [TensorPort; 6] = [
 pub trait TensorRuntime {
     fn tensor(
         &mut self,
-        op: &TensorLayerNorm,
+        op: &LayerNorm,
         phase: crate::plan::execution::Phase,
     ) -> Result<(), &'static str>;
     fn data(
@@ -225,7 +225,7 @@ pub trait TensorRuntime {
     ) -> Result<(), &'static str>;
 }
 struct TensorOpNode {
-    op: TensorLayerNorm,
+    op: LayerNorm,
     ports: Vec<(crate::PortId, Slot)>,
 }
 struct TensorDataNode {
@@ -313,7 +313,7 @@ pub fn topology() -> Result<Vec<u8>, &'static str> {
 }
 /// Build a one-operator tensor program; relation subprotocols stay internal.
 pub fn program<C: TensorRuntime>(
-    op: TensorLayerNorm,
+    op: LayerNorm,
 ) -> Result<crate::plan::execution::Program<C, &'static str>, &'static str> {
     use crate::plan::execution::{ExecutableNode, Program};
     let (g, id, ports) = parent_graph()?;
