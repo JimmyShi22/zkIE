@@ -48,6 +48,10 @@ use integer_sqrt::ISqrtProof;
 mod floor_division;
 pub use floor_division::DivFloor;
 use floor_division::DivFloorProof;
+#[path = "composable/operator/constant_floor.rs"]
+mod constant_floor;
+pub use constant_floor::ConstantFloor;
+use constant_floor::ConstantFloorProof;
 #[path = "composable/operator/rounded_division.rs"]
 mod rounded_division;
 pub use rounded_division::DivRne;

@@ -6,36 +6,36 @@ pub struct Proof {pub(super) items:Vec<Option<Item>>}
 enum WireItemRef<'a> {
  Pair(&'a (Scalar,Scalar)),Mul(&'a MulProof),Broadcast(&'a BroadcastSumProof),Virtual,Openings(&'a Vec<Opening>),
  Multiple(Vec<WireLeafRef<'a>>),Gelu(&'a GeluProof),Q8Exp(&'a Q8ExpProof),ISqrt(&'a ISqrtProof),DivRne(&'a DivRneProof),PairMax(&'a PairMaxProof),
- Batched(&'a crate::claim_merge::Proof,Box<WireLeafRef<'a>>),Guard(&'a GuardProof),Skipped,DivFloor(&'a DivFloorProof)
+ Batched(&'a crate::claim_merge::Proof,Box<WireLeafRef<'a>>),Guard(&'a GuardProof),Skipped,DivFloor(&'a DivFloorProof),ConstantFloor(&'a ConstantFloorProof)
 }
 #[derive(serde::Serialize)]
 enum WireLeafRef<'a> {
  Pair(&'a (Scalar,Scalar)),Mul(&'a MulProof),Broadcast(&'a BroadcastSumProof),Virtual,Openings(&'a Vec<Opening>),
- Gelu(&'a GeluProof),Q8Exp(&'a Q8ExpProof),ISqrt(&'a ISqrtProof),DivRne(&'a DivRneProof),PairMax(&'a PairMaxProof),Guard(&'a GuardProof),DivFloor(&'a DivFloorProof)
+ Gelu(&'a GeluProof),Q8Exp(&'a Q8ExpProof),ISqrt(&'a ISqrtProof),DivRne(&'a DivRneProof),PairMax(&'a PairMaxProof),Guard(&'a GuardProof),DivFloor(&'a DivFloorProof),ConstantFloor(&'a ConstantFloorProof)
 }
 #[derive(serde::Deserialize)]
 enum WireLeaf {
  Pair((Scalar,Scalar)),Mul(MulProof),Broadcast(BroadcastSumProof),Virtual,Openings(Vec<Opening>),
- Gelu(GeluProof),Q8Exp(Q8ExpProof),ISqrt(ISqrtProof),DivRne(DivRneProof),PairMax(PairMaxProof),Guard(GuardProof),DivFloor(DivFloorProof)
+ Gelu(GeluProof),Q8Exp(Q8ExpProof),ISqrt(ISqrtProof),DivRne(DivRneProof),PairMax(PairMaxProof),Guard(GuardProof),DivFloor(DivFloorProof),ConstantFloor(ConstantFloorProof)
 }
 #[derive(serde::Deserialize)]
 enum WireItem {
  Pair((Scalar,Scalar)),Mul(MulProof),Broadcast(BroadcastSumProof),Virtual,Openings(Vec<Opening>),
  Multiple(Vec<WireLeaf>),Gelu(GeluProof),Q8Exp(Q8ExpProof),ISqrt(ISqrtProof),DivRne(DivRneProof),PairMax(PairMaxProof),
- Batched(crate::claim_merge::Proof,Box<WireLeaf>),Guard(GuardProof),Skipped,DivFloor(DivFloorProof)
+ Batched(crate::claim_merge::Proof,Box<WireLeaf>),Guard(GuardProof),Skipped,DivFloor(DivFloorProof),ConstantFloor(ConstantFloorProof)
 }
 impl Proof {
  /// Debug-only fixtures for functional rejection tests.
- #[cfg(debug_assertions)]
+ #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
  pub fn research_omit_item(&mut self,index:usize)->Result<(),&'static str>{
   let item=self.items.get_mut(index).ok_or("item index")?;*item=None;Ok(())
  }
- #[cfg(debug_assertions)]
+ #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
  pub fn research_replace_item(&mut self,destination:usize,source:usize)->Result<(),&'static str>{
   let item=self.items.get(source).cloned().ok_or("source")?;
   *self.items.get_mut(destination).ok_or("destination")?=item;Ok(())
  }
- #[cfg(debug_assertions)]
+ #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
  pub fn research_replace_intermediate_root(&mut self)->Result<(),&'static str>{
   fn exp_root(item:&Item)->Option<Commitment>{
    if let Some(p)=item.as_ref().downcast_ref::<Q8ExpProof>(){return Some(p.input_root.clone());}
@@ -55,7 +55,7 @@ impl Proof {
   }
   Err("missing gelu relation")
  }
- #[cfg(debug_assertions)]
+ #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
  pub fn research_replace_terminal_opening(&mut self)->Result<(),&'static str>{
   let mut first:Option<Vec<u8>>=None;
   for item in self.items.iter_mut().flatten(){
@@ -82,7 +82,7 @@ impl Proof {
     WireItemRef::Openings(v)=>Ok(WireLeafRef::Openings(v)),WireItemRef::Gelu(v)=>Ok(WireLeafRef::Gelu(v)),
     WireItemRef::Q8Exp(v)=>Ok(WireLeafRef::Q8Exp(v)),WireItemRef::ISqrt(v)=>Ok(WireLeafRef::ISqrt(v)),
     WireItemRef::DivRne(v)=>Ok(WireLeafRef::DivRne(v)),WireItemRef::PairMax(v)=>Ok(WireLeafRef::PairMax(v)),WireItemRef::Guard(v)=>Ok(WireLeafRef::Guard(v)),
-    WireItemRef::DivFloor(v)=>Ok(WireLeafRef::DivFloor(v)),
+    WireItemRef::DivFloor(v)=>Ok(WireLeafRef::DivFloor(v)),WireItemRef::ConstantFloor(v)=>Ok(WireLeafRef::ConstantFloor(v)),
     WireItemRef::Multiple(_)|WireItemRef::Batched(_,_)|WireItemRef::Skipped=>Err("nested proof items")
    }
   }
@@ -98,6 +98,7 @@ impl Proof {
    else if let Some(x)=v.downcast_ref::<ISqrtProof>(){Ok(WireItemRef::ISqrt(x))}
    else if let Some(x)=v.downcast_ref::<DivRneProof>(){Ok(WireItemRef::DivRne(x))}
    else if let Some(x)=v.downcast_ref::<DivFloorProof>(){Ok(WireItemRef::DivFloor(x))}
+   else if let Some(x)=v.downcast_ref::<ConstantFloorProof>(){Ok(WireItemRef::ConstantFloor(x))}
    else if let Some(x)=v.downcast_ref::<PairMaxProof>(){Ok(WireItemRef::PairMax(x))}
    else if let Some(x)=v.downcast_ref::<GuardProof>(){Ok(WireItemRef::Guard(x))}
    else if v.is::<Skipped>(){Ok(WireItemRef::Skipped)}
@@ -107,6 +108,10 @@ impl Proof {
   }
   let items:Vec<_>=self.items.iter().map(|v|v.as_ref().map(encode).transpose()).collect::<Result<_,_>>()?;
   let version=if items.iter().any(|v|match v{
+   Some(WireItemRef::ConstantFloor(_))=>true,
+   Some(WireItemRef::Batched(_,child))=>matches!(child.as_ref(),WireLeafRef::ConstantFloor(_)),
+   Some(WireItemRef::Multiple(leaves))=>leaves.iter().any(|x|matches!(x,WireLeafRef::ConstantFloor(_))),_=>false}){7u32}
+  else if items.iter().any(|v|match v{
    Some(WireItemRef::DivFloor(_))=>true,
    Some(WireItemRef::Batched(_,child))=>matches!(child.as_ref(),WireLeafRef::DivFloor(_)),
    Some(WireItemRef::Multiple(leaves))=>leaves.iter().any(|x|matches!(x,WireLeafRef::DivFloor(_))),_=>false}){6u32}
@@ -125,7 +130,11 @@ impl Proof {
   use bincode::Options;
   let (version,items):(u32,Vec<Option<WireItem>>)=bincode::DefaultOptions::new().with_fixint_encoding()
    .with_limit(64*1024*1024).reject_trailing_bytes().deserialize(bytes).map_err(|_|"proof decoding")?;
-  if !(1..=6).contains(&version){return Err("proof version");}
+  if !(1..=7).contains(&version){return Err("proof version");}
+  if version<7&&items.iter().any(|v|match v{
+   Some(WireItem::ConstantFloor(_))=>true,
+   Some(WireItem::Batched(_,child))=>matches!(child.as_ref(),WireLeaf::ConstantFloor(_)),
+   Some(WireItem::Multiple(leaves))=>leaves.iter().any(|x|matches!(x,WireLeaf::ConstantFloor(_))),_=>false}){return Err("proof version");}
   if version<6&&items.iter().any(|v|match v{
    Some(WireItem::DivFloor(_))=>true,
    Some(WireItem::Batched(_,child))=>matches!(child.as_ref(),WireLeaf::DivFloor(_)),
@@ -142,7 +151,7 @@ impl Proof {
   fn leaf(v:WireLeaf)->Item{match v{
    WireLeaf::Pair(v)=>Rc::new(v),WireLeaf::Mul(v)=>Rc::new(v),WireLeaf::Broadcast(v)=>Rc::new(v),
    WireLeaf::Virtual=>Rc::new(()),WireLeaf::Openings(v)=>Rc::new(v),WireLeaf::Gelu(v)=>Rc::new(v),
-   WireLeaf::Q8Exp(v)=>Rc::new(v),WireLeaf::ISqrt(v)=>Rc::new(v),WireLeaf::DivRne(v)=>Rc::new(v),WireLeaf::PairMax(v)=>Rc::new(v),WireLeaf::Guard(v)=>Rc::new(v),WireLeaf::DivFloor(v)=>Rc::new(v)
+   WireLeaf::Q8Exp(v)=>Rc::new(v),WireLeaf::ISqrt(v)=>Rc::new(v),WireLeaf::DivRne(v)=>Rc::new(v),WireLeaf::PairMax(v)=>Rc::new(v),WireLeaf::Guard(v)=>Rc::new(v),WireLeaf::DivFloor(v)=>Rc::new(v),WireLeaf::ConstantFloor(v)=>Rc::new(v)
   }}
   fn decode(v:WireItem)->Item{match v{
    WireItem::Pair(v)=>Rc::new(v),WireItem::Mul(v)=>Rc::new(v),WireItem::Broadcast(v)=>Rc::new(v),
@@ -150,7 +159,7 @@ impl Proof {
    WireItem::Q8Exp(v)=>Rc::new(v),WireItem::ISqrt(v)=>Rc::new(v),WireItem::DivRne(v)=>Rc::new(v),WireItem::PairMax(v)=>Rc::new(v),
    WireItem::Multiple(v)=>Rc::new(v.into_iter().map(leaf).collect::<Vec<Item>>()),
    WireItem::Batched(merge,child)=>Rc::new(BatchedProof{merge,child:leaf(*child)}),
-   WireItem::Guard(v)=>Rc::new(v),WireItem::Skipped=>Rc::new(Skipped),WireItem::DivFloor(v)=>Rc::new(v)
+   WireItem::Guard(v)=>Rc::new(v),WireItem::Skipped=>Rc::new(Skipped),WireItem::DivFloor(v)=>Rc::new(v),WireItem::ConstantFloor(v)=>Rc::new(v)
   }}
   Ok(Self{items:items.into_iter().map(|v|v.map(decode)).collect()})
  }

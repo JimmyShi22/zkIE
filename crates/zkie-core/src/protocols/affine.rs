@@ -8,8 +8,9 @@ pub struct Statement {pub roots:Vec<Commitment>,pub coefficients:Vec<Scalar>,pub
 pub struct Proof {values:Vec<Scalar>,openings:Vec<Opening>}
 impl Proof { #[doc(hidden)] pub fn research_shift_value(&mut self, index:usize, delta:Scalar) { self.values[index]+=delta; } }
 fn start(version:Version,b:&Backend,s:&Statement)->Result<(Context,Vec<Scalar>),&'static str>{
-    if s.roots.is_empty() || s.roots.len()!=s.coefficients.len(){return Err("shape");}
+    if s.roots.is_empty() || s.roots.len()!=s.coefficients.len() || version.variables()!=b.num_variables(){return Err("shape");}
     let mut ctx=b.context();ctx.append(version.domain(),b"");
+    if let Version::Variables(n)=version {ctx.append(b"variables",&(n as u64).to_le_bytes());}
     ctx.append(b"columns",&(s.roots.len() as u64).to_le_bytes());
     ctx.append(b"constant",&F::encode(&s.constant));
     for (root,c) in s.roots.iter().zip(&s.coefficients) {
@@ -44,8 +45,8 @@ pub fn verify(boundary:&impl OpeningBoundary,version:Version,b:&Backend,s:&State
 
 /// Existing encodings use distinct, fixed transcript domains and dimensions.
 #[derive(Clone, Copy)]
-pub enum Version { Rows256, Rows512 }
+pub enum Version { Rows256, Rows512, Variables(usize) }
 impl Version {
- fn domain(self)->&'static [u8] { match self { Self::Rows256=>b"zkie-affine-256-research-v1", Self::Rows512=>b"zkie-affine-512-research-v1" } }
- fn variables(self)->usize { match self { Self::Rows256=>8, Self::Rows512=>9 } }
+ fn domain(self)->&'static [u8] { match self { Self::Rows256=>b"zkie-affine-256-research-v1", Self::Rows512=>b"zkie-affine-512-research-v1", Self::Variables(_)=>b"zkie-affine-variable-research-v2" } }
+ fn variables(self)->usize { match self { Self::Rows256=>8, Self::Rows512=>9, Self::Variables(n)=>n } }
 }

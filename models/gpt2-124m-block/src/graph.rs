@@ -17,8 +17,9 @@ fn shared(g:&mut Builder,m:&mut HashMap<&'static str,Slot>,n0:&'static str,n1:&'
  let a=scalar_from_commit(g,a)?;let b=scalar_from_commit(g,b)?;
  let a=g.mul(a,mask0)?;let b=g.mul(b,mask1)?;g.add_op(a,b)
 }
-pub fn build(kind:GraphKind)->Result<Built,&'static str>{build_with_spec(kind,None)}
-pub fn build_with_spec(kind:GraphKind,spec:Option<&zkie_graph::numeric_contract::CompiledSpec>)->Result<Built,&'static str>{
+pub fn build(kind:GraphKind)->Result<Built,&'static str>{build_for_config(kind,None,crate::model::q8_config())}
+pub fn build_with_spec(kind:GraphKind,spec:Option<&zkie_graph::numeric_contract::CompiledSpec>)->Result<Built,&'static str>{build_for_config(kind,spec,crate::model::q8_config())}
+pub fn build_for_config(kind:GraphKind,spec:Option<&zkie_graph::numeric_contract::CompiledSpec>,config:crate::Config)->Result<Built,&'static str>{
  if let GraphKind::Output(i)=kind {if i>=6{return Err("chunk");}}
  let mut g=Builder::new();let mut m=HashMap::new();
  let chunks:Vec<Slot>=match kind{
@@ -44,9 +45,10 @@ pub fn build_with_spec(kind:GraphKind,spec:Option<&zkie_graph::numeric_contract:
   GraphKind::Output(_)=>{
    let b=shared(&mut g,&mut m,"b0","b1",mask0,mask1)?;
    let delta=g.sub(chunks[0],a)?;let n=g.mul(delta,b)?;
-   let scale=terminal(&mut g,&mut m,"scale",true);let z=g.floor_div(n,scale)?;
+   let floor_config=crate::model::floor_config(config)?;
+   let z=g.floor_div_const(n,floor_config)?;
    let gamma=terminal(&mut g,&mut m,"gamma",true);let b=terminal(&mut g,&mut m,"beta",true);
-   let prod=g.mul(z,gamma)?;let y=g.floor_div(prod,scale)?;g.add_op(y,b)?
+   let prod=g.mul(z,gamma)?;let y=g.floor_div_const(prod,floor_config)?;g.add_op(y,b)?
   }
  };
  let plan=match spec{Some(s)=>g.finish_numeric(root,s)?,None=>g.finish(root,true)?};

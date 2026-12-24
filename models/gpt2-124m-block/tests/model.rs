@@ -62,3 +62,27 @@ fn verify_saved_in_fresh_process(){
  verifier.verify(&Statement{input,output},&c.public(),&proof).unwrap();
  eprintln!("independent process verify={:?} proof_bytes={}",t.elapsed(),bytes.len());
 }
+
+#[test]fn native_q12_two_token_model(){
+ use zkie_gpt2_124m_block::model::{q12_config,q8_config};
+ let f:Value=serde_json::from_str(include_str!("fixtures/validation.json")).unwrap();let rows=&f["cases"][2]["rows"];
+ assert_eq!(f["cases"][2]["bits"],12);
+ let gamma=arr(&rows[0]["G"]);let beta=arr(&rows[0]["beta"]);let input=Input(vec![arr(&rows[0]["X"]),arr(&rows[1]["X"])]);
+ let expected=Output(vec![arr(&rows[0]["Y"]),arr(&rows[1]["Y"])]);
+ let params=Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10};
+ let m=LayerNorm::new_with_config(gamma.clone(),beta.clone(),params,q12_config()).unwrap();
+ let t=std::time::Instant::now();let c=m.commit().unwrap();eprintln!("commit={:?} dag={:?}",t.elapsed(),c.dag_id());
+ let t=std::time::Instant::now();let ctx=m.inference(&input,&c).unwrap();eprintln!("inference={:?}",t.elapsed());
+ assert_eq!(ctx.for_request(&m.request_key(&input,&c).unwrap()).unwrap().0,&expected);
+ let t=std::time::Instant::now();let (output,proof)=m.prove(&input,&c,Some(&ctx)).unwrap();eprintln!("prove={:?}",t.elapsed());
+ assert_eq!(output,expected);let bytes=proof.to_bytes().unwrap();eprintln!("proof_bytes={}",bytes.len());
+ if let Ok(path)=std::env::var("ZKIE_LN1_Q12_PROOF"){std::fs::write(path,&bytes).unwrap();}
+ let verifier=LayerNorm::new_verifier_with_config(gamma,beta,params,c.dag_id(),q12_config()).unwrap();
+ let stmt=Statement{input:input.clone(),output:output.clone()};
+ let t=std::time::Instant::now();verifier.verify(&stmt,&c.public(),&proof).unwrap();eprintln!("verify={:?}",t.elapsed());
+ let mut wrong=Statement{input:input.clone(),output:output.clone()};wrong.output.0[0][0]+=1;
+ assert!(verifier.verify(&wrong,&c.public(),&proof).is_err());
+ let mut bad=Ln1Proof::from_bytes(&bytes).unwrap();bad.research_swap_dynamic("a0","a1").unwrap();assert!(verifier.verify(&stmt,&c.public(),&bad).is_err());
+ let badconfig=LayerNorm::new_with_config(vec![256;768],vec![0;768],params,q8_config()).unwrap();
+ assert!(badconfig.verify(&stmt,&c.public(),&proof).is_err());
+}

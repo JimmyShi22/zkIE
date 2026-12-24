@@ -3,6 +3,9 @@ name = "zkie-gpt2-124m-block"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+research-test-hooks = ["zkie-graph/research-test-hooks"]
+
 [dependencies]
 zkie-core = { path = "../../crates/zkie-core" }
 zkie-graph = { path = "../../crates/zkie-graph" }

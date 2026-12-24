@@ -55,3 +55,6 @@ pub fn compute_row(x:&[i128],gamma:&[i128],beta:&[i128],c:Config)->Result<Ln1Row
 
 pub mod graph;
 pub mod model;
+
+pub mod batch_graph;
+pub mod batch_model;
