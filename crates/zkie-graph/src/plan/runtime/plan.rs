@@ -655,7 +655,7 @@ impl Plan {
             Phase,
         ) -> Result<(), &'static str>,
     ) -> Result<Proof, &'static str> {
-        let (program, mut s) = self.start(backend, roots, output, Some(witness))?;
+        let (program, mut s) = self.start(backend, roots, output, Some(witness), None)?;
         drive(&program, &mut s, Phase::Prove)?;
         if s.bad
             || s.cursor != program.order().len()
@@ -680,7 +680,7 @@ impl Plan {
             Phase,
         ) -> Result<(), &'static str>,
     ) -> Result<(), &'static str> {
-        let (program, mut s) = self.start(backend, roots, output, None)?;
+        let (program, mut s) = self.start(backend, roots, output, None, None)?;
         s.proof = proof.items.clone();
         if s.proof.len() != program.order().len() {
             return Err("proof length");
@@ -698,17 +698,86 @@ impl Plan {
         }
         Ok(())
     }
+    /// Close verifier-owned root claims supplied by an authenticated consumer.
+    /// The caller must bind and validate the source of every claim.
+    pub fn prove_claims<'a>(
+        self,
+        backend: &'a Backend,
+        roots: &'a HashMap<Slot, Commitment>,
+        witness: Witness<'a>,
+        claims: &[Claim<Vec<Scalar>, Scalar>],
+        drive: impl FnOnce(
+            &Program<State<'a>, &'static str>,
+            &mut State<'a>,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<Proof, &'static str> {
+        let (program, mut state) = self.start(backend, roots, &[], Some(witness), Some(claims))?;
+        drive(&program, &mut state, Phase::Prove)?;
+        if state.bad
+            || state.cursor != program.order().len()
+            || !state.no_pending_claims()
+            || !state.trace.complete()
+            || state.target.is_some()
+            || state.handoff.is_none()
+        {
+            return Err("incomplete");
+        }
+        Ok(Proof { items: state.proof })
+    }
+
+    /// Verify and close all claims supplied by an authenticated consumer.
+    pub fn verify_claims<'a>(
+        self,
+        backend: &'a Backend,
+        roots: &'a HashMap<Slot, Commitment>,
+        claims: &[Claim<Vec<Scalar>, Scalar>],
+        proof: &Proof,
+        drive: impl FnOnce(
+            &Program<State<'a>, &'static str>,
+            &mut State<'a>,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<(), &'static str> {
+        let (program, mut state) = self.start(backend, roots, &[], None, Some(claims))?;
+        state.proof = proof.items.clone();
+        if state.proof.len() != program.order().len() {
+            return Err("proof length");
+        }
+        drive(&program, &mut state, Phase::Verify)?;
+        if state.bad
+            || state.cursor != program.order().len()
+            || !state.no_pending_claims()
+            || !state.trace.complete()
+            || state.proof.iter().any(Option::is_some)
+            || state.target.is_some()
+            || state.handoff.is_none()
+        {
+            return Err("incomplete");
+        }
+        Ok(())
+    }
     fn start<'a>(
         self,
         backend: &'a Backend,
         roots: &'a HashMap<Slot, Commitment>,
         output: &[Scalar],
         witness: Option<Witness<'a>>,
+        external: Option<&[Claim<Vec<Scalar>, Scalar>]>,
     ) -> Result<(Program<State<'a>, &'static str>, State<'a>), &'static str> {
-        if zkie_core::protocols::shape::Shape::new(backend.num_variables()).map(|s| s.lanes())
-            != Ok(output.len())
+        if external.is_none()
+            && zkie_core::protocols::shape::Shape::new(backend.num_variables()).map(|s| s.lanes())
+                != Ok(output.len())
         {
             return Err("shape");
+        }
+        if external.is_some_and(|claims| {
+            claims.is_empty()
+                || claims
+                    .iter()
+                    .any(|c| c.point.len() != backend.num_variables())
+        }) {
+            return Err("external claim shape");
         }
         let mut ctx = backend.context();
         ctx.append(b"composable-tree-v2", b"");
@@ -793,20 +862,38 @@ impl Plan {
                     .map_err(|_| "bind root")?;
             }
         }
-        ctx.append(b"output-length", &(output.len() as u64).to_le_bytes());
-        for v in output {
-            ctx.append(b"output-value", &F::encode(v));
-        }
-        let point: Vec<_> = (0..backend.num_variables())
-            .map(|_| ctx.challenge(b"output-point"))
-            .collect();
-        let claim = C {
-            value: eval(output, &point)?,
-            point,
+        let claims = if let Some(external) = external {
+            ctx.append(
+                b"external-output-claims-v1",
+                &(external.len() as u64).to_le_bytes(),
+            );
+            for claim in external {
+                ctx.append(
+                    b"claim-point-length",
+                    &(claim.point.len() as u64).to_le_bytes(),
+                );
+                for coordinate in &claim.point {
+                    ctx.append(b"claim-point", &F::encode(coordinate));
+                }
+                ctx.append(b"claim-value", &F::encode(&claim.value));
+            }
+            external.to_vec()
+        } else {
+            ctx.append(b"output-length", &(output.len() as u64).to_le_bytes());
+            for v in output {
+                ctx.append(b"output-value", &F::encode(v));
+            }
+            let point: Vec<_> = (0..backend.num_variables())
+                .map(|_| ctx.challenge(b"output-point"))
+                .collect();
+            vec![C {
+                value: eval(output, &point)?,
+                point,
+            }]
         };
-        let trace = super::state::ClaimTrace::root(self.root, claim.clone())?;
+        let trace = super::state::ClaimTrace::roots(self.root, &claims)?;
         let mut data = super::state::data_states(roots, witness);
-        data.entry(self.root).or_default().claims.push(claim);
+        data.entry(self.root).or_default().claims.extend(claims);
         // All operator relations first, then a fixed sequential PCS-opening tail.
         // Virtual nodes do not touch the transcript.
         let mut schedule: Vec<usize> = (0..self.nodes.len())

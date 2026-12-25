@@ -1,0 +1,695 @@
+//! Reusable committed matrix and fixed-floor proof component.
+//! The caller must authenticate the input and weight roots, their ranges and
+//! the bias, bind this instance configuration to the outer DAG, and close the
+//! input Claim against its producer. This module alone is not a Model proof.
+use super::{matrix, rescaling, Linear};
+use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
+use zkie_core::protocols::division::constant_floor;
+
+struct Layout {
+    rows: usize,
+    inner: usize,
+    columns: usize,
+    lanes: usize,
+    chunks: usize,
+}
+impl Linear {
+    fn layout(&self, b: &Backend) -> Result<Layout, &'static str> {
+        let c = self.config();
+        let lanes = 1usize
+            .checked_shl(b.num_variables() as u32)
+            .ok_or("linear backend")?;
+        let rows = c.rows.checked_next_power_of_two().ok_or("linear shape")?;
+        let inner = c
+            .input_features
+            .checked_next_power_of_two()
+            .ok_or("linear shape")?;
+        let divisor = rows.max(inner);
+        if rows.checked_mul(inner).ok_or("linear shape")? > lanes || divisor > lanes {
+            return Err("linear backend shape");
+        }
+        let max_cols = lanes / divisor;
+        let wanted = c
+            .output_features
+            .checked_next_power_of_two()
+            .ok_or("linear shape")?;
+        let columns = wanted.min(max_cols);
+        if columns == 0 || !columns.is_power_of_two() {
+            return Err("linear backend shape");
+        }
+        let chunks = c
+            .output_features
+            .checked_add(columns - 1)
+            .ok_or("linear shape")?
+            / columns;
+        Ok(Layout {
+            rows,
+            inner,
+            columns,
+            lanes,
+            chunks,
+        })
+    }
+
+    fn floor_config(&self) -> Result<rescaling::Config, &'static str> {
+        let bounds = self.bounds();
+        if bounds.right_shift == 0 || bounds.right_shift > 30 {
+            return Err("unsupported floor shift");
+        }
+        let width = |n: i128| -> Result<u8, &'static str> {
+            let n = u128::try_from(n).map_err(|_| "negative bound")?;
+            let bits = 129u32.checked_sub(n.leading_zeros()).ok_or("bound")?.max(2);
+            if bits > 62 {
+                return Err("floor range width");
+            }
+            Ok(bits as u8)
+        };
+        let denominator = 1i128 << bounds.right_shift;
+        let numerator_bits = width(bounds.accumulator_abs)?;
+        let qmax = bounds
+            .accumulator_abs
+            .checked_add(denominator - 1)
+            .ok_or("floor bound")?
+            / denominator;
+        let quotient_bits = width(qmax)?;
+        let cfg = rescaling::Config {
+            shift: bounds.right_shift,
+            numerator_min: -(1i64 << (numerator_bits - 1)),
+            numerator_bits,
+            quotient_min: -(1i64 << (quotient_bits - 1)),
+            quotient_bits,
+        };
+        cfg.validate()?;
+        Ok(cfg)
+    }
+}
+
+fn signed(v: i64) -> Scalar {
+    if v < 0 {
+        Scalar::new(0) - Scalar::new(v.unsigned_abs())
+    } else {
+        Scalar::new(v as u64)
+    }
+}
+fn input_table(
+    linear: &Linear,
+    layout: &Layout,
+    input: &[i64],
+) -> Result<Vec<Scalar>, &'static str> {
+    let c = linear.config();
+    if input.len() != c.rows * c.input_features || input.iter().any(|&x| !c.input.contains(x)) {
+        return Err("linear input");
+    }
+    let mut table = vec![Scalar::new(0); layout.lanes];
+    for t in 0..c.rows {
+        for k in 0..c.input_features {
+            table[k + layout.inner * t] = signed(input[t * c.input_features + k]);
+        }
+    }
+    Ok(table)
+}
+fn weight_table(
+    linear: &Linear,
+    layout: &Layout,
+    weights: &[i64],
+    chunk: usize,
+) -> Result<Vec<Scalar>, &'static str> {
+    let c = linear.config();
+    if weights.len() != c.input_features * c.output_features
+        || weights.iter().any(|&x| !c.weight.contains(x))
+    {
+        return Err("linear weight");
+    }
+    let mut table = vec![Scalar::new(0); layout.lanes];
+    let start = chunk * layout.columns;
+    let count = (c.output_features - start).min(layout.columns);
+    for j in 0..count {
+        for k in 0..c.input_features {
+            table[k + layout.inner * j] = signed(weights[k * c.output_features + start + j]);
+        }
+    }
+    Ok(table)
+}
+fn packed_chunk(
+    linear: &Linear,
+    layout: &Layout,
+    values: &[i64],
+    chunk: usize,
+) -> Result<Vec<i64>, &'static str> {
+    let c = linear.config();
+    if values.len() != c.rows * c.output_features {
+        return Err("linear output shape");
+    }
+    let mut table = vec![0; layout.lanes];
+    let start = chunk * layout.columns;
+    let count = (c.output_features - start).min(layout.columns);
+    for t in 0..c.rows {
+        for j in 0..count {
+            table[j + layout.columns * t] = values[t * c.output_features + start + j];
+        }
+    }
+    Ok(table)
+}
+pub struct CommittedInput {
+    pub root: Commitment,
+    table: Vec<Scalar>,
+    data: ProverData,
+}
+pub struct CommittedWeights {
+    pub roots: Vec<Commitment>,
+    tables: Vec<Vec<Scalar>>,
+    data: Vec<ProverData>,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+struct ChunkProof {
+    roots: rescaling::Roots,
+    matrix: matrix::Proof,
+    floor: rescaling::Proof,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Proof {
+    chunks: Vec<ChunkProof>,
+}
+impl Proof {
+    pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        bincode::serialize(self).map_err(|_| "linear proof encode")
+    }
+}
+impl Linear {
+    pub fn commit_input(&self, b: &Backend, input: &[i64]) -> Result<CommittedInput, &'static str> {
+        let layout = self.layout(b)?;
+        let table = input_table(self, &layout, input)?;
+        let (root, data) = b
+            .commit(&table, &mut b.context())
+            .map_err(|_| "linear input commit")?;
+        Ok(CommittedInput { root, table, data })
+    }
+    pub fn commit_weights(
+        &self,
+        b: &Backend,
+        weights: &[i64],
+    ) -> Result<CommittedWeights, &'static str> {
+        let layout = self.layout(b)?;
+        let (mut roots, mut tables, mut data) = (Vec::new(), Vec::new(), Vec::new());
+        for i in 0..layout.chunks {
+            let table = weight_table(self, &layout, weights, i)?;
+            let (root, opening) = b
+                .commit(&table, &mut b.context())
+                .map_err(|_| "linear weight commit")?;
+            roots.push(root);
+            tables.push(table);
+            data.push(opening);
+        }
+        Ok(CommittedWeights {
+            roots,
+            tables,
+            data,
+        })
+    }
+    /// Proves the intermediate accumulator and floor relation per chunk.
+    /// Input/weight roots and their ranges must be bound by the caller.
+    pub fn prove_committed(
+        &self,
+        b: &Backend,
+        input: &CommittedInput,
+        weights: &CommittedWeights,
+        bias: &[i64],
+        output: &[i64],
+        accumulators: &[i64],
+    ) -> Result<Proof, &'static str> {
+        let c = self.config();
+        let layout = self.layout(b)?;
+        let floor = self.floor_config()?;
+        if bias.len() != c.output_features
+            || bias.iter().any(|&x| !c.bias.contains(x))
+            || output.len() != c.rows * c.output_features
+            || weights.roots.len() != layout.chunks
+            || weights.tables.len() != layout.chunks
+            || weights.data.len() != layout.chunks
+        {
+            return Err("linear proof shape");
+        }
+        let mut proofs = Vec::new();
+        for chunk in 0..layout.chunks {
+            let acc = packed_chunk(self, &layout, accumulators, chunk)?;
+            let witness = constant_floor::compute(&acc, floor)?;
+            let start = chunk * layout.columns;
+            let count = (c.output_features - start).min(layout.columns);
+            for t in 0..c.rows {
+                for j in 0..count {
+                    let actual = output[t * c.output_features + start + j]
+                        .checked_sub(bias[start + j])
+                        .ok_or("linear quotient")?;
+                    if actual != witness.quotient[j + layout.columns * t] {
+                        return Err("linear output");
+                    }
+                }
+            }
+            let (roots, data) = constant_floor::commit(b, &witness)?;
+            let statement = matrix::Statement {
+                shape: matrix::Shape {
+                    rows: layout.rows,
+                    inner: layout.inner,
+                    columns: layout.columns,
+                },
+                input: input.root.clone(),
+                weight: weights.roots[chunk].clone(),
+                output: roots.numerator.clone(),
+            };
+            let matrix_data = matrix::Data {
+                input: input.data.clone(),
+                weight: weights.data[chunk].clone(),
+                output: data.numerator.clone(),
+            };
+            let matrix = matrix::prove(
+                b,
+                &statement,
+                &matrix_data,
+                &input.table,
+                &weights.tables[chunk],
+            )?;
+            let floor_proof = rescaling::prove(b, floor, &roots, &data, &witness)?;
+            proofs.push(ChunkProof {
+                roots,
+                matrix,
+                floor: floor_proof,
+            });
+        }
+        Ok(Proof { chunks: proofs })
+    }
+    /// The caller authenticates input/weight roots and their legal ranges.
+    pub fn verify_committed(
+        &self,
+        b: &Backend,
+        input: &Commitment,
+        weights: &[Commitment],
+        bias: &[i64],
+        output: &[i64],
+        proof: &Proof,
+    ) -> Result<(), &'static str> {
+        let c = self.config();
+        let layout = self.layout(b)?;
+        let floor = self.floor_config()?;
+        if bias.len() != c.output_features
+            || bias.iter().any(|&x| !c.bias.contains(x))
+            || output.len() != c.rows * c.output_features
+            || weights.len() != layout.chunks
+            || proof.chunks.len() != layout.chunks
+        {
+            return Err("linear proof shape");
+        }
+        for (chunk, p) in proof.chunks.iter().enumerate() {
+            let start = chunk * layout.columns;
+            let count = (c.output_features - start).min(layout.columns);
+            let mut quotient = vec![Scalar::new(0); layout.lanes];
+            for t in 0..c.rows {
+                for j in 0..count {
+                    let value = output[t * c.output_features + start + j]
+                        .checked_sub(bias[start + j])
+                        .ok_or("linear quotient")?;
+                    quotient[j + layout.columns * t] = signed(value);
+                }
+            }
+            let (expected, _) = b
+                .commit(&quotient, &mut b.context())
+                .map_err(|_| "linear output commit")?;
+            if expected != p.roots.quotient {
+                return Err("linear output root");
+            }
+            let statement = matrix::Statement {
+                shape: matrix::Shape {
+                    rows: layout.rows,
+                    inner: layout.inner,
+                    columns: layout.columns,
+                },
+                input: input.clone(),
+                weight: weights[chunk].clone(),
+                output: p.roots.numerator.clone(),
+            };
+            matrix::verify(b, &statement, &p.matrix)?;
+            rescaling::verify(b, floor, &p.roots, &p.floor)?;
+        }
+        Ok(())
+    }
+}
+
+pub struct CommittedBias {
+    pub roots: Vec<Commitment>,
+    data: Vec<ProverData>,
+    values: Vec<i64>,
+}
+impl Linear {
+    /// Commit the broadcast bias as a static DataNode for each output chunk.
+    pub fn commit_bias(&self, b: &Backend, bias: &[i64]) -> Result<CommittedBias, &'static str> {
+        let c = self.config();
+        let layout = self.layout(b)?;
+        if bias.len() != c.output_features || bias.iter().any(|&x| !c.bias.contains(x)) {
+            return Err("linear bias");
+        }
+        let (mut roots, mut data) = (Vec::new(), Vec::new());
+        for chunk in 0..layout.chunks {
+            let start = chunk * layout.columns;
+            let count = (c.output_features - start).min(layout.columns);
+            let mut table = vec![Scalar::new(0); layout.lanes];
+            for t in 0..c.rows {
+                for j in 0..count {
+                    table[j + layout.columns * t] = signed(bias[start + j]);
+                }
+            }
+            let (root, opening) = b
+                .commit(&table, &mut b.context())
+                .map_err(|_| "linear bias commit")?;
+            roots.push(root);
+            data.push(opening);
+        }
+        Ok(CommittedBias {
+            roots,
+            data,
+            values: bias.to_vec(),
+        })
+    }
+}
+struct BiasBoundary<'a>(&'a Commitment);
+impl zkie_core::protocols::opening::OpeningBoundary for BiasBoundary<'_> {
+    fn open(
+        &self,
+        b: &Backend,
+        _: zkie_core::protocols::opening::OpeningRole,
+        root: &Commitment,
+        data: ProverData,
+        p: &Vec<Scalar>,
+        ctx: &mut zkie_core::pcs::whir::Context,
+    ) -> Result<(zkie_core::pcs::whir::Opening, Scalar), &'static str> {
+        use zkie_core::protocols::opening::OpeningRole;
+        let role = if root == self.0 {
+            OpeningRole::Static
+        } else {
+            OpeningRole::Dynamic
+        };
+        crate::node::data_node::GraphBoundary.open(b, role, root, data, p, ctx)
+    }
+    fn verify(
+        &self,
+        b: &Backend,
+        _: zkie_core::protocols::opening::OpeningRole,
+        root: &Commitment,
+        p: &Vec<Scalar>,
+        value: &Scalar,
+        opening: &zkie_core::pcs::whir::Opening,
+        ctx: &mut zkie_core::pcs::whir::Context,
+    ) -> Result<(), &'static str> {
+        use zkie_core::protocols::opening::OpeningRole;
+        let role = if root == self.0 {
+            OpeningRole::Static
+        } else {
+            OpeningRole::Dynamic
+        };
+        crate::node::data_node::GraphBoundary.verify(b, role, root, p, value, opening, ctx)
+    }
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+struct VirtualChunkProof {
+    output: Commitment,
+    bias: zkie_core::protocols::arithmetic::affine::Proof,
+    roots: rescaling::Roots,
+    matrix: zkie_core::protocols::arithmetic::matrix::virtual_input::Proof,
+    floor: rescaling::Proof,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualProof {
+    chunks: Vec<VirtualChunkProof>,
+}
+type GraphClaim = crate::Claim<Vec<Scalar>, Scalar>;
+impl VirtualProof {
+    #[cfg(feature = "research-test-hooks")]
+    pub fn omit_last_chunk(&mut self) {
+        self.chunks.pop();
+    }
+    pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        bincode::serialize(self).map_err(|_| "linear proof encode")
+    }
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        use bincode::Options;
+        bincode::DefaultOptions::new()
+            .with_fixint_encoding()
+            .with_limit(8 * 1024 * 1024 * 1024)
+            .reject_trailing_bytes()
+            .deserialize(bytes)
+            .map_err(|_| "linear proof decode")
+    }
+}
+fn virtual_binding(binding: &[u8], chunk: usize) -> Result<Vec<u8>, &'static str> {
+    if binding.is_empty() {
+        return Err("linear binding");
+    }
+    let mut result = binding.to_vec();
+    result.extend((chunk as u64).to_le_bytes());
+    Ok(result)
+}
+impl Linear {
+    /// Prove a projection and return every claim to be closed by its producer.
+    /// The caller must bind the weight roots, bias, configuration and request.
+    pub fn prove_virtual(
+        &self,
+        b: &Backend,
+        weights: &CommittedWeights,
+        bias: &CommittedBias,
+        output: &[i64],
+        accumulators: &[i64],
+        binding: &[u8],
+        chunk_bits: usize,
+        inputs: &[Vec<Scalar>],
+    ) -> Result<(VirtualProof, Vec<Vec<GraphClaim>>), &'static str> {
+        use zkie_core::protocols::arithmetic::matrix::virtual_input;
+        let c = self.config();
+        let bias_values = &bias.values;
+        let layout = self.layout(b)?;
+        let floor = self.floor_config()?;
+        let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
+        if c.rows != layout.rows
+            || c.input_features % width != 0
+            || inputs.len() != c.input_features / width
+            || bias_values.len() != c.output_features
+            || bias_values.iter().any(|&x| !c.bias.contains(x))
+            || output.len() != c.rows * c.output_features
+            || weights.roots.len() != layout.chunks
+            || weights.tables.len() != layout.chunks
+            || weights.data.len() != layout.chunks
+            || bias.roots.len() != layout.chunks
+            || bias.data.len() != layout.chunks
+        {
+            return Err("linear virtual shape");
+        }
+        let mut proofs = Vec::new();
+        let mut claims = vec![Vec::new(); inputs.len()];
+        for chunk in 0..layout.chunks {
+            let acc = packed_chunk(self, &layout, accumulators, chunk)?;
+            let witness = constant_floor::compute(&acc, floor)?;
+            let start = chunk * layout.columns;
+            let count = (c.output_features - start).min(layout.columns);
+            for t in 0..c.rows {
+                for j in 0..count {
+                    let actual = output[t * c.output_features + start + j]
+                        .checked_sub(bias_values[start + j])
+                        .ok_or("linear quotient")?;
+                    if actual != witness.quotient[j + layout.columns * t] {
+                        return Err("linear output");
+                    }
+                }
+            }
+            let (roots, data) = constant_floor::commit(b, &witness)?;
+            let statement = virtual_input::Statement {
+                shape: matrix::Shape {
+                    rows: layout.rows,
+                    inner: layout.inner,
+                    columns: layout.columns,
+                },
+                chunk_bits,
+                chunks: inputs.len(),
+                binding: virtual_binding(binding, chunk)?,
+                weight: weights.roots[chunk].clone(),
+                output: roots.numerator.clone(),
+            };
+            let matrix_data = virtual_input::Data {
+                weight: weights.data[chunk].clone(),
+                output: data.numerator.clone(),
+            };
+            let (matrix, returned) =
+                matrix::prove_virtual(b, &statement, &matrix_data, inputs, &weights.tables[chunk])?;
+            for (target, claim) in claims.iter_mut().zip(returned) {
+                target.push(GraphClaim {
+                    point: claim.point,
+                    value: claim.value,
+                });
+            }
+            let floor_proof = rescaling::prove(b, floor, &roots, &data, &witness)?;
+            let output_table: Vec<_> = packed_chunk(self, &layout, output, chunk)?
+                .into_iter()
+                .map(signed)
+                .collect();
+            let (output_root, output_data) = b
+                .commit(&output_table, &mut b.context())
+                .map_err(|_| "linear output commit")?;
+            let affine = zkie_core::protocols::arithmetic::affine::Statement {
+                roots: vec![
+                    output_root.clone(),
+                    roots.quotient.clone(),
+                    bias.roots[chunk].clone(),
+                ],
+                coefficients: vec![
+                    Scalar::new(1),
+                    Scalar::new(0) - Scalar::new(1),
+                    Scalar::new(0) - Scalar::new(1),
+                ],
+                constant: Scalar::new(0),
+            };
+            let bias_proof = zkie_core::protocols::arithmetic::affine::prove(
+                &BiasBoundary(&bias.roots[chunk]),
+                zkie_core::protocols::arithmetic::affine::Version::Variables(b.num_variables()),
+                b,
+                &affine,
+                &[output_data, data.quotient.clone(), bias.data[chunk].clone()],
+            )?;
+            proofs.push(VirtualChunkProof {
+                output: output_root,
+                bias: bias_proof,
+                roots,
+                matrix,
+                floor: floor_proof,
+            });
+        }
+        Ok((VirtualProof { chunks: proofs }, claims))
+    }
+    /// Verify the projection relation and return its unclosed upstream claims.
+    pub fn verify_virtual(
+        &self,
+        b: &Backend,
+        weights: &[Commitment],
+        bias: &[i64],
+        bias_roots: &[Commitment],
+        output: &[i64],
+        binding: &[u8],
+        chunk_bits: usize,
+        proof: &VirtualProof,
+    ) -> Result<Vec<Vec<GraphClaim>>, &'static str> {
+        use zkie_core::protocols::arithmetic::matrix::virtual_input;
+        let c = self.config();
+        let layout = self.layout(b)?;
+        let floor = self.floor_config()?;
+        let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
+        if c.rows != layout.rows
+            || c.input_features % width != 0
+            || bias.len() != c.output_features
+            || bias.iter().any(|&x| !c.bias.contains(x))
+            || output.len() != c.rows * c.output_features
+            || weights.len() != layout.chunks
+            || bias_roots.len() != layout.chunks
+            || proof.chunks.len() != layout.chunks
+        {
+            return Err("linear virtual shape");
+        }
+        let input_chunks = c.input_features / width;
+        let mut claims = vec![Vec::new(); input_chunks];
+        for (chunk, p) in proof.chunks.iter().enumerate() {
+            let output_table: Vec<_> = packed_chunk(self, &layout, output, chunk)?
+                .into_iter()
+                .map(signed)
+                .collect();
+            let (expected, _) = b
+                .commit(&output_table, &mut b.context())
+                .map_err(|_| "linear output commit")?;
+            if expected != p.output {
+                return Err("linear output root");
+            }
+            let affine = zkie_core::protocols::arithmetic::affine::Statement {
+                roots: vec![
+                    p.output.clone(),
+                    p.roots.quotient.clone(),
+                    bias_roots[chunk].clone(),
+                ],
+                coefficients: vec![
+                    Scalar::new(1),
+                    Scalar::new(0) - Scalar::new(1),
+                    Scalar::new(0) - Scalar::new(1),
+                ],
+                constant: Scalar::new(0),
+            };
+            zkie_core::protocols::arithmetic::affine::verify(
+                &BiasBoundary(&bias_roots[chunk]),
+                zkie_core::protocols::arithmetic::affine::Version::Variables(b.num_variables()),
+                b,
+                &affine,
+                &p.bias,
+            )?;
+            let statement = virtual_input::Statement {
+                shape: matrix::Shape {
+                    rows: layout.rows,
+                    inner: layout.inner,
+                    columns: layout.columns,
+                },
+                chunk_bits,
+                chunks: input_chunks,
+                binding: virtual_binding(binding, chunk)?,
+                weight: weights[chunk].clone(),
+                output: p.roots.numerator.clone(),
+            };
+            let returned = matrix::verify_virtual(b, &statement, &p.matrix)?;
+            for (target, claim) in claims.iter_mut().zip(returned) {
+                target.push(GraphClaim {
+                    point: claim.point,
+                    value: claim.value,
+                });
+            }
+            rescaling::verify(b, floor, &p.roots, &p.floor)?;
+        }
+        Ok(claims)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::node::op_node::linear::{Config, Range};
+    use zkie_core::pcs::whir::Parameters;
+    #[test]
+    fn committed_linear_floor_and_bias() {
+        let range = Range { min: -8, max: 8 };
+        let linear = Linear::new(Config {
+            rows: 2,
+            input_features: 3,
+            output_features: 2,
+            input_fraction_bits: 2,
+            weight_fraction_bits: 2,
+            output_fraction_bits: 2,
+            quality_budget_numerator: 1,
+            quality_budget_denominator: 64,
+            input: range,
+            weight: range,
+            bias: range,
+        })
+        .unwrap();
+        let b = Backend::new(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let x = [1, -2, 3, -1, 2, -3];
+        let w = [3, -1, 2, 4, -1, 2];
+        let bias = [1, -1];
+        let (y, acc) = linear.compute_with_witness(&x, &w, &bias).unwrap();
+        let input = linear.commit_input(&b, &x).unwrap();
+        let weights = linear.commit_weights(&b, &w).unwrap();
+        let proof = linear
+            .prove_committed(&b, &input, &weights, &bias, &y, &acc)
+            .unwrap();
+        linear
+            .verify_committed(&b, &input.root, &weights.roots, &bias, &y, &proof)
+            .unwrap();
+        let mut wrong = y.clone();
+        wrong[0] += 1;
+        assert!(linear
+            .verify_committed(&b, &input.root, &weights.roots, &bias, &wrong, &proof)
+            .is_err());
+    }
+}

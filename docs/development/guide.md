@@ -13,3 +13,7 @@ The earlier organization and compatibility report is in [the structure research 
 Declare child modules in their owning `mod.rs` or same-name module file; use normal `use` paths rather than loading another layer’s files with `#[path]` or `include!`. Node implementations and their relation modules belong to the relevant Node. Plan consumes the Node interface; it does not declare Node implementation files. Keep Node, Port, Edge and Claim definitions in their respective modules. Document any exception or work that needs an execution-interface or proof-encoding redesign.
 
 The current real-input entry is `zkie_gpt2_124m_block::model::Gpt2LayerNorm`; the graph operator is `zkie_graph::node::op_node::layer_norm::LayerNorm`. Configuration stays per instance. The module ownership and compatibility record is [here](../../research/step421-modules/RESULTS.md).
+
+## LN and fused projection
+
+The composed real-input entry point is `zkie_gpt2_124m_block::model::qkv::Gpt2LnQkv`. The reusable projection instance is `zkie_graph::node::op_node::linear::Linear`; matrix protocol components belong to Core and their graph adapters belong to Graph. The model supplies tensor shapes, Q12 ranges and the quality target, binds the resulting graph and configuration, and forwards the virtual hidden-state claims to the LayerNorm producer. The [QKV study](../../research/step422-qkv/README.md) contains fixture requirements and reproduction commands.

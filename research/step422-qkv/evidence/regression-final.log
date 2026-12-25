@@ -1,0 +1,302 @@
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+   Compiling zkie-gpt2-124m-block v0.1.0 (<workspace>/models/gpt2-124m-block)
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "model") generated 2 warnings
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 1 warning
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 2 warnings (1 duplicate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.59s
+  Executable unittests src/lib.rs (<target>/debug/deps/zkie_core-d3b4c942e828e2c7)
+  Executable tests/add_mul_fixture.rs (<target>/debug/deps/add_mul_fixture-ca47bfc5b024daca)
+  Executable tests/constant_divisor.rs (<target>/debug/deps/constant_divisor-698c98c4c724f263)
+  Executable tests/constant_floor.rs (<target>/debug/deps/constant_floor-7de4fea53e8f1aee)
+  Executable tests/multipoint_dimensions.rs (<target>/debug/deps/multipoint_dimensions-67a36e067c2cff34)
+  Executable tests/range_dimensions.rs (<target>/debug/deps/range_dimensions-7d23e8b0d99f4afc)
+  Executable tests/two_mul_chain_fixture.rs (<target>/debug/deps/two_mul_chain_fixture-39a6eaffc1c4fd47)
+  Executable unittests src/lib.rs (<target>/debug/deps/zkie_engine-4b4ac6cbed905943)
+  Executable tests/broadcast_sum_graph.rs (<target>/debug/deps/broadcast_sum_graph-be50ae1073cc2052)
+  Executable tests/composable_real.rs (<target>/debug/deps/composable_real-c49a86e667850572)
+  Executable tests/scheduler.rs (<target>/debug/deps/scheduler-8b0c21418843fc47)
+  Executable tests/sub_real.rs (<target>/debug/deps/sub_real-45a251913d33e4ba)
+  Executable tests/tensor_dimension_graph.rs (<target>/debug/deps/tensor_dimension_graph-60a3510b8c3176a4)
+  Executable unittests src/lib.rs (<target>/debug/deps/zkie_gpt2_124m_block-331c727878d7acbd)
+  Executable tests/batch.rs (<target>/debug/deps/batch-6343a3d5d630db2d)
+  Executable tests/config_binding.rs (<target>/debug/deps/config_binding-3c31e16a7c0b69f7)
+  Executable tests/graph_compute.rs (<target>/debug/deps/graph_compute-1d0fb8bc154cbe0f)
+  Executable tests/graph_inventory.rs (<target>/debug/deps/graph_inventory-17cba4f604fbc7aa)
+  Executable tests/lmin_branch.rs (<target>/debug/deps/lmin_branch-43e71bb6b0ee5408)
+  Executable tests/model.rs (<target>/debug/deps/model-1cfb4b19407453c1)
+  Executable tests/numeric_reference.rs (<target>/debug/deps/numeric_reference-7139deb1a757eabb)
+  Executable tests/qkv_compute.rs (<target>/debug/deps/qkv_compute-52b5f1d9ed70ac86)
+  Executable tests/qkv_model.rs (<target>/debug/deps/qkv_model-12ca54227594daac)
+  Executable tests/shape512.rs (<target>/debug/deps/shape512-4c6a537ee57ceacb)
+  Executable unittests src/lib.rs (<target>/debug/deps/zkie_gpt2_block-790586a360c411d2)
+  Executable tests/floor_division_graph.rs (<target>/debug/deps/floor_division_graph-ec0e11e896e394c8)
+  Executable tests/model.rs (<target>/debug/deps/model-dad91a0b7999123c)
+  Executable tests/v13_block_isqrt.rs (<target>/debug/deps/v13_block_isqrt-ba632d6f6c552c4e)
+  Executable tests/v13_block_q8_exp.rs (<target>/debug/deps/v13_block_q8_exp-3edd0336c779862e)
+  Executable tests/v13_block_q8_gelu.rs (<target>/debug/deps/v13_block_q8_gelu-4bbd07c7d4018a7f)
+  Executable tests/v13_block_variable_rne.rs (<target>/debug/deps/v13_block_variable_rne-5f538e661b0e86ee)
+  Executable tests/v13_full_block_graph.rs (<target>/debug/deps/v13_full_block_graph-9f34607cd278d2ac)
+  Executable tests/v13_full_block_model.rs (<target>/debug/deps/v13_full_block_model-55f005b93001b986)
+  Executable tests/v13_packed_layernorm_graph.rs (<target>/debug/deps/v13_packed_layernorm_graph-6244f4f44d73dc77)
+  Executable tests/v13_packed_softmax_graph.rs (<target>/debug/deps/v13_packed_softmax_graph-5e84999f08a2ce80)
+  Executable unittests src/lib.rs (<target>/debug/deps/zkie_graph-7d4d8b13d6a3fc24)
+  Executable tests/builder_parameters.rs (<target>/debug/deps/builder_parameters-9e62fbb89d754421)
+  Executable tests/claim_external.rs (<target>/debug/deps/claim_external-fead50cfefbc9c33)
+  Executable tests/claim_orientation.rs (<target>/debug/deps/claim_orientation-a436ce1eaea4db55)
+  Executable tests/data_node_real_fixture.rs (<target>/debug/deps/data_node_real_fixture-cbfbb9468555695e)
+  Executable tests/exp_lookup_research.rs (<target>/debug/deps/exp_lookup_research-150a3aa9bcd79530)
+  Executable tests/exp_tail_research.rs (<target>/debug/deps/exp_tail_research-be8112a28283cf1a)
+  Executable tests/linear_rescale_real.rs (<target>/debug/deps/linear_rescale_real-b28dbe6d19013a68)
+  Executable tests/linear_virtual.rs (<target>/debug/deps/linear_virtual-a83fb3e35d385198)
+  Executable tests/matrix_real.rs (<target>/debug/deps/matrix_real-e1a3247ad8635760)
+  Executable tests/matrix_virtual.rs (<target>/debug/deps/matrix_virtual-93eeabe2e8d57a14)
+  Executable tests/max_exp_research.rs (<target>/debug/deps/max_exp_research-3d5c93e1b0a06eb0)
+  Executable tests/max_research.rs (<target>/debug/deps/max_research-05625c6bf51b6783)
+  Executable tests/normalize_research.rs (<target>/debug/deps/normalize_research-9e0fbd203ed5c3c7)
+  Executable tests/op_node_real_fixture.rs (<target>/debug/deps/op_node_real_fixture-f6fbb2a87a12258f)
+  Executable tests/port_binding.rs (<target>/debug/deps/port_binding-5a22166146ba0b06)
+  Executable tests/protocol_versions.rs (<target>/debug/deps/protocol_versions-a3afce137ecbf999)
+  Executable tests/rescale.rs (<target>/debug/deps/rescale-2a79048dadf221f5)
+  Executable tests/rescale_exp_research.rs (<target>/debug/deps/rescale_exp_research-5db90310e32e0443)
+  Executable tests/rescale_numeric.rs (<target>/debug/deps/rescale_numeric-6fcc648c21f8a7f8)
+  Executable tests/softmax_proof_research.rs (<target>/debug/deps/softmax_proof_research-b04220f16fa7daa9)
+  Executable tests/whir_shared_transcript_fixture.rs (<target>/debug/deps/whir_shared_transcript_fixture-89df8dc2cf438ea9)
+  Executable unittests src/lib.rs (<target>/debug/deps/zkie_poc_arithmetic-26b5e50d5e8498c1)
+  Executable tests/instance_precision.rs (<target>/debug/deps/instance_precision-6d9994ff0aa92aea)
+  Executable tests/model_benchmark.rs (<target>/debug/deps/model_benchmark-a64e3ba51fc75bbe)
+  Executable tests/v13_arithmetic_research.rs (<target>/debug/deps/v13_arithmetic_research-73d0a4bf222e402c)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+   Compiling zkie-gpt2-124m-block v0.1.0 (<workspace>/models/gpt2-124m-block)
+warning: unused import: `plan::runtime as comp`
+  --> models/gpt2-124m-block/src/model.rs:19:65
+   |
+19 | use zkie_graph::{numeric::bounds::Bound, plan::execution::Slot, plan::runtime as comp};
+   |                                                                 ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib test) generated 1 warning (1 duplicate)
+warning: `zkie-gpt2-124m-block` (lib) generated 1 warning (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 2 warnings
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 1 warning
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "model") generated 2 warnings (1 duplicate)
+    Finished `release` profile [optimized] target(s) in 9.77s
+  Executable unittests src/lib.rs (<target>/release/deps/zkie_core-4625a0891c2bf2c1)
+  Executable tests/add_mul_fixture.rs (<target>/release/deps/add_mul_fixture-9d209db51ade7a01)
+  Executable tests/constant_divisor.rs (<target>/release/deps/constant_divisor-856c9458ca52b3e2)
+  Executable tests/constant_floor.rs (<target>/release/deps/constant_floor-768b1005f87e0f8f)
+  Executable tests/multipoint_dimensions.rs (<target>/release/deps/multipoint_dimensions-38278314c5822183)
+  Executable tests/range_dimensions.rs (<target>/release/deps/range_dimensions-b600d0c0988140a8)
+  Executable tests/two_mul_chain_fixture.rs (<target>/release/deps/two_mul_chain_fixture-1dae3f4ed4bebf33)
+  Executable unittests src/lib.rs (<target>/release/deps/zkie_engine-af2300eed46f56f9)
+  Executable tests/broadcast_sum_graph.rs (<target>/release/deps/broadcast_sum_graph-304c8f17661c0074)
+  Executable tests/composable_real.rs (<target>/release/deps/composable_real-16773d554d181b7e)
+  Executable tests/scheduler.rs (<target>/release/deps/scheduler-56c360e312295b06)
+  Executable tests/sub_real.rs (<target>/release/deps/sub_real-6169e0c353314424)
+  Executable tests/tensor_dimension_graph.rs (<target>/release/deps/tensor_dimension_graph-8061135106b73943)
+  Executable unittests src/lib.rs (<target>/release/deps/zkie_gpt2_124m_block-700fdd82eea5fe98)
+  Executable tests/batch.rs (<target>/release/deps/batch-f4fd210681d04bf0)
+  Executable tests/config_binding.rs (<target>/release/deps/config_binding-0759d6f0173256cf)
+  Executable tests/graph_compute.rs (<target>/release/deps/graph_compute-e1124c3dc8bdb46f)
+  Executable tests/graph_inventory.rs (<target>/release/deps/graph_inventory-e2feb0fd3aa2b119)
+  Executable tests/lmin_branch.rs (<target>/release/deps/lmin_branch-fe4d0385ef56bc6b)
+  Executable tests/model.rs (<target>/release/deps/model-0db2ff3621522ea8)
+  Executable tests/numeric_reference.rs (<target>/release/deps/numeric_reference-fca63f051113341c)
+  Executable tests/qkv_compute.rs (<target>/release/deps/qkv_compute-ff73753ec569cf3b)
+  Executable tests/qkv_model.rs (<target>/release/deps/qkv_model-d6c7cc8d7f59c348)
+  Executable tests/shape512.rs (<target>/release/deps/shape512-a6dc4497b79dd221)
+  Executable unittests src/lib.rs (<target>/release/deps/zkie_gpt2_block-c1b9fb34675a9657)
+  Executable tests/floor_division_graph.rs (<target>/release/deps/floor_division_graph-14692011cc918f8c)
+  Executable tests/model.rs (<target>/release/deps/model-be3ec42e6bec97d7)
+  Executable tests/v13_block_isqrt.rs (<target>/release/deps/v13_block_isqrt-0de12b0bc4a1b702)
+  Executable tests/v13_block_q8_exp.rs (<target>/release/deps/v13_block_q8_exp-16984c3b73cc9fb5)
+  Executable tests/v13_block_q8_gelu.rs (<target>/release/deps/v13_block_q8_gelu-b6615ef2902b0c90)
+  Executable tests/v13_block_variable_rne.rs (<target>/release/deps/v13_block_variable_rne-98a78c61611c8b5d)
+  Executable tests/v13_full_block_graph.rs (<target>/release/deps/v13_full_block_graph-879e66260b1b57bf)
+  Executable tests/v13_full_block_model.rs (<target>/release/deps/v13_full_block_model-f48a1144363852b8)
+  Executable tests/v13_packed_layernorm_graph.rs (<target>/release/deps/v13_packed_layernorm_graph-2fdd3140df982335)
+  Executable tests/v13_packed_softmax_graph.rs (<target>/release/deps/v13_packed_softmax_graph-526b8c720a684edc)
+  Executable unittests src/lib.rs (<target>/release/deps/zkie_graph-125e52cad7bcaffa)
+  Executable tests/builder_parameters.rs (<target>/release/deps/builder_parameters-d5e9fa82ee75c8db)
+  Executable tests/claim_external.rs (<target>/release/deps/claim_external-e7e73076cbbb4d7e)
+  Executable tests/claim_orientation.rs (<target>/release/deps/claim_orientation-f0d569f740ebe337)
+  Executable tests/data_node_real_fixture.rs (<target>/release/deps/data_node_real_fixture-5c03ba648260c2bb)
+  Executable tests/exp_lookup_research.rs (<target>/release/deps/exp_lookup_research-3442b354acf036cf)
+  Executable tests/exp_tail_research.rs (<target>/release/deps/exp_tail_research-aa02e37fc8c43d22)
+  Executable tests/linear_rescale_real.rs (<target>/release/deps/linear_rescale_real-4b4ad3fed8836ff9)
+  Executable tests/linear_virtual.rs (<target>/release/deps/linear_virtual-bbf5d6c886ea00ed)
+  Executable tests/matrix_real.rs (<target>/release/deps/matrix_real-215590fd04390bf1)
+  Executable tests/matrix_virtual.rs (<target>/release/deps/matrix_virtual-0a88a0d10cf4f012)
+  Executable tests/max_exp_research.rs (<target>/release/deps/max_exp_research-a9512de686b9ef1a)
+  Executable tests/max_research.rs (<target>/release/deps/max_research-54f6cea9d859f7ef)
+  Executable tests/normalize_research.rs (<target>/release/deps/normalize_research-e28d01fcca0da492)
+  Executable tests/op_node_real_fixture.rs (<target>/release/deps/op_node_real_fixture-5d91433f7d7ce115)
+  Executable tests/port_binding.rs (<target>/release/deps/port_binding-67f91ca11dc09d35)
+  Executable tests/protocol_versions.rs (<target>/release/deps/protocol_versions-e2c05f3bbb6bc102)
+  Executable tests/rescale.rs (<target>/release/deps/rescale-c91b4ba96dbc2d9c)
+  Executable tests/rescale_exp_research.rs (<target>/release/deps/rescale_exp_research-a3b5a2907efc84b4)
+  Executable tests/rescale_numeric.rs (<target>/release/deps/rescale_numeric-438eeccb36cb4796)
+  Executable tests/softmax_proof_research.rs (<target>/release/deps/softmax_proof_research-c2086ca4edcee3d0)
+  Executable tests/whir_shared_transcript_fixture.rs (<target>/release/deps/whir_shared_transcript_fixture-626a8f7d8ca65156)
+  Executable unittests src/lib.rs (<target>/release/deps/zkie_poc_arithmetic-f75d906c9f8a4826)
+  Executable tests/instance_precision.rs (<target>/release/deps/instance_precision-6017f674d117129c)
+  Executable tests/model_benchmark.rs (<target>/release/deps/model_benchmark-b259c615667df2c3)
+  Executable tests/v13_arithmetic_research.rs (<target>/release/deps/v13_arithmetic_research-74746872dd24731d)
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/claim_external.rs (<target>/release/deps/claim_external-84204bc896773d1e)
+
+running 1 test
+test multiple_external_root_claims_are_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/linear_virtual.rs (<target>/release/deps/linear_virtual-c22ad2d56e2cf552)
+
+running 1 test
+test projection_claims_close_through_upstream_graphs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/matrix_virtual.rs (<target>/release/deps/matrix_virtual-40551d80b34355b4)
+
+running 1 test
+test deferred_input_claims_require_upstream_authentication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/port_binding.rs (<target>/release/deps/port_binding-f86412f366f14ef0)
+
+running 2 tests
+test bad_or_duplicate_data_bindings_are_rejected ... ok
+test shared_data_accepts_compatible_port_contracts_and_rejects_different_representations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/rescale_numeric.rs (<target>/release/deps/rescale_numeric-ae66093ab0521e24)
+
+running 1 test
+test frozen_mixed_precision_branch_proves_and_binds_configuration ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+   Compiling zkie-gpt2-124m-block v0.1.0 (<workspace>/models/gpt2-124m-block)
+    Finished `release` profile [optimized] target(s) in 4.95s
+     Running tests/qkv_compute.rs (<target>/release/deps/qkv_compute-fded2758f99c698c)
+
+running 2 tests
+test real_64_ln_and_fused_qkv_match_integer_reference ... ignored, requires external verified GPT-2 weight fixture
+test layer_norm_closes_multiple_virtual_output_claims ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.19s

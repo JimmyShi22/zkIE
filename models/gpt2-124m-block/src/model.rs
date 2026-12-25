@@ -1,4 +1,5 @@
 //! Batched real GPT-2 LN1; each polynomial spans 256 features and the token batch.
+pub mod qkv;
 use crate::{
     config::{b_width, input_min, input_width, output_limit, q12_config, q8_config},
     graph::{self, Kind, Layout},
@@ -593,6 +594,128 @@ impl Gpt2LayerNorm {
         } else {
             (input_min(self.config), input_width(self.config))
         }
+    }
+}
+
+type OutputClaims = Vec<Vec<zkie_graph::Claim<Vec<Scalar>, Scalar>>>;
+impl Gpt2LayerNorm {
+    /// Prove claims from a downstream operator using the matching LN inference context.
+    pub fn prove_output_claims(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        execution: &zkie_engine::execution::context::Context<Output, Witness>,
+        claims: &OutputClaims,
+    ) -> Result<Proof, &'static str> {
+        self.check(c)?;
+        let (_, witness) = execution
+            .for_request(&self.request_key(input, c)?)
+            .ok_or("request context")?;
+        if witness.a.len() != self.layout.tokens
+            || witness.b.len() != self.layout.tokens
+            || witness.tables.len() != self.kinds().len()
+        {
+            return Err("witness shape");
+        }
+        let dynamic = self.dynamic_values(input, witness);
+        let (mut roots, mut data) = (BTreeMap::new(), BTreeMap::new());
+        let names = self.names();
+        for name in &names {
+            let (r, d) = self
+                .backend
+                .commit(
+                    &vals(dynamic.get(name).ok_or("dynamic")?),
+                    &mut self.backend.context(),
+                )
+                .map_err(|_| "dynamic commit")?;
+            roots.insert(name.clone(), r);
+            data.insert(name.clone(), d);
+        }
+        let mut ranges = Vec::new();
+        for name in &names {
+            let (min, width) = self.range_config(name);
+            ranges.push(zkie_graph::node::op_node::range8::prove(
+                &self.backend,
+                &roots[name],
+                data[name].clone(),
+                &dynamic[name],
+                min,
+                width,
+            )?);
+        }
+        let static_data = c.data.as_ref().ok_or("static opening data")?;
+        let proofs = self.dispatch_tensor(zkie_graph::plan::execution::Phase::Prove, |op| {
+            op.prove_claims(
+                &self.backend,
+                &c.specs,
+                &roots,
+                &c.roots,
+                &data,
+                static_data,
+                &witness.tables,
+                claims,
+                |kind, p, s, phase| self.drive(kind, p, s, phase),
+            )
+        })?;
+        Ok(Proof {
+            dag: c.dag.0,
+            dynamic: roots,
+            ranges,
+            graphs: proofs,
+        })
+    }
+
+    /// Verify downstream claims and close each through the LN graph.
+    pub fn verify_output_claims(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        p: &Proof,
+        claims: &OutputClaims,
+    ) -> Result<(), &'static str> {
+        self.input_ok(input)?;
+        self.check(c)?;
+        let names = self.names();
+        let kinds = self.kinds();
+        if self.approved != Some(c.dag)
+            || p.dag != c.dag.0
+            || p.graphs.len() != kinds.len()
+            || p.ranges.len() != names.len()
+            || p.dynamic.len() != names.len()
+        {
+            return Err("proof identity");
+        }
+        for (name, v) in self.packed(input) {
+            let (r, _) = self
+                .backend
+                .commit(&vals(&v), &mut self.backend.context())
+                .map_err(|_| "input commitment")?;
+            if p.dynamic.get(&name) != Some(&r) {
+                return Err("input root");
+            }
+        }
+        for (name, range) in names.iter().zip(&p.ranges) {
+            let (min, width) = self.range_config(name);
+            zkie_graph::node::op_node::range8::verify(
+                &self.backend,
+                p.dynamic.get(name).ok_or("dynamic root")?,
+                min,
+                width,
+                range,
+            )?;
+        }
+        self.dispatch_tensor(zkie_graph::plan::execution::Phase::Verify, |op| {
+            let coverage = op.verify_claims(
+                &self.backend,
+                &c.specs,
+                &p.dynamic,
+                &c.roots,
+                claims,
+                &p.graphs,
+                |kind, p, s, phase| self.drive(kind, p, s, phase),
+            )?;
+            Ok(((), coverage))
+        })
     }
 }
 impl Model for Gpt2LayerNorm {

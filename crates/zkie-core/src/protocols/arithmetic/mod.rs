@@ -1,6 +1,7 @@
 pub mod affine;
 pub mod boolean;
 pub mod dot_product;
+pub mod matrix;
 pub mod pointwise_product;
 
 pub mod pair_max;

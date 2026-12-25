@@ -89,3 +89,124 @@ pub fn build(
 ) -> Result<Built, &'static str> {
     op(layout, config)?.plan(kind, spec)
 }
+
+/// Named tensor identities in the composed LN and fused projection graph.
+pub struct QkvTopology {
+    pub graph: zkie_graph::Graph,
+    pub output: zkie_graph::NodeId,
+    pub linear: zkie_graph::NodeId,
+    pub hidden: zkie_graph::NodeId,
+    pub ln: zkie_graph::NodeId,
+    pub x: zkie_graph::NodeId,
+    pub gamma: zkie_graph::NodeId,
+    pub beta: zkie_graph::NodeId,
+    pub a: zkie_graph::NodeId,
+    pub b: zkie_graph::NodeId,
+    pub weight: zkie_graph::NodeId,
+    pub bias: zkie_graph::NodeId,
+}
+/// Canonical reverse-claim graph for the composed LN and fused projection.
+pub fn qkv_topology() -> Result<QkvTopology, &'static str> {
+    use zkie_graph::port::{ComputeRole, NumericBinding};
+    use zkie_graph::{Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port};
+    fn claim(
+        g: &mut Graph,
+        from: NodeId,
+        to: NodeId,
+        op: NodeId,
+        data: NodeId,
+        role: ComputeRole,
+    ) -> Result<(), &'static str> {
+        let a = g
+            .add_port(Port {
+                node: from,
+                kind: EdgeKind::Claim,
+                direction: Direction::Output,
+            })
+            .map_err(|_| "qkv port")?;
+        let b = g
+            .add_port(Port {
+                node: to,
+                kind: EdgeKind::Claim,
+                direction: Direction::Input,
+            })
+            .map_err(|_| "qkv port")?;
+        g.add_edge(Edge {
+            from: a,
+            to: b,
+            kind: EdgeKind::Claim,
+        })
+        .map_err(|_| "qkv edge")?;
+        let op_port = if from == op {
+            a
+        } else if to == op {
+            b
+        } else {
+            return Err("qkv operator");
+        };
+        g.add_numeric_binding(NumericBinding {
+            op_port,
+            data,
+            role,
+        })
+        .map_err(|_| "qkv binding")
+    }
+    let mut g = Graph::default();
+    let output = g.add_node(NodeKind::Data);
+    let linear = g.add_node(NodeKind::Op);
+    let hidden = g.add_node(NodeKind::Data);
+    let ln = g.add_node(NodeKind::Op);
+    let x = g.add_node(NodeKind::Data);
+    let gamma = g.add_node(NodeKind::Data);
+    let beta = g.add_node(NodeKind::Data);
+    let a = g.add_node(NodeKind::Data);
+    let b = g.add_node(NodeKind::Data);
+    let weight = g.add_node(NodeKind::Data);
+    let bias = g.add_node(NodeKind::Data);
+    claim(&mut g, output, linear, linear, output, ComputeRole::Write)?;
+    claim(&mut g, linear, hidden, linear, hidden, ComputeRole::Read)?;
+    claim(&mut g, hidden, ln, ln, hidden, ComputeRole::Write)?;
+    for data in [x, gamma, beta] {
+        claim(&mut g, ln, data, ln, data, ComputeRole::Read)?;
+    }
+    for data in [a, b] {
+        claim(&mut g, ln, data, ln, data, ComputeRole::Read)?;
+    }
+    for data in [weight, bias] {
+        claim(&mut g, linear, data, linear, data, ComputeRole::Read)?;
+    }
+    let source = g
+        .add_port(Port {
+            node: linear,
+            kind: EdgeKind::Transcript,
+            direction: Direction::Output,
+        })
+        .map_err(|_| "qkv transcript")?;
+    let target = g
+        .add_port(Port {
+            node: ln,
+            kind: EdgeKind::Transcript,
+            direction: Direction::Input,
+        })
+        .map_err(|_| "qkv transcript")?;
+    g.add_edge(Edge {
+        from: source,
+        to: target,
+        kind: EdgeKind::Transcript,
+    })
+    .map_err(|_| "qkv transcript")?;
+    Ok(QkvTopology {
+        graph: g,
+        output,
+        linear,
+        hidden,
+        ln,
+        x,
+        gamma,
+        beta,
+        a,
+        b,
+        weight,
+        bias,
+    })
+}

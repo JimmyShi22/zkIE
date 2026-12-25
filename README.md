@@ -31,4 +31,4 @@ use the commit recorded by a report when reproducing a historical command.
 Native Hint files and calibration research are offline quality evidence, not
 inputs to the deterministic proof-mode execution.
 
-The real GPT-2 124M Block 0 LN1 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It covers only LayerNorm, with real-input 2/16/32/64-token tensor experiments; it does not cover the rest of a GPT-2 block.
+The real GPT-2 124M Block 0 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It includes LN1 and fused QKV for the real 64-token input; attention scores and later operators are outside the current scope. The earlier LN-only 2/16/32/64-token studies are retained.

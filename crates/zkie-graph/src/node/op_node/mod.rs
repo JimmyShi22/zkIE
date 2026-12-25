@@ -5,6 +5,7 @@ pub mod exp_tail;
 pub mod floor_division;
 pub mod integer_sqrt;
 pub mod layer_norm;
+pub mod linear;
 pub mod linear512;
 pub mod linear_relation;
 pub mod link512;
