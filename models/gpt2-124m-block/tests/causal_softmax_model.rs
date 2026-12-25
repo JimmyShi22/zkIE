@@ -1,0 +1,270 @@
+//! End-to-end model tests require the captured real GPT-2 fixtures.
+use std::path::Path;
+use zkie_engine::Model;
+use zkie_gpt2_124m_block::model::{causal_softmax::Gpt2CausalSoftmax, Input};
+use zkie_graph::node::op_node::causal_softmax::Config;
+fn read(path: &Path) -> Vec<i64> {
+    std::fs::read(path)
+        .unwrap()
+        .chunks_exact(8)
+        .map(|v| i64::from_le_bytes(v.try_into().unwrap()))
+        .collect()
+}
+fn hex(s: &str) -> [u8; 32] {
+    let mut out = [0; 32];
+    for (i, c) in s.as_bytes().chunks_exact(2).enumerate() {
+        out[i] = u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap();
+    }
+    out
+}
+fn digest(f: u8) -> [u8; 32] {
+    hex(match f {
+        10 => "7f1b0f9f0a5a24cb2c506f327245fa8b7e48e98a8369781f280b3a556420c089",
+        12 => "d20aa4fefc144ce9a98b53a282376a6220f25c0c3b35d0cda6f2299752f57f70",
+        14 => "8418ce9061aec687d30340410940565b60dce197c369d262dcba4c2c238d74b2",
+        _ => panic!("precision"),
+    })
+}
+fn fixture(f: u8) -> (Gpt2CausalSoftmax, Input, Vec<i64>) {
+    let q = std::env::var("ZKIE_QKV_DIR").unwrap();
+    let q = Path::new(&q);
+    let input = read(&q.join("validation-X.i64le"));
+    let w = read(&q.join("validation-W.i64le"));
+    let bias = read(&q.join("validation-B.i64le"));
+    let native: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/batch64-q12.json")).unwrap();
+    let values = |key: &str| -> Vec<i64> {
+        native[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_i64().unwrap())
+            .collect()
+    };
+    let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
+    let dir = Path::new(&dir);
+    let selection = read(&dir.join("exp-q14-q20.i64le"));
+    let table = read(&dir.join(format!("exp-q{f}-q20.i64le")));
+    let cfg = Config {
+        heads: 12,
+        tokens: 64,
+        exp_fraction_bits: f,
+        selection_table_sha256: digest(14),
+        output_table_sha256: digest(f),
+    };
+    let model = Gpt2CausalSoftmax::new(
+        values("G"),
+        values("beta"),
+        w,
+        bias,
+        64,
+        32,
+        10,
+        cfg,
+        selection,
+        table,
+    )
+    .unwrap();
+    (
+        model,
+        Input(input.chunks_exact(768).map(|r| r.to_vec()).collect()),
+        read(&dir.join(format!("P-q{f}-q20.i64le"))),
+    )
+}
+#[test]
+#[ignore = "requires captured real 64-token fixtures"]
+fn real_model_commit_and_inference_three_configs() {
+    let mut ids = Vec::new();
+    for f in [10, 12, 14] {
+        let (m, input, expected) = fixture(f);
+        let c = m.commit().unwrap();
+        ids.push(c.dag_id());
+        let ctx = m.inference(&input, &c).unwrap();
+        let (out, _) = ctx
+            .for_request(&m.request_key(&input, &c).unwrap())
+            .unwrap();
+        assert_eq!(out.0, expected);
+        eprintln!(
+            "q{f}: commit/inference matched {} tensor positions",
+            out.0.len()
+        );
+    }
+    assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2]);
+}
+fn verifier(
+    f: u8,
+    c: &zkie_gpt2_124m_block::model::causal_softmax::Commitments,
+) -> Gpt2CausalSoftmax {
+    let q = std::env::var("ZKIE_QKV_DIR").unwrap();
+    let q = Path::new(&q);
+    let w = read(&q.join("validation-W.i64le"));
+    let bias = read(&q.join("validation-B.i64le"));
+    let native: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/batch64-q12.json")).unwrap();
+    let values = |key: &str| -> Vec<i64> {
+        native[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_i64().unwrap())
+            .collect()
+    };
+    let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
+    let dir = Path::new(&dir);
+    let selection = read(&dir.join("exp-q14-q20.i64le"));
+    let table = read(&dir.join(format!("exp-q{f}-q20.i64le")));
+    let cfg = Config {
+        heads: 12,
+        tokens: 64,
+        exp_fraction_bits: f,
+        selection_table_sha256: digest(14),
+        output_table_sha256: digest(f),
+    };
+    Gpt2CausalSoftmax::verifier(
+        values("G"),
+        values("beta"),
+        w,
+        bias,
+        64,
+        32,
+        10,
+        cfg,
+        selection,
+        table,
+        c.qkv_dag_id(),
+        c.score_dag_id(),
+        c.dag_id(),
+    )
+    .unwrap()
+}
+fn selected_bits() -> u8 {
+    std::env::var("ZKIE_SOFTMAX_BITS").unwrap().parse().unwrap()
+}
+#[test]
+#[ignore = "requires real fixtures and substantial serial resources"]
+fn real_model_commit_inference_prove_verify() {
+    use std::time::Instant;
+    use zkie_gpt2_124m_block::model::causal_softmax::{Proof, Statement};
+    zkie_core::metrics::enable(true);
+    zkie_core::metrics::reset();
+    let f = selected_bits();
+    let (m, input, expected) = fixture(f);
+    let t = Instant::now();
+    let c = m.commit().unwrap();
+    eprintln!("commit={:?} dag={:02x?}", t.elapsed(), c.dag_id().0);
+    eprintln!("commit_metrics={:?}", zkie_core::metrics::snapshot());
+    zkie_core::metrics::reset();
+    let t = Instant::now();
+    let ctx = m.inference(&input, &c).unwrap();
+    eprintln!("inference={:?}", t.elapsed());
+    eprintln!("inference_metrics={:?}", zkie_core::metrics::snapshot());
+    zkie_core::metrics::reset();
+    let t = Instant::now();
+    let (out, p) = m.prove(&input, &c, Some(&ctx)).unwrap();
+    eprintln!("prove={:?}", t.elapsed());
+    eprintln!("prove_metrics={:?}", zkie_core::metrics::snapshot());
+    zkie_core::metrics::reset();
+    assert_eq!(out.0, expected);
+    eprintln!("reference_equal={} valid=24960 masked=24192", out.0.len());
+    let bytes = p.to_bytes().unwrap();
+    eprintln!("proof_bytes={}", bytes.len());
+    std::fs::write(std::env::var("ZKIE_SOFTMAX_PROOF").unwrap(), &bytes).unwrap();
+    let v = verifier(f, &c);
+    let statement = Statement {
+        input: input.clone(),
+        output: out.clone(),
+    };
+    let t = Instant::now();
+    v.verify(&statement, &c.public(), &p).unwrap();
+    eprintln!("verify={:?}", t.elapsed());
+    eprintln!("verify_metrics={:?}", zkie_core::metrics::snapshot());
+    eprintln!("prover_node_timings={:?}", m.timings());
+    eprintln!("verifier_node_timings={:?}", v.timings());
+    #[cfg(feature = "research-test-hooks")]
+    {
+        let mut x = Proof::from_bytes(&bytes).unwrap();
+        x.research_omit_score();
+        assert!(v.verify(&statement, &c.public(), &x).is_err());
+        eprintln!("missing_score=rejected");
+        let mut x = Proof::from_bytes(&bytes).unwrap();
+        x.research_omit_softmax();
+        assert!(v.verify(&statement, &c.public(), &x).is_err());
+        eprintln!("missing_softmax=rejected");
+        let mut x = Proof::from_bytes(&bytes).unwrap();
+        x.research_wrong_c();
+        assert!(v.verify(&statement, &c.public(), &x).is_err());
+        eprintln!("wrong_c=rejected");
+        let mut x = Proof::from_bytes(&bytes).unwrap();
+        x.research_wrong_exp();
+        assert!(v.verify(&statement, &c.public(), &x).is_err());
+        eprintln!("wrong_exp=rejected");
+        let mut x = Proof::from_bytes(&bytes).unwrap();
+        x.research_wrong_tail();
+        assert!(v.verify(&statement, &c.public(), &x).is_err());
+        eprintln!("wrong_tail=rejected");
+        let mut x = Proof::from_bytes(&bytes).unwrap();
+        x.research_omit_normalization_range();
+        assert!(v.verify(&statement, &c.public(), &x).is_err());
+        eprintln!("missing_normalization_range=rejected");
+        let mut x = Proof::from_bytes(&bytes).unwrap();
+        x.research_omit_score_range();
+        assert!(v.verify(&statement, &c.public(), &x).is_err());
+        eprintln!("missing_score_range=rejected");
+        let mut x = Proof::from_bytes(&bytes).unwrap();
+        x.research_wrong_score_opening();
+        assert!(v.verify(&statement, &c.public(), &x).is_err());
+        eprintln!("wrong_score_opening=rejected");
+        let mut wrong = c.public();
+        wrong.research_wrong_mask();
+        assert!(v.verify(&statement, &wrong, &p).is_err());
+        eprintln!("wrong_mask=rejected");
+    }
+    let mut wrong = out.clone();
+    wrong.0[0] += 1;
+    assert!(v
+        .verify(
+            &Statement {
+                input: input.clone(),
+                output: wrong
+            },
+            &c.public(),
+            &p
+        )
+        .is_err());
+    eprintln!("wrong_output=rejected");
+    let mut wrong = out;
+    wrong.0[1] = 1;
+    assert!(v
+        .verify(
+            &Statement {
+                input,
+                output: wrong
+            },
+            &c.public(),
+            &p
+        )
+        .is_err());
+    eprintln!("future_mask_output=rejected");
+}
+#[test]
+#[ignore = "requires saved proof and captured real fixtures"]
+fn independent_saved_softmax_verify() {
+    use zkie_gpt2_124m_block::model::causal_softmax::{Output, Proof, Statement};
+    let f = selected_bits();
+    let (m, input, expected) = fixture(f);
+    let c = m.commit().unwrap();
+    let v = verifier(f, &c);
+    let bytes = std::fs::read(std::env::var("ZKIE_SOFTMAX_PROOF").unwrap()).unwrap();
+    let p = Proof::from_bytes(&bytes).unwrap();
+    let t = std::time::Instant::now();
+    v.verify(
+        &Statement {
+            input,
+            output: Output(expected),
+        },
+        &c.public(),
+        &p,
+    )
+    .unwrap();
+    eprintln!("independent_verify={:?} bytes={}", t.elapsed(), bytes.len());
+}

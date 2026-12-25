@@ -929,3 +929,5 @@ impl Model for Gpt2LayerNorm {
 }
 
 pub mod attention_score;
+
+pub mod causal_softmax;

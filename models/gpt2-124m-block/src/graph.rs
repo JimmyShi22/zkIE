@@ -210,3 +210,5 @@ pub fn qkv_topology() -> Result<QkvTopology, &'static str> {
         bias,
     })
 }
+
+pub(crate) mod causal_softmax;

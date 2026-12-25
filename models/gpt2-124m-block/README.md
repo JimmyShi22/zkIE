@@ -1,6 +1,6 @@
-# GPT-2 124M Block 0 LN1 and fused QKV experiment
+# GPT-2 124M Block 0 experiments
 
-This model covers the first LayerNorm and fused QKV projection of Block 0. It does not implement embeddings, attention scores, later operators, or a complete GPT-2 block. The Model interface performs Commit, deterministic integer Inference, Prove and Verify. Q8 and Q12 instance configurations are supported; other precision configurations are rejected.
+The real-input models cover Block 0 LN1, fused QKV, attention score and causal Softmax. They do not implement embeddings, Attention×V, later operators or a complete GPT-2 block. Each Model exposes Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
 
 `model::Gpt2LayerNorm` is the LN-only Model interface; its constructor accepts the token count and explicit instance configuration. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
 
@@ -17,3 +17,5 @@ per-head range constraints and a Q51 interpretation of the unchanged raw
 integer. See `docs/development/step423-score-plan.md` and
 `research/step423-attention-score/DESIGN.md` for the supported domain,
 proof composition and reproducibility.
+
+The `model::causal_softmax::Gpt2CausalSoftmax` entry composes the 64-token score Model with the reusable tensor-level causal Softmax. Scores remain Q51 until the single EXP-index rounding. Q10/Q12/Q14 EXP indices produce Q20 outputs, with one shared Q14/Q20 table used to select the per-row approximate C. The input, static tables, mask and instance configuration are bound by the model's ProofDAGId. See the [numerical design](../../research/step424-causal-softmax/DESIGN.md), [results and evidence](../../research/step424-causal-softmax/REPORT.md), and [stage plan](../../docs/development/step424-causal-softmax-plan.md). The proof attests the fixed integer relation; native FP32 and offline Attention×V are quality comparisons only.

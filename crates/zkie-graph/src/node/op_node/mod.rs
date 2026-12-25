@@ -50,3 +50,5 @@ pub mod guarded_select;
 pub mod rescale;
 
 pub mod batched_matmul;
+
+pub mod causal_softmax;

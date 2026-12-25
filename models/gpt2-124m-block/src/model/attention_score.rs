@@ -386,11 +386,152 @@ impl Model for Gpt2AttentionScore {
     }
 }
 
+impl Gpt2AttentionScore {
+    pub(crate) fn tensor_backend(&self) -> &Backend {
+        &self.backend
+    }
+    pub(crate) fn compiled_graph_for(
+        &self,
+        c: &Commitments,
+    ) -> Result<
+        (
+            zkie_graph::Graph,
+            zkie_graph::numeric::contract::CompiledSpec,
+            zkie_graph::NodeId,
+        ),
+        &'static str,
+    > {
+        self.check(c)?;
+        score_graph(&self.qkv, &c.qkv, self.mat.config())
+    }
+    /// Produce the score relation for a downstream commitment, then route
+    /// its Q/K obligations to the existing fused-QKV and LN proofs.
+    pub(crate) fn prove_for_consumer(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        ctx: &Context<Output, Witness>,
+        binding: &[u8],
+    ) -> Result<Proof, &'static str> {
+        self.check(c)?;
+        if binding.is_empty() {
+            return Err("score consumer binding");
+        }
+        let (output, w) = ctx
+            .for_request(&self.request_key(input, c)?)
+            .ok_or("score context")?;
+        let t = std::time::Instant::now();
+        let (score, q, k) = self
+            .mat
+            .prove_tensor(&self.backend, &w.q, &w.k, &output.0, binding)?;
+        self.record("score_tensor_prove", t);
+        let t = std::time::Instant::now();
+        let (ranges, rq, rk) =
+            self.mat
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, WIDTH)?;
+        self.record("operand_tensor_ranges_prove", t);
+        let t = std::time::Instant::now();
+        let tables = vec![
+            self.qkv.output_chunk_table(&w.qkv_output, 0)?,
+            self.qkv.output_chunk_table(&w.qkv_output, 1)?,
+            self.qkv.output_chunk_table(&w.qkv_output, 2)?,
+        ];
+        let (views, merges, claims) = prove_views(
+            &self.backend,
+            self.tokens,
+            binding,
+            &[q, k, rq, rk],
+            &tables,
+        )?;
+        self.record("view_claim_merge_prove", t);
+        let t = std::time::Instant::now();
+        let qkv = self
+            .qkv
+            .prove_direct(input, &c.qkv, &w.qkv, binding, &claims)?;
+        self.record("qkv_direct_prove", t);
+        Ok(Proof {
+            qkv,
+            score: Some(score),
+            ranges: Some(ranges),
+            views,
+            merges,
+        })
+    }
+    pub(crate) fn verify_for_consumer(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        binding: &[u8],
+        score_root: &Commitment,
+        proof: &Proof,
+    ) -> Result<(), &'static str> {
+        self.check(c)?;
+        if self.approved != Some(c.dag) || binding.is_empty() {
+            return Err("unapproved score consumer");
+        }
+        let t = std::time::Instant::now();
+        let (q, k) = self.mat.verify_tensor_committed(
+            &self.backend,
+            score_root,
+            binding,
+            proof.score.as_ref().ok_or("missing tensor score")?,
+        )?;
+        self.record("score_tensor_verify", t);
+        let t = std::time::Instant::now();
+        let (rq, rk) = self.mat.verify_tensor_ranges(
+            &self.backend,
+            binding,
+            WIDTH,
+            proof.ranges.as_ref().ok_or("missing tensor ranges")?,
+        )?;
+        self.record("operand_tensor_ranges_verify", t);
+        let t = std::time::Instant::now();
+        let claims = verify_views(
+            &self.backend,
+            self.tokens,
+            binding,
+            &[q, k, rq, rk],
+            &proof.views,
+            &proof.merges,
+        )?;
+        self.record("view_claim_merge_verify", t);
+        let t = std::time::Instant::now();
+        self.qkv
+            .verify_direct(input, &c.qkv, binding, &claims, &proof.qkv)?;
+        self.record("qkv_direct_verify", t);
+        Ok(())
+    }
+}
+impl Proof {
+    pub(crate) fn output_root(&self) -> Result<&Commitment, &'static str> {
+        Ok(self
+            .score
+            .as_ref()
+            .ok_or("missing tensor score")?
+            .output_root())
+    }
+}
+
 fn score_dag(
     qkv: &qkv::Gpt2LnQkv,
     c: &qkv::Commitments,
     cfg: MatConfig,
 ) -> Result<ProofDagId, &'static str> {
+    let (_, spec, _) = score_graph(qkv, c, cfg)?;
+    spec.id().map_err(|_| "score dag")
+}
+fn score_graph(
+    qkv: &qkv::Gpt2LnQkv,
+    c: &qkv::Commitments,
+    cfg: MatConfig,
+) -> Result<
+    (
+        zkie_graph::Graph,
+        zkie_graph::numeric::contract::CompiledSpec,
+        zkie_graph::NodeId,
+    ),
+    &'static str,
+> {
     use zkie_graph::node::config::{FrozenNodeConfigs, NodeConfig, Parameter};
     use zkie_graph::numeric::contract::{DataSource, DataSpec, Rounding};
     use zkie_graph::port::{ComputeRole, NumericBinding};
@@ -579,7 +720,7 @@ fn score_dag(
     graph
         .validate_numeric_ports(&spec)
         .map_err(|_| "score numeric ports")?;
-    spec.id().map_err(|_| "score dag")
+    Ok((graph, spec, score))
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {

@@ -6,4 +6,5 @@ pub mod pointwise_product;
 
 pub mod pair_max;
 
+pub mod bounded_max;
 pub mod einsum;

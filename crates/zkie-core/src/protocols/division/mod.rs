@@ -5,4 +5,5 @@ pub mod integer_sqrt;
 
 pub mod floor_division;
 
+pub mod rne_score;
 pub mod rounded_division;

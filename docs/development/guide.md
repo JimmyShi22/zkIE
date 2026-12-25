@@ -27,3 +27,7 @@ For the 64-token attention score model, run the captured-input Model tests in
 reference paths specified by the `ZKIE_QKV_DIR`, `ZKIE_SCORE_REFERENCE` and
 `ZKIE_SCORE_PROOF` environment variables. See the Step 4.2.3 plan for the
 integer-domain and validation requirements.
+
+## Causal Softmax
+
+The tensor operator is `zkie_graph::node::op_node::causal_softmax::CausalSoftmax`; the real 64-token Model is `zkie_gpt2_124m_block::model::causal_softmax::Gpt2CausalSoftmax`. Its static tables, mask, Q51 score, Q14 selection rule and chosen output index precision belong to the frozen node instance. The model connects the Softmax input to the committed score relation and the existing QKV/LN claims. Reproduce the real-input test and independent saved-proof verification using the environment variables and commands in the Step 4.2.4 report. A table digest authenticates approved constants and does not itself prove the transcendental values.

@@ -1,5 +1,6 @@
-//! Experimental fixed-size indexed lookup argument; the caller supplies Model integration.
-//! Research parameters only; no privacy or production-security claim.
+//! Indexed LogUp relations shared by the legacy and shape-parameterized adapters.
+//! Caller must bind source claims and independently constrain valid table indices.
+//! Padded rows are not made invalid by this protocol alone.
 use crate::{
     protocols::sumcheck::mul_reduction, protocols::sumcheck::product_sumcheck,
     protocols::sumcheck::sumcheck, Transcript,
@@ -11,6 +12,12 @@ use crate::pcs::whir::{
 };
 
 pub use crate::protocols::opening::{OpeningBoundary, OpeningRole};
+
+#[derive(Clone, Copy)]
+pub(crate) enum Encoding {
+    Legacy,
+    Tensor,
+}
 
 type MulProof = mul_reduction::Proof<Scalar>;
 type SumProof = sumcheck::Proof<Scalar>;
@@ -57,6 +64,7 @@ impl Proof {
         self.query.value.value += delta;
     }
 }
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Roots {
     pub index: Commitment,
     pub value: Commitment,
@@ -95,16 +103,27 @@ fn check(
         .verify(backend, kind, r, p, &o.value, &o.proof, ctx)
         .map_err(|_| "opening")
 }
-fn bind(backend: &Backend, roots: &Roots, count: &Commitment) -> Result<Context, &'static str> {
+fn bind(
+    backend: &Backend,
+    roots: &Roots,
+    count: &Commitment,
+    encoding: Encoding,
+) -> Result<Context, &'static str> {
     let mut ctx = backend.context();
-    ctx.append(b"zkie-logup-indexed-research-v1", b"256");
+    match encoding {
+        Encoding::Legacy => ctx.append(b"zkie-logup-indexed-research-v1", b"256"),
+        Encoding::Tensor => ctx.append(
+            b"zkie-logup-indexed-tensor-v1",
+            &(backend.num_variables() as u64).to_le_bytes(),
+        ),
+    }
     for r in [&roots.index, &roots.value, &roots.table, count] {
         backend.bind_commitment(r, &mut ctx).map_err(|_| "bind")?;
     }
     Ok(ctx)
 }
-fn point(ctx: &mut Context, label: &'static [u8]) -> Vec<Scalar> {
-    (0..8).map(|_| ctx.challenge(label)).collect()
+fn point(ctx: &mut Context, label: &'static [u8], n: usize) -> Vec<Scalar> {
+    (0..n).map(|_| ctx.challenge(label)).collect()
 }
 fn index_eval(p: &[Scalar]) -> Scalar {
     p.iter().enumerate().fold(Scalar::new(0), |acc, (i, x)| {
@@ -135,7 +154,7 @@ fn boolean_product(
     left_kind: OpeningRole,
     right_data: Option<(&Commitment, &ProverData)>,
 ) -> Result<(MulProof, Open, Open, Option<Open>), &'static str> {
-    let r = point(ctx, b"inverse-check-point");
+    let r = point(ctx, b"inverse-check-point", backend.num_variables());
     let (value, reduction, end) =
         mul_reduction::prove::<F, Context>(inv, denom, &r, ctx).map_err(|_| "inverse reduction")?;
     if value != Scalar::new(1) {
@@ -177,29 +196,37 @@ fn boolean_product(
     Ok((reduction, inverse, left, right))
 }
 
-/// Exactly 256 query rows and a 256-entry table. All entries are legal; there
-/// is no padding, masked lookup, range checking or table-generation proof.
-pub fn prove(
+/// Query and table tensors each have the backend domain length. The caller
+/// must enforce padding and legal-index constraints and authenticate all roots.
+pub(crate) fn prove_inner(
     boundary: &impl OpeningBoundary,
     backend: &Backend,
     roots: &Roots,
     data: &Data,
-    indices: &[u8],
+    indices: &[usize],
     values: &[Scalar],
     table: &[Scalar],
+    encoding: Encoding,
 ) -> Result<Proof, &'static str> {
-    if indices.len() != 256 || values.len() != 256 || table.len() != 256 {
+    let length = 1usize
+        .checked_shl(backend.num_variables() as u32)
+        .ok_or("shape")?;
+    if indices.len() != length
+        || values.len() != length
+        || table.len() != length
+        || indices.iter().any(|&i| i >= length)
+    {
         return Err("shape");
     }
     let index: Vec<_> = indices.iter().map(|&x| Scalar::new(x as u64)).collect();
-    let mut counts = vec![Scalar::new(0); 256];
+    let mut counts = vec![Scalar::new(0); length];
     for &i in indices {
         counts[i as usize] += Scalar::new(1);
     }
     let (count_root, count_data) = backend
         .commit(&counts, &mut backend.context())
         .map_err(|_| "count commitment")?;
-    let mut ctx = bind(backend, roots, &count_root)?;
+    let mut ctx = bind(backend, roots, &count_root, encoding)?;
     let beta = ctx.challenge(b"pair-compression");
     let gamma = ctx.challenge(b"inverse-shift");
     let qden: Vec<_> = index
@@ -316,13 +343,14 @@ pub fn prove(
     })
 }
 
-pub fn verify(
+pub(crate) fn verify_inner(
     boundary: &impl OpeningBoundary,
     backend: &Backend,
     roots: &Roots,
     proof: &Proof,
+    encoding: Encoding,
 ) -> Result<(), &'static str> {
-    let mut ctx = bind(backend, roots, &proof.count_root)?;
+    let mut ctx = bind(backend, roots, &proof.count_root, encoding)?;
     let beta = ctx.challenge(b"pair-compression");
     let gamma = ctx.challenge(b"inverse-shift");
     backend
@@ -331,7 +359,7 @@ pub fn verify(
     backend
         .bind_commitment(&proof.table_inverse_root, &mut ctx)
         .map_err(|_| "table inverse root")?;
-    let r = point(&mut ctx, b"inverse-check-point");
+    let r = point(&mut ctx, b"inverse-check-point", backend.num_variables());
     let end =
         mul_reduction::verify::<F, Context>(&r, &Scalar::new(1), &proof.query.reduction, &mut ctx)
             .map_err(|_| "query reduction")?;
@@ -369,7 +397,7 @@ pub fn verify(
     {
         return Err("query relation");
     }
-    let r = point(&mut ctx, b"inverse-check-point");
+    let r = point(&mut ctx, b"inverse-check-point", backend.num_variables());
     let end =
         mul_reduction::verify::<F, Context>(&r, &Scalar::new(1), &proof.table.reduction, &mut ctx)
             .map_err(|_| "table reduction")?;
@@ -399,7 +427,8 @@ pub fn verify(
         return Err("table relation");
     }
     let end =
-        sumcheck::verify::<F, Context>(8, &proof.total, &proof.sum, &mut ctx).map_err(|_| "sum")?;
+        sumcheck::verify::<F, Context>(backend.num_variables(), &proof.total, &proof.sum, &mut ctx)
+            .map_err(|_| "sum")?;
     check(
         boundary,
         backend,
@@ -412,9 +441,13 @@ pub fn verify(
     if end.value != proof.query_sum_open.value {
         return Err("sum terminal");
     }
-    let end =
-        product_sumcheck::verify::<F, Context>(8, &proof.total, &proof.product.reduction, &mut ctx)
-            .map_err(|_| "product sum")?;
+    let end = product_sumcheck::verify::<F, Context>(
+        backend.num_variables(),
+        &proof.total,
+        &proof.product.reduction,
+        &mut ctx,
+    )
+    .map_err(|_| "product sum")?;
     check(
         boundary,
         backend,
@@ -437,4 +470,42 @@ pub fn verify(
         return Err("product terminal");
     }
     Ok(())
+}
+
+/// Legacy fixed 256-row encoding, retaining its transcript domain.
+pub fn prove(
+    boundary: &impl OpeningBoundary,
+    backend: &Backend,
+    roots: &Roots,
+    data: &Data,
+    indices: &[u8],
+    values: &[Scalar],
+    table: &[Scalar],
+) -> Result<Proof, &'static str> {
+    if backend.num_variables() != 8 || indices.len() != 256 {
+        return Err("shape");
+    }
+    let wide: Vec<usize> = indices.iter().map(|&i| usize::from(i)).collect();
+    prove_inner(
+        boundary,
+        backend,
+        roots,
+        data,
+        &wide,
+        values,
+        table,
+        Encoding::Legacy,
+    )
+}
+/// Verify the legacy 256-row encoding.
+pub fn verify(
+    boundary: &impl OpeningBoundary,
+    backend: &Backend,
+    roots: &Roots,
+    proof: &Proof,
+) -> Result<(), &'static str> {
+    if backend.num_variables() != 8 {
+        return Err("shape");
+    }
+    verify_inner(boundary, backend, roots, proof, Encoding::Legacy)
 }

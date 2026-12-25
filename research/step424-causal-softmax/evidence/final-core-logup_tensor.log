@@ -1,0 +1,10 @@
+   Compiling zkie-core v0.1.0 (<authorized-path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.77s
+     Running tests/logup_tensor.rs (<authorized-path>)
+
+running 3 tests
+test indexed_tensor_dimensions_and_wrong_entries ... ok
+test real_q14_table_roundtrip ... ignored, requires the real Q14 EXP table and substantial serial resources
+test tensor_and_legacy_domains_are_distinct ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.38s

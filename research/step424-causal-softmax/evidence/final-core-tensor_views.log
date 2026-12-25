@@ -1,0 +1,9 @@
+   Compiling zkie-core v0.1.0 (<authorized-path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.65s
+     Running tests/tensor_views.rs (<authorized-path>)
+
+running 2 tests
+test bit_slice_is_repeated_and_bound ... ok
+test broadcast_connects_rows_and_tensor ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s

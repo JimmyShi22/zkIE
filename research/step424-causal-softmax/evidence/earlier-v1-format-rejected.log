@@ -1,0 +1,14 @@
+
+running 1 test
+test verify_saved_score_proof ...
+thread 'verify_saved_score_proof' (3899181) panicked at models/gpt2-124m-block/tests/attention_score_model.rs:176:6:
+called `Result::unwrap()` on an `Err` value: "score proof version"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    verify_saved_score_proof
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 4.67s

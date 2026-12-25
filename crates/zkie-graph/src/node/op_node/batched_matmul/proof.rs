@@ -369,6 +369,12 @@ pub struct TensorRangeProof {
     roots: Vec<Commitment>,
     proofs: Vec<zkie_core::protocols::range::Proof>,
 }
+impl TensorProof {
+    /// Output commitment is an upstream claim for downstream consumers.
+    pub fn output_root(&self) -> &Commitment {
+        &self.root
+    }
+}
 pub type TensorClaim = zkie_core::protocols::arithmetic::einsum::InputClaim;
 impl BatchedMatMul {
     fn tensor_shape(
@@ -503,6 +509,26 @@ impl BatchedMatMul {
             claims.remove(0),
             claims.remove(0),
         ))
+    }
+    /// Verify a tensor output against an already bound commitment. The caller
+    /// must route and close the corresponding downstream claim.
+    pub fn verify_tensor_committed(
+        &self,
+        b: &Backend,
+        expected: &Commitment,
+        base: &[u8],
+        p: &TensorProof,
+    ) -> Result<(TensorClaim, TensorClaim), &'static str> {
+        use zkie_core::protocols::arithmetic::einsum;
+        if &p.root != expected {
+            return Err("tensor output root");
+        }
+        let s = einsum::Statement {
+            shape: self.tensor_shape()?,
+            binding: base.to_vec(),
+            output: p.root.clone(),
+        };
+        einsum::verify(&GraphBoundary, b, &s, &p.relation)
     }
     pub fn verify_tensor_ranges(
         &self,
