@@ -8,3 +8,7 @@ Baseline `fc8264dd8cf74e8a640097ef85480f16e437a3af`. The approved v1.5 document 
 4. Test every legal selector length and mask, edge lengths and rejected requests; run all regular workspace tests and the real GPT-2 60-token / 64-bucket Model Commit, Inference, Prove, Verify, independent saved-proof verification and adversarial functional tests. Compare with baseline under identical 16-worker PCS and 32/10 research parameters. Record each bucket's actual validation and all unfinished acceptance; do not treat selector-only evidence as full proving acceptance.
 
 No new operator or performance project is included. Preserve v1.5 layering and Model interfaces; do not relax integer constraints or security parameters.
+
+## Review status
+
+The fixed-bucket publication, shared static roots with verified expansion links, DataNode shape authority, request-bound valid prefix and unified Model entry have been implemented and tested to the coverage in the [experiment report](../../research/step4243-v15/REPORT.md). The real 60-row Model proof and separate-process verification passed. A full 512-capacity proof remains future work; this stage does not include Attention×V.

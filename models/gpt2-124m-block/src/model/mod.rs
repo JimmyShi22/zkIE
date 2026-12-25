@@ -2,5 +2,6 @@
 pub mod attention_score;
 pub mod causal_softmax;
 pub mod layer_norm;
+pub mod published;
 pub mod qkv;
 pub use layer_norm::*;

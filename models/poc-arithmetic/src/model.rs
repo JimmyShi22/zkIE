@@ -250,6 +250,7 @@ fn configured(
     let mut rules = b"bounded-fixed;256;exact-product;no-wrap;wire-v2".to_vec();
     rules.extend(config.encode());
     let spec = CompiledSpec {
+        shape_authority: None,
         approved_graph: graph.canonical_topology(),
         model: vec![match op {
             Op::Mul => 0,

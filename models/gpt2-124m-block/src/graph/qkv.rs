@@ -257,7 +257,8 @@ pub(crate) fn compiled_spec(
     model.extend(weight_digest);
     model.extend((security_bits as u64).to_le_bytes());
     model.extend((pow_bits as u64).to_le_bytes());
-    let spec = CompiledSpec {
+    let mut spec = CompiledSpec {
+        shape_authority: None,
         approved_graph: graph.canonical_topology(),
         model,
         relation_versions: b"layernorm-v1;linear-matrix-floor-bias-v1".to_vec(),
@@ -272,7 +273,7 @@ pub(crate) fn compiled_spec(
         ports,
     };
     graph
-        .validate_numeric_ports(&spec)
+        .freeze_data_shapes(&mut spec)
         .map_err(|_| "qkv numeric ports")?;
     Ok(spec)
 }

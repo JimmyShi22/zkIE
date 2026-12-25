@@ -108,6 +108,39 @@ impl Graph {
         }
         b
     }
+    /// Freeze a v1.5 shape reference for every Claim port using the graph's
+    /// existing bindings. Legacy per-port copies are checked, not authoritative.
+    pub fn freeze_data_shapes(
+        &self,
+        spec: &mut numeric::contract::CompiledSpec,
+    ) -> Result<(), numeric::contract::Error> {
+        use numeric::contract::Error;
+        let mut authority = Vec::with_capacity(spec.ports.len());
+        for p in &spec.ports {
+            let port = self
+                .port(PortId(
+                    usize::try_from(p.port).map_err(|_| Error::PortCoverage)?,
+                ))
+                .ok_or(Error::PortCoverage)?;
+            if port.node.0 as u64 != p.node || port.kind != EdgeKind::Claim {
+                return Err(Error::PortCoverage);
+            }
+            let data = match self.node_kind(port.node) {
+                Some(NodeKind::Data) => port.node,
+                Some(NodeKind::Op) => {
+                    self.bindings
+                        .iter()
+                        .find(|b| b.op_port.0 as u64 == p.port)
+                        .ok_or(Error::PortCoverage)?
+                        .data
+                }
+                _ => return Err(Error::PortCoverage),
+            };
+            authority.push((p.port, data.0 as u64));
+        }
+        spec.shape_authority = Some(authority);
+        self.validate_numeric_ports(spec)
+    }
     /// Require one declared contract per Claim port, with matching node IDs.
     /// This checks coverage only; constraints must authenticate values.
     pub fn validate_numeric_ports(

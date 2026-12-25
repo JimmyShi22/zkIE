@@ -207,7 +207,7 @@ pub(crate) fn score_graph(
     spec.rules
         .extend(b";qk-tensor-view;score-q48-scale-q51;direct-qkv");
     graph
-        .validate_numeric_ports(&spec)
+        .freeze_data_shapes(&mut spec)
         .map_err(|_| "score numeric ports")?;
     Ok((graph, spec, score))
 }

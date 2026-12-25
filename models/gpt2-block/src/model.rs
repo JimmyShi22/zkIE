@@ -728,6 +728,7 @@ fn numeric_spec(
         b"3x4;2-head;ff16;q8;rne;causal;fixed-tables;merged-claims;per-node-config-v2".to_vec();
     rules.extend(config.nodes.encode());
     let spec = CompiledSpec {
+        shape_authority: None,
         approved_graph: plan.proof_graph_layout()?.canonical_topology(),
         model,
         relation_versions: plan.relation_versions()?,

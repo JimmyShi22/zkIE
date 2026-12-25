@@ -1,4 +1,6 @@
-# v1.5 shape migration — experimental checkpoint
+# v1.5 shape migration — historical experimental checkpoint
+
+This file records an earlier intermediate state and is retained as historical evidence. For the current result and remaining limitations, see REPORT.md.
 
 Status: incomplete; this is not Step 4.2.4.3 acceptance. The model publication and verifier are not yet integrated, and no shared static commitment exists across all three buckets. In particular, LayerNorm currently commits token-expanded parameter polynomials; the Softmax lookup backend also varies with tensor capacity. A catalogue of digests alone does not establish the required cross-bucket sharing and must not be used as a substitute.
 

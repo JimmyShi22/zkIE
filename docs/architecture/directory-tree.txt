@@ -45,6 +45,7 @@
 ./crates/zkie-core/src/protocols/sumcheck/product_sumcheck.rs
 ./crates/zkie-core/src/protocols/sumcheck/sumcheck.rs
 ./crates/zkie-core/src/protocols/tensor/mod.rs
+./crates/zkie-core/src/protocols/tensor/repeated_prefix.rs
 ./crates/zkie-core/src/protocols/tensor/row_sum.rs
 ./crates/zkie-core/src/protocols/tensor/tensor_bit_view.rs
 ./crates/zkie-core/src/protocols/tensor/tensor_broadcast.rs
@@ -69,9 +70,11 @@
 ./crates/zkie-core/tests/tensor_views.rs
 ./crates/zkie-core/tests/two_mul_chain_fixture.rs
 ./crates/zkie-engine/Cargo.toml
+./crates/zkie-engine/src/execution/buckets.rs
 ./crates/zkie-engine/src/execution/claims.rs
 ./crates/zkie-engine/src/execution/context.rs
 ./crates/zkie-engine/src/execution/mod.rs
+./crates/zkie-engine/src/execution/publication.rs
 ./crates/zkie-engine/src/execution/resources.rs
 ./crates/zkie-engine/src/execution/verifier.rs
 ./crates/zkie-engine/src/lib.rs
@@ -110,6 +113,8 @@
 ./crates/zkie-graph/src/node/config.rs
 ./crates/zkie-graph/src/node/data_node/dynamic_data.rs
 ./crates/zkie-graph/src/node/data_node/mod.rs
+./crates/zkie-graph/src/node/data_node/repeated.rs
+./crates/zkie-graph/src/node/data_node/shape.rs
 ./crates/zkie-graph/src/node/data_node/static_data.rs
 ./crates/zkie-graph/src/node/data_node/static_opening.rs
 ./crates/zkie-graph/src/node/data_node/tensor_view.rs
@@ -231,6 +236,7 @@
 ./crates/zkie-graph/tests/port_binding.rs
 ./crates/zkie-graph/tests/protocol_versions.rs
 ./crates/zkie-graph/tests/q14_round_tail_lookup.rs
+./crates/zkie-graph/tests/repeated_prefix.rs
 ./crates/zkie-graph/tests/rescale.rs
 ./crates/zkie-graph/tests/rescale_exp_research.rs
 ./crates/zkie-graph/tests/rescale_numeric.rs
@@ -240,6 +246,7 @@
 ./crates/zkie-graph/tests/whir_shared_transcript_fixture.rs
 ./docs/adding-a-model.md
 ./docs/architecture/directory-tree.txt
+./docs/architecture/tensor-shape.md
 ./docs/architecture/workspace.md
 ./docs/archive/README.md
 ./docs/batched-matmul-finding.md
@@ -256,6 +263,7 @@
 ./docs/development/step424-causal-softmax-plan.md
 ./docs/development/step4242-cleanup-plan.md
 ./docs/development/step4242-softmax-plan.md
+./docs/development/step4243-v15-plan.md
 ./docs/logup-batching-2026-10-22.md
 ./docs/model-adaptation.md
 ./docs/node-precision.md
@@ -273,6 +281,7 @@
 ./docs/witness-commitment-plan.md
 ./models/gpt2-124m-block/Cargo.toml
 ./models/gpt2-124m-block/README.md
+./models/gpt2-124m-block/src/config/buckets.rs
 ./models/gpt2-124m-block/src/config/execution.rs
 ./models/gpt2-124m-block/src/config/mod.rs
 ./models/gpt2-124m-block/src/config/precision.rs
@@ -286,6 +295,7 @@
 ./models/gpt2-124m-block/src/model/causal_softmax.rs
 ./models/gpt2-124m-block/src/model/layer_norm.rs
 ./models/gpt2-124m-block/src/model/mod.rs
+./models/gpt2-124m-block/src/model/published.rs
 ./models/gpt2-124m-block/src/model/qkv.rs
 ./models/gpt2-124m-block/tests/attention_score_model.rs
 ./models/gpt2-124m-block/tests/batch.rs
@@ -1038,6 +1048,16 @@
 ./research/step4242-softmax/results.json
 ./research/step4242-softmax/source-hashes.sha256
 ./research/step4242-softmax/table-certificate.json
+./research/step4243-v15/REPORT.md
+./research/step4243-v15/REPRODUCE.md
+./research/step4243-v15/artifact-manifest.json
+./research/step4243-v15/checkpoint.md
+./research/step4243-v15/evidence/independent60-summary.txt
+./research/step4243-v15/evidence/model60-summary.txt
+./research/step4243-v15/evidence/model64-summary.txt
+./research/step4243-v15/evidence/reference60.json
+./research/step4243-v15/reference60.py
+./research/step4243-v15/reproduce.sh
 ./research/v13-step3/ARITHMETIC.md
 ./research/v13-step3/FORWARD.md
 ./research/v13-step3/FORWARD_A4.md

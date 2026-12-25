@@ -29,15 +29,29 @@ pub struct Witness {
     ln: Context<LnOutput, LnWitness>,
     accumulators: Vec<i64>,
 }
+pub(crate) struct PreparedWeights {
+    data: std::sync::Arc<CommittedWeights>,
+    digest: [u8; 32],
+    variables: usize,
+    security: usize,
+    pow: usize,
+}
 pub struct Commitments {
     ln: LnCommitments,
     weights: Vec<Commitment>,
     bias: Vec<Commitment>,
-    private: Option<CommittedWeights>,
+    private: Option<std::sync::Arc<CommittedWeights>>,
     bias_private: Option<CommittedBias>,
     dag: ProofDagId,
 }
 impl Commitments {
+    pub(crate) fn encode_public(&self) -> Result<Vec<u8>, &'static str> {
+        bincode::serialize(&(self.ln.encode_public()?, &self.weights, &self.bias))
+            .map_err(|_| "qkv public encoding")
+    }
+    pub(crate) fn weight_roots_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        bincode::serialize(&self.weights).map_err(|_| "weight roots")
+    }
     pub fn dag_id(&self) -> ProofDagId {
         self.dag
     }
@@ -178,6 +192,84 @@ fn values_hash(weights: &[i64], bias: &[i64]) -> [u8; 32] {
     h.finalize().into()
 }
 impl Gpt2LnQkv {
+    pub(crate) fn expanded_static_targets<'a>(
+        &'a self,
+        c: &'a Commitments,
+    ) -> Vec<super::published::StaticTarget<'a>> {
+        let mut targets = self.ln.expanded_static_targets(&c.ln);
+        for (i, root) in c.bias.iter().enumerate() {
+            targets.push(super::published::StaticTarget {
+                name: format!("qkv-bias{i}"),
+                root,
+                data: c
+                    .bias_private
+                    .as_ref()
+                    .and_then(|b| b.opening_data().get(i)),
+                backend: &self.backend,
+                source_variables: 10,
+                repeat_bits: self.tokens.trailing_zeros() as usize,
+            });
+        }
+        targets
+    }
+    pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
+        use bincode::Options;
+        let (ln, weights, bias): (Vec<u8>, Vec<Commitment>, Vec<Commitment>) =
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(1 << 30)
+                .reject_trailing_bytes()
+                .deserialize(bytes)
+                .map_err(|_| "qkv public decoding")?;
+        let ln = self.ln.decode_public(&ln)?;
+        let dag = self.dag(&ln, &weights, &bias)?;
+        Ok(Commitments {
+            ln,
+            weights,
+            bias,
+            private: None,
+            bias_private: None,
+            dag,
+        })
+    }
+    pub(crate) fn prepare_weights(&self) -> Result<PreparedWeights, &'static str> {
+        Ok(PreparedWeights {
+            data: std::sync::Arc::new(self.linear.commit_weights(&self.backend, &self.weights)?),
+            digest: self.weight_digest,
+            variables: self.backend.num_variables(),
+            security: self.security_bits,
+            pow: self.pow_bits,
+        })
+    }
+    pub(crate) fn commit_reusing_weights(
+        &self,
+        w: &PreparedWeights,
+    ) -> Result<Commitments, &'static str> {
+        if w.digest != self.weight_digest
+            || w.variables != self.backend.num_variables()
+            || w.security != self.security_bits
+            || w.pow != self.pow_bits
+        {
+            return Err("incompatible shared QKV weights");
+        }
+        let t = std::time::Instant::now();
+        let ln = self.ln.commit()?;
+        self.record("ln_commit", t);
+        let t = std::time::Instant::now();
+        let weights = w.data.roots.clone();
+        let bias_data = self.linear.commit_bias(&self.backend, &self.bias)?;
+        let bias = bias_data.roots.clone();
+        self.record("linear_commit", t);
+        let dag = self.dag(&ln, &weights, &bias)?;
+        Ok(Commitments {
+            ln,
+            weights,
+            bias,
+            private: Some(w.data.clone()),
+            bias_private: Some(bias_data),
+            dag,
+        })
+    }
     pub fn set_execution_resources(
         &mut self,
         resources: &zkie_engine::execution::resources::ExecutionResources,
@@ -227,7 +319,7 @@ impl Gpt2LnQkv {
             .map(|value| value.checked_mul(factor).ok_or("bias scale overflow"))
             .collect::<Result<_, _>>()?;
         if !tokens.is_power_of_two()
-            || !(2..=512).contains(&tokens)
+            || !(2..=1024).contains(&tokens)
             || weights.len() != 768 * 2304
             || bias.len() != 2304
         {
@@ -408,24 +500,8 @@ impl Model for Gpt2LnQkv {
     type Proof = Proof;
     type Error = &'static str;
     fn commit(&self) -> Result<Commitments, Self::Error> {
-        let t = std::time::Instant::now();
-        let ln = self.ln.commit()?;
-        self.record("ln_commit", t);
-        let t = std::time::Instant::now();
-        let data = self.linear.commit_weights(&self.backend, &self.weights)?;
-        let weights = data.roots.clone();
-        let bias_data = self.linear.commit_bias(&self.backend, &self.bias)?;
-        let bias = bias_data.roots.clone();
-        self.record("linear_commit", t);
-        let dag = self.dag(&ln, &weights, &bias)?;
-        Ok(Commitments {
-            ln,
-            weights,
-            bias,
-            private: Some(data),
-            bias_private: Some(bias_data),
-            dag,
-        })
+        let weights = self.prepare_weights()?;
+        self.commit_reusing_weights(&weights)
     }
     fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
         self.check(c)?;

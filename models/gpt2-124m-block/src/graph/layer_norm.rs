@@ -170,7 +170,8 @@ pub(crate) fn spec(
     }
     let c = config;
     let rules=format!("kind={kind:?};tokens={};features={};N=768;fx={};fg={};fb={};fy={};k={};E={};T={};Lmin={};input-width={};B-width={};output-limit={};floor;vector-roots-v1",layout.tokens,layout.features_per_chunk,c.fx,c.fg,c.fb,c.fy,c.k,c.epsilon,c.target,c.l_min,input_width(c),b_width(c),output_limit(c)).into_bytes();
-    Ok(CompiledSpec {
+    let mut spec = CompiledSpec {
+        shape_authority: None,
         approved_graph: built.plan.topology_bytes()?,
         model,
         relation_versions: built.plan.relation_versions()?,
@@ -179,7 +180,13 @@ pub(crate) fn spec(
         node_configs,
         data_nodes: built.plan.data_specs(&ports)?,
         ports,
-    })
+    };
+    built
+        .plan
+        .proof_graph_layout()?
+        .freeze_data_shapes(&mut spec)
+        .map_err(|_| "ln numeric shapes")?;
+    Ok(spec)
 }
 pub(crate) fn dag(specs: &[CompiledSpec]) -> Result<ProofDagId, &'static str> {
     let mut h = Sha256::new();

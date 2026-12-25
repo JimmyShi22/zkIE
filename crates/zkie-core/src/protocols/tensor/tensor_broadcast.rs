@@ -20,7 +20,7 @@ fn ctx(
     let r = rows.num_variables();
     let t = tensor.num_variables();
     let k = t.checked_sub(r).ok_or("broadcast shape")?;
-    if k > 20 || binding.is_empty() {
+    if k > crate::protocols::shape::MAX_VARIABLES || binding.is_empty() {
         return Err("broadcast statement");
     }
     let mut c = b.context();

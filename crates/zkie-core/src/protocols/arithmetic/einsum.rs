@@ -32,7 +32,11 @@ impl Shape {
         let r = self.rows.trailing_zeros() as usize;
         let k = self.inner.trailing_zeros() as usize;
         let c = self.columns.trailing_zeros() as usize;
-        if r + c + h != b.num_variables() || k + h > 20 || k + r + h > 20 || k + c + h > 20 {
+        if r + c + h != b.num_variables()
+            || k + h > crate::protocols::shape::MAX_VARIABLES
+            || k + r + h > crate::protocols::shape::MAX_VARIABLES
+            || k + c + h > crate::protocols::shape::MAX_VARIABLES
+        {
             return Err("einsum backend shape");
         }
         Ok((h, r, k, c))

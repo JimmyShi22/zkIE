@@ -74,6 +74,7 @@ fn fixture() -> (Graph, CompiledSpec) {
     }])
     .unwrap();
     let spec = CompiledSpec {
+        shape_authority: None,
         approved_graph: graph.canonical_topology(),
         model: vec![1],
         relation_versions: vec![1],
@@ -142,4 +143,31 @@ fn bad_or_duplicate_data_bindings_are_rejected() {
         })
         .unwrap();
     assert!(graph.validate().is_err());
+}
+
+#[test]
+fn v15_data_node_owns_shape_and_ports_are_derived() {
+    let (graph, mut spec) = fixture();
+    graph.freeze_data_shapes(&mut spec).unwrap();
+    let id = spec.id().unwrap();
+    let mut bad = spec.clone();
+    bad.ports[0].shape = vec![8, 32];
+    bad.ports[0].valid_shape = vec![8, 32];
+    assert!(bad.id().is_err());
+    assert!(graph.validate_numeric_ports(&bad).is_err());
+    let mut bad = spec.clone();
+    bad.shape_authority.as_mut().unwrap()[0].1 = 999;
+    assert!(bad.id().is_err());
+    let mut changed = spec.clone();
+    changed.data_nodes[0].shape = vec![8, 32];
+    changed.data_nodes[0].valid_shape = vec![8, 32];
+    for p in &mut changed.ports {
+        p.shape = vec![8, 32];
+        p.valid_shape = vec![8, 32];
+    }
+    assert!(graph.validate_numeric_ports(&changed).is_ok());
+    assert_ne!(id, changed.id().unwrap());
+    let mut reordered = spec.clone();
+    reordered.shape_authority.as_mut().unwrap().reverse();
+    assert_eq!(id, reordered.id().unwrap());
 }

@@ -20,13 +20,45 @@ pub struct Witness {
     score: Context<attention_score::Output, attention_score::Witness>,
     softmax: op::Witness,
 }
+/// Authenticated EXP table reusable by compatible compiled graphs.
+#[derive(Clone)]
+pub(crate) struct PreparedExpTable {
+    root: Commitment,
+    data: ProverData,
+    table_digest: [u8; 32],
+    variables: usize,
+    security: usize,
+    pow: usize,
+}
 pub struct Commitments {
     score: attention_score::Commitments,
     output_table: Commitment,
     output_table_data: Option<ProverData>,
     dag: ProofDagId,
+    publication: Option<[u8; 32]>,
 }
 impl Commitments {
+    pub(crate) fn encode_public(&self) -> Result<Vec<u8>, &'static str> {
+        bincode::serialize(&(
+            self.score.encode_public()?,
+            &self.output_table,
+            self.publication,
+        ))
+        .map_err(|_| "softmax public encoding")
+    }
+    pub(crate) fn weight_roots_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        self.score.weight_roots_bytes()
+    }
+    pub(crate) fn set_publication(&mut self, id: [u8; 32]) {
+        self.publication = Some(id);
+    }
+    pub(crate) fn publication(&self) -> Option<[u8; 32]> {
+        self.publication
+    }
+    /// Fixed-encoding EXP table commitment used by this graph.
+    pub fn output_table_commitment(&self) -> &Commitment {
+        &self.output_table
+    }
     pub fn dag_id(&self) -> ProofDagId {
         self.dag
     }
@@ -42,6 +74,7 @@ impl Commitments {
             output_table: self.output_table.clone(),
             output_table_data: None,
             dag: self.dag,
+            publication: self.publication,
         }
     }
 }
@@ -136,6 +169,11 @@ fn binding(c: &Commitments, input: &Input, output: &Output) -> Result<Vec<u8>, &
     let mut h = Sha256::new();
     h.update(b"gpt2-causal-softmax-prefix-request-v2");
     h.update(c.dag.0);
+    if let Some(publication) = c.publication {
+        h.update(b"publication-v1");
+        h.update(publication);
+    }
+
     h.update((input.0.len() as u64).to_le_bytes());
     for row in &input.0 {
         h.update((row.len() as u64).to_le_bytes());
@@ -160,6 +198,12 @@ fn pad_input(input: &Input, capacity: usize) -> Result<Input, &'static str> {
     Ok(Input(rows))
 }
 impl Gpt2CausalSoftmax {
+    pub(crate) fn expanded_static_targets<'a>(
+        &'a self,
+        c: &'a Commitments,
+    ) -> Vec<super::published::StaticTarget<'a>> {
+        self.score.expanded_static_targets(&c.score)
+    }
     pub fn set_execution_resources(
         &mut self,
         resources: &zkie_engine::execution::resources::ExecutionResources,
@@ -193,7 +237,19 @@ impl Gpt2CausalSoftmax {
         let score = attention_score::Gpt2AttentionScore::new(g, b, w, bias, tokens, security, pow)?;
         let tn = score.tensor_backend().num_variables();
         let rn = (HEADS.next_power_of_two() * tokens).trailing_zeros() as usize;
-        let ow = tn.max(output_table.len().next_power_of_two().trailing_zeros() as usize);
+        // Use one table encoding for every published token bucket. The query
+        // tensor is projected into this domain by the existing lookup relation.
+        let max_tokens = *crate::config::buckets::TOKEN_BUCKETS
+            .last()
+            .ok_or("empty bucket set")?;
+        let table_domain = HEADS
+            .next_power_of_two()
+            .checked_mul(max_tokens)
+            .and_then(|v| v.checked_mul(max_tokens))
+            .ok_or("softmax table domain")?;
+        let ow = tn
+            .max(table_domain.trailing_zeros() as usize)
+            .max(output_table.len().next_power_of_two().trailing_zeros() as usize);
         let mut model = Self {
             score,
             node,
@@ -256,6 +312,95 @@ impl Gpt2CausalSoftmax {
             .expect("timings")
             .push((name, t.elapsed().as_nanos()));
     }
+    pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
+        use bincode::Options;
+        let (score, output_table, publication): (Vec<u8>, Commitment, Option<[u8; 32]>) =
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(1 << 30)
+                .reject_trailing_bytes()
+                .deserialize(bytes)
+                .map_err(|_| "softmax public decoding")?;
+        let score = self.score.decode_public(&score)?;
+        let mut c = Commitments {
+            score,
+            output_table,
+            output_table_data: None,
+            dag: ProofDagId([0; 32]),
+            publication,
+        };
+        c.dag = self.dag(&c)?;
+        Ok(c)
+    }
+    pub(crate) fn prepare_weights(&self) -> Result<super::qkv::PreparedWeights, &'static str> {
+        self.score.prepare_weights()
+    }
+    pub(crate) fn commit_reusing_table_and_weights(
+        &self,
+        table: &PreparedExpTable,
+        weights: &super::qkv::PreparedWeights,
+    ) -> Result<Commitments, &'static str> {
+        if table.table_digest != self.node.config().output_table_sha256
+            || table.variables != self.output_wide.num_variables()
+            || table.security != self.security
+            || table.pow != self.pow
+        {
+            return Err("incompatible shared EXP table");
+        }
+        let t = std::time::Instant::now();
+        let score = self.score.commit_reusing_weights(weights)?;
+        let mut c = Commitments {
+            score,
+            output_table: table.root.clone(),
+            output_table_data: Some(table.data.clone()),
+            dag: ProofDagId([0; 32]),
+            publication: None,
+        };
+        c.dag = self.dag(&c)?;
+        self.record("commit", t);
+        Ok(c)
+    }
+    pub(crate) fn prepare_exp_table(&self) -> Result<PreparedExpTable, &'static str> {
+        let (root, data) = self
+            .output_wide
+            .commit(
+                &padded_table(&self.output_wide, &self.output_table)?,
+                &mut self.output_wide.context(),
+            )
+            .map_err(|_| "output table commit")?;
+        Ok(PreparedExpTable {
+            root,
+            data,
+            table_digest: self.node.config().output_table_sha256,
+            variables: self.output_wide.num_variables(),
+            security: self.security,
+            pow: self.pow,
+        })
+    }
+    pub(crate) fn commit_reusing_exp_table(
+        &self,
+        table: &PreparedExpTable,
+    ) -> Result<Commitments, &'static str> {
+        if table.table_digest != self.node.config().output_table_sha256
+            || table.variables != self.output_wide.num_variables()
+            || table.security != self.security
+            || table.pow != self.pow
+        {
+            return Err("incompatible shared EXP table");
+        }
+        let t = std::time::Instant::now();
+        let score = self.score.commit()?;
+        let mut c = Commitments {
+            score,
+            output_table: table.root.clone(),
+            output_table_data: Some(table.data.clone()),
+            dag: ProofDagId([0; 32]),
+            publication: None,
+        };
+        c.dag = self.dag(&c)?;
+        self.record("commit", t);
+        Ok(c)
+    }
     fn dag(&self, c: &Commitments) -> Result<ProofDagId, &'static str> {
         let (g, s, n) = self.score.compiled_graph_for(&c.score)?;
         graph::causal_softmax::compile(
@@ -268,7 +413,7 @@ impl Gpt2CausalSoftmax {
             self.pow,
         )
     }
-    fn check(&self, c: &Commitments) -> Result<(), &'static str> {
+    pub(crate) fn check(&self, c: &Commitments) -> Result<(), &'static str> {
         if self.dag(c)? != c.dag {
             return Err("softmax dag");
         }
@@ -285,29 +430,21 @@ impl Model for Gpt2CausalSoftmax {
     type Error = &'static str;
     fn commit(&self) -> Result<Commitments, Self::Error> {
         let t = std::time::Instant::now();
-        let score = self.score.commit()?;
-        let (output_table, output_table_data) = self
-            .output_wide
-            .commit(
-                &padded_table(&self.output_wide, &self.output_table)?,
-                &mut self.output_wide.context(),
-            )
-            .map_err(|_| "output table commit")?;
-        let mut c = Commitments {
-            score,
-            output_table,
-            output_table_data: Some(output_table_data),
-            dag: ProofDagId([0; 32]),
-        };
-        c.dag = self.dag(&c)?;
-        self.record("commit", t);
-        Ok(c)
+        let table = self.prepare_exp_table()?;
+        let result = self.commit_reusing_exp_table(&table);
+        self.record("commit_with_table", t);
+        result
     }
     fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
         self.check(c)?;
         let padded = pad_input(input, self.node.config().tokens)?;
         let mut key = self.score.request_key(&padded, &c.score)?;
         key.dag = c.dag;
+        if let Some(publication) = c.publication {
+            key.parameters.extend_from_slice(b"publication-v1");
+            key.parameters.extend_from_slice(&publication);
+        }
+
         key.parameters
             .extend_from_slice(&(input.0.len() as u64).to_le_bytes());
         Ok(key)

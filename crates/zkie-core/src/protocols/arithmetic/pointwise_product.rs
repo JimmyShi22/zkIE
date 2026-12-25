@@ -31,7 +31,9 @@ impl Proof {
     }
 }
 fn start(version: Version, b: &Backend, r: &Roots) -> Result<(Context, Vec<Scalar>), &'static str> {
-    if version.variables() != b.num_variables() || !(1..=20).contains(&version.variables()) {
+    if version.variables() != b.num_variables()
+        || !(1..=crate::protocols::shape::MAX_VARIABLES).contains(&version.variables())
+    {
         return Err("shape");
     }
     let mut ctx = b.context();
@@ -89,7 +91,7 @@ fn prove_with_right_kind(
     right_kind: OpeningRole,
 ) -> Result<Proof, &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductProve);
-    if !(1..=20).contains(&version.variables())
+    if !(1..=crate::protocols::shape::MAX_VARIABLES).contains(&version.variables())
         || version.variables() != b.num_variables()
         || left.len() != version.rows()
         || right.len() != version.rows()

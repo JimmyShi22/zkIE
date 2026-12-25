@@ -175,16 +175,18 @@ impl NumericPort {
             _ => Ok(()),
         }
     }
-    fn append(&self, b: &mut Vec<u8>) {
+    fn append(&self, b: &mut Vec<u8>, include_shape: bool) {
         b.extend(self.node.to_le_bytes());
         b.extend(self.port.to_le_bytes());
-        b.extend((self.shape.len() as u64).to_le_bytes());
-        for axis in &self.shape {
-            b.extend(axis.to_le_bytes());
-        }
-        b.extend((self.valid_shape.len() as u64).to_le_bytes());
-        for axis in &self.valid_shape {
-            b.extend(axis.to_le_bytes());
+        if include_shape {
+            b.extend((self.shape.len() as u64).to_le_bytes());
+            for axis in &self.shape {
+                b.extend(axis.to_le_bytes());
+            }
+            b.extend((self.valid_shape.len() as u64).to_le_bytes());
+            for axis in &self.valid_shape {
+                b.extend(axis.to_le_bytes());
+            }
         }
         frame(b, self.encoding.as_bytes());
         b.extend(self.min.to_le_bytes());
@@ -234,6 +236,9 @@ fn frame(b: &mut Vec<u8>, s: &[u8]) {
 /// canonical byte strings. Their semantic completeness is a review obligation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CompiledSpec {
+    /// v1.5: each numeric port refers to its authoritative DataNode shape.
+    /// None preserves the legacy canonical encoding for older model crates.
+    pub shape_authority: Option<Vec<(u64, u64)>>,
     pub approved_graph: Vec<u8>,
     pub model: Vec<u8>,
     pub relation_versions: Vec<u8>,
@@ -265,7 +270,34 @@ impl CompiledSpec {
         }
         let mut ports: Vec<_> = self.ports.iter().collect();
         ports.sort_by_key(|p| (p.node, p.port));
-        let mut bytes = b"zkie-numeric-proofdag-spec-v5-tensor-range".to_vec();
+        if let Some(authority) = &self.shape_authority {
+            if authority.len() != ports.len() {
+                return Err(Error::PortCoverage);
+            }
+            let mut seen = BTreeSet::new();
+            for (port, data) in authority {
+                if !seen.insert(*port) {
+                    return Err(Error::DuplicatePort);
+                }
+                let p = ports
+                    .iter()
+                    .find(|p| p.port == *port)
+                    .ok_or(Error::PortCoverage)?;
+                let d = self
+                    .data_nodes
+                    .iter()
+                    .find(|d| d.node == *data)
+                    .ok_or(Error::PortCoverage)?;
+                if p.shape != d.shape || p.valid_shape != d.valid_shape {
+                    return Err(Error::InvalidShape);
+                }
+            }
+        }
+        let mut bytes = if self.shape_authority.is_some() {
+            b"zkie-numeric-proofdag-spec-v6-datanode-shape".to_vec()
+        } else {
+            b"zkie-numeric-proofdag-spec-v5-tensor-range".to_vec()
+        };
         for v in [
             &self.approved_graph,
             &self.model,
@@ -287,7 +319,16 @@ impl CompiledSpec {
         }
         bytes.extend((ports.len() as u64).to_le_bytes());
         for p in ports {
-            p.append(&mut bytes);
+            if let Some(authority) = &self.shape_authority {
+                let (_, data) = authority
+                    .iter()
+                    .find(|(port, _)| *port == p.port)
+                    .ok_or(Error::PortCoverage)?;
+                bytes.extend(data.to_le_bytes());
+                p.append(&mut bytes, false);
+            } else {
+                p.append(&mut bytes, true);
+            }
         }
         Ok(ProofDagId(Sha256::digest(bytes).into()))
     }
@@ -362,6 +403,7 @@ mod tests {
     }
     fn spec() -> CompiledSpec {
         CompiledSpec {
+            shape_authority: None,
             data_nodes: vec![DataSpec {
                 node: 0,
                 source: DataSource::Dynamic,

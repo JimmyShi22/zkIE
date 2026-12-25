@@ -338,6 +338,12 @@ pub struct CommittedBias {
     data: Vec<ProverData>,
     values: Vec<i64>,
 }
+impl CommittedBias {
+    /// Prover data for binding an encoded bias to its shared source.
+    pub fn opening_data(&self) -> &[ProverData] {
+        &self.data
+    }
+}
 impl Linear {
     /// Commit the broadcast bias as a static DataNode for each output chunk.
     pub fn commit_bias(&self, b: &Backend, bias: &[i64]) -> Result<CommittedBias, &'static str> {

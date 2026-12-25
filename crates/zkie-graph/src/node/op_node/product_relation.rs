@@ -7,7 +7,9 @@ fn version(b: &Backend) -> Result<Version, &'static str> {
     match b.num_variables() {
         8 => Ok(Version::Rows256),
         9 => Ok(Version::Rows512),
-        n if (1..=20).contains(&n) => Ok(Version::Variables(n)),
+        n if (1..=zkie_core::protocols::shape::MAX_VARIABLES).contains(&n) => {
+            Ok(Version::Variables(n))
+        }
         _ => Err("shape"),
     }
 }

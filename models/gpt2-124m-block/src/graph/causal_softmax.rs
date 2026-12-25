@@ -313,7 +313,7 @@ pub(crate) fn compile(
     spec.static_commitments
         .extend(bincode::serialize(output).map_err(|_| "softmax static roots")?);
     graph
-        .validate_numeric_ports(&spec)
+        .freeze_data_shapes(&mut spec)
         .map_err(|_| "softmax numeric ports")?;
     spec.id().map_err(|_| "softmax dag")
 }

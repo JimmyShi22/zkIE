@@ -52,8 +52,11 @@ fn checked(bits: u8, small: &Backend, wide: &Backend) -> Result<(usize, usize, i
     let cutoff = usize::from(EXP_CLIP_MAGNITUDE)
         .checked_shl(bits.into())
         .ok_or("softmax table shape")?;
-    let wide_len = n.max((cutoff + 1).next_power_of_two());
-    if wide.num_variables() != wide_len.trailing_zeros() as usize {
+    let minimum = n.max((cutoff + 1).next_power_of_two());
+    let wide_len = 1usize
+        .checked_shl(wide.num_variables() as u32)
+        .ok_or("softmax lookup backend")?;
+    if wide_len < minimum {
         return Err("softmax lookup backend");
     }
     Ok((n, wide_len, cutoff as i64))

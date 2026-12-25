@@ -26,7 +26,7 @@ impl Config {
     }
     /// Sufficient Q20 tolerance for one compiled fixed-capacity graph.
     pub fn recommended_tolerance_for_tokens(bits: u8, tokens: usize) -> Option<u32> {
-        if !matches!(bits, 10 | 12 | 14) || tokens == 0 || tokens > 512 {
+        if !matches!(bits, 10 | 12 | 14) || tokens == 0 || tokens > 1024 {
             return None;
         }
         (1u32 << (PROBABILITY_FRACTION_BITS + 1 - bits)).checked_add(u32::try_from(tokens).ok()?)
@@ -41,7 +41,7 @@ impl Config {
         tolerance: u32,
         tokens: usize,
     ) -> Option<u32> {
-        if !matches!(bits, 10 | 12 | 14) || tolerance >= (1 << 19) || tokens == 0 || tokens > 512 {
+        if !matches!(bits, 10 | 12 | 14) || tolerance >= (1 << 19) || tokens == 0 || tokens > 1024 {
             return None;
         }
         let a = (1u64 << (bits + 1)) - 1;
@@ -104,7 +104,7 @@ impl CausalSoftmax {
             return Err("softmax error budget");
         }
         if config.heads == 0
-            || !(1..=512).contains(&config.tokens)
+            || !(1..=1024).contains(&config.tokens)
             || config.score_fraction_bits != SCORE_FRACTION_BITS
             || config.probability_fraction_bits != PROBABILITY_FRACTION_BITS
             || config.exp_clip_magnitude != EXP_CLIP_MAGNITUDE
@@ -263,14 +263,14 @@ mod tests {
     }
     #[test]
     fn token_capacity_controls_tolerance_and_budget() {
-        for (tokens, tolerance) in [(16, 144), (64, 192), (512, 640)] {
+        for (tokens, tolerance) in [(16, 144), (64, 192), (512, 640), (1024, 1152)] {
             assert_eq!(
                 Config::recommended_tolerance_for_tokens(14, tokens),
                 Some(tolerance)
             );
             assert!(Config::required_error_budget_for_tokens(14, tolerance, tokens).is_some());
         }
-        assert!(Config::recommended_tolerance_for_tokens(14, 513).is_none());
+        assert!(Config::recommended_tolerance_for_tokens(14, 1025).is_none());
     }
     #[test]
     fn padded_rows_and_future_positions_are_zero_in_integer_compute() {

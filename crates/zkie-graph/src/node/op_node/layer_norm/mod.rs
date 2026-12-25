@@ -77,7 +77,7 @@ pub struct Layout {
 }
 impl Layout {
     pub fn new(tokens: usize, features: usize) -> Result<Self, &'static str> {
-        if !tokens.is_power_of_two() || !(2..=512).contains(&tokens) {
+        if !tokens.is_power_of_two() || !(2..=1024).contains(&tokens) {
             return Err("unsupported token batch");
         }
         let features_per_chunk = 256;

@@ -38,3 +38,5 @@ The [PCS execution and directory study](research/step4241-pcs/PLAN.md) records t
 Step 4.2.4.2 Softmax relation, accuracy, Model measurements and reproduction: [report](research/step4242-softmax/REPORT.md), [error bound](research/step4242-softmax/ERROR-BOUND.md), and [reproduction](research/step4242-softmax/REPRODUCE.md).
 
 Step 4.2.4.2 cleanup and full workspace regression: [report](research/step4242-cleanup/REPORT.md).
+
+Step 4.2.4.3 fixed tensor buckets and unified publication: [architecture](docs/architecture/tensor-shape.md), [plan](docs/development/step4243-v15-plan.md), [report](research/step4243-v15/REPORT.md), and [reproduction](research/step4243-v15/REPRODUCE.md).

@@ -24,7 +24,7 @@ fn context(
     let rb = rows.num_variables();
     let tb = tensor.num_variables();
     let key_bits = tb.checked_sub(rb).ok_or("row sum dimensions")?;
-    if key_bits > 20 || binding.is_empty() {
+    if key_bits > crate::protocols::shape::MAX_VARIABLES || binding.is_empty() {
         return Err("row sum statement");
     }
     let mut c = b.context();

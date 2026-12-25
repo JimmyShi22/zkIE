@@ -86,7 +86,7 @@ fn tensor_node_all_precisions() {
         ),
     ] {
         let output = read(&dir, f);
-        let outwide = b(f as usize + 5);
+        let outwide = b(f as usize + 5 + usize::from(f == 10));
         let (ot, odata) = table_root(&outwide, &output);
         let cfg = Config {
             heads: 4,

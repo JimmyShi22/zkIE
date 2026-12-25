@@ -546,6 +546,7 @@ fn configured_plan_binds_metadata_and_rejects_legacy_injection() {
         })
         .collect();
     let spec = CompiledSpec {
+        shape_authority: None,
         approved_graph: vec![1],
         model: vec![2],
         relation_versions: vec![9],

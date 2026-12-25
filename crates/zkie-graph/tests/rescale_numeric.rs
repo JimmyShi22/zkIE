@@ -123,6 +123,7 @@ fn fixture_spec(plan: &Plan, x: Slot) -> CompiledSpec {
         })
         .collect();
     CompiledSpec {
+        shape_authority: None,
         approved_graph: plan.topology_bytes().unwrap(),
         model: b"numeric-rescale-test".to_vec(),
         relation_versions: plan.relation_versions().unwrap(),

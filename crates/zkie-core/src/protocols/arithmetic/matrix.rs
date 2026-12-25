@@ -29,7 +29,7 @@ impl Shape {
         let k = self.inner.trailing_zeros() as usize;
         let c = self.columns.trailing_zeros() as usize;
         let n = backend.num_variables();
-        if r + k > n || k + c > n || r + c > n || n > 20 {
+        if r + k > n || k + c > n || r + c > n || n > crate::protocols::shape::MAX_VARIABLES {
             return Err("matrix backend shape");
         }
         Ok((r, k, c, n))

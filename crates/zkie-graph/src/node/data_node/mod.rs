@@ -1,5 +1,6 @@
 //! Reusable terminal operations. Virtual equality is not an authentication:
 //! the upstream claim must already be verified by a reviewed proof path.
+pub mod repeated;
 use crate::{Claim, DataKind};
 use zkie_core::{OpeningProver, OpeningVerifier};
 

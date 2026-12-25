@@ -32,6 +32,12 @@ pub struct Commitments {
     dag: ProofDagId,
 }
 impl Commitments {
+    pub(crate) fn encode_public(&self) -> Result<Vec<u8>, &'static str> {
+        self.qkv.encode_public()
+    }
+    pub(crate) fn weight_roots_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        self.qkv.weight_roots_bytes()
+    }
     pub fn dag_id(&self) -> ProofDagId {
         self.dag
     }
@@ -155,6 +161,30 @@ fn binding(
     Ok(h.finalize().to_vec())
 }
 impl Gpt2AttentionScore {
+    pub(crate) fn expanded_static_targets<'a>(
+        &'a self,
+        c: &'a Commitments,
+    ) -> Vec<super::published::StaticTarget<'a>> {
+        self.qkv.expanded_static_targets(&c.qkv)
+    }
+    pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
+        let qkv = self.qkv.decode_public(bytes)?;
+        let dag = self.dag(&qkv)?;
+        Ok(Commitments { qkv, dag })
+    }
+    pub(crate) fn prepare_weights(&self) -> Result<qkv::PreparedWeights, &'static str> {
+        self.qkv.prepare_weights()
+    }
+    pub(crate) fn commit_reusing_weights(
+        &self,
+        w: &qkv::PreparedWeights,
+    ) -> Result<Commitments, &'static str> {
+        let t = std::time::Instant::now();
+        let qkv = self.qkv.commit_reusing_weights(w)?;
+        self.record("qkv_commit", t);
+        let dag = self.dag(&qkv)?;
+        Ok(Commitments { qkv, dag })
+    }
     pub fn set_execution_resources(
         &mut self,
         resources: &zkie_engine::execution::resources::ExecutionResources,
@@ -173,7 +203,7 @@ impl Gpt2AttentionScore {
         security: usize,
         pow: usize,
     ) -> Result<Self, &'static str> {
-        if !tokens.is_power_of_two() || !(2..=512).contains(&tokens) {
+        if !tokens.is_power_of_two() || !(2..=1024).contains(&tokens) {
             return Err("score tokens");
         }
         let qkv =

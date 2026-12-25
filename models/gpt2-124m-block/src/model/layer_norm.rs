@@ -42,6 +42,9 @@ pub struct Commitments {
     dag: ProofDagId,
 }
 impl Commitments {
+    pub(crate) fn encode_public(&self) -> Result<Vec<u8>, &'static str> {
+        bincode::serialize(&self.roots).map_err(|_| "ln public encoding")
+    }
     pub fn dag_id(&self) -> ProofDagId {
         self.dag
     }
@@ -302,6 +305,47 @@ impl Gpt2LayerNorm {
         } else {
             Ok(())
         }
+    }
+    pub(crate) fn expanded_static_targets<'a>(
+        &'a self,
+        c: &'a Commitments,
+    ) -> Vec<super::published::StaticTarget<'a>> {
+        c.roots
+            .iter()
+            .map(|(name, root)| super::published::StaticTarget {
+                name: format!("ln-{name}"),
+                root,
+                data: c.data.as_ref().and_then(|d| d.get(name)),
+                backend: &self.backend,
+                source_variables: 8,
+                repeat_bits: self.layout.tokens.trailing_zeros() as usize,
+            })
+            .collect()
+    }
+    pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
+        use bincode::Options;
+        let roots: BTreeMap<String, Commitment> = bincode::DefaultOptions::new()
+            .with_fixint_encoding()
+            .with_limit(1 << 30)
+            .reject_trailing_bytes()
+            .deserialize(bytes)
+            .map_err(|_| "ln public decoding")?;
+        let values = self.static_values();
+        if roots.len() != values.len() || values.keys().any(|k| !roots.contains_key(k)) {
+            return Err("ln public root set");
+        }
+        let specs = self
+            .kinds()
+            .into_iter()
+            .map(|k| self.spec(k, &roots, &values))
+            .collect::<Result<Vec<_>, _>>()?;
+        let dag = Self::dag(&specs)?;
+        Ok(Commitments {
+            roots,
+            data: None,
+            specs,
+            dag,
+        })
     }
     fn static_values(&self) -> BTreeMap<String, Vec<i64>> {
         let mut m = BTreeMap::new();

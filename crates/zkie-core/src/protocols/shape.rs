@@ -1,5 +1,9 @@
 //! Checked multilinear table shapes for reusable protocol components.
 //! The current bound limits allocations; it is not a PCS security parameter.
+/// Allocation guard for the score tensor up to 1,024 tokens (16 × 1,024 × 1,024).
+/// This is an engineering capacity limit, not a field or security parameter.
+pub const MAX_VARIABLES: usize = 24;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shape {
     variables: usize,
@@ -7,7 +11,7 @@ pub struct Shape {
 }
 impl Shape {
     pub fn new(variables: usize) -> Result<Self, &'static str> {
-        if !(1..=20).contains(&variables) {
+        if !(1..=MAX_VARIABLES).contains(&variables) {
             return Err("shape");
         }
         Ok(Self {
@@ -41,6 +45,8 @@ mod tests {
         for n in [0, 1, 3, usize::MAX] {
             assert!(Shape::from_lanes(n).is_err());
         }
-        assert!(Shape::new(21).is_err());
+        assert_eq!(Shape::new(22).unwrap().lanes(), 1 << 22);
+        assert_eq!(Shape::new(24).unwrap().lanes(), 1 << 24);
+        assert!(Shape::new(25).is_err());
     }
 }
