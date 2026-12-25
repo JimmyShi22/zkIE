@@ -657,6 +657,9 @@ pub struct NaturalVirtualProof {
     chunks: Vec<NaturalChunkProof>,
 }
 impl NaturalVirtualProof {
+    pub fn output_roots(&self) -> Vec<Commitment> {
+        self.chunks.iter().map(|c| c.output.clone()).collect()
+    }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         bincode::serialize(self).map_err(|_| "natural linear proof encode")
     }
@@ -788,6 +791,44 @@ impl Linear {
         chunk_bits: usize,
         proof: &NaturalVirtualProof,
     ) -> Result<Vec<Vec<GraphClaim>>, &'static str> {
+        self.verify_natural_virtual_impl(
+            b,
+            weights,
+            bias,
+            bias_roots,
+            Some(output),
+            binding,
+            chunk_bits,
+            proof,
+        )
+    }
+    /// Verify a committed intermediate output. The caller must bind its roots
+    /// to the transcript and close every downstream output claim separately.
+    pub fn verify_natural_virtual_private(
+        &self,
+        b: &Backend,
+        weights: &[Commitment],
+        bias: &[i64],
+        bias_roots: &[Commitment],
+        binding: &[u8],
+        chunk_bits: usize,
+        proof: &NaturalVirtualProof,
+    ) -> Result<Vec<Vec<GraphClaim>>, &'static str> {
+        self.verify_natural_virtual_impl(
+            b, weights, bias, bias_roots, None, binding, chunk_bits, proof,
+        )
+    }
+    fn verify_natural_virtual_impl(
+        &self,
+        b: &Backend,
+        weights: &[Commitment],
+        bias: &[i64],
+        bias_roots: &[Commitment],
+        output: Option<&[i64]>,
+        binding: &[u8],
+        chunk_bits: usize,
+        proof: &NaturalVirtualProof,
+    ) -> Result<Vec<Vec<GraphClaim>>, &'static str> {
         use zkie_core::protocols::arithmetic::matrix::virtual_input;
         let c = self.config();
         let layout = self.layout(b)?;
@@ -797,7 +838,7 @@ impl Linear {
             || c.input_features % width != 0
             || bias.len() != c.output_features
             || bias.iter().any(|&x| !c.bias.contains(x))
-            || output.len() != c.rows * c.output_features
+            || output.is_some_and(|v| v.len() != c.rows * c.output_features)
             || weights.len() != layout.chunks
             || bias_roots.len() != layout.chunks
             || proof.chunks.len() != layout.chunks
@@ -807,15 +848,17 @@ impl Linear {
         let input_chunks = c.input_features / width;
         let mut claims = vec![Vec::new(); input_chunks];
         for (chunk, p) in proof.chunks.iter().enumerate() {
-            let output_table: Vec<_> = packed_chunk(self, &layout, output, chunk)?
-                .into_iter()
-                .map(signed)
-                .collect();
-            let (expected, _) = b
-                .commit(&output_table, &mut b.context())
-                .map_err(|_| "natural output commit")?;
-            if expected != p.output {
-                return Err("natural output root");
+            if let Some(output) = output {
+                let output_table: Vec<_> = packed_chunk(self, &layout, output, chunk)?
+                    .into_iter()
+                    .map(signed)
+                    .collect();
+                let (expected, _) = b
+                    .commit(&output_table, &mut b.context())
+                    .map_err(|_| "natural output commit")?;
+                if expected != p.output {
+                    return Err("natural output root");
+                }
             }
             let affine = zkie_core::protocols::arithmetic::affine::Statement {
                 roots: vec![
@@ -907,5 +950,156 @@ mod tests {
         assert!(linear
             .verify_committed(&b, &input.root, &weights.roots, &bias, &wrong, &proof)
             .is_err());
+    }
+}
+
+/// One claim on a NaturalVirtualProof output chunk. The caller owns the mapping
+/// from a tensor slice to the chunk and supplies the full backend point.
+#[derive(Clone, Debug)]
+pub struct OutputClaim {
+    pub chunk: usize,
+    pub point: Vec<Scalar>,
+    pub value: Scalar,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct OutputClaimOpenings {
+    openings: Vec<zkie_core::pcs::whir::Opening>,
+}
+impl Linear {
+    pub fn prove_natural_output_claims(
+        &self,
+        b: &Backend,
+        output: &[i64],
+        proof: &NaturalVirtualProof,
+        binding: &[u8],
+        claims: &[OutputClaim],
+    ) -> Result<OutputClaimOpenings, &'static str> {
+        use zkie_core::Transcript;
+        if binding.is_empty() {
+            return Err("output claim binding");
+        }
+        let layout = self.layout(b)?;
+        if output.len() != self.config().rows * self.config().output_features
+            || proof.chunks.len() != layout.chunks
+        {
+            return Err("output claim shape");
+        }
+        let mut openings = Vec::with_capacity(claims.len());
+        let mut cache = std::collections::BTreeMap::new();
+        for (index, claim) in claims.iter().enumerate() {
+            let expected = proof.chunks.get(claim.chunk).ok_or("output claim chunk")?;
+            if claim.point.len() != b.num_variables() {
+                return Err("output claim point");
+            }
+            if !cache.contains_key(&claim.chunk) {
+                let table: Vec<_> = packed_chunk(self, &layout, output, claim.chunk)?
+                    .into_iter()
+                    .map(signed)
+                    .collect();
+                let pair = b
+                    .commit(&table, &mut b.context())
+                    .map_err(|_| "output claim commit")?;
+                if pair.0 != expected.output {
+                    return Err("output claim root");
+                }
+                cache.insert(claim.chunk, pair);
+            }
+            let (root, data) = cache.get(&claim.chunk).ok_or("output claim cache")?;
+            let mut ctx = b.context();
+            ctx.append(b"zkie-linear-output-claim-v1", binding);
+            ctx.append(b"claim-index", &(index as u64).to_le_bytes());
+            b.bind_commitment(root, &mut ctx)
+                .map_err(|_| "output claim binding")?;
+            let (opening, value) = crate::node::data_node::whir_open(
+                b,
+                crate::DataKind::Dynamic,
+                root,
+                data.clone(),
+                &claim.point,
+                &mut ctx,
+            )?;
+            if value != claim.value {
+                return Err("output claim value");
+            }
+            openings.push(opening);
+        }
+        Ok(OutputClaimOpenings { openings })
+    }
+    pub fn verify_natural_output_claims(
+        &self,
+        b: &Backend,
+        proof: &NaturalVirtualProof,
+        binding: &[u8],
+        claims: &[OutputClaim],
+        openings: &OutputClaimOpenings,
+    ) -> Result<(), &'static str> {
+        use zkie_core::Transcript;
+        if binding.is_empty() || claims.len() != openings.openings.len() {
+            return Err("output claim shape");
+        }
+        let layout = self.layout(b)?;
+        if proof.chunks.len() != layout.chunks {
+            return Err("output claim chunks");
+        }
+        for (index, (claim, opening)) in claims.iter().zip(&openings.openings).enumerate() {
+            let expected = proof.chunks.get(claim.chunk).ok_or("output claim chunk")?;
+            if claim.point.len() != b.num_variables() {
+                return Err("output claim point");
+            }
+            let mut ctx = b.context();
+            ctx.append(b"zkie-linear-output-claim-v1", binding);
+            ctx.append(b"claim-index", &(index as u64).to_le_bytes());
+            b.bind_commitment(&expected.output, &mut ctx)
+                .map_err(|_| "output claim binding")?;
+            crate::node::data_node::whir_verify(
+                b,
+                crate::DataKind::Dynamic,
+                &expected.output,
+                &claim.point,
+                &claim.value,
+                opening,
+                &mut ctx,
+            )?;
+        }
+        Ok(())
+    }
+}
+
+impl Linear {
+    /// Deterministic output roots for binding a private intermediate transcript.
+    pub fn natural_output_roots(
+        &self,
+        b: &Backend,
+        output: &[i64],
+    ) -> Result<Vec<Commitment>, &'static str> {
+        let layout = self.layout(b)?;
+        if self.bounds().right_shift != 0
+            || output.len() != self.config().rows * self.config().output_features
+        {
+            return Err("natural output shape");
+        }
+        (0..layout.chunks)
+            .map(|chunk| {
+                let table: Vec<_> = packed_chunk(self, &layout, output, chunk)?
+                    .into_iter()
+                    .map(signed)
+                    .collect();
+                let (root, _) = b
+                    .commit(&table, &mut b.context())
+                    .map_err(|_| "natural output commit")?;
+                Ok(root)
+            })
+            .collect()
+    }
+}
+#[cfg(feature = "research-test-hooks")]
+impl OutputClaimOpenings {
+    pub fn omit_last(&mut self) {
+        self.openings.pop();
+    }
+    pub fn swap_first_two(&mut self) {
+        if self.openings.len() >= 2 {
+            self.openings.swap(0, 1);
+        }
     }
 }

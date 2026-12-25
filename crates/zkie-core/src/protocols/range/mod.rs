@@ -53,6 +53,7 @@ fn bind(
     bits: &[Commitment],
     min: i64,
     width: u8,
+    external_binding: Option<&[u8]>,
 ) -> Result<Context, &'static str> {
     checked_bounds(min, width)?;
     if bits.len() != width as usize {
@@ -67,6 +68,12 @@ fn bind(
             b"range-offset-research-v2",
             &(variables as u64).to_le_bytes(),
         );
+    }
+    if let Some(binding) = external_binding {
+        if binding.is_empty() {
+            return Err("empty range binding");
+        }
+        ctx.append(b"range-external-binding-v1", binding);
     }
     ctx.append(b"minimum", &min.to_le_bytes());
     ctx.append(b"width", &[width]);
@@ -114,6 +121,48 @@ pub fn prove(
     min: i64,
     width: u8,
 ) -> Result<Proof, &'static str> {
+    prove_impl(
+        boundary,
+        backend,
+        expected,
+        opening_data,
+        values,
+        min,
+        width,
+        None,
+    )
+}
+pub fn prove_bound(
+    boundary: &impl OpeningBoundary,
+    backend: &Backend,
+    expected: &Commitment,
+    opening_data: ProverData,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    binding: &[u8],
+) -> Result<Proof, &'static str> {
+    prove_impl(
+        boundary,
+        backend,
+        expected,
+        opening_data,
+        values,
+        min,
+        width,
+        Some(binding),
+    )
+}
+fn prove_impl(
+    boundary: &impl OpeningBoundary,
+    backend: &Backend,
+    expected: &Commitment,
+    opening_data: ProverData,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    external_binding: Option<&[u8]>,
+) -> Result<Proof, &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeProve);
     checked_bounds(min, width)?;
     let shape = Shape::new(backend.num_variables())?;
@@ -130,7 +179,7 @@ pub fn prove(
         roots.push(r);
         data.push(d);
     }
-    let mut ctx = bind(backend, expected, &roots, min, width)?;
+    let mut ctx = bind(backend, expected, &roots, min, width, external_binding)?;
     let r = point(&mut ctx, b"recomposition-point", backend.num_variables());
     let (value_opening, value) = boundary
         .open(
@@ -179,6 +228,59 @@ pub fn verify(
     width: u8,
     proof: &Proof,
 ) -> Result<(), &'static str> {
+    verify_impl(boundary, backend, expected, min, width, proof, None)
+}
+pub fn verify_bound(
+    boundary: &impl OpeningBoundary,
+    backend: &Backend,
+    expected: &Commitment,
+    min: i64,
+    width: u8,
+    proof: &Proof,
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    verify_impl(
+        boundary,
+        backend,
+        expected,
+        min,
+        width,
+        proof,
+        Some(binding),
+    )
+}
+/// Return the same evaluation checked by `verify_bound`. This is a claim;
+/// callers must authenticate it against the source data before acceptance.
+pub fn bound_claim(
+    backend: &Backend,
+    expected: &Commitment,
+    min: i64,
+    width: u8,
+    proof: &Proof,
+    binding: &[u8],
+) -> Result<(Vec<Scalar>, Scalar), &'static str> {
+    let mut ctx = bind(
+        backend,
+        expected,
+        &proof.bit_roots,
+        min,
+        width,
+        Some(binding),
+    )?;
+    Ok((
+        point(&mut ctx, b"recomposition-point", backend.num_variables()),
+        proof.value,
+    ))
+}
+fn verify_impl(
+    boundary: &impl OpeningBoundary,
+    backend: &Backend,
+    expected: &Commitment,
+    min: i64,
+    width: u8,
+    proof: &Proof,
+    external_binding: Option<&[u8]>,
+) -> Result<(), &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeVerify);
     checked_bounds(min, width)?;
     let count = width as usize;
@@ -189,7 +291,14 @@ pub fn verify(
     {
         return Err("shape");
     }
-    let mut ctx = bind(backend, expected, &proof.bit_roots, min, width)?;
+    let mut ctx = bind(
+        backend,
+        expected,
+        &proof.bit_roots,
+        min,
+        width,
+        external_binding,
+    )?;
     let r = point(&mut ctx, b"recomposition-point", backend.num_variables());
     boundary
         .verify(

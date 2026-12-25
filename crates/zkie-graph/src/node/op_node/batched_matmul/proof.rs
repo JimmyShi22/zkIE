@@ -1,0 +1,359 @@
+//! Tensor product reduction. Both operands produce claims; callers must
+//! authenticate and range-constrain them against the same upstream data.
+use super::BatchedMatMul;
+use crate::node::data_node::GraphBoundary;
+use zkie_core::pcs::whir::{Backend, Commitment, Scalar};
+use zkie_core::protocols::arithmetic::matrix::{self, virtual_pair};
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Proof {
+    roots: Vec<Commitment>,
+    products: Vec<virtual_pair::Proof>,
+}
+pub struct OperandClaims {
+    pub left: Vec<virtual_pair::InputClaim>,
+    pub right: Vec<virtual_pair::InputClaim>,
+}
+fn signed(v: i64) -> Scalar {
+    if v < 0 {
+        Scalar::new(0) - Scalar::new(v.unsigned_abs())
+    } else {
+        Scalar::new(v as u64)
+    }
+}
+fn binding(base: &[u8], batch: usize) -> Result<Vec<u8>, &'static str> {
+    if base.is_empty() {
+        return Err("matmul binding");
+    }
+    let mut v = base.to_vec();
+    v.extend_from_slice(&(batch as u64).to_le_bytes());
+    Ok(v)
+}
+impl BatchedMatMul {
+    fn shape(&self, b: &Backend) -> Result<matrix::Shape, &'static str> {
+        let c = self.config();
+        if !c.rows.is_power_of_two() || !c.inner.is_power_of_two() || !c.columns.is_power_of_two() {
+            return Err("matmul proof shape");
+        }
+        let n = b.num_variables();
+        let capacity = 1usize.checked_shl(n as u32).ok_or("matmul backend")?;
+        if c.rows * c.columns > capacity
+            || c.rows * c.inner > capacity
+            || c.columns * c.inner > capacity
+        {
+            return Err("matmul backend shape");
+        }
+        Ok(matrix::Shape {
+            rows: c.rows,
+            inner: c.inner,
+            columns: c.columns,
+        })
+    }
+    pub fn prove(
+        &self,
+        b: &Backend,
+        left: &[i64],
+        right: &[i64],
+        output: &[i64],
+        base: &[u8],
+    ) -> Result<(Proof, OperandClaims), &'static str> {
+        let c = self.config();
+        let shape = self.shape(b)?;
+        if self.compute(left, right)? != output {
+            return Err("matmul output");
+        }
+        let mut roots = Vec::new();
+        let mut products = Vec::new();
+        let mut lc = Vec::new();
+        let mut rc = Vec::new();
+        for i in 0..c.batches {
+            let mut y = vec![Scalar::new(0); 1usize << b.num_variables()];
+            for (a, &v) in y
+                .iter_mut()
+                .zip(&output[i * c.rows * c.columns..(i + 1) * c.rows * c.columns])
+            {
+                *a = signed(v);
+            }
+            let (root, data) = b
+                .commit(&y, &mut b.context())
+                .map_err(|_| "matmul output commit")?;
+            let a: Vec<_> = left[i * c.rows * c.inner..(i + 1) * c.rows * c.inner]
+                .iter()
+                .copied()
+                .map(signed)
+                .collect();
+            let d: Vec<_> = right[i * c.columns * c.inner..(i + 1) * c.columns * c.inner]
+                .iter()
+                .copied()
+                .map(signed)
+                .collect();
+            let s = virtual_pair::Statement {
+                shape,
+                binding: binding(base, i)?,
+                output: root.clone(),
+            };
+            let (p, l, r) = virtual_pair::prove(&GraphBoundary, b, &s, data, &a, &d)?;
+            roots.push(root);
+            products.push(p);
+            lc.push(l);
+            rc.push(r);
+        }
+        Ok((
+            Proof { roots, products },
+            OperandClaims {
+                left: lc,
+                right: rc,
+            },
+        ))
+    }
+    pub fn verify(
+        &self,
+        b: &Backend,
+        output: &[i64],
+        base: &[u8],
+        proof: &Proof,
+    ) -> Result<OperandClaims, &'static str> {
+        let c = self.config();
+        let shape = self.shape(b)?;
+        if output.len() != c.batches * c.rows * c.columns
+            || proof.roots.len() != c.batches
+            || proof.products.len() != c.batches
+        {
+            return Err("matmul proof shape");
+        }
+        let mut lc = Vec::new();
+        let mut rc = Vec::new();
+        for i in 0..c.batches {
+            let mut y = vec![Scalar::new(0); 1usize << b.num_variables()];
+            for (a, &v) in y
+                .iter_mut()
+                .zip(&output[i * c.rows * c.columns..(i + 1) * c.rows * c.columns])
+            {
+                *a = signed(v);
+            }
+            let (root, _) = b
+                .commit(&y, &mut b.context())
+                .map_err(|_| "matmul output commit")?;
+            if root != proof.roots[i] {
+                return Err("matmul output root");
+            }
+            let s = virtual_pair::Statement {
+                shape,
+                binding: binding(base, i)?,
+                output: root,
+            };
+            let (l, r) = virtual_pair::verify(&GraphBoundary, b, &s, &proof.products[i])?;
+            lc.push(l);
+            rc.push(r);
+        }
+        Ok(OperandClaims {
+            left: lc,
+            right: rc,
+        })
+    }
+}
+
+/// Separate range proofs for both virtual operands. The returned evaluation
+/// claims must be authenticated against the actual upstream tensor slices.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct RangeProofs {
+    roots: Vec<Commitment>,
+    proofs: Vec<zkie_core::protocols::range::Proof>,
+}
+fn range_binding(base: &[u8], index: usize) -> Result<Vec<u8>, &'static str> {
+    let mut b = binding(base, index)?;
+    b.extend_from_slice(b"operand-range-v1");
+    Ok(b)
+}
+impl BatchedMatMul {
+    fn range_params(&self, width: u8) -> Result<i64, &'static str> {
+        if width == 0 || width > 62 {
+            return Err("matmul range width");
+        }
+        let min = -(1i64 << (width - 1));
+        let max = -min - 1;
+        let c = self.config();
+        if c.left_range.min != min
+            || c.left_range.max != max
+            || c.right_range.min != min
+            || c.right_range.max != max
+        {
+            return Err("matmul range config");
+        }
+        Ok(min)
+    }
+    pub fn prove_operand_ranges(
+        &self,
+        b: &Backend,
+        left: &[i64],
+        right: &[i64],
+        base: &[u8],
+        width: u8,
+    ) -> Result<(RangeProofs, OperandClaims), &'static str> {
+        let c = self.config();
+        let min = self.range_params(width)?;
+        let lanes = 1usize
+            .checked_shl(b.num_variables() as u32)
+            .ok_or("range shape")?;
+        if c.rows * c.inner != lanes
+            || c.columns * c.inner != lanes
+            || left.len() != c.batches * lanes
+            || right.len() != c.batches * lanes
+        {
+            return Err("range operand shape");
+        }
+        let mut roots = Vec::new();
+        let mut proofs = Vec::new();
+        let mut lc = Vec::new();
+        let mut rc = Vec::new();
+        for (side, all) in [left, right].into_iter().enumerate() {
+            for batch in 0..c.batches {
+                let values = &all[batch * lanes..(batch + 1) * lanes];
+                let table: Vec<_> = values.iter().copied().map(signed).collect();
+                let (root, data) = b
+                    .commit(&table, &mut b.context())
+                    .map_err(|_| "range operand commit")?;
+                let bind = range_binding(base, side * c.batches + batch)?;
+                let p = zkie_core::protocols::range::prove_bound(
+                    &GraphBoundary,
+                    b,
+                    &root,
+                    data,
+                    values,
+                    min,
+                    width,
+                    &bind,
+                )?;
+                let (point, value) =
+                    zkie_core::protocols::range::bound_claim(b, &root, min, width, &p, &bind)?;
+                let claim = virtual_pair::InputClaim { point, value };
+                if side == 0 {
+                    lc.push(claim)
+                } else {
+                    rc.push(claim)
+                }
+                roots.push(root);
+                proofs.push(p);
+            }
+        }
+        Ok((
+            RangeProofs { roots, proofs },
+            OperandClaims {
+                left: lc,
+                right: rc,
+            },
+        ))
+    }
+    pub fn verify_operand_ranges(
+        &self,
+        b: &Backend,
+        base: &[u8],
+        width: u8,
+        proof: &RangeProofs,
+    ) -> Result<OperandClaims, &'static str> {
+        let c = self.config();
+        let min = self.range_params(width)?;
+        if proof.roots.len() != 2 * c.batches || proof.proofs.len() != 2 * c.batches {
+            return Err("range proof count");
+        }
+        let mut lc = Vec::new();
+        let mut rc = Vec::new();
+        for i in 0..2 * c.batches {
+            let bind = range_binding(base, i)?;
+            let root = &proof.roots[i];
+            let p = &proof.proofs[i];
+            zkie_core::protocols::range::verify_bound(
+                &GraphBoundary,
+                b,
+                root,
+                min,
+                width,
+                p,
+                &bind,
+            )?;
+            let (point, value) =
+                zkie_core::protocols::range::bound_claim(b, root, min, width, p, &bind)?;
+            let claim = virtual_pair::InputClaim { point, value };
+            if i < c.batches {
+                lc.push(claim)
+            } else {
+                rc.push(claim)
+            }
+        }
+        Ok(OperandClaims {
+            left: lc,
+            right: rc,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::node::op_node::{batched_matmul::Config, linear::Range};
+    use zkie_core::pcs::whir::Parameters;
+    #[test]
+    fn reduction_and_range_return_authenticated_obligations() {
+        let range = Range { min: -8, max: 7 };
+        let op = BatchedMatMul::new(Config {
+            batches: 2,
+            rows: 16,
+            inner: 16,
+            columns: 16,
+            left_fraction_bits: 2,
+            right_fraction_bits: 2,
+            scale_down_bits: 3,
+            left_range: range,
+            right_range: range,
+        })
+        .unwrap();
+        let b = Backend::new(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let x: Vec<i64> = (0..512).map(|i| (i % 15) as i64 - 7).collect();
+        let y: Vec<i64> = (0..512).map(|i| ((i * 3) % 15) as i64 - 7).collect();
+        let z = op.compute(&x, &y).unwrap();
+        let (p, claims) = op.prove(&b, &x, &y, &z, b"sample-binding").unwrap();
+        let got = op.verify(&b, &z, b"sample-binding", &p).unwrap();
+        assert_eq!(claims.left, got.left);
+        assert_eq!(claims.right, got.right);
+        let (p, claims) = op
+            .prove_operand_ranges(&b, &x, &y, b"sample-binding", 4)
+            .unwrap();
+        let got = op
+            .verify_operand_ranges(&b, b"sample-binding", 4, &p)
+            .unwrap();
+        assert_eq!(claims.left, got.left);
+        assert_eq!(claims.right, got.right);
+        assert!(op
+            .verify_operand_ranges(&b, b"wrong-binding", 4, &p)
+            .is_err());
+        let mut wrong = x;
+        wrong[3] = 8;
+        assert!(op
+            .prove_operand_ranges(&b, &wrong, &y, b"sample-binding", 4)
+            .is_err());
+    }
+}
+
+#[cfg(feature = "research-test-hooks")]
+impl Proof {
+    pub fn omit_last_product(&mut self) {
+        self.products.pop();
+    }
+    pub fn swap_first_two_products(&mut self) {
+        if self.products.len() >= 2 {
+            self.products.swap(0, 1);
+        }
+    }
+}
+#[cfg(feature = "research-test-hooks")]
+impl RangeProofs {
+    pub fn omit_last_range(&mut self) {
+        self.proofs.pop();
+    }
+}

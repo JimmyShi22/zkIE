@@ -21,3 +21,9 @@ The composed real-input entry point is `zkie_gpt2_124m_block::model::qkv::Gpt2Ln
 ## Delayed requantization
 
 When connecting each new downstream tensor operator, reassess the producer output precision and the consumer requirements. Prefer retaining the natural accumulator precision, or combining conversions, when the full integer ranges, field capacity and error budget permit it. Bind the selected precision, any exact scaling and the resulting range contracts to the graph configuration. A later operator may require a different output representation; use an explicit verified conversion when needed. This is a design preference, not permission to omit necessary integer or range constraints.
+
+For the 64-token attention score model, run the captured-input Model tests in
+`models/gpt2-124m-block/tests/attention_score_model.rs` with the fixture and
+reference paths specified by the `ZKIE_QKV_DIR`, `ZKIE_SCORE_REFERENCE` and
+`ZKIE_SCORE_PROOF` environment variables. See the Step 4.2.3 plan for the
+integer-domain and validation requirements.

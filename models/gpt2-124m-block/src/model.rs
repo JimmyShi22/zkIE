@@ -927,3 +927,5 @@ impl Model for Gpt2LayerNorm {
         })
     }
 }
+
+pub mod attention_score;

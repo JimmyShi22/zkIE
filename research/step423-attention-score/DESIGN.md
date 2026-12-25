@@ -1,0 +1,9 @@
+# Attention score: integer and data binding
+
+Each head has 64 features. The input integers `q,k` are Q24. Compute `s = sum(q_i*k_i)` as an integer, interpreted as Q48. The scaled score `s/8` uses the same integer interpreted at Q51; no integer division, truncation, masking or requantization occurs.
+
+Goldilocks has modulus `p=18446744069414584321` and centered positive maximum `M=9223372034707292160`. A sufficient symmetric Q24 operand bound is `B=floor(sqrt(M/64))=379625062`, or about 22.627416968 at Q24. The configured signed 28-bit range is `[-134217728,134217727]`; each product magnitude is at most `2^54` and every full or partial sum is at most `64*2^54=2^60 < M`. This applies independently of observed inputs. The graph configuration binds the range, dimensions, slice layout and scale. Signed range proofs authenticate Q and K; each generated range-evaluation claim is opened against the same fused-QKV output commitment as the relevant matrix-product claim. Score claims and range claims are separate obligations for each head and side. The QKV proof continues through Linear's upstream claims to LayerNorm.
+
+The QKV intermediate remains committed and is not included as an integer tensor in the score proof. This first design uses separate per-head operand commitments for range checks and separate output proofs per head; they are real costs and are not claimed optimal. The current Model accepts exactly 64 tokens; the reusable MatMul computation and reduction support configurable power-of-two dimensions. Its operand range proof adapter currently requires equally sized power-of-two operand tables.
+
+The range restriction is a model precondition established by the proof. If an actual Q or K falls outside it, inference or proving fails explicitly. It is not evidence that all GPT-2 inputs fall within this interval. Security parameters are the inherited 32-bit research parameters with 10 proof-of-work bits, not a production security claim.

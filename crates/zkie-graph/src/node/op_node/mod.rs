@@ -48,3 +48,5 @@ pub mod broadcast_bit;
 pub mod guarded_select;
 
 pub mod rescale;
+
+pub mod batched_matmul;

@@ -11,3 +11,9 @@ See [tensor design and reproduction](../../research/step421-tensor/DESIGN.md), [
 The composed `model::qkv::Gpt2LnQkv` Model uses the real 64-token fixture and real fused projection weights and bias. Its Linear instance computes and proves Q12 integer projection, with the hidden tensor linked to the LN relation. The [QKV reproduction guide](../../research/step422-qkv/README.md) explains the external fixture and independent verification entry points.
 
 The QKV model also accepts a Q24 output instance: the Q12 input and weight product retains its natural Q24 scale and the original Q12 bias is exactly scaled before commitment. The Q12 output instance remains available as the baseline. See the [delayed-requantization study](../../research/step4221-q24/RESULTS.md).
+
+The Step 4.2.3 score model adds exact Q24 × Q24 tensor multiplication,
+per-head range constraints and a Q51 interpretation of the unchanged raw
+integer. See `docs/development/step423-score-plan.md` and
+`research/step423-attention-score/DESIGN.md` for the supported domain,
+proof composition and reproducibility.

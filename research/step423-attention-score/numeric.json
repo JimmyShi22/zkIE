@@ -1,0 +1,83 @@
+{
+  "q_abs_max_integer": 99234101,
+  "k_abs_max_integer": 109776440,
+  "raw_score_abs_max_integer": 46707825641344324,
+  "q_integer_range": [
+    -99234101,
+    95198086
+  ],
+  "k_integer_range": [
+    -109776440,
+    106859273
+  ],
+  "raw_score_integer_range": [
+    -39238564164012361,
+    46707825641344324
+  ],
+  "scaled_score_real_range": [
+    -17.42542295524723,
+    20.742441382879093
+  ],
+  "q_real_abs": {
+    "count": 49152,
+    "max": 5.914813339710236,
+    "mean": 0.8551350588204514,
+    "p50": 0.6740223169326782,
+    "p90": 1.8421454727649689,
+    "p99": 3.1941097742319093,
+    "p999": 4.3753498802185335
+  },
+  "k_real_abs": {
+    "count": 49152,
+    "max": 6.543185710906982,
+    "mean": 1.108197555589868,
+    "p50": 0.8879426419734955,
+    "p90": 2.3520955443382263,
+    "p99": 4.104726999402045,
+    "p999": 5.44700405746699
+  },
+  "raw_score_real_abs": {
+    "count": 49152,
+    "max": 165.93953106303275,
+    "mean": 20.60457966036549,
+    "p50": 17.164771443775393,
+    "p90": 40.50237826918597,
+    "p99": 82.9635323974813,
+    "p999": 115.73954102289142
+  },
+  "scaled_score_real_abs": {
+    "count": 49152,
+    "max": 20.742441382879093,
+    "mean": 2.5755724575456864,
+    "p50": 2.145596430471924,
+    "p90": 5.062797283648246,
+    "p99": 10.370441549685163,
+    "p999": 14.467442627861427
+  },
+  "offline_reconstructed_fp32_all": {
+    "count": 49152,
+    "max": 0.041376374095150936,
+    "mean": 0.0036739981909263766,
+    "p50": 0.0026259300644959627,
+    "p90": 0.008120119055150133,
+    "p99": 0.018116617636430625,
+    "p999": 0.02795076655194848
+  },
+  "native_captured_softmax_input_valid_causal_entries": {
+    "count": 24960,
+    "max": 0.041376374095150936,
+    "mean": 0.004098561228101439,
+    "p50": 0.002906616854298605,
+    "p90": 0.00914118649179248,
+    "p99": 0.020681773245609714,
+    "p999": 0.030383783754622664
+  },
+  "native_note": "same-inference captured FP32 Softmax input on valid causal entries; masked upper triangle excluded",
+  "range_note": "observations are not authenticated bounds",
+  "q.i64le_sha256": "483c206da058580d68928bd74eab2a9120fa9a2e233baf52099ea80ef17b3ddb",
+  "k.i64le_sha256": "ed611d2a6e9653d80b2082547f0b13f1b3fa21a1abb5b6a35bf28b5f0532ad58",
+  "score.i64le_sha256": "1f790f72d24afffd96b396b105c5d20138c28cd52b79a05f051f2fde00562503",
+  "qkv_input_sha256": "4391e4ba041cefc935f2e0973d42615c4c27741c11dab86c1c6bdbc92c989ff1",
+  "native_qkv_sha256": "d093b733586930f1b1d0cb72b323d2cbed2b9bd28e8c771d7eed6aae4ed67302",
+  "native_capture_sha256": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5"
+}

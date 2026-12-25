@@ -8,6 +8,7 @@ use crate::protocols::opening::{OpeningBoundary, OpeningRole};
 use crate::protocols::sumcheck::product_sumcheck;
 use crate::Transcript;
 pub mod virtual_input;
+pub mod virtual_pair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shape {

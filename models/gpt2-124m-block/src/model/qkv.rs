@@ -332,12 +332,12 @@ impl Gpt2LnQkv {
             .expect("timings")
             .push((name, t.elapsed().as_nanos()));
     }
-    fn dag(
+    pub(crate) fn compiled_spec(
         &self,
         ln: &LnCommitments,
         weights: &[Commitment],
         bias: &[Commitment],
-    ) -> Result<ProofDagId, &'static str> {
+    ) -> Result<zkie_graph::numeric::contract::CompiledSpec, &'static str> {
         use zkie_graph::node::config::{FrozenNodeConfigs, NodeConfig, Parameter};
         use zkie_graph::numeric::contract::{
             CompiledSpec, Conversion, DataSource, DataSpec, ErrorBudget, NumericPort, Rounding,
@@ -598,7 +598,24 @@ impl Gpt2LnQkv {
         graph
             .validate_numeric_ports(&spec)
             .map_err(|_| "qkv numeric ports")?;
-        spec.id().map_err(|_| "qkv dag")
+        Ok(spec)
+    }
+    fn dag(
+        &self,
+        ln: &LnCommitments,
+        weights: &[Commitment],
+        bias: &[Commitment],
+    ) -> Result<ProofDagId, &'static str> {
+        self.compiled_spec(ln, weights, bias)?
+            .id()
+            .map_err(|_| "qkv dag")
+    }
+    pub(crate) fn compiled_spec_for(
+        &self,
+        c: &Commitments,
+    ) -> Result<zkie_graph::numeric::contract::CompiledSpec, &'static str> {
+        self.check(c)?;
+        self.compiled_spec(&c.ln, &c.weights, &c.bias)
     }
     fn check(&self, c: &Commitments) -> Result<(), &'static str> {
         if c.dag != self.dag(&c.ln, &c.weights, &c.bias)? {
@@ -813,5 +830,157 @@ impl Model for Gpt2LnQkv {
         verifier.verify_output_claims(&statement.input, &c.ln, &proof.ln, &claims)?;
         self.record("ln_verify", t);
         Ok(())
+    }
+}
+
+impl Gpt2LnQkv {
+    /// Open downstream claims at the exact fused-projection output points.
+    /// The ordinary QKV proof must also be verified to authenticate the roots.
+    pub fn prove_output_claims(
+        &self,
+        output: &Output,
+        proof: &Proof,
+        binding: &[u8],
+        claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
+    ) -> Result<zkie_graph::node::op_node::linear::proof::OutputClaimOpenings, &'static str> {
+        let ProjectionProof::Natural(p) = &proof.linear else {
+            return Err("output claims require natural qkv");
+        };
+        self.linear
+            .prove_natural_output_claims(&self.backend, &output.0, p, binding, claims)
+    }
+    pub fn verify_output_claims(
+        &self,
+        proof: &Proof,
+        binding: &[u8],
+        claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
+        openings: &zkie_graph::node::op_node::linear::proof::OutputClaimOpenings,
+    ) -> Result<(), &'static str> {
+        let ProjectionProof::Natural(p) = &proof.linear else {
+            return Err("output claims require natural qkv");
+        };
+        self.linear
+            .verify_natural_output_claims(&self.backend, p, binding, claims, openings)
+    }
+}
+
+impl Proof {
+    /// Commitments for the natural-precision intermediate; values remain private.
+    pub fn private_output_roots(&self) -> Result<Vec<Commitment>, &'static str> {
+        match &self.linear {
+            ProjectionProof::Natural(p) => Ok(p.output_roots()),
+            _ => Err("natural qkv required"),
+        }
+    }
+}
+impl Gpt2LnQkv {
+    fn private_binding(
+        &self,
+        c: &Commitments,
+        input: &Input,
+        roots: &[Commitment],
+    ) -> Result<Vec<u8>, &'static str> {
+        let mut h = Sha256::new();
+        h.update(b"gpt2-ln-qkv-private-request-v1");
+        h.update(c.dag.0);
+        h.update((input.0.len() as u64).to_le_bytes());
+        for row in &input.0 {
+            h.update((row.len() as u64).to_le_bytes());
+            for v in row {
+                h.update(v.to_le_bytes());
+            }
+        }
+        h.update(bincode::serialize(roots).map_err(|_| "qkv roots encoding")?);
+        Ok(h.finalize().to_vec())
+    }
+    /// Prove the projection with a committed, non-public output. Every
+    /// downstream claim must subsequently be authenticated to these roots.
+    pub fn prove_private(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        ctx: &Context<Output, Witness>,
+    ) -> Result<Proof, &'static str> {
+        self.check(c)?;
+        if self.linear.bounds().right_shift != 0 {
+            return Err("private qkv precision");
+        }
+        let (output, witness) = ctx
+            .for_request(&self.request_key(input, c)?)
+            .ok_or("qkv context")?;
+        let roots = self.linear.natural_output_roots(&self.backend, &output.0)?;
+        let binding = self.private_binding(c, input, &roots)?;
+        let (h, _) = witness
+            .ln
+            .for_request(&self.ln.request_key(input, &c.ln)?)
+            .ok_or("ln context")?;
+        let width = 1usize << INPUT_CHUNK_BITS;
+        let count = self.linear.config().input_features / width;
+        let mut chunks = vec![Vec::with_capacity(self.tokens * width); count];
+        for row in &h.0 {
+            for (i, chunk) in chunks.iter_mut().enumerate() {
+                chunk.extend(row[i * width..(i + 1) * width].iter().copied().map(signed));
+            }
+        }
+        let (linear, claims) = self.linear.prove_natural_virtual(
+            &self.backend,
+            c.private.as_ref().ok_or("qkv static data")?,
+            c.bias_private.as_ref().ok_or("qkv bias data")?,
+            &output.0,
+            &witness.accumulators,
+            &binding,
+            INPUT_CHUNK_BITS,
+            &chunks,
+        )?;
+        if linear.output_roots() != roots {
+            return Err("private qkv output roots");
+        }
+        let ln = self
+            .ln
+            .prove_output_claims(input, &c.ln, &witness.ln, &route_virtual(claims)?)?;
+        Ok(Proof {
+            ln,
+            linear: ProjectionProof::Natural(linear),
+        })
+    }
+    pub fn verify_private(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        proof: &Proof,
+    ) -> Result<(), &'static str> {
+        self.check(c)?;
+        if self.approved != Some(c.dag) {
+            return Err("unapproved qkv dag");
+        }
+        let ProjectionProof::Natural(linear) = &proof.linear else {
+            return Err("private qkv precision");
+        };
+        let roots = linear.output_roots();
+        let binding = self.private_binding(c, input, &roots)?;
+        let claims = self.linear.verify_natural_virtual_private(
+            &self.backend,
+            &c.weights,
+            &self.bias,
+            &c.bias,
+            &binding,
+            INPUT_CHUNK_BITS,
+            linear,
+        )?;
+        let params = Parameters {
+            version: 1,
+            num_variables: (self.tokens * 256).trailing_zeros() as usize,
+            security_bits: self.security_bits,
+            pow_bits: self.pow_bits,
+        };
+        let verifier = Gpt2LayerNorm::verifier(
+            self.gamma.clone(),
+            self.beta.clone(),
+            params,
+            config::q12_config(),
+            self.tokens,
+            c.ln.dag_id(),
+        )?;
+        verifier.verify_output_claims(input, &c.ln, &proof.ln, &route_virtual(claims)?)
     }
 }
