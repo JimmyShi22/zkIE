@@ -139,6 +139,84 @@ fn tensor_node_all_precisions() {
         )
         .unwrap();
         if f == 10 {
+            // A prefix-valid request uses the same fixed shape but a different mask.
+            let length = 5;
+            let (prefix, prefix_trace) = node
+                .compute_with_length(&scores, Tables { output: &output }, length)
+                .unwrap();
+            let (actual, prefix_mask, prefix_proof, _) = proof::prove_with_length(
+                &node,
+                &rows,
+                &tensor,
+                &outwide,
+                &scores,
+                &prefix,
+                &prefix_trace,
+                &sr,
+                &sd,
+                &ot,
+                &odata,
+                Tables { output: &output },
+                b"prefix-test",
+                length,
+            )
+            .unwrap();
+            assert_eq!(actual, prefix.0);
+            for h in 0..4 {
+                for i in 0..8 {
+                    for j in 0..8 {
+                        if i >= length || j > i {
+                            assert_eq!(actual[(h * 8 + i) * 8 + j], 0);
+                        }
+                    }
+                }
+            }
+            proof::verify_with_length(
+                cfg,
+                &rows,
+                &tensor,
+                &outwide,
+                &sr,
+                &prefix_mask,
+                &ot,
+                b"prefix-test",
+                &prefix_proof,
+                length,
+            )
+            .unwrap();
+            assert!(proof::verify_with_length(
+                cfg,
+                &rows,
+                &tensor,
+                &outwide,
+                &sr,
+                &prefix_mask,
+                &ot,
+                b"prefix-test",
+                &prefix_proof,
+                length - 1
+            )
+            .is_err());
+            let mut padded_c = prefix_trace.clone();
+            padded_c.c[length] += 1;
+            assert!(proof::prove_with_length(
+                &node,
+                &rows,
+                &tensor,
+                &outwide,
+                &scores,
+                &prefix,
+                &padded_c,
+                &sr,
+                &sd,
+                &ot,
+                &odata,
+                Tables { output: &output },
+                b"prefix-test",
+                length
+            )
+            .is_err());
+            eprintln!("prefix_mask_and_c_padding=verified wrong_length_and_c=rejected");
             let mut bad_c = trace.clone();
             bad_c.c[0] = (1i64 << 60) + (1i64 << 55) + 1;
             assert!(proof::prove(

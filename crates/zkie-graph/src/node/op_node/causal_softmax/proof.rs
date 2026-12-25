@@ -14,6 +14,7 @@ pub struct Proof {
     c_low: range::Proof,
     c_high: range::Proof,
     c_broadcast: broadcast::Proof,
+    c_padding: mask::Proof,
     lookup: lookup::LookupProof,
     rows: rows::RowsProof,
     normalization: Option<normalization::Proof>,
@@ -35,7 +36,7 @@ fn signed(v: i64) -> Scalar {
     range::signed(v)
 }
 fn shape(cfg: Config, rows: &Backend, tensor: &Backend) -> Result<(usize, usize), &'static str> {
-    if cfg.heads == 0 || !cfg.tokens.is_power_of_two() || cfg.tokens > 64 {
+    if cfg.heads == 0 || !cfg.tokens.is_power_of_two() || cfg.tokens > 512 {
         return Err("softmax proof shape");
     }
     let hp = cfg
@@ -51,12 +52,16 @@ fn shape(cfg: Config, rows: &Backend, tensor: &Backend) -> Result<(usize, usize)
     }
     Ok((nr, n))
 }
-fn scoped(binding: &[u8], c: Config) -> Result<Vec<u8>, &'static str> {
+fn scoped(binding: &[u8], c: Config, valid_length: usize) -> Result<Vec<u8>, &'static str> {
+    if valid_length == 0 || valid_length > c.tokens {
+        return Err("softmax valid length");
+    }
     if binding.is_empty() {
         return Err("softmax binding");
     }
     let mut out = binding.to_vec();
-    out.extend_from_slice(b"zkie-causal-softmax-proof-v2");
+    out.extend_from_slice(b"zkie-causal-softmax-proof-v3-prefix");
+    out.extend_from_slice(&(valid_length as u64).to_le_bytes());
     out.extend_from_slice(&(c.heads as u64).to_le_bytes());
     out.extend_from_slice(&(c.tokens as u64).to_le_bytes());
     out.push(c.score_fraction_bits);
@@ -91,10 +96,44 @@ pub fn prove(
     tables: Tables<'_>,
     binding: &[u8],
 ) -> Result<(Vec<i64>, Commitment, Proof, Witness), &'static str> {
+    prove_with_length(
+        node,
+        rows_b,
+        tensor,
+        output_wide,
+        scores,
+        expected,
+        trace,
+        score_root,
+        score_data,
+        table_root,
+        table_data,
+        tables,
+        binding,
+        node.config().tokens,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn prove_with_length(
+    node: &CausalSoftmax,
+    rows_b: &Backend,
+    tensor: &Backend,
+    output_wide: &Backend,
+    scores: &[i64],
+    expected: &super::Output,
+    trace: &super::Witness,
+    score_root: &Commitment,
+    score_data: &ProverData,
+    table_root: &Commitment,
+    table_data: &ProverData,
+    tables: Tables<'_>,
+    binding: &[u8],
+    valid_length: usize,
+) -> Result<(Vec<i64>, Commitment, Proof, Witness), &'static str> {
     let mut timings = Vec::new();
     let cfg = node.config();
     let (nr, n) = shape(cfg, rows_b, tensor)?;
-    let bind = scoped(binding, cfg)?;
+    let bind = scoped(binding, cfg, valid_length)?;
     if scores.len() != cfg.heads * cfg.tokens * cfg.tokens
         || trace.c.len() != cfg.heads * cfg.tokens
         || expected.0.len() != scores.len()
@@ -109,7 +148,7 @@ pub fn prove(
             let h = row / cfg.tokens;
             let q = row % cfg.tokens;
             let k = i % cfg.tokens;
-            i64::from(h < cfg.heads && k <= q)
+            i64::from(h < cfg.heads && q < valid_length && k < valid_length && k <= q)
         })
         .collect();
     let t = std::time::Instant::now();
@@ -145,6 +184,13 @@ pub fn prove(
         62,
     )?;
     let cb = broadcast::prove(&GraphBoundary, rows_b, tensor, &c, &ct, &cd, &ctd, &bind)?;
+    let (active_root, _, active) =
+        normalization::active(rows_b, cfg.heads, cfg.tokens, valid_length)?;
+    let (checked_active_root, c_padding, _) =
+        mask::prove_bounded(rows_b, &cs, &c, &cd, &active, C_MAX)?;
+    if checked_active_root != active_root || c_padding.masked_root() != &c {
+        return Err("softmax padded C");
+    }
     let masked_scores: Vec<i64> = padded
         .iter()
         .zip(&mask)
@@ -184,10 +230,11 @@ pub fn prove(
     if out[..expected.0.len()] != expected.0 {
         return Err("softmax output trace");
     }
-    let np = normalization::prove(
+    let np = normalization::prove_with_length(
         rows_b,
         cfg.heads,
         cfg.tokens,
+        valid_length,
         cfg.normalization_tolerance,
         &sums,
         rp.sums_root(),
@@ -214,6 +261,7 @@ pub fn prove(
             c_low,
             c_high,
             c_broadcast: cb,
+            c_padding,
             lookup: lp,
             rows: rp,
             normalization: Some(np),
@@ -237,10 +285,36 @@ pub fn verify(
     binding: &[u8],
     p: &Proof,
 ) -> Result<Vec<(&'static str, u128)>, &'static str> {
+    verify_with_length(
+        cfg,
+        rows_b,
+        tensor,
+        output_wide,
+        score_root,
+        mask_root,
+        output_table,
+        binding,
+        p,
+        cfg.tokens,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn verify_with_length(
+    cfg: Config,
+    rows_b: &Backend,
+    tensor: &Backend,
+    output_wide: &Backend,
+    score_root: &Commitment,
+    mask_root: &Commitment,
+    output_table: &Commitment,
+    binding: &[u8],
+    p: &Proof,
+    valid_length: usize,
+) -> Result<Vec<(&'static str, u128)>, &'static str> {
     let mut timings = Vec::new();
     CausalSoftmax::new(cfg)?;
     shape(cfg, rows_b, tensor)?;
-    let bind = scoped(binding, cfg)?;
+    let bind = scoped(binding, cfg, valid_length)?;
     let t = std::time::Instant::now();
     mask::verify(tensor, score_root, mask_root, &p.mask)?;
     timings.push(("softmax_mask_verify", t.elapsed().as_nanos()));
@@ -254,6 +328,11 @@ pub fn verify(
         62,
         &p.c_high,
     )?;
+    let (active_root, _, _) = normalization::active(rows_b, cfg.heads, cfg.tokens, valid_length)?;
+    mask::verify(rows_b, &p.c, &active_root, &p.c_padding)?;
+    if p.c_padding.masked_root() != &p.c {
+        return Err("softmax padded C");
+    }
     broadcast::verify(
         &GraphBoundary,
         rows_b,
@@ -283,10 +362,11 @@ pub fn verify(
         &bind,
         &p.rows,
     )?;
-    normalization::verify(
+    normalization::verify_with_length(
         rows_b,
         cfg.heads,
         cfg.tokens,
+        valid_length,
         cfg.normalization_tolerance,
         p.rows.sums_root(),
         p.normalization.as_ref().ok_or("missing normalization")?,
@@ -306,6 +386,9 @@ pub fn verify(
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
+    pub fn research_wrong_mask(&mut self) {
+        std::mem::swap(&mut self.mask, &mut self.c_padding);
+    }
     pub fn research_wrong_c(&mut self) {
         self.c = self.c_tensor.clone();
     }

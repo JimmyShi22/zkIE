@@ -47,12 +47,23 @@ pub fn prove(
     score_data: &ProverData,
     mask: &[i64],
 ) -> Result<(Commitment, Proof, Witness), &'static str> {
+    prove_bounded(tensor, scores, score_root, score_data, mask, B)
+}
+/// The caller must separately prove this bound for C before composing claims.
+pub(crate) fn prove_bounded(
+    tensor: &Backend,
+    scores: &[i64],
+    score_root: &Commitment,
+    score_data: &ProverData,
+    mask: &[i64],
+    upper: i64,
+) -> Result<(Commitment, Proof, Witness), &'static str> {
     let n = 1usize
         .checked_shl(tensor.num_variables() as u32)
         .ok_or("mask shape")?;
     if scores.len() != n
         || mask.len() != n
-        || scores.iter().any(|&x| !(-B..=B).contains(&x))
+        || scores.iter().any(|&x| !(-B..=upper).contains(&x))
         || mask.iter().any(|&x| x != 0 && x != 1)
     {
         return Err("mask input");

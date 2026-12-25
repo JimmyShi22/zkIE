@@ -114,7 +114,6 @@ pub(crate) fn compile(
     mut spec: CompiledSpec,
     score: NodeId,
     cfg: Config,
-    mask: &Commitment,
     output: &Commitment,
     security: usize,
     pow: usize,
@@ -189,7 +188,15 @@ pub(crate) fn compile(
         &outp,
     ));
     let mask_node = graph.add_node(NodeKind::Data);
-    let maskp = numerics(template.clone(), shape, "causal-mask-static-v1", 2, 0, 0, 1);
+    let maskp = numerics(
+        template.clone(),
+        shape,
+        "causal-prefix-mask-dynamic-v1",
+        2,
+        0,
+        0,
+        1,
+    );
     link(
         &mut graph,
         &mut spec,
@@ -199,7 +206,7 @@ pub(crate) fn compile(
         maskp.clone(),
     )?;
     spec.data_nodes
-        .push(dataspec(mask_node, DataSource::Static, &maskp));
+        .push(dataspec(mask_node, DataSource::Dynamic, &maskp));
     let output_table = graph.add_node(NodeKind::Data);
     let tp = numerics(
         template,
@@ -293,18 +300,18 @@ pub(crate) fn compile(
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {
         instance: op.0 as u64,
-        relation: "tensor-causal-softmax-normalized-c-v2".into(),
+        relation: "tensor-causal-softmax-normalized-c-prefix-v3".into(),
         parameters: params,
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "softmax node config")?;
     spec.approved_graph = graph.canonical_topology();
-    spec.model.extend(b";causal-softmax-v2");
+    spec.model.extend(b";causal-softmax-prefix-v3");
     spec.relation_versions
         .extend(b";round-even-v1;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1");
     spec.rules
-        .extend(b";shared-c-with-normalization;causal-mask;table-tail-zero;score-q51");
+        .extend(b";shared-c-with-normalization;canonical-inactive-c;causal-prefix-mask-from-length;table-tail-zero;score-q51");
     spec.static_commitments
-        .extend(bincode::serialize(&(mask, output)).map_err(|_| "softmax static roots")?);
+        .extend(bincode::serialize(output).map_err(|_| "softmax static roots")?);
     graph
         .validate_numeric_ports(&spec)
         .map_err(|_| "softmax numeric ports")?;

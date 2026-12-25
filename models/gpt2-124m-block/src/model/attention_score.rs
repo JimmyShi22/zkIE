@@ -76,6 +76,7 @@ pub struct Gpt2AttentionScore {
     qkv: qkv::Gpt2LnQkv,
     mat: BatchedMatMul,
     backend: Backend,
+    output_backend: Backend,
     tokens: usize,
     approved: Option<ProofDagId>,
     timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
@@ -160,6 +161,7 @@ impl Gpt2AttentionScore {
     ) {
         self.qkv.set_execution_resources(resources);
         self.backend.set_execution_pool(resources.pool());
+        self.output_backend.set_execution_pool(resources.pool());
     }
 
     pub fn new(
@@ -171,7 +173,7 @@ impl Gpt2AttentionScore {
         security: usize,
         pow: usize,
     ) -> Result<Self, &'static str> {
-        if !tokens.is_power_of_two() || !(2..=64).contains(&tokens) {
+        if !tokens.is_power_of_two() || !(2..=512).contains(&tokens) {
             return Err("score tokens");
         }
         let qkv =
@@ -201,13 +203,19 @@ impl Gpt2AttentionScore {
             })
             .map_err(|_| "score backend")?,
         )?;
-        if tokens != FEATURES {
-            return Err("score proof currently requires equal tokens and head dimension");
-        }
+        let output_lanes = HEADS
+            .next_power_of_two()
+            .checked_mul(tokens)
+            .and_then(|v| v.checked_mul(tokens))
+            .ok_or("score output shape")?;
+        let output_backend = backend
+            .with_num_variables(output_lanes.trailing_zeros() as usize)
+            .map_err(|_| "score output backend")?;
         Ok(Self {
             qkv,
             mat,
             backend,
+            output_backend,
             tokens,
             approved: None,
             timings: std::sync::Mutex::new(Vec::new()),
@@ -312,9 +320,13 @@ impl Model for Gpt2AttentionScore {
         let (output, w) = execution.values();
         let bind = binding(c.dag, input, &[], output)?;
         let t = std::time::Instant::now();
-        let (score, q, k, _) =
-            self.mat
-                .prove_tensor_reusing_output(&self.backend, &w.q, &w.k, &output.0, &bind)?;
+        let (score, q, k, _) = self.mat.prove_tensor_reusing_output(
+            &self.output_backend,
+            &w.q,
+            &w.k,
+            &output.0,
+            &bind,
+        )?;
         self.record("score_tensor_prove", t);
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
@@ -364,7 +376,7 @@ impl Model for Gpt2AttentionScore {
         let bind = binding(c.dag, &statement.input, &[], &statement.output)?;
         let t = std::time::Instant::now();
         let (q, k) = self.mat.verify_tensor(
-            &self.backend,
+            &self.output_backend,
             &statement.output.0,
             &bind,
             proof.score.as_ref().ok_or("missing tensor score")?,
@@ -398,7 +410,7 @@ impl Model for Gpt2AttentionScore {
 
 impl Gpt2AttentionScore {
     pub(crate) fn tensor_backend(&self) -> &Backend {
-        &self.backend
+        &self.output_backend
     }
     pub(crate) fn compiled_graph_for(
         &self,
@@ -434,9 +446,13 @@ impl Gpt2AttentionScore {
             .for_request(&self.request_key(input, c)?)
             .ok_or("score context")?;
         let t = std::time::Instant::now();
-        let (score, q, k, output_data) =
-            self.mat
-                .prove_tensor_reusing_output(&self.backend, &w.q, &w.k, &output.0, binding)?;
+        let (score, q, k, output_data) = self.mat.prove_tensor_reusing_output(
+            &self.output_backend,
+            &w.q,
+            &w.k,
+            &output.0,
+            binding,
+        )?;
         self.record("score_tensor_prove", t);
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
@@ -487,7 +503,7 @@ impl Gpt2AttentionScore {
         }
         let t = std::time::Instant::now();
         let (q, k) = self.mat.verify_tensor_committed(
-            &self.backend,
+            &self.output_backend,
             score_root,
             binding,
             proof.score.as_ref().ok_or("missing tensor score")?,

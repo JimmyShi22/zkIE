@@ -227,7 +227,7 @@ impl Gpt2LnQkv {
             .map(|value| value.checked_mul(factor).ok_or("bias scale overflow"))
             .collect::<Result<_, _>>()?;
         if !tokens.is_power_of_two()
-            || !(2..=64).contains(&tokens)
+            || !(2..=512).contains(&tokens)
             || weights.len() != 768 * 2304
             || bias.len() != 2304
         {

@@ -26,6 +26,11 @@ pub trait Model {
         input: &Self::Input,
         commitments: &Self::Commitments,
     ) -> Result<integer_context::RequestKey, Self::Error>;
+    /// Optional strict policy for supplied contexts bound to a different request.
+    /// Models that return None retain the existing safe recomputation behavior.
+    fn mismatched_context_error(&self) -> Option<Self::Error> {
+        None
+    }
     fn compute(
         &self,
         input: &Self::Input,
@@ -59,6 +64,11 @@ pub trait Model {
         context: Option<&integer_context::Context<Self::Output, Self::Witness>>,
     ) -> Result<(Self::Output, Self::Proof), Self::Error> {
         let key = self.request_key(input, commitments)?;
+        if context.is_some_and(|ctx| ctx.for_request(&key).is_none()) {
+            if let Some(error) = self.mismatched_context_error() {
+                return Err(error);
+            }
+        }
         let access =
             integer_context::reuse_or_compute(key, context, || self.compute(input, commitments))?;
         let (output, witness) = access.values();

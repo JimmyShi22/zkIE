@@ -30,7 +30,7 @@ fn shape(rows: &Backend, tensor: &Backend) -> Result<(usize, usize), &'static st
     let rb = rows.num_variables();
     let tb = tensor.num_variables();
     let bits = tb.checked_sub(rb).ok_or("softmax row shape")?;
-    if bits > 6 {
+    if usize::from(PROBABILITY_FRACTION_BITS) + bits + 1 > 62 {
         return Err("softmax row width");
     }
     Ok((
@@ -49,6 +49,8 @@ pub fn prove_rows(
     binding: &[u8],
 ) -> Result<(Vec<i64>, Vec<i64>, Commitment, RowsProof, RowsWitness), &'static str> {
     let (n, width) = shape(rows, tensor)?;
+    let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
+    let sum_max = 1i64 << (sum_bits - 1);
     if binding.is_empty()
         || values.len() != n * width
         || mask.len() != values.len()
@@ -110,7 +112,7 @@ pub fn prove_rows(
         sums_data.clone(),
         &sums,
         0,
-        PROBABILITY_FRACTION_BITS + 7,
+        sum_bits,
     )?;
     let high = range::prove(
         &GraphBoundary,
@@ -118,8 +120,8 @@ pub fn prove_rows(
         &sums_root,
         sums_data.clone(),
         &sums,
-        -((1 << (PROBABILITY_FRACTION_BITS + 6)) - 1),
-        PROBABILITY_FRACTION_BITS + 7,
+        -(sum_max - 1),
+        sum_bits,
     )?;
     Ok((
         masked,
@@ -147,7 +149,9 @@ pub fn verify_rows(
     binding: &[u8],
     p: &RowsProof,
 ) -> Result<(), &'static str> {
-    shape(rows, tensor)?;
+    let (_, width) = shape(rows, tensor)?;
+    let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
+    let sum_max = 1i64 << (sum_bits - 1);
     let roots = product::Roots {
         left: value_root.clone(),
         right: mask_root.clone(),
@@ -169,13 +173,13 @@ pub fn verify_rows(
         binding,
         &p.sum,
     )?;
-    range::verify(&GraphBoundary, rows, &p.sums, 0, 27, &p.low)?;
+    range::verify(&GraphBoundary, rows, &p.sums, 0, sum_bits, &p.low)?;
     range::verify(
         &GraphBoundary,
         rows,
         &p.sums,
-        -((1 << (PROBABILITY_FRACTION_BITS + 6)) - 1),
-        PROBABILITY_FRACTION_BITS + 7,
+        -(sum_max - 1),
+        sum_bits,
         &p.high,
     )
 }

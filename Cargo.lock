@@ -790,6 +790,7 @@ dependencies = [
  "memmap2",
  "rayon",
  "serde",
+ "sha2",
  "zkie-core",
  "zkie-graph",
 ]

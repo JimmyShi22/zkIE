@@ -21,20 +21,23 @@ fn params(eps: u32) -> Result<(i64, u8), &'static str> {
     let width = (2 * eps as u64).next_power_of_two().trailing_zeros() as u8;
     Ok((eps, width))
 }
-fn active(
+pub(crate) fn active(
     rows: &Backend,
     heads: usize,
     tokens: usize,
+    valid_length: usize,
 ) -> Result<(Commitment, ProverData, Vec<i64>), &'static str> {
     let n = 1usize
         .checked_shl(rows.num_variables() as u32)
         .ok_or("normalization shape")?;
     let count = heads.checked_mul(tokens).ok_or("normalization shape")?;
-    if count > n {
+    if count > n || valid_length == 0 || valid_length > tokens {
         return Err("normalization shape");
     }
     let mut v = vec![0i64; n];
-    v[..count].fill(1);
+    for h in 0..heads {
+        v[h * tokens..h * tokens + valid_length].fill(1);
+    }
     let values: Vec<_> = v.iter().copied().map(signed).collect();
     let (root, data) = rows
         .commit(&values, &mut rows.context())
@@ -57,8 +60,22 @@ pub fn prove(
     sum_root: &Commitment,
     sum_data: &ProverData,
 ) -> Result<Proof, &'static str> {
+    prove_with_length(
+        rows, heads, tokens, tokens, tolerance, sums, sum_root, sum_data,
+    )
+}
+pub fn prove_with_length(
+    rows: &Backend,
+    heads: usize,
+    tokens: usize,
+    valid_length: usize,
+    tolerance: u32,
+    sums: &[i64],
+    sum_root: &Commitment,
+    sum_data: &ProverData,
+) -> Result<Proof, &'static str> {
     let (eps, width) = params(tolerance)?;
-    let (ar, ad, a) = active(rows, heads, tokens)?;
+    let (ar, ad, a) = active(rows, heads, tokens, valid_length)?;
     if sums.len() != a.len() {
         return Err("normalization shape");
     }
@@ -102,8 +119,19 @@ pub fn verify(
     sums: &Commitment,
     p: &Proof,
 ) -> Result<(), &'static str> {
+    verify_with_length(rows, heads, tokens, tokens, tolerance, sums, p)
+}
+pub fn verify_with_length(
+    rows: &Backend,
+    heads: usize,
+    tokens: usize,
+    valid_length: usize,
+    tolerance: u32,
+    sums: &Commitment,
+    p: &Proof,
+) -> Result<(), &'static str> {
     let (eps, width) = params(tolerance)?;
-    let (ar, _, _) = active(rows, heads, tokens)?;
+    let (ar, _, _) = active(rows, heads, tokens, valid_length)?;
     affine::verify(
         &GraphBoundary,
         affine::Version::Variables(rows.num_variables()),

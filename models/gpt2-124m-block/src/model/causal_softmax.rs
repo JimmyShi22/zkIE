@@ -22,7 +22,6 @@ pub struct Witness {
 }
 pub struct Commitments {
     score: attention_score::Commitments,
-    mask: Commitment,
     output_table: Commitment,
     output_table_data: Option<ProverData>,
     dag: ProofDagId,
@@ -40,7 +39,6 @@ impl Commitments {
     pub fn public(&self) -> Self {
         Self {
             score: self.score.public(),
-            mask: self.mask.clone(),
             output_table: self.output_table.clone(),
             output_table_data: None,
             dag: self.dag,
@@ -54,14 +52,14 @@ pub struct Proof {
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-gpt2-causal-softmax-v2".to_vec();
+        let mut out = b"zkie-gpt2-causal-softmax-v3-prefix".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "softmax proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-gpt2-causal-softmax-v2")
+            .strip_prefix(b"zkie-gpt2-causal-softmax-v3-prefix")
             .ok_or("softmax proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -110,7 +108,10 @@ fn padded_table(b: &Backend, t: &[i64]) -> Result<Vec<Scalar>, &'static str> {
     out.resize(len, Scalar::new(0));
     Ok(out)
 }
-fn mask(cfg: Config) -> Result<Vec<Scalar>, &'static str> {
+fn mask(cfg: Config, valid_length: usize) -> Result<Vec<Scalar>, &'static str> {
+    if valid_length == 0 || valid_length > cfg.tokens {
+        return Err("softmax valid length");
+    }
     let hp = cfg
         .heads
         .checked_next_power_of_two()
@@ -125,13 +126,15 @@ fn mask(cfg: Config) -> Result<Vec<Scalar>, &'static str> {
             let h = row / cfg.tokens;
             let q = row % cfg.tokens;
             let k = i % cfg.tokens;
-            Scalar::new(u64::from(h < cfg.heads && k <= q))
+            Scalar::new(u64::from(
+                h < cfg.heads && q < valid_length && k < valid_length && k <= q,
+            ))
         })
         .collect())
 }
 fn binding(c: &Commitments, input: &Input, output: &Output) -> Result<Vec<u8>, &'static str> {
     let mut h = Sha256::new();
-    h.update(b"gpt2-causal-softmax-request-v1");
+    h.update(b"gpt2-causal-softmax-prefix-request-v2");
     h.update(c.dag.0);
     h.update((input.0.len() as u64).to_le_bytes());
     for row in &input.0 {
@@ -144,8 +147,17 @@ fn binding(c: &Commitments, input: &Input, output: &Output) -> Result<Vec<u8>, &
     for v in &output.0 {
         h.update(v.to_le_bytes());
     }
-    h.update(bincode::serialize(&(&c.mask, &c.output_table)).map_err(|_| "softmax roots encode")?);
+    h.update(bincode::serialize(&c.output_table).map_err(|_| "softmax roots encode")?);
     Ok(h.finalize().to_vec())
+}
+fn pad_input(input: &Input, capacity: usize) -> Result<Input, &'static str> {
+    if input.0.is_empty() || input.0.len() > capacity || input.0.iter().any(|row| row.len() != 768)
+    {
+        return Err("softmax input length or shape");
+    }
+    let mut rows = input.0.clone();
+    rows.resize_with(capacity, || vec![0; 768]);
+    Ok(Input(rows))
 }
 impl Gpt2CausalSoftmax {
     pub fn set_execution_resources(
@@ -171,7 +183,7 @@ impl Gpt2CausalSoftmax {
         output_table: Vec<i64>,
         resources: &zkie_engine::execution::resources::ExecutionResources,
     ) -> Result<Self, &'static str> {
-        if cfg.heads != HEADS || cfg.tokens != tokens || tokens != 64 {
+        if cfg.heads != HEADS || cfg.tokens != tokens {
             return Err("real softmax shape");
         }
         let node = CausalSoftmax::new(cfg)?;
@@ -251,7 +263,6 @@ impl Gpt2CausalSoftmax {
             s,
             n,
             self.node.config(),
-            &c.mask,
             &c.output_table,
             self.security,
             self.pow,
@@ -275,10 +286,6 @@ impl Model for Gpt2CausalSoftmax {
     fn commit(&self) -> Result<Commitments, Self::Error> {
         let t = std::time::Instant::now();
         let score = self.score.commit()?;
-        let tensor = self.score.tensor_backend();
-        let (mask, _) = tensor
-            .commit(&mask(self.node.config())?, &mut tensor.context())
-            .map_err(|_| "softmax mask commit")?;
         let (output_table, output_table_data) = self
             .output_wide
             .commit(
@@ -288,7 +295,6 @@ impl Model for Gpt2CausalSoftmax {
             .map_err(|_| "output table commit")?;
         let mut c = Commitments {
             score,
-            mask,
             output_table,
             output_table_data: Some(output_table_data),
             dag: ProofDagId([0; 32]),
@@ -299,22 +305,30 @@ impl Model for Gpt2CausalSoftmax {
     }
     fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
         self.check(c)?;
-        let mut key = self.score.request_key(input, &c.score)?;
+        let padded = pad_input(input, self.node.config().tokens)?;
+        let mut key = self.score.request_key(&padded, &c.score)?;
         key.dag = c.dag;
+        key.parameters
+            .extend_from_slice(&(input.0.len() as u64).to_le_bytes());
         Ok(key)
+    }
+    fn mismatched_context_error(&self) -> Option<Self::Error> {
+        Some("mismatched request context")
     }
     fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
         self.check(c)?;
         let t = std::time::Instant::now();
-        let score = self.score.inference(input, &c.score)?;
+        let padded = pad_input(input, self.node.config().tokens)?;
+        let score = self.score.inference(&padded, &c.score)?;
         let (v, _) = score
-            .for_request(&self.score.request_key(input, &c.score)?)
+            .for_request(&self.score.request_key(&padded, &c.score)?)
             .ok_or("score context")?;
-        let (out, softmax) = self.node.compute(
+        let (out, softmax) = self.node.compute_with_length(
             &v.0,
             Tables {
                 output: &self.output_table,
             },
+            input.0.len(),
         )?;
         self.record("inference", t);
         Ok((Output(out.0), Witness { score, softmax }))
@@ -327,20 +341,21 @@ impl Model for Gpt2CausalSoftmax {
     ) -> Result<Proof, Self::Error> {
         self.check(c)?;
         let (output, w) = execution.values();
+        let padded = pad_input(input, self.node.config().tokens)?;
         let bind = binding(c, input, output)?;
         let t = std::time::Instant::now();
         let (score, data) = self
             .score
-            .prove_for_consumer(input, &c.score, &w.score, &bind)?;
+            .prove_for_consumer(&padded, &c.score, &w.score, &bind)?;
         self.record("score_prove", t);
         let (v, _) = w
             .score
-            .for_request(&self.score.request_key(input, &c.score)?)
+            .for_request(&self.score.request_key(&padded, &c.score)?)
             .ok_or("score context")?;
         let tensor = self.score.tensor_backend();
         let root = score.output_root()?;
         let t = std::time::Instant::now();
-        let (actual, mask, softmax, node_witness) = op::proof::prove(
+        let (actual, mask_root, softmax, node_witness) = op::proof::prove_with_length(
             &self.node,
             &self.rows,
             tensor,
@@ -356,13 +371,20 @@ impl Model for Gpt2CausalSoftmax {
                 output: &self.output_table,
             },
             &bind,
+            input.0.len(),
         )?;
         self.record("softmax_prove", t);
         self.timings
             .lock()
             .expect("timings")
             .extend(node_witness.timings);
-        if actual != output.0 || mask != c.mask {
+        let (expected_mask, _) = tensor
+            .commit(
+                &mask(self.node.config(), input.0.len())?,
+                &mut tensor.context(),
+            )
+            .map_err(|_| "softmax mask commit")?;
+        if actual != output.0 || mask_root != expected_mask {
             return Err("softmax execution mismatch");
         }
         Ok(Proof {
@@ -384,30 +406,30 @@ impl Model for Gpt2CausalSoftmax {
         if statement.output.0.len() != cfg.heads * cfg.tokens * cfg.tokens {
             return Err("softmax output shape");
         }
+        let padded = pad_input(&statement.input, cfg.tokens)?;
         let bind = binding(c, &statement.input, &statement.output)?;
         let score = proof.score.as_ref().ok_or("missing score proof")?;
         let s = proof.softmax.as_ref().ok_or("missing softmax proof")?;
         let t = std::time::Instant::now();
-        self.score.verify_for_consumer(
-            &statement.input,
-            &c.score,
-            &bind,
-            score.output_root()?,
-            score,
-        )?;
+        self.score
+            .verify_for_consumer(&padded, &c.score, &bind, score.output_root()?, score)?;
         self.record("score_verify", t);
         let tensor = self.score.tensor_backend();
         let t = std::time::Instant::now();
-        let node_timings = op::proof::verify(
+        let (mask_root, _) = tensor
+            .commit(&mask(cfg, statement.input.0.len())?, &mut tensor.context())
+            .map_err(|_| "softmax mask commit")?;
+        let node_timings = op::proof::verify_with_length(
             cfg,
             &self.rows,
             tensor,
             &self.output_wide,
             score.output_root()?,
-            &c.mask,
+            &mask_root,
             &c.output_table,
             &bind,
             s,
+            statement.input.0.len(),
         )?;
         self.record("softmax_verify", t);
         self.timings.lock().expect("timings").extend(node_timings);
@@ -424,6 +446,11 @@ impl Model for Gpt2CausalSoftmax {
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
+    pub fn research_wrong_mask(&mut self) {
+        if let Some(softmax) = &mut self.softmax {
+            softmax.research_wrong_mask();
+        }
+    }
     pub fn research_omit_score(&mut self) {
         self.score = None;
     }
@@ -462,11 +489,5 @@ impl Proof {
         if let Some(p) = self.score.as_mut() {
             p.swap_openings();
         }
-    }
-}
-#[cfg(feature = "research-test-hooks")]
-impl Commitments {
-    pub fn research_wrong_mask(&mut self) {
-        std::mem::swap(&mut self.mask, &mut self.output_table);
     }
 }

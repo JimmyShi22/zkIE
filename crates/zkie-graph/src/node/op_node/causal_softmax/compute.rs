@@ -20,18 +20,34 @@ pub struct Config {
     pub output_table_sha256: [u8; 32],
 }
 impl Config {
-    /// Sufficient Q20 tolerance for the bounded 64-entry grid search.
+    /// Compatibility helper for the previously published 64-token graph.
     pub fn recommended_tolerance(bits: u8) -> Option<u32> {
-        matches!(bits, 10 | 12 | 14).then(|| (1u32 << (PROBABILITY_FRACTION_BITS + 1 - bits)) + 64)
+        Self::recommended_tolerance_for_tokens(bits, 64)
     }
-    /// Rational worst-case per-probability bound, rounded upward in Q20 units.
+    /// Sufficient Q20 tolerance for one compiled fixed-capacity graph.
+    pub fn recommended_tolerance_for_tokens(bits: u8, tokens: usize) -> Option<u32> {
+        if !matches!(bits, 10 | 12 | 14) || tokens == 0 || tokens > 512 {
+            return None;
+        }
+        (1u32 << (PROBABILITY_FRACTION_BITS + 1 - bits)).checked_add(u32::try_from(tokens).ok()?)
+    }
+    /// Compatibility helper for the previously published 64-token graph.
     pub fn required_error_budget(bits: u8, tolerance: u32) -> Option<u32> {
-        if !matches!(bits, 10 | 12 | 14) || tolerance >= (1 << 19) {
+        Self::required_error_budget_for_tokens(bits, tolerance, 64)
+    }
+    /// Conservative rational per-probability bound, rounded upward in Q20 units.
+    pub fn required_error_budget_for_tokens(
+        bits: u8,
+        tolerance: u32,
+        tokens: usize,
+    ) -> Option<u32> {
+        if !matches!(bits, 10 | 12 | 14) || tolerance >= (1 << 19) || tokens == 0 || tokens > 512 {
             return None;
         }
         let a = (1u64 << (bits + 1)) - 1;
-        let numerator =
-            2 * (1u64 << PROBABILITY_FRACTION_BITS) + (u64::from(tolerance) + 32) * (a + 1);
+        let round_terms = u64::try_from(tokens).ok()?.div_ceil(2);
+        let numerator = 2 * (1u64 << PROBABILITY_FRACTION_BITS)
+            + (u64::from(tolerance) + round_terms) * (a + 1);
         let denominator = 2 * (a - 1);
         u32::try_from((2 * numerator + (a - 1)).div_ceil(denominator)).ok()
     }
@@ -73,18 +89,22 @@ fn lookup(delta: i128, cfg: Config, table: &[i64]) -> Result<(i64, i64), &'stati
 }
 impl CausalSoftmax {
     pub fn new(config: Config) -> Result<Self, &'static str> {
-        let minimum = Config::recommended_tolerance(config.exp_fraction_bits)
-            .ok_or("softmax exp precision")?;
-        let error_min =
-            Config::required_error_budget(config.exp_fraction_bits, config.normalization_tolerance)
-                .ok_or("softmax error budget")?;
+        let minimum =
+            Config::recommended_tolerance_for_tokens(config.exp_fraction_bits, config.tokens)
+                .ok_or("softmax exp precision")?;
+        let error_min = Config::required_error_budget_for_tokens(
+            config.exp_fraction_bits,
+            config.normalization_tolerance,
+            config.tokens,
+        )
+        .ok_or("softmax error budget")?;
         if config.probability_error_budget_q20 < error_min
             || config.probability_error_budget_q20 > (1 << PROBABILITY_FRACTION_BITS)
         {
             return Err("softmax error budget");
         }
         if config.heads == 0
-            || !(1..=64).contains(&config.tokens)
+            || !(1..=512).contains(&config.tokens)
             || config.score_fraction_bits != SCORE_FRACTION_BITS
             || config.probability_fraction_bits != PROBABILITY_FRACTION_BITS
             || config.exp_clip_magnitude != EXP_CLIP_MAGNITUDE
@@ -130,7 +150,19 @@ impl CausalSoftmax {
         scores: &[i64],
         tables: Tables<'_>,
     ) -> Result<(Output, Witness), &'static str> {
+        self.compute_with_length(scores, tables, self.config.tokens)
+    }
+    /// Compute a fixed-capacity tensor with a request-specific valid prefix.
+    pub fn compute_with_length(
+        &self,
+        scores: &[i64],
+        tables: Tables<'_>,
+        valid_length: usize,
+    ) -> Result<(Output, Witness), &'static str> {
         let cfg = self.config;
+        if valid_length == 0 || valid_length > cfg.tokens {
+            return Err("softmax valid length");
+        }
         let length = cfg.heads * cfg.tokens * cfg.tokens;
         if scores.len() != length || scores.iter().any(|&v| i128::from(v).abs() > MAX_SCORE) {
             return Err("softmax score shape or bound");
@@ -147,6 +179,10 @@ impl CausalSoftmax {
         for head in 0..cfg.heads {
             for row in 0..cfg.tokens {
                 let start = (head * cfg.tokens + row) * cfg.tokens;
+                if row >= valid_length {
+                    cs.push(-SCORE_BOUND);
+                    continue;
+                }
                 let input = &scores[start..start + row + 1];
                 let max = i128::from(*input.iter().max().ok_or("softmax empty row")?);
                 let sum_at = |offset: u32| -> Result<i64, &'static str> {
@@ -195,8 +231,8 @@ mod tests {
     use super::*;
     #[test]
     fn configuration_rejects_understated_budget_and_incompatible_scales() {
-        let tol = Config::recommended_tolerance(10).unwrap();
-        let budget = Config::required_error_budget(10, tol).unwrap();
+        let tol = Config::recommended_tolerance_for_tokens(10, 2).unwrap();
+        let budget = Config::required_error_budget_for_tokens(10, tol, 2).unwrap();
         let cfg = Config {
             heads: 1,
             tokens: 2,
@@ -224,6 +260,78 @@ mod tests {
             ..cfg
         })
         .is_err());
+    }
+    #[test]
+    fn token_capacity_controls_tolerance_and_budget() {
+        for (tokens, tolerance) in [(16, 144), (64, 192), (512, 640)] {
+            assert_eq!(
+                Config::recommended_tolerance_for_tokens(14, tokens),
+                Some(tolerance)
+            );
+            assert!(Config::required_error_budget_for_tokens(14, tolerance, tokens).is_some());
+        }
+        assert!(Config::recommended_tolerance_for_tokens(14, 513).is_none());
+    }
+    #[test]
+    fn padded_rows_and_future_positions_are_zero_in_integer_compute() {
+        let bits = 10u8;
+        let t = 16usize;
+        let heads = 2usize;
+        let table: Vec<i64> = (0..=((16usize) << bits))
+            .map(|i| {
+                let z = (i as f64 / (1usize << bits) as f64) - 16.0;
+                (z.exp() * (1u64 << 20) as f64).round() as i64
+            })
+            .collect();
+        let mut h = Sha256::new();
+        for x in &table {
+            h.update(x.to_le_bytes());
+        }
+        let tol = Config::recommended_tolerance_for_tokens(bits, t).unwrap();
+        let cfg = Config {
+            heads,
+            tokens: t,
+            score_fraction_bits: 51,
+            exp_fraction_bits: bits,
+            probability_fraction_bits: 20,
+            exp_clip_magnitude: 16,
+            normalization_tolerance: tol,
+            probability_error_budget_q20: Config::required_error_budget_for_tokens(bits, tol, t)
+                .unwrap(),
+            output_table_sha256: h.finalize().into(),
+        };
+        let op = CausalSoftmax::new(cfg).unwrap();
+        let mut input = vec![0i64; heads * t * t];
+        let (first, w) = op
+            .compute_with_length(&input, Tables { output: &table }, 3)
+            .unwrap();
+        for head in 0..heads {
+            for i in 0..t {
+                for j in 0..t {
+                    let k = (head * t + i) * t + j;
+                    if i >= 3 || j > i {
+                        assert_eq!(first.0[k], 0);
+                        input[k] = 1 << 51;
+                    }
+                }
+            }
+        }
+        let (second, w2) = op
+            .compute_with_length(&input, Tables { output: &table }, 3)
+            .unwrap();
+        assert_eq!(first, second);
+        assert_eq!(w.c, w2.c);
+        for head in 0..heads {
+            assert!(w.c[head * t + 3..head * t + t]
+                .iter()
+                .all(|&c| c == -SCORE_BOUND));
+        }
+        assert!(op
+            .compute_with_length(&input, Tables { output: &table }, 0)
+            .is_err());
+        assert!(op
+            .compute_with_length(&input, Tables { output: &table }, 17)
+            .is_err());
     }
     #[test]
     fn signed_half_even() {
