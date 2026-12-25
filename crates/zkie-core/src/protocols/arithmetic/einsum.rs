@@ -76,18 +76,8 @@ fn ctx(b: &Backend, s: &Statement) -> Result<Context, &'static str> {
         .map_err(|_| "einsum output root")?;
     Ok(c)
 }
-fn basis(p: &[Scalar]) -> Vec<Scalar> {
-    let mut v = vec![Scalar::new(1)];
-    for &r in p {
-        let n = v.len();
-        v.resize(n * 2, Scalar::new(0));
-        for i in 0..n {
-            let x = v[i];
-            v[i] = x * (Scalar::new(1) - r);
-            v[i + n] = x * r;
-        }
-    }
-    v
+fn basis(point: &[Scalar]) -> Vec<Scalar> {
+    crate::protocols::sumcheck::equality::basis::<F>(point, Scalar::new(1))
 }
 fn claims(
     ctx: &mut Context,

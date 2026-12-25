@@ -1,5 +1,7 @@
 //! Offset range argument using bit tensors and per-chunk claim aggregation.
 //! Returned data claims must still be authenticated by the caller.
+use rayon::prelude::*;
+
 const CENTERED_MAX: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
 
 pub fn checked_bounds(min: i64, width: u8) -> Result<(), &'static str> {
@@ -140,18 +142,8 @@ fn bind(
 fn point(c: &mut Context, label: &'static [u8], n: usize) -> Vec<Scalar> {
     (0..n).map(|_| c.challenge(label)).collect()
 }
-fn basis(p: &[Scalar]) -> Vec<Scalar> {
-    let mut v = vec![Scalar::new(1)];
-    for &r in p {
-        let n = v.len();
-        v.resize(2 * n, Scalar::new(0));
-        for i in 0..n {
-            let x = v[i];
-            v[i] = x * (Scalar::new(1) - r);
-            v[i + n] = x * r;
-        }
-    }
-    v
+fn basis(point: &[Scalar]) -> Vec<Scalar> {
+    crate::protocols::sumcheck::equality::basis::<F>(point, Scalar::new(1))
 }
 fn weight(
     point: &[Scalar],
@@ -184,22 +176,33 @@ fn child(
     Ok(c)
 }
 fn tensor(values: &[i64], min: i64, start: usize, size: usize) -> Vec<Scalar> {
-    let mut out = Vec::with_capacity(values.len() * size);
-    for j in start..start + size {
-        out.extend(
-            values
-                .iter()
-                .map(|&x| Scalar::new((((i128::from(x) - i128::from(min)) as u64) >> j) & 1)),
-        );
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeTensor);
+    let mut out = vec![Scalar::new(0); values.len() * size];
+    let fill = |(j, row): (usize, &mut [Scalar])| {
+        for (dst, &x) in row.iter_mut().zip(values) {
+            *dst = Scalar::new((((i128::from(x) - i128::from(min)) as u64) >> (start + j)) & 1);
+        }
+    };
+    if out.len() >= (1 << 16) && size > 1 {
+        out.par_chunks_mut(values.len()).enumerate().for_each(fill);
+    } else {
+        out.chunks_mut(values.len()).enumerate().for_each(fill);
     }
     out
 }
-fn weighted_table(r: &[Scalar], start: usize, size: usize) -> Vec<Scalar> {
-    let b = basis(r);
-    let mut result = Vec::with_capacity(b.len() * size);
-    for j in start..start + size {
-        let p = Scalar::new(1u64 << j);
-        result.extend(b.iter().map(|x| *x * p));
+fn weighted_table(base: &[Scalar], start: usize, size: usize) -> Vec<Scalar> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeWeights);
+    let mut result = vec![Scalar::new(0); base.len() * size];
+    let fill = |(j, row): (usize, &mut [Scalar])| {
+        let p = Scalar::new(1u64 << (start + j));
+        for (dst, x) in row.iter_mut().zip(base) {
+            *dst = *x * p;
+        }
+    };
+    if result.len() >= (1 << 16) && size > 1 {
+        result.par_chunks_mut(base.len()).enumerate().for_each(fill);
+    } else {
+        result.chunks_mut(base.len()).enumerate().for_each(fill);
     }
     result
 }
@@ -307,15 +310,19 @@ fn prove_with_tensors(
     let (value_opening, value) = boundary
         .open(b, OpeningRole::Dynamic, expected, data, &r, &mut parent)
         .map_err(|_| "open value")?;
+    // The same row basis serves every chunk. Compute the parent sums without
+    // allocating a temporary weighted tensor, preserving bit-major order.
+    let base = basis(&r);
     let mut sums = Vec::new();
-    for (table, &(start, size)) in tables.iter().zip(&layout) {
-        let weights = weighted_table(&r, start, size);
-        sums.push(
-            table
-                .iter()
-                .zip(weights)
-                .fold(Scalar::new(0), |a, (x, w)| a + *x * w),
-        );
+    for (table, &(start, _size)) in tables.iter().zip(&layout) {
+        let mut sum = Scalar::new(0);
+        for (j, row) in table.chunks(base.len()).enumerate() {
+            let p = Scalar::new(1u64 << (start + j));
+            for (x, w) in row.iter().zip(&base) {
+                sum += *x * (*w * p);
+            }
+        }
+        sums.push(sum);
     }
     if sums.iter().fold(signed(min), |a, x| a + *x) != value {
         return Err("recomposition");
@@ -331,17 +338,23 @@ fn prove_with_tensors(
         let seed = parent.challenge(b"chunk-seed");
         let mut ctx = child(&cb, &roots[i], seed, start, size)?;
         let table = &tables[i];
-        let weights = weighted_table(&r, start, size);
-        let (sum, reconstruction, end) = product_sumcheck::prove::<F, _>(table, &weights, &mut ctx)
-            .map_err(|_| "reconstruction sumcheck")?;
+        let weights = weighted_table(&base, start, size);
+        let (sum, reconstruction, end) = {
+            let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeReconstruction);
+            product_sumcheck::prove::<F, _>(table, &weights, &mut ctx)
+                .map_err(|_| "reconstruction sumcheck")?
+        };
         if sum != sums[i] || end.right != weight(&end.claim.point, &r, start, size)? {
             return Err("reconstruction terminal");
         }
         ctx.append(b"reconstruction-value", &F::encode(&end.left));
         let br = point(&mut ctx, b"boolean-point", cb.num_variables());
         let minus: Vec<_> = table.iter().map(|x| *x - Scalar::new(1)).collect();
-        let (zero, boolean, bend) = mul_reduction::prove::<F, _>(table, &minus, &br, &mut ctx)
-            .map_err(|_| "boolean sumcheck")?;
+        let (zero, boolean, bend) = {
+            let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeBoolean);
+            mul_reduction::prove::<F, _>(table, &minus, &br, &mut ctx)
+                .map_err(|_| "boolean sumcheck")?
+        };
         if zero != Scalar::new(0) || bend.right != bend.left - Scalar::new(1) {
             return Err("not boolean");
         }

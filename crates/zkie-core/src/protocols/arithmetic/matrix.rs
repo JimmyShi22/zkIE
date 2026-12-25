@@ -58,17 +58,7 @@ pub struct Proof {
 }
 
 fn basis(point: &[Scalar]) -> Vec<Scalar> {
-    let mut result = vec![Scalar::new(1)];
-    for &r in point {
-        let n = result.len();
-        result.resize(n * 2, Scalar::new(0));
-        for i in 0..n {
-            let x = result[i];
-            result[i] = x * (Scalar::new(1) - r);
-            result[i + n] = x * r;
-        }
-    }
-    result
+    crate::protocols::sumcheck::equality::basis::<F>(point, Scalar::new(1))
 }
 fn context(b: &Backend, s: &Statement) -> Result<crate::pcs::whir::Context, &'static str> {
     s.shape.bits(b)?;

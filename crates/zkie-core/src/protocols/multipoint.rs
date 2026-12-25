@@ -63,17 +63,7 @@ fn expected(claims: &[C], coefficients: &[Scalar]) -> Scalar {
         .fold(Scalar::new(0), |sum, (c, a)| sum + *a * c.value)
 }
 fn basis(point: &[Scalar]) -> Vec<Scalar> {
-    let mut out = vec![Scalar::new(1)];
-    for &r in point {
-        let n = out.len();
-        out.resize(n * 2, Scalar::new(0));
-        for i in 0..n {
-            let x = out[i];
-            out[i] = x * (Scalar::new(1) - r);
-            out[i + n] = x * r;
-        }
-    }
-    out
+    crate::protocols::sumcheck::equality::basis::<F>(point, Scalar::new(1))
 }
 /// The caller must route the returned claim through its producer, not accept it.
 pub fn prove(

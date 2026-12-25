@@ -1,6 +1,9 @@
 //! Reduction of an elementwise product evaluation to two input evaluations.
 //! This does not authenticate the output claim or either input commitment.
 use crate::{protocols::sumcheck::product_sumcheck::ProductField, Transcript};
+use rayon::prelude::*;
+
+const PARALLEL_THRESHOLD: usize = 1 << 16;
 
 /// Characteristic must be neither two nor three; inverse_six is 1/6.
 pub trait CubicField: ProductField {
@@ -104,25 +107,16 @@ pub fn prove<F: CubicField, T: Transcript<Challenge = F::Element>>(
     b: &[F::Element],
     out: &[F::Element],
     t: &mut T,
-) -> Result<(F::Element, Proof<F::Element>, ProverTerminal<F::Element>), Error> {
+) -> Result<(F::Element, Proof<F::Element>, ProverTerminal<F::Element>), Error>
+where
+    F::Element: Send + Sync,
+{
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::MulProve);
     let len = shape(out.len())?;
     if a.len() != len || b.len() != len {
         return Err(Error::InvalidShape);
     }
-    let mut weights = Vec::with_capacity(len);
-    for i in 0..len {
-        let mut w = one::<F>();
-        for (bit, r) in out.iter().enumerate() {
-            let factor = if (i >> bit) & 1 == 1 {
-                r.clone()
-            } else {
-                F::sub(&one::<F>(), r)
-            };
-            w = F::mul(&w, &factor);
-        }
-        weights.push(w);
-    }
+    let weights = super::equality::basis::<F>(out, one::<F>());
     let sum = (0..len).fold(F::zero(), |s, i| {
         F::add(&s, &F::mul(&weights[i], &F::mul(&a[i], &b[i])))
     });
@@ -133,8 +127,7 @@ pub fn prove<F: CubicField, T: Transcript<Challenge = F::Element>>(
     let mut rounds = Vec::with_capacity(out.len());
     let mut point = Vec::with_capacity(out.len());
     while x.len() > 1 {
-        let mut vals = std::array::from_fn(|_| F::zero());
-        for i in 0..x.len() / 2 {
+        let accumulate = |mut vals: [F::Element; 4], i: usize| {
             let dx = F::sub(&x[2 * i + 1], &x[2 * i]);
             let dy = F::sub(&y[2 * i + 1], &y[2 * i]);
             let dw = F::sub(&w[2 * i + 1], &w[2 * i]);
@@ -147,7 +140,19 @@ pub fn prove<F: CubicField, T: Transcript<Challenge = F::Element>>(
                 yy = F::add(&yy, &dy);
                 ww = F::add(&ww, &dw);
             }
-        }
+            vals
+        };
+        let vals = if x.len() >= PARALLEL_THRESHOLD {
+            (0..x.len() / 2)
+                .into_par_iter()
+                .fold(|| std::array::from_fn(|_| F::zero()), accumulate)
+                .reduce(
+                    || std::array::from_fn(|_| F::zero()),
+                    |a, b| std::array::from_fn(|i| F::add(&a[i], &b[i])),
+                )
+        } else {
+            (0..x.len() / 2).fold(std::array::from_fn(|_| F::zero()), accumulate)
+        };
         let m = Round { values: vals };
         let r = absorb::<F, T>(&m, t);
         for i in 0..x.len() / 2 {

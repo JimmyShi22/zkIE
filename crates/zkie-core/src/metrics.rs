@@ -2,7 +2,7 @@
 //! Counts and durations overlap when protocols call other protocols.
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
-const N: usize = 23;
+const N: usize = 28;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static COUNT: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
 static NANOS: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
@@ -31,6 +31,11 @@ pub enum Event {
     ProductSumcheckVerify,
     RangeBitMergeProve,
     RangeBitMergeVerify,
+    EqualityBasis,
+    RangeTensor,
+    RangeWeights,
+    RangeReconstruction,
+    RangeBoolean,
 }
 const NAMES: [&str; N] = [
     "pcs_commit",
@@ -56,6 +61,11 @@ const NAMES: [&str; N] = [
     "product_sumcheck_verify",
     "range_bit_merge_prove",
     "range_bit_merge_verify",
+    "equality_basis",
+    "range_tensor",
+    "range_weights",
+    "range_reconstruction",
+    "range_boolean",
 ];
 pub struct Guard {
     event: Event,

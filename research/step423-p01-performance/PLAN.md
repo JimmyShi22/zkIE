@@ -1,0 +1,5 @@
+# Step 4.2.3 P0.1 — execution plan
+
+Baseline: `5084a49e67e4875a79c63292aef59fc04f73803d`. Profile and improve the existing equality basis, sumcheck loops and range tensor construction; keep the protocol, transcript order, numeric semantics, proof encoding, DAG IDs and 32/10 research parameters unchanged. Preserve the direct QKV claim route and zero intermediate QKV openings. Do not introduce new range protocols, PCS changes or Softmax.
+
+Acceptance: targeted correctness and negative tests, one- versus twelve-thread determinism, Debug and Release workspace test-target builds, and a 64-token Release run of the existing real Model entry point using identical data, hardware, affinity and Rayon count. Compare CPU time, wall time, protocol timers, proof size and peak RSS. Verify both the new saved proof and the P0 saved proof in a separate process. Distinguish measured values, overlapping timings and untested work. Historical model long-running tests are excluded by the established iteration strategy.

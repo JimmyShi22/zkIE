@@ -1,0 +1,313 @@
+$ cargo fmt --all -- --check
+$ cargo test --locked --offline -p zkie-core --lib --test parallel_sumcheck --test range_dimensions --test two_mul_chain_fixture --test multipoint_dimensions
+   Compiling zkie-core v0.1.0 (<authorized-storage>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.70s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 10 tests
+test polynomial::multilinear::tests::boolean_corners_match_lsb_first_table ... ok
+test polynomial::multilinear::tests::checks_dimensions_and_supports_constant ... ok
+test polynomial::multilinear::tests::non_boolean_point_matches_independent_polynomial_and_axis_order ... ok
+test protocols::arithmetic::einsum::tests::padded_batch_returns_two_tensor_claims ... ok
+test protocols::arithmetic::matrix::tests::matrix_statement_and_openings_roundtrip ... ok
+test protocols::arithmetic::matrix::virtual_pair::tests::routes_both_virtual_claims_and_rejects_wrong_statement ... ok
+test protocols::range::tests::supported_widths_and_endpoints ... ok
+test protocols::range::tests::tensor_ranges_and_negatives ... ok
+test protocols::shape::tests::validates_shape_without_overflow ... ok
+test protocols::sumcheck::equality::tests::lsb_basis_matches_independent_product_including_empty_point ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+
+     Running tests/multipoint_dimensions.rs (<authorized-storage>)
+
+running 1 test
+test merge_checks_dimensions_and_roundtrips_multiple_shapes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/parallel_sumcheck.rs (<authorized-storage>)
+
+running 1 test
+test mul_reduction_matches_with_one_and_twelve_threads ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/range_dimensions.rs (<authorized-storage>)
+
+running 1 test
+test ranges_use_backend_shape_and_reject_mismatches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/two_mul_chain_fixture.rs (<authorized-storage>)
+
+running 1 test
+test two_real_reductions_share_the_intermediate_claim ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+$ cargo test --locked --offline -p zkie-engine --lib
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 9 tests
+test execution::claims::tests::collection_and_reduction ... ok
+test execution::context::model_tests::model_flow_reuses_only_bound_integer_compute ... ok
+test execution::context::tests::only_the_exact_request_reuses_computed_context ... ok
+test execution::verifier::tests::dispatch_is_whitelisted_and_uses_verifier_statement ... ok
+test execution::verifier::tests::public_fixture_requires_statement_relation_and_terminal ... ok
+test scheduler::serial::extensibility_tests::a_new_node_kind_of_behavior_needs_no_engine_change ... ok
+test scheduler::serial::fail_closed_program_tests::unknown_node_and_unsupported_phases_fail_closed ... ok
+test scheduler::serial::tests::rejects_missing_order_and_propagates_failure ... ok
+test storage::weights::tests::maps_static_data_and_checks_slices ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+$ cargo test --locked --offline -p zkie-graph --lib range8
+   Compiling zkie-graph v0.1.0 (<authorized-storage>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.93s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 1 test
+test node::op_node::range8::tests::verifies_committed_values_and_rejects_wrong_root ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.22s
+
+$ cargo test --locked --offline -p zkie-graph --lib pair_max
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 2 tests
+test node::op_node::pair_max::relation::tests::boundaries_and_component_roundtrip ... ok
+test plan::runtime::tests::pair_max_graph_tests::maximum_routes_both_inputs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 86 filtered out; finished in 5.10s
+
+$ cargo test --locked --offline -p zkie-graph --lib integer_sqrt
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 2 tests
+test node::op_node::integer_sqrt::relation::tests::floor_root_component_roundtrip ... ok
+test node::op_node::integer_sqrt::relation::tests::root_boundaries ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 86 filtered out; finished in 2.07s
+
+$ cargo test --locked --offline -p zkie-graph --lib floor_division
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 3 tests
+test node::op_node::floor_division::relation::tests::component_roundtrip ... ok
+test node::op_node::floor_division::relation::tests::euclidean_boundaries ... ok
+test node::op_node::floor_division::relation::tests::inconsistent_remainder_is_rejected ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 85 filtered out; finished in 3.38s
+
+$ cargo test --locked --offline -p zkie-graph --lib tensor_view
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 1 test
+test node::data_node::tensor_view::tests::slices_across_chunks_and_padded_batches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.00s
+
+$ cargo test --locked --offline -p zkie-graph --lib whole_tensor_and_range_claims
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 1 test
+test node::op_node::batched_matmul::proof::tensor_tests::whole_tensor_and_range_claims ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.44s
+
+$ cargo test --locked --offline -p zkie-graph --lib direct_claim_routes_to_inputs
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 1 test
+test node::op_node::linear::proof::direct_tests::direct_claim_routes_to_inputs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.06s
+
+$ cargo test --locked --offline -p zkie-graph --test matrix_virtual
+   Compiling zkie-graph v0.1.0 (<authorized-storage>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.04s
+     Running tests/matrix_virtual.rs (<authorized-storage>)
+
+running 1 test
+test deferred_input_claims_require_upstream_authentication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+$ cargo test --locked --offline -p zkie-graph --test linear_natural
+   Compiling zkie-graph v0.1.0 (<authorized-storage>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.00s
+     Running tests/linear_natural.rs (<authorized-storage>)
+
+running 1 test
+test natural_projection_claims_close_through_upstream_graphs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+$ cargo test --locked --offline -p zkie-graph --test port_binding
+   Compiling zkie-graph v0.1.0 (<authorized-storage>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.77s
+     Running tests/port_binding.rs (<authorized-storage>)
+
+running 2 tests
+test bad_or_duplicate_data_bindings_are_rejected ... ok
+test shared_data_accepts_compatible_port_contracts_and_rejects_different_representations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo test --locked --offline -p zkie-graph --test claim_external
+   Compiling zkie-graph v0.1.0 (<authorized-storage>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.96s
+     Running tests/claim_external.rs (<authorized-storage>)
+
+running 1 test
+test multiple_external_root_claims_are_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+$ cargo test --locked --offline -p zkie-graph --test whir_shared_transcript_fixture
+   Compiling zkie-graph v0.1.0 (<authorized-storage>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.96s
+     Running tests/whir_shared_transcript_fixture.rs (<authorized-storage>)
+
+running 8 tests
+test context_framing_distinguishes_different_labels_and_messages ... ok
+test core_linear_sumcheck_authenticates_whir_terminal ... ok
+test elementwise_mul_output_reduces_to_two_authenticated_inputs ... ok
+test product_sumcheck_two_authenticated_whir_terminals ... ok
+test prover_data_cannot_be_opened_in_an_unbound_context ... ok
+test same_committed_node_verifies_two_independent_openings_in_order ... ok
+test shared_context_sumcheck_and_whir_roundtrip_and_rejections ... ok
+test unsupported_versions_and_bad_shapes_reject ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+$ cargo test --locked --offline -p zkie-gpt2-124m-block --lib
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 1 test
+test model::attention_score::tests::every_head_maps_to_its_fused_qkv_column_and_token ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+CHECKS_PASSED
