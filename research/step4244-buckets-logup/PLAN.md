@@ -1,6 +1,6 @@
 # Step 4.2.4.4: per-bucket execution and heterogeneous lookup
 
-Status: in progress; no acceptance claimed. Baseline: 152001aed476a597ed706f8fca0f11e0a185c280.
+Status: scoped final verification completed; see REPORT.md for evidence and remaining limits. Baseline: 152001aed476a597ed706f8fca0f11e0a185c280.
 
 The new requirement replaces v1.5 section 5.6 publication of all bucket commitments as one unit. The model definition and verifier remain unified; each approved bucket has its own execution commitment and only the selected bucket is initialized. The verifier chooses the smallest approved bucket from the trusted registry and request length; each commitment binds the model identity, graph, numeric configuration, weights and layout.
 
