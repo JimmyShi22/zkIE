@@ -31,3 +31,7 @@ integer-domain and validation requirements.
 ## Causal Softmax
 
 The tensor operator is `zkie_graph::node::op_node::causal_softmax::CausalSoftmax`; the real 64-token Model is `zkie_gpt2_124m_block::model::causal_softmax::Gpt2CausalSoftmax`. Its static tables, mask, Q51 score, Q14 selection rule and chosen output index precision belong to the frozen node instance. The model connects the Softmax input to the committed score relation and the existing QKV/LN claims. Reproduce the real-input test and independent saved-proof verification using the environment variables and commands in the Step 4.2.4 report. A table digest authenticates approved constants and does not itself prove the transcendental values.
+
+## Execution resources and tensor relations
+
+Use `config::execution::ExecutionConfig` to select the PCS worker count; the default is 16 and one selects serial PCS execution. Create `ExecutionResources` once, share it across a model's instances with `set_execution_resources`, and do not place the worker count in a numeric contract or ProofDAGId. The pool is used by PCS internals only. Add reusable tensor relations under `zkie-core::protocols::tensor`; operator-specific bound and table selection logic belongs in its Graph node.

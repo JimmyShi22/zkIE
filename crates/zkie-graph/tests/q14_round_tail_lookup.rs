@@ -3,12 +3,12 @@
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
 use zkie_core::protocols::{
     arithmetic::{affine, bounded_max},
-    division::rne_score as rne,
     lookup::logup_tensor as lookup,
     opening::{OpeningBoundary, OpeningRole},
     range, tensor_projection as projection,
 };
 use zkie_core::{OpeningProver, OpeningVerifier};
+use zkie_graph::node::op_node::causal_softmax::rne_score as rne;
 struct Direct;
 impl OpeningBoundary for Direct {
     fn open(

@@ -4,3 +4,5 @@
 2. Reorganize tensor protocols, graph operators, execution resources and model configuration under their owning layers, without changing behavior. Repeat the same model acceptance and compare the serial baseline, stage 1 and stage 2. Compile debug and release workspace test targets, document results and commit separately.
 
 The research configuration remains 32-bit security and 10-bit proof of work. Do not extend the model or change the Softmax algorithm. Record every unverified item explicitly.
+
+Stage 1 is recorded in [STAGE1.md](STAGE1.md). Stage 2 moves existing code without changing the protocol and repeats the same 64-token acceptance; see RESULTS.md for the completed comparison.

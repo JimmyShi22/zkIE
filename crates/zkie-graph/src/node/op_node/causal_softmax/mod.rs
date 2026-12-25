@@ -11,3 +11,5 @@ pub mod maximum;
 pub mod proof;
 pub mod rows;
 pub mod selection;
+
+pub mod rne_score;

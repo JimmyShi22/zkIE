@@ -212,3 +212,7 @@ pub fn qkv_topology() -> Result<QkvTopology, &'static str> {
 }
 
 pub(crate) mod causal_softmax;
+
+pub mod attention_score;
+pub mod layer_norm;
+pub mod qkv;

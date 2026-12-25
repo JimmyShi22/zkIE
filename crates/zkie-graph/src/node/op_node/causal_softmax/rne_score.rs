@@ -1,7 +1,7 @@
 //! Experimental nonpositive Q51 nearest-even division relation.
 //! Caller must connect all roots, bind configuration and prove upstream bounds.
-use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
-use crate::protocols::{
+use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
+use zkie_core::protocols::{
     arithmetic::affine as linear, arithmetic::pointwise_product as product,
     opening::OpeningBoundary, range,
 };

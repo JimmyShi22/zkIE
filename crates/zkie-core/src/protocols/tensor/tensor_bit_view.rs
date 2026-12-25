@@ -1,7 +1,7 @@
 //! Bind a tensor to a copy of one Boolean slice repeated over one dimension.
 //! Both commitments and the chosen bit/value must be bound by the caller.
-use super::opening::{OpeningBoundary, OpeningRole};
 use crate::pcs::whir::{Backend, Commitment, Context, Opening, ProverData, Scalar};
+use crate::protocols::opening::{OpeningBoundary, OpeningRole};
 use crate::Transcript;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {

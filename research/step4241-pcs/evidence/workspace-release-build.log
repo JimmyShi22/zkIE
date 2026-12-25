@@ -1,0 +1,168 @@
+   Compiling zkie-core v0.1.0
+   Compiling zkie-graph v0.1.0
+   Compiling zkie-engine v0.1.0
+   Compiling zkie-gpt2-block v0.1.0
+   Compiling zkie-gpt2-124m-block v0.1.0
+   Compiling zkie-poc-arithmetic v0.1.0
+warning: unused import: `plan::runtime as comp`
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:14:41
+   |
+14 | use zkie_graph::{plan::execution::Slot, plan::runtime as comp};
+   |                                         ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib) generated 1 warning (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Proof`
+   --> models/gpt2-124m-block/tests/causal_softmax_model.rs:147:55
+    |
+147 |     use zkie_gpt2_124m_block::model::causal_softmax::{Proof, Statement};
+    |                                                       ^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "model") generated 2 warnings
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 1 warning
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "causal_softmax_model") generated 1 warning (run `cargo fix --test "causal_softmax_model" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 2 warnings (1 duplicate)
+warning: `zkie-gpt2-124m-block` (lib test) generated 1 warning (1 duplicate)
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 29.95s
+  Executable unittests src/lib.rs
+  Executable tests/add_mul_fixture.rs
+  Executable tests/bounded_max.rs
+  Executable tests/constant_divisor.rs
+  Executable tests/constant_floor.rs
+  Executable tests/logup_tensor.rs
+  Executable tests/multipoint_dimensions.rs
+  Executable tests/pcs_execution.rs
+  Executable tests/q14_lookup_link.rs
+  Executable tests/range_dimensions.rs
+  Executable tests/row_sum.rs
+  Executable tests/serial_sumcheck.rs
+  Executable tests/tensor_projection.rs
+  Executable tests/tensor_range_fixture.rs
+  Executable tests/tensor_views.rs
+  Executable tests/two_mul_chain_fixture.rs
+  Executable unittests src/lib.rs
+  Executable tests/broadcast_sum_graph.rs
+  Executable tests/composable_real.rs
+  Executable tests/scheduler.rs
+  Executable tests/sub_real.rs
+  Executable tests/tensor_dimension_graph.rs
+  Executable unittests src/lib.rs
+  Executable tests/attention_score_model.rs
+  Executable tests/batch.rs
+  Executable tests/causal_softmax_inference.rs
+  Executable tests/causal_softmax_model.rs
+  Executable tests/config_binding.rs
+  Executable tests/graph_compute.rs
+  Executable tests/graph_inventory.rs
+  Executable tests/lmin_branch.rs
+  Executable tests/model.rs
+  Executable tests/numeric_reference.rs
+  Executable tests/qkv_compute.rs
+  Executable tests/qkv_model.rs
+  Executable tests/shape512.rs
+  Executable unittests src/lib.rs
+  Executable tests/floor_division_graph.rs
+  Executable tests/model.rs
+  Executable tests/v13_block_isqrt.rs
+  Executable tests/v13_block_q8_exp.rs
+  Executable tests/v13_block_q8_gelu.rs
+  Executable tests/v13_block_variable_rne.rs
+  Executable tests/v13_full_block_graph.rs
+  Executable tests/v13_full_block_model.rs
+  Executable tests/v13_packed_layernorm_graph.rs
+  Executable tests/v13_packed_softmax_graph.rs
+  Executable unittests src/lib.rs
+  Executable tests/builder_parameters.rs
+  Executable tests/causal_softmax_compute.rs
+  Executable tests/causal_softmax_lookup.rs
+  Executable tests/causal_softmax_maximum.rs
+  Executable tests/causal_softmax_rows.rs
+  Executable tests/causal_softmax_selection.rs
+  Executable tests/causal_softmax_tensor.rs
+  Executable tests/claim_external.rs
+  Executable tests/claim_orientation.rs
+  Executable tests/data_node_real_fixture.rs
+  Executable tests/exp_lookup_research.rs
+  Executable tests/exp_tail_research.rs
+  Executable tests/linear_natural.rs
+  Executable tests/linear_rescale_real.rs
+  Executable tests/linear_virtual.rs
+  Executable tests/matrix_real.rs
+  Executable tests/matrix_virtual.rs
+  Executable tests/max_exp_research.rs
+  Executable tests/max_research.rs
+  Executable tests/normalize_research.rs
+  Executable tests/op_node_real_fixture.rs
+  Executable tests/port_binding.rs
+  Executable tests/protocol_versions.rs
+  Executable tests/q14_round_tail_lookup.rs
+  Executable tests/rescale.rs
+  Executable tests/rescale_exp_research.rs
+  Executable tests/rescale_numeric.rs
+  Executable tests/rne_score.rs
+  Executable tests/softmax_proof_research.rs
+  Executable tests/whir_shared_transcript_fixture.rs
+  Executable unittests src/lib.rs
+  Executable tests/instance_precision.rs
+  Executable tests/model_benchmark.rs
+  Executable tests/v13_arithmetic_research.rs

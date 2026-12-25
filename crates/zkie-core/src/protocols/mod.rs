@@ -8,8 +8,5 @@ pub mod shape;
 pub mod sumcheck;
 pub mod vector_projection;
 
-pub mod tensor_projection;
-
-pub mod row_sum;
-pub mod tensor_bit_view;
-pub mod tensor_broadcast;
+pub mod tensor;
+pub use tensor::{row_sum, tensor_bit_view, tensor_broadcast, tensor_projection};

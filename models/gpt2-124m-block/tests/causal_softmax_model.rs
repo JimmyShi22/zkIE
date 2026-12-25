@@ -268,3 +268,31 @@ fn independent_saved_softmax_verify() {
     .unwrap();
     eprintln!("independent_verify={:?} bytes={}", t.elapsed(), bytes.len());
 }
+
+#[test]
+#[ignore = "requires captured real 64-token fixtures"]
+fn execution_configuration_preserves_model_identity_and_output() {
+    use zkie_gpt2_124m_block::config::execution::ExecutionConfig;
+    assert!(ExecutionConfig { pcs_threads: 0 }.resources().is_err());
+    let (mut serial, input, expected) = fixture(14);
+    serial.set_execution_resources(&ExecutionConfig { pcs_threads: 1 }.resources().unwrap());
+    let c = serial.commit().unwrap();
+    let key = serial.request_key(&input, &c).unwrap();
+    let context = serial.inference(&input, &c).unwrap();
+    let serial_output = context.for_request(&key).unwrap().0.clone();
+    assert_eq!(serial_output.0, expected);
+    drop(context);
+    drop(c);
+    drop(serial);
+    let (mut parallel, input, _) = fixture(14);
+    parallel.set_execution_resources(&ExecutionConfig::default().resources().unwrap());
+    let c = parallel.commit().unwrap();
+    let parallel_key = parallel.request_key(&input, &c).unwrap();
+    assert_eq!(key, parallel_key);
+    let context = parallel.inference(&input, &c).unwrap();
+    assert_eq!(
+        serial_output,
+        *context.for_request(&parallel_key).unwrap().0
+    );
+    eprintln!("one_vs_sixteen_threads=identity_commitments_output_match");
+}

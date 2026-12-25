@@ -1,7 +1,7 @@
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
-use zkie_core::protocols::division::rne_score as rne;
 use zkie_core::protocols::opening::{OpeningBoundary, OpeningRole};
 use zkie_core::{OpeningProver, OpeningVerifier};
+use zkie_graph::node::op_node::causal_softmax::rne_score as rne;
 struct Direct;
 impl OpeningBoundary for Direct {
     fn open(

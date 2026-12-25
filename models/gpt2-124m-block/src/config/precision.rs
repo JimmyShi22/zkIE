@@ -1,3 +1,5 @@
+pub(crate) const INPUT_CHUNK_BITS: usize = 8;
+pub(crate) const BACKEND_VARIABLES: usize = 20;
 pub const FEATURES: usize = 768;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {

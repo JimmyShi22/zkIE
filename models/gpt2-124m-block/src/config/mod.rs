@@ -1,0 +1,4 @@
+//! Model instance numeric and execution configuration.
+pub mod execution;
+pub mod precision;
+pub use precision::*;

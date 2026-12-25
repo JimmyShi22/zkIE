@@ -1,7 +1,7 @@
 //! Bind a row vector to its repetition across low tensor dimensions. The
 //! caller must bind both roots to its model and enforce integer bounds.
-use super::opening::{OpeningBoundary, OpeningRole};
 use crate::pcs::whir::{Backend, Commitment, Context, Opening, ProverData, Scalar};
+use crate::protocols::opening::{OpeningBoundary, OpeningRole};
 use crate::Transcript;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {

@@ -1,8 +1,8 @@
 //! Multilinear row-sum relation with keys in the low-order tensor dimensions.
 //! This proves a field equality. Bounds, padding, masking and graph routing are
 //! independent caller obligations.
-use super::opening::{OpeningBoundary, OpeningRole};
 use crate::pcs::whir::{Backend, Commitment, Context, Opening, ProverData, Scalar};
+use crate::protocols::opening::{OpeningBoundary, OpeningRole};
 use crate::Transcript;
 use p3_field::Field;
 

@@ -1,11 +1,11 @@
 //! EXP-table building block for causal Softmax; this is not a complete node.
 //! The caller must bind the input/output roots, authenticated table, tensor
 //! layout, causal mask, C selection, and all outstanding graph claims.
+use super::rne_score as rne;
 use crate::node::data_node::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{
     arithmetic::{affine, bounded_max},
-    division::rne_score as rne,
     lookup::logup_tensor as lookup,
     range, tensor_projection as projection,
 };

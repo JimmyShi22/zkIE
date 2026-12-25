@@ -1,7 +1,7 @@
 //! Bind a committed tensor to a contiguous power-of-two slice of a larger one.
 //! The surrounding graph must bind both commitments and the statement.
-use super::opening::{OpeningBoundary, OpeningRole};
 use crate::pcs::whir::{Backend, Commitment, Context, Opening, ProverData, Scalar};
+use crate::protocols::opening::{OpeningBoundary, OpeningRole};
 use crate::Transcript;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
