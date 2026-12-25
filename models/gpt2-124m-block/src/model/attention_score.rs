@@ -310,9 +310,9 @@ impl Model for Gpt2AttentionScore {
         let (output, w) = execution.values();
         let bind = binding(c.dag, input, &[], output)?;
         let t = std::time::Instant::now();
-        let (score, q, k) = self
-            .mat
-            .prove_tensor(&self.backend, &w.q, &w.k, &output.0, &bind)?;
+        let (score, q, k, _) =
+            self.mat
+                .prove_tensor_reusing_output(&self.backend, &w.q, &w.k, &output.0, &bind)?;
         self.record("score_tensor_prove", t);
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
@@ -423,7 +423,7 @@ impl Gpt2AttentionScore {
         c: &Commitments,
         ctx: &Context<Output, Witness>,
         binding: &[u8],
-    ) -> Result<Proof, &'static str> {
+    ) -> Result<(Proof, zkie_core::pcs::whir::ProverData), &'static str> {
         self.check(c)?;
         if binding.is_empty() {
             return Err("score consumer binding");
@@ -432,9 +432,9 @@ impl Gpt2AttentionScore {
             .for_request(&self.request_key(input, c)?)
             .ok_or("score context")?;
         let t = std::time::Instant::now();
-        let (score, q, k) = self
-            .mat
-            .prove_tensor(&self.backend, &w.q, &w.k, &output.0, binding)?;
+        let (score, q, k, output_data) =
+            self.mat
+                .prove_tensor_reusing_output(&self.backend, &w.q, &w.k, &output.0, binding)?;
         self.record("score_tensor_prove", t);
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
@@ -460,13 +460,16 @@ impl Gpt2AttentionScore {
             .qkv
             .prove_direct(input, &c.qkv, &w.qkv, binding, &claims)?;
         self.record("qkv_direct_prove", t);
-        Ok(Proof {
-            qkv,
-            score: Some(score),
-            ranges: Some(ranges),
-            views,
-            merges,
-        })
+        Ok((
+            Proof {
+                qkv,
+                score: Some(score),
+                ranges: Some(ranges),
+                views,
+                merges,
+            },
+            output_data,
+        ))
     }
     pub(crate) fn verify_for_consumer(
         &self,

@@ -21,9 +21,6 @@ fn real_64_all_configs_match_independent_reference() {
     let root = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
     let scores = read(Path::new(&std::env::var("ZKIE_SCORE_REFERENCE").unwrap()));
     let root = Path::new(&root);
-    let selection = read(&root.join("exp-q14-q20.i64le"));
-    let expected_c = read(&root.join("C-q51.i64le"));
-    let common = hex("8418ce9061aec687d30340410940565b60dce197c369d262dcba4c2c238d74b2");
     for (bits, digest) in [
         (
             10,
@@ -42,71 +39,28 @@ fn real_64_all_configs_match_independent_reference() {
         let config = Config {
             heads: 12,
             tokens: 64,
+            score_fraction_bits: 51,
             exp_fraction_bits: bits,
-            selection_table_sha256: common,
+            probability_fraction_bits: 20,
+            exp_clip_magnitude: 16,
+            normalization_tolerance: Config::recommended_tolerance(bits).unwrap(),
+            probability_error_budget_q20: Config::required_error_budget(
+                bits,
+                Config::recommended_tolerance(bits).unwrap(),
+            )
+            .unwrap(),
             output_table_sha256: hex(digest),
         };
         let model = CausalSoftmax::new(config).unwrap();
-        let (output, witness) = model
-            .compute(
-                &scores,
-                Tables {
-                    selection: &selection,
-                    output: &table,
-                },
-            )
-            .unwrap();
-        assert_eq!(witness.c, expected_c);
-        for head in 0..12 {
-            for row in 0..64 {
-                let r = head * 64 + row;
-                let start = r * 64;
-                let maximum = *scores[start..start + row + 1].iter().max().unwrap();
-                assert_eq!(witness.maximum[r], maximum);
-                assert_eq!(
-                    witness.c[r],
-                    maximum + i64::from(witness.offset[r]) * (1i64 << 37)
-                );
-                assert_eq!(
-                    witness.selection_sum[r],
-                    witness.selection_value[start..start + row + 1].iter().sum()
-                );
-                assert!(witness.selection_sum[r] <= 1 << 20);
-                assert!(witness.selection_value[start + row + 1..start + 64]
-                    .iter()
-                    .all(|&v| v == 0));
-                if witness.offset[r] == 0 {
-                    assert_eq!(witness.previous_sum[r], None);
-                } else {
-                    assert_eq!(
-                        witness.previous_sum[r].unwrap(),
-                        witness.previous_value[start..start + row + 1].iter().sum()
-                    );
-                    assert!(witness.previous_sum[r].unwrap() > 1 << 20);
-                }
-            }
-        }
+        let (output, witness) = model.compute(&scores, Tables { output: &table }).unwrap();
+        assert_eq!(witness.c, read(&root.join(format!("C-q{bits}-q51.i64le"))));
 
         assert_eq!(output.0, read(&root.join(format!("P-q{bits}-q20.i64le"))));
         let mut changed = table.clone();
         changed[0] = 1;
+        assert!(model.compute(&scores, Tables { output: &changed }).is_err());
         assert!(model
-            .compute(
-                &scores,
-                Tables {
-                    selection: &selection,
-                    output: &changed
-                }
-            )
-            .is_err());
-        assert!(model
-            .compute(
-                &scores[..scores.len() - 1],
-                Tables {
-                    selection: &selection,
-                    output: &table
-                }
-            )
+            .compute(&scores[..scores.len() - 1], Tables { output: &table })
             .is_err());
         let mut masked = scores.clone();
         for h in 0..12 {
@@ -117,15 +71,7 @@ fn real_64_all_configs_match_independent_reference() {
             }
         }
         assert_eq!(
-            model
-                .compute(
-                    &masked,
-                    Tables {
-                        selection: &selection,
-                        output: &table
-                    }
-                )
-                .unwrap(),
+            model.compute(&masked, Tables { output: &table }).unwrap(),
             (output, witness)
         );
         eprintln!(

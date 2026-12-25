@@ -1,7 +1,7 @@
 //! EXP-table building block for causal Softmax; this is not a complete node.
 //! The caller must bind the input/output roots, authenticated table, tensor
 //! layout, causal mask, C selection, and all outstanding graph claims.
-use super::rne_score as rne;
+use super::{rne_score as rne, EXP_CLIP_MAGNITUDE, PROBABILITY_FRACTION_BITS, SCORE_FRACTION_BITS};
 use crate::node::data_node::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{
@@ -49,7 +49,7 @@ fn checked(bits: u8, small: &Backend, wide: &Backend) -> Result<(usize, usize, i
     let n = 1usize
         .checked_shl(small.num_variables() as u32)
         .ok_or("softmax tensor shape")?;
-    let cutoff = 16usize
+    let cutoff = usize::from(EXP_CLIP_MAGNITUDE)
         .checked_shl(bits.into())
         .ok_or("softmax table shape")?;
     let wide_len = n.max((cutoff + 1).next_power_of_two());
@@ -85,18 +85,50 @@ pub fn prove_lookup(
     table: &[i64],
     binding: &[u8],
 ) -> Result<(Vec<i64>, LookupProof, LookupWitness), &'static str> {
+    let (_, wide_len, _) = checked(bits, small, wide)?;
+    if table.len() > wide_len {
+        return Err("softmax table shape");
+    }
+    let mut padded: Vec<Scalar> = table.iter().map(|&v| range::signed(v)).collect();
+    padded.resize(wide_len, Scalar::new(0));
+    let (root, data) = wide
+        .commit(&padded, &mut wide.context())
+        .map_err(|_| "softmax table commit")?;
+    prove_lookup_reusing_table(small, wide, bits, delta, table, &root, &data, binding)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn prove_lookup_reusing_table(
+    small: &Backend,
+    wide: &Backend,
+    bits: u8,
+    delta: &[i64],
+    table: &[i64],
+    table_root: &Commitment,
+    table_data: &ProverData,
+    binding: &[u8],
+) -> Result<(Vec<i64>, LookupProof, LookupWitness), &'static str> {
     let (n, wide_len, cutoff) = checked(bits, small, wide)?;
     if binding.is_empty()
         || delta.len() != n
         || table.len() != cutoff as usize + 1
         || table[0] != 0
-        || table.iter().any(|&v| !(0..=(1 << 20)).contains(&v))
+        || table
+            .iter()
+            .any(|&v| !(0..=(1 << PROBABILITY_FRACTION_BITS)).contains(&v))
     {
         return Err("softmax lookup input");
     }
-    let rw = rne::compute(delta, 51 - bits)?;
+    let rw = rne::compute(delta, SCORE_FRACTION_BITS - bits)?;
     let (rr, rd) = rne::commit_witness(small, &rw)?;
-    let rp = rne::prove(&GraphBoundary, small, &rr, &rd, &rw, 51 - bits)?;
+    let rp = rne::prove(
+        &GraphBoundary,
+        small,
+        &rr,
+        &rd,
+        &rw,
+        SCORE_FRACTION_BITS - bits,
+    )?;
     let shifted: Vec<i64> = rw.columns[rne::ROUNDED]
         .iter()
         .map(|&v| v + cutoff)
@@ -164,9 +196,8 @@ pub fn prove_lookup(
     let (vr, vd) = wide
         .commit(&big_value, &mut wide.context())
         .map_err(|_| "softmax value commit")?;
-    let (tr, td) = wide
-        .commit(&big_table, &mut wide.context())
-        .map_err(|_| "softmax table commit")?;
+    let tr = table_root.clone();
+    let td = table_data.clone();
     let roots = lookup::Roots {
         index: ir,
         value: vr,
@@ -249,7 +280,7 @@ pub fn verify_lookup(
         &GraphBoundary,
         small,
         &p.rounded,
-        51 - bits,
+        SCORE_FRACTION_BITS - bits,
         &p.rounded_proof,
     )?;
     bounded_max::verify(

@@ -1,5 +1,6 @@
 //! Masking and row summation for Softmax. The public mask root and input
 //! root must be bound to the model, and row-sum claims require further use.
+use super::PROBABILITY_FRACTION_BITS;
 use crate::node::data_node::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{arithmetic::pointwise_product as product, range, row_sum};
@@ -51,7 +52,9 @@ pub fn prove_rows(
     if binding.is_empty()
         || values.len() != n * width
         || mask.len() != values.len()
-        || values.iter().any(|&v| !(0..=(1 << 20)).contains(&v))
+        || values
+            .iter()
+            .any(|&v| !(0..=(1 << PROBABILITY_FRACTION_BITS)).contains(&v))
         || mask.iter().any(|&v| v != 0 && v != 1)
     {
         return Err("softmax row input");
@@ -107,7 +110,7 @@ pub fn prove_rows(
         sums_data.clone(),
         &sums,
         0,
-        27,
+        PROBABILITY_FRACTION_BITS + 7,
     )?;
     let high = range::prove(
         &GraphBoundary,
@@ -115,8 +118,8 @@ pub fn prove_rows(
         &sums_root,
         sums_data.clone(),
         &sums,
-        -((1 << 26) - 1),
-        27,
+        -((1 << (PROBABILITY_FRACTION_BITS + 6)) - 1),
+        PROBABILITY_FRACTION_BITS + 7,
     )?;
     Ok((
         masked,
@@ -167,5 +170,12 @@ pub fn verify_rows(
         &p.sum,
     )?;
     range::verify(&GraphBoundary, rows, &p.sums, 0, 27, &p.low)?;
-    range::verify(&GraphBoundary, rows, &p.sums, -((1 << 26) - 1), 27, &p.high)
+    range::verify(
+        &GraphBoundary,
+        rows,
+        &p.sums,
+        -((1 << (PROBABILITY_FRACTION_BITS + 6)) - 1),
+        PROBABILITY_FRACTION_BITS + 7,
+        &p.high,
+    )
 }

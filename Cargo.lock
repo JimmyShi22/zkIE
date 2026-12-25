@@ -825,6 +825,7 @@ version = "0.1.0"
 dependencies = [
  "bincode",
  "p3-field",
+ "rayon",
  "serde",
  "sha2",
  "zkie-core",

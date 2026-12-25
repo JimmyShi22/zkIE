@@ -178,6 +178,10 @@ pub struct Gpt2LayerNorm {
     timings: Mutex<Vec<Timing>>,
 }
 impl Gpt2LayerNorm {
+    pub(crate) fn inherit_execution_resources(&mut self, other: &Self) {
+        self.backend.inherit_execution_pool(&other.backend);
+    }
+
     pub fn set_execution_resources(
         &mut self,
         resources: &zkie_engine::execution::resources::ExecutionResources,

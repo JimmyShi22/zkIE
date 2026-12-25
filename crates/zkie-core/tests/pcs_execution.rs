@@ -1,4 +1,13 @@
-use zkie_core::pcs::whir::{execution_pool, Backend, Parameters, Scalar};
+use std::sync::Arc;
+use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+fn execution_pool(n: usize) -> Arc<rayon::ThreadPool> {
+    Arc::new(
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(n)
+            .build()
+            .unwrap(),
+    )
+}
 use zkie_core::OpeningVerifier;
 
 #[test]
@@ -9,10 +18,24 @@ fn pcs_pool_configuration_preserves_commitment_and_opening() {
         security_bits: 32,
         pow_bits: 10,
     };
+    let mut unconfigured = Backend::new(p).unwrap();
+    assert_eq!(unconfigured.execution_threads(), 0);
+    let mut retry_context = unconfigured.context();
+    let input = vec![Scalar::new(0); 1 << 12];
+    assert!(matches!(
+        unconfigured.commit(&input, &mut retry_context),
+        Err(zkie_core::pcs::whir::Error::MissingExecutionResources)
+    ));
+    unconfigured.set_execution_pool(execution_pool(1));
+    let (retry, _) = unconfigured.commit(&input, &mut retry_context).unwrap();
+    let (fresh, _) = unconfigured
+        .commit(&input, &mut unconfigured.context())
+        .unwrap();
+    assert!(retry == fresh);
     let mut one = Backend::new(p).unwrap();
     let mut many = Backend::new(p).unwrap();
-    one.set_execution_pool(execution_pool(1).unwrap());
-    many.set_execution_pool(execution_pool(16).unwrap());
+    one.set_execution_pool(execution_pool(1));
+    many.set_execution_pool(execution_pool(16));
     assert_eq!(one.execution_threads(), 1);
     assert_eq!(many.with_num_variables(10).unwrap().execution_threads(), 16);
     let table: Vec<_> = (0..1u64 << 12).map(|x| Scalar::new(x * x + 7)).collect();

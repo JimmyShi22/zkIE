@@ -35,3 +35,7 @@ The tensor operator is `zkie_graph::node::op_node::causal_softmax::CausalSoftmax
 ## Execution resources and tensor relations
 
 Use `config::execution::ExecutionConfig` to select the PCS worker count; the default is 16 and one selects serial PCS execution. Create `ExecutionResources` once, share it across a model's instances with `set_execution_resources`, and do not place the worker count in a numeric contract or ProofDAGId. The pool is used by PCS internals only. Add reusable tensor relations under `zkie-core::protocols::tensor`; operator-specific bound and table selection logic belongs in its Graph node.
+
+### Softmax execution and evidence (Step 4.2.4.2)
+
+Causal Softmax uses a per-instance frozen numerical configuration and a row-shared dynamic C. Its v2 relation permits all values satisfying the authenticated lookup and configured normalization constraint; it does not prove inference's search for C. See `research/step4242-softmax/ERROR-BOUND.md` for the conditional error bound and table assumptions. Execution resources must be constructed by Engine and supplied to the model, including separately constructed verifiers; Core does not create a default PCS pool. `research/step4242-softmax/REPRODUCE.md` describes the actual 64-token entry point and acceptance evidence.

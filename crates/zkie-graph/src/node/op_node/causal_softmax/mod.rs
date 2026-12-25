@@ -4,7 +4,10 @@
 //! tables, mask, input and output to the surrounding Model and close its claims.
 //! Component verification alone is not full Model acceptance.
 mod compute;
-pub use compute::{CausalSoftmax, Config, Output, Tables, Witness};
+pub use compute::{
+    CausalSoftmax, Config, Output, Tables, Witness, EXP_CLIP_MAGNITUDE, PROBABILITY_FRACTION_BITS,
+    SCORE_BOUND, SCORE_FRACTION_BITS,
+};
 
 pub mod lookup;
 pub mod maximum;
@@ -13,3 +16,6 @@ pub mod rows;
 pub mod selection;
 
 pub mod rne_score;
+
+pub mod mask;
+pub mod normalization;

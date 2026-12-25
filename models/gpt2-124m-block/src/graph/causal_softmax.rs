@@ -1,7 +1,7 @@
 //! Model-specific graph assembly; Softmax mathematics stays in Graph/Core.
 use zkie_core::pcs::whir::Commitment;
 use zkie_graph::node::config::{FrozenNodeConfigs, NodeConfig, Parameter};
-use zkie_graph::node::op_node::causal_softmax::Config;
+use zkie_graph::node::op_node::causal_softmax::{Config, SCORE_BOUND};
 use zkie_graph::numeric::contract::{
     CompiledSpec, Conversion, DataSource, DataSpec, NumericPort, ProofDagId, Rounding,
 };
@@ -115,7 +115,6 @@ pub(crate) fn compile(
     score: NodeId,
     cfg: Config,
     mask: &Commitment,
-    selection: &Commitment,
     output: &Commitment,
     security: usize,
     pow: usize,
@@ -126,6 +125,9 @@ pub(crate) fn compile(
         .find(|p| p.node == score.0 as u64)
         .ok_or("softmax score spec")?
         .clone();
+    if template.fraction_bits != cfg.score_fraction_bits {
+        return Err("softmax score precision mismatch");
+    }
     let op = graph.add_node(NodeKind::Op);
     link(
         &mut graph,
@@ -142,9 +144,9 @@ pub(crate) fn compile(
         vec![cfg.heads as u64, cfg.tokens as u64, 1],
         "causal-logsumexp-approx-q51-v1",
         62,
-        51,
-        -(1 << 60),
-        (1 << 60) + (1 << 55),
+        cfg.score_fraction_bits,
+        -SCORE_BOUND,
+        SCORE_BOUND + ((cfg.exp_clip_magnitude as i64) << cfg.score_fraction_bits),
     );
     link(
         &mut graph,
@@ -157,15 +159,20 @@ pub(crate) fn compile(
     spec.data_nodes
         .push(dataspec(cnode, DataSource::Dynamic, &cp));
     let output_node = graph.add_node(NodeKind::Data);
-    let outp = numerics(
+    let mut outp = numerics(
         template.clone(),
         shape.clone(),
         "causal-probability-q20-v1",
-        22,
-        20,
+        cfg.probability_fraction_bits + 2,
+        cfg.probability_fraction_bits,
         0,
-        1 << 20,
+        1 << cfg.probability_fraction_bits,
     );
+    outp.budget.reference = "ideal real softmax; conditional on certified EXP table".into();
+    outp.budget.metric = "absolute error".into();
+    outp.budget.numerator = u64::from(cfg.probability_error_budget_q20);
+    outp.budget.denominator = 1 << cfg.probability_fraction_bits;
+    outp.budget.worst_case = true;
     let writer = link(
         &mut graph,
         &mut spec,
@@ -193,35 +200,15 @@ pub(crate) fn compile(
     )?;
     spec.data_nodes
         .push(dataspec(mask_node, DataSource::Static, &maskp));
-    let selection_node = graph.add_node(NodeKind::Data);
-    let sp = numerics(
-        template.clone(),
-        vec![(16u64 << 14) + 1],
-        "exp-q14-q20-static-v1",
-        22,
-        20,
-        0,
-        1 << 20,
-    );
-    link(
-        &mut graph,
-        &mut spec,
-        selection_node,
-        op,
-        ComputeRole::Read,
-        sp.clone(),
-    )?;
-    spec.data_nodes
-        .push(dataspec(selection_node, DataSource::Static, &sp));
     let output_table = graph.add_node(NodeKind::Data);
     let tp = numerics(
         template,
-        vec![(16u64 << cfg.exp_fraction_bits) + 1],
+        vec![(u64::from(cfg.exp_clip_magnitude) << cfg.exp_fraction_bits) + 1],
         "exp-index-q20-static-v1",
-        22,
-        20,
+        cfg.probability_fraction_bits + 2,
+        cfg.probability_fraction_bits,
         0,
-        1 << 20,
+        1 << cfg.probability_fraction_bits,
     );
     link(
         &mut graph,
@@ -270,25 +257,33 @@ pub(crate) fn compile(
     let mut params = vec![
         ("heads".into(), Parameter::Unsigned(cfg.heads as u64)),
         ("tokens".into(), Parameter::Unsigned(cfg.tokens as u64)),
-        ("score_fraction".into(), Parameter::Unsigned(51)),
-        ("selection_fraction".into(), Parameter::Unsigned(14)),
+        (
+            "score_fraction".into(),
+            Parameter::Unsigned(cfg.score_fraction_bits as u64),
+        ),
         (
             "exp_fraction".into(),
             Parameter::Unsigned(cfg.exp_fraction_bits as u64),
         ),
-        ("probability_fraction".into(), Parameter::Unsigned(20)),
-        ("selection_max_offset".into(), Parameter::Unsigned(1 << 18)),
-        ("selection_step".into(), Parameter::Unsigned(1 << 37)),
-        ("table_lower_magnitude".into(), Parameter::Unsigned(16)),
+        (
+            "probability_fraction".into(),
+            Parameter::Unsigned(cfg.probability_fraction_bits as u64),
+        ),
+        (
+            "table_lower_magnitude".into(),
+            Parameter::Unsigned(cfg.exp_clip_magnitude as u64),
+        ),
+        (
+            "normalization_tolerance".into(),
+            Parameter::Unsigned(cfg.normalization_tolerance as u64),
+        ),
+        (
+            "probability_error_budget_q20".into(),
+            Parameter::Unsigned(cfg.probability_error_budget_q20 as u64),
+        ),
         ("security_bits".into(), Parameter::Unsigned(security as u64)),
         ("pow_bits".into(), Parameter::Unsigned(pow as u64)),
     ];
-    for (i, chunk) in cfg.selection_table_sha256.chunks_exact(8).enumerate() {
-        params.push((
-            format!("selection_hash_{i}"),
-            Parameter::Unsigned(u64::from_le_bytes(chunk.try_into().map_err(|_| "hash")?)),
-        ));
-    }
     for (i, chunk) in cfg.output_table_sha256.chunks_exact(8).enumerate() {
         params.push((
             format!("output_hash_{i}"),
@@ -298,19 +293,18 @@ pub(crate) fn compile(
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {
         instance: op.0 as u64,
-        relation: "tensor-causal-softmax-approx-c-v1".into(),
+        relation: "tensor-causal-softmax-normalized-c-v2".into(),
         parameters: params,
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "softmax node config")?;
     spec.approved_graph = graph.canonical_topology();
-    spec.model.extend(b";causal-softmax-v1");
+    spec.model.extend(b";causal-softmax-v2");
     spec.relation_versions
-        .extend(b";round-even-v1;indexed-tensor-v1;row-selection-v1;masked-row-sum-v1");
+        .extend(b";round-even-v1;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1");
     spec.rules
-        .extend(b";shared-q14-approx-c;causal-mask;table-tail-zero;score-q51");
-    spec.static_commitments.extend(
-        bincode::serialize(&(mask, selection, output)).map_err(|_| "softmax static roots")?,
-    );
+        .extend(b";shared-c-with-normalization;causal-mask;table-tail-zero;score-q51");
+    spec.static_commitments
+        .extend(bincode::serialize(&(mask, output)).map_err(|_| "softmax static roots")?);
     graph
         .validate_numeric_ports(&spec)
         .map_err(|_| "softmax numeric ports")?;

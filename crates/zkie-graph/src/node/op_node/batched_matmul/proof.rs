@@ -400,11 +400,39 @@ impl BatchedMatMul {
         output: &[i64],
         base: &[u8],
     ) -> Result<(TensorProof, TensorClaim, TensorClaim), &'static str> {
+        if self.compute(left, right)? != output {
+            return Err("tensor output");
+        }
+        let (proof, left_claim, right_claim, _) =
+            self.prove_tensor_reusing_output(b, left, right, output, base)?;
+        Ok((proof, left_claim, right_claim))
+    }
+
+    /// Preserve the output commitment data so a downstream consumer can reuse it.
+    pub fn prove_tensor_reusing_output(
+        &self,
+        b: &Backend,
+        left: &[i64],
+        right: &[i64],
+        output: &[i64],
+        base: &[u8],
+    ) -> Result<
+        (
+            TensorProof,
+            TensorClaim,
+            TensorClaim,
+            zkie_core::pcs::whir::ProverData,
+        ),
+        &'static str,
+    > {
         use zkie_core::protocols::arithmetic::einsum;
         let c = self.config();
         let sh = self.tensor_shape()?;
-        if self.compute(left, right)? != output {
-            return Err("tensor output");
+        if left.len() != c.batches * c.rows * c.inner
+            || right.len() != c.batches * c.columns * c.inner
+            || output.len() != c.batches * c.rows * c.columns
+        {
+            return Err("tensor output shape");
         }
         let mut y = vec![Scalar::new(0); sh.padded_batches * c.rows * c.columns];
         for (v, x) in y.iter_mut().zip(output) {
@@ -426,8 +454,8 @@ impl BatchedMatMul {
             binding: base.to_vec(),
             output: root.clone(),
         };
-        let (relation, a, d) = einsum::prove(&GraphBoundary, b, &s, data, &l, &r)?;
-        Ok((TensorProof { root, relation }, a, d))
+        let (relation, a, d) = einsum::prove(&GraphBoundary, b, &s, data.clone(), &l, &r)?;
+        Ok((TensorProof { root, relation }, a, d, data))
     }
     pub fn verify_tensor(
         &self,

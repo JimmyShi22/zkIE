@@ -18,21 +18,10 @@ use p3_whir::fiat_shamir::domain_separator::DomainSeparator;
 use p3_whir::parameters::{FoldingFactor, ProtocolParameters, SecurityAssumption, WhirConfig};
 use p3_whir::pcs::prover::WhirProver;
 use rand::{rngs::SmallRng, SeedableRng};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 /// Shared PCS worker pool; excluded from statement and proof identities.
 pub type ExecutionPool = Arc<rayon::ThreadPool>;
-pub fn execution_pool(threads: usize) -> Result<ExecutionPool, rayon::ThreadPoolBuildError> {
-    rayon::ThreadPoolBuilder::new()
-        .num_threads(threads)
-        .build()
-        .map(Arc::new)
-}
-fn default_pool() -> ExecutionPool {
-    static POOL: OnceLock<ExecutionPool> = OnceLock::new();
-    POOL.get_or_init(|| execution_pool(16).expect("PCS worker pool"))
-        .clone()
-}
 
 pub type Scalar = Goldilocks;
 
@@ -94,6 +83,7 @@ pub struct Parameters {
 pub enum Error {
     UnsupportedVersion,
     InvalidParameters,
+    MissingExecutionResources,
     InvalidShape,
     ContextMismatch,
     UnboundCommitment,
@@ -232,11 +222,15 @@ impl Backend {
     pub fn set_execution_pool(&mut self, pool: ExecutionPool) {
         self.pool = Some(pool);
     }
+    /// Share the configured pool with a separately constructed backend.
+    pub fn inherit_execution_pool(&mut self, other: &Self) {
+        self.pool = other.pool.clone();
+    }
     /// Number of workers available to PCS internals.
     pub fn execution_threads(&self) -> usize {
         self.pool
             .as_ref()
-            .map_or(16, |pool| pool.current_num_threads())
+            .map_or(0, |pool| pool.current_num_threads())
     }
     /// Number of variables bound to the configured PCS table shape.
     pub fn num_variables(&self) -> usize {
@@ -277,6 +271,7 @@ impl Backend {
         context: &mut Context,
     ) -> Result<(Commitment, ProverData), Error> {
         let _metric = crate::metrics::Guard::new(crate::metrics::Event::Commit);
+        let pool = self.pool.as_ref().ok_or(Error::MissingExecutionResources)?;
         self.check_context(context)?;
         let len = 1_usize
             .checked_shl(self.params.num_variables as u32)
@@ -289,7 +284,7 @@ impl Backend {
             5,
         );
         context.append(b"zkie-whir-commitment-v1", b"");
-        let (commitment, data) = self.pool.clone().unwrap_or_else(default_pool).install(|| {
+        let (commitment, data) = pool.install(|| {
             <Pcs as MultilinearPcs<Ext, Challenger>>::commit(
                 &self.pcs,
                 witness,
@@ -329,14 +324,18 @@ impl Backend {
             return Err(Error::UnboundCommitment);
         }
         let point = Point::new(point.iter().rev().map(|&x| Ext::from(x)).collect());
-        let proof = self.pool.clone().unwrap_or_else(default_pool).install(|| {
-            self.pcs.open_at(
-                data.data,
-                &self.protocol,
-                std::slice::from_ref(&point),
-                &mut context.challenger,
-            )
-        });
+        let proof = self
+            .pool
+            .as_ref()
+            .ok_or(Error::MissingExecutionResources)?
+            .install(|| {
+                self.pcs.open_at(
+                    data.data,
+                    &self.protocol,
+                    std::slice::from_ref(&point),
+                    &mut context.challenger,
+                )
+            });
         let value: Scalar = proof.evals[0].current()[0]
             .as_base()
             .ok_or(Error::OpeningRejected)?;

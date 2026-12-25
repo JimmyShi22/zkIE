@@ -1,0 +1,174 @@
+{
+  "baseline": "57f7beb9ef39331ea630888ce853d8d43cc9e0bc",
+  "source_hash_list_sha256": "76049ae44a69a0449c709598cca6d4a0302db64ee9890977ae49a8c9c0b2c3de",
+  "artifacts": {
+    "proof-q10.bin": {
+      "sha256": "0d31485666368c29d0f21ac55971c01ca02d48d4f633e3f41b6ae5c236b36779",
+      "bytes": 10012754
+    },
+    "proof-q12.bin": {
+      "sha256": "451ded0a4cb60c7c324390e5ed27455e3b76a3553abc49624fbcc320d2c3278d",
+      "bytes": 9844538
+    },
+    "proof-q14.bin": {
+      "sha256": "816ee9e386d95f77079002e6ccadc6b62a41767769eef3ab3b69f23ff7df3381",
+      "bytes": 10007222
+    },
+    "model-q10.log": {
+      "sha256": "d1314ae23ab49d7b275537d4b93a7c926c448a1c0fdb7572dfcaddd1ed79b663",
+      "bytes": 4991
+    },
+    "model-q12.log": {
+      "sha256": "bb7d0ee82862fb8edf9b4da2b065057ba5a610e44f7e64ff9d3cf5a1c99b42c7",
+      "bytes": 4990
+    },
+    "model-q14.log": {
+      "sha256": "f5e91fcbdcb5334a90dc579b86181e2b5466c79d51cd7ba1ec5d6bed3206d41a",
+      "bytes": 4992
+    },
+    "independent-q10.log": {
+      "sha256": "197194da2dc442f01f5010eb955a385a7b369b906457ea24adda95a0af62d565",
+      "bytes": 204
+    },
+    "independent-q12.log": {
+      "sha256": "75096d39c6a925daa82ca74d853beae2f1b757a7b1266a92b5b363bf2d62d75b",
+      "bytes": 203
+    },
+    "independent-q14.log": {
+      "sha256": "c3db1f44ebc0d22935c3c617390ca3d08c9d9a6d90bda3594f0ee9af4eec453e",
+      "bytes": 204
+    },
+    "model-q10-initial-failure.log": {
+      "sha256": "773e3fed4f39976f7337a2b7e5a07d1134ab9f117d09b17bc6fb84193eae0f8f",
+      "bytes": 3537
+    },
+    "debug-final.log": {
+      "sha256": "bbac2c8c0138f853ec33681083568535abe4bd016dc753ef05cb76e8d7d93eec",
+      "bytes": 13707
+    },
+    "release-final.log": {
+      "sha256": "c0d798448a0d6c6c2142d990795354ddbf136e0b2db00ea61e7848c53ed8a989",
+      "bytes": 14399
+    },
+    "fmt-final.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "pcs-final.log": {
+      "sha256": "e2145fe67beaba954640d1a34ce91525e3f661764f4c433ef4eb5a1bb5f3f79f",
+      "bytes": 456
+    },
+    "norm-final.log": {
+      "sha256": "e6bb1d8bf947df99b124f1b23896242bb50eeb9b352a5dfcc9137b05ef59ba72",
+      "bytes": 1137
+    },
+    "config-final.log": {
+      "sha256": "115c8a66faefa4c52d3028e25eca09c1f530da954c2e952d9eeebe8b9d5b87e0",
+      "bytes": 1055
+    },
+    "tensor-final.log": {
+      "sha256": "ac252245d99c317b5fecf5f8cbd7f02ce5a628e77fb1335885ebffa0876befb6",
+      "bytes": 671
+    },
+    "reference-final.log": {
+      "sha256": "2fded309aaed0c273d7ede7d1f692bf67de0760f2a034ec6178688ceb3c6d6d9",
+      "bytes": 704
+    },
+    "budget-negative-q10.log": {
+      "sha256": "d551684e14461c4efdd599ca9b2c905c99d40f6ce926282e94f6bec75b03cef4",
+      "bytes": 204
+    },
+    "budget-negative-q12.log": {
+      "sha256": "ba5a29888a8649b200d577b3bc247e1873e979946fbe56039b07c56979b3a312",
+      "bytes": 204
+    },
+    "budget-negative-q14.log": {
+      "sha256": "aa353014864c579cf5477186594f5c138f3234e90fdeaab977117365985d257c",
+      "bytes": 204
+    },
+    "config-identity.log": {
+      "sha256": "f90562ebe0de46a74fa5cb7b92da12568749ab2660f086e022682fdd03e14434",
+      "bytes": 241
+    },
+    "previous-proof.log": {
+      "sha256": "fd7390be10119802a89f1bc266a1ec17b03c081784f0dedf2e8f638c2e9c50d5",
+      "bytes": 169
+    }
+  },
+  "storage": "Authorized evidence store; request access to the preserved Step 4.2.4.2 artifacts.",
+  "repository_log_copies": {
+    "budget-negative-q10.log": {
+      "sha256": "9ceabfd254449eee853c3cfdccc3117a0aa273fb12e6ab31350e52e1039c8a40",
+      "bytes": 203
+    },
+    "budget-negative-q12.log": {
+      "sha256": "e13eedda004dae0af1b673ab7d0b4992b6438d98f376a5bdce9f095404b28fbe",
+      "bytes": 203
+    },
+    "budget-negative-q14.log": {
+      "sha256": "2a25a7a4c11aae06c24fbfcab21a138cadae9d89ae055a63e68944e08befcda8",
+      "bytes": 203
+    },
+    "config-final-summary.log": {
+      "sha256": "4aed7458f0bb6d954f9ea08dd1718a7d86cfa31f630526cc142eaa97dbf7f99c",
+      "bytes": 234
+    },
+    "config-identity.log": {
+      "sha256": "47c4118e5663d8d299fed837b9d01238a0f9cb0628cac5944e7ab19fa1cf3ea6",
+      "bytes": 240
+    },
+    "independent-q10.log": {
+      "sha256": "8098a826d2c92391b5e728ba360d609d9532e9b2ee53cbdb63ab59a2f5d63ae1",
+      "bytes": 203
+    },
+    "independent-q12.log": {
+      "sha256": "e0f1a83703d0ead090c34abfa8e3b3b7e8bbdbf91e2c190da6f2158e3e9809a7",
+      "bytes": 202
+    },
+    "independent-q14.log": {
+      "sha256": "8f3305074a01a290c89f79d12b617f62abb3c4911a32a6fc8492474ab6aa90c4",
+      "bytes": 203
+    },
+    "model-inference-final.log": {
+      "sha256": "592490563db2eb2c583d96f774aefe273ae5eddab58beb3840a6bfadc4d5cd1c",
+      "bytes": 328
+    },
+    "model-q10-initial-failure.log": {
+      "sha256": "773e3fed4f39976f7337a2b7e5a07d1134ab9f117d09b17bc6fb84193eae0f8f",
+      "bytes": 3537
+    },
+    "model-q10.log": {
+      "sha256": "d1314ae23ab49d7b275537d4b93a7c926c448a1c0fdb7572dfcaddd1ed79b663",
+      "bytes": 4991
+    },
+    "model-q12.log": {
+      "sha256": "bb7d0ee82862fb8edf9b4da2b065057ba5a610e44f7e64ff9d3cf5a1c99b42c7",
+      "bytes": 4990
+    },
+    "model-q14.log": {
+      "sha256": "f5e91fcbdcb5334a90dc579b86181e2b5466c79d51cd7ba1ec5d6bed3206d41a",
+      "bytes": 4992
+    },
+    "norm-final-summary.log": {
+      "sha256": "9070fbff21bf384fb0c6ee4b3a2fccd76ac8fe677c874a6c2856cf01be183bb2",
+      "bytes": 223
+    },
+    "pcs-final-summary.log": {
+      "sha256": "c4be3af70f597a182d14fb197f3545e2ea6e48f46c8d8d5d2392bab37c586e03",
+      "bytes": 177
+    },
+    "previous-proof.log": {
+      "sha256": "a2d716c9ce4783359b5869ae9326c71b86c1626200eeb474552a95bd7d67affd",
+      "bytes": 168
+    },
+    "reference-final-summary.log": {
+      "sha256": "39f30eb46cd222a2ef8af107197dd6c12ba4c868d1d9875c7c567102916a05f8",
+      "bytes": 403
+    },
+    "tensor-final-summary.log": {
+      "sha256": "20c6ac71d6acc2abf2e2d673cc380ffc6a36bcfb2ca91756b7a15ceeba0afa73",
+      "bytes": 222
+    }
+  },
+  "log_note": "Artifacts hashes refer to unmodified original files in the authorized evidence store. Repository log copies strip trailing blank lines; focused-test summaries contain selected lines."
+}

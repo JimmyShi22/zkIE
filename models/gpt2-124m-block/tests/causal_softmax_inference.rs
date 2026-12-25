@@ -48,9 +48,6 @@ fn real_score_to_softmax_inference() {
     );
     let nr = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
     let nr = Path::new(&nr);
-    let selection = read(&nr.join("exp-q14-q20.i64le"));
-    let c = read(&nr.join("C-q51.i64le"));
-    let common = hex("8418ce9061aec687d30340410940565b60dce197c369d262dcba4c2c238d74b2");
     for (bits, digest) in [
         (
             10,
@@ -69,21 +66,21 @@ fn real_score_to_softmax_inference() {
         let op = CausalSoftmax::new(Config {
             heads: 12,
             tokens: 64,
+            score_fraction_bits: 51,
             exp_fraction_bits: bits,
-            selection_table_sha256: common,
+            probability_fraction_bits: 20,
+            exp_clip_magnitude: 16,
+            normalization_tolerance: Config::recommended_tolerance(bits).unwrap(),
+            probability_error_budget_q20: Config::required_error_budget(
+                bits,
+                Config::recommended_tolerance(bits).unwrap(),
+            )
+            .unwrap(),
             output_table_sha256: hex(digest),
         })
         .unwrap();
-        let (out, w) = op
-            .compute(
-                &score.0,
-                Tables {
-                    selection: &selection,
-                    output: &table,
-                },
-            )
-            .unwrap();
-        assert_eq!(w.c, c);
+        let (out, w) = op.compute(&score.0, Tables { output: &table }).unwrap();
+        assert_eq!(w.c, read(&nr.join(format!("C-q{bits}-q51.i64le"))));
         assert_eq!(out.0, read(&nr.join(format!("P-q{bits}-q20.i64le"))));
         eprintln!("score_model_plus_softmax_q{bits}: output=49152 c=768; compute only");
     }

@@ -2,7 +2,7 @@
 use super::{attention_score, Input};
 use crate::graph;
 use sha2::{Digest, Sha256};
-use zkie_core::pcs::whir::{Backend, Commitment, Parameters, Scalar};
+use zkie_core::pcs::whir::{Backend, Commitment, Parameters, ProverData, Scalar};
 use zkie_engine::{
     execution::context::{Context, RequestKey},
     Model, ProvingInput,
@@ -18,12 +18,13 @@ pub struct Statement {
 }
 pub struct Witness {
     score: Context<attention_score::Output, attention_score::Witness>,
+    softmax: op::Witness,
 }
 pub struct Commitments {
     score: attention_score::Commitments,
     mask: Commitment,
-    selection: Commitment,
     output_table: Commitment,
+    output_table_data: Option<ProverData>,
     dag: ProofDagId,
 }
 impl Commitments {
@@ -40,8 +41,8 @@ impl Commitments {
         Self {
             score: self.score.public(),
             mask: self.mask.clone(),
-            selection: self.selection.clone(),
             output_table: self.output_table.clone(),
+            output_table_data: None,
             dag: self.dag,
         }
     }
@@ -53,14 +54,14 @@ pub struct Proof {
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-gpt2-causal-softmax-v1".to_vec();
+        let mut out = b"zkie-gpt2-causal-softmax-v2".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "softmax proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-gpt2-causal-softmax-v1")
+            .strip_prefix(b"zkie-gpt2-causal-softmax-v2")
             .ok_or("softmax proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -74,10 +75,9 @@ pub struct Gpt2CausalSoftmax {
     score: attention_score::Gpt2AttentionScore,
     node: CausalSoftmax,
     rows: Backend,
-    selection_wide: Backend,
     output_wide: Backend,
-    selection: Vec<i64>,
     output_table: Vec<i64>,
+    resources: zkie_engine::execution::resources::ExecutionResources,
     security: usize,
     pow: usize,
     approved: Option<ProofDagId>,
@@ -144,10 +144,7 @@ fn binding(c: &Commitments, input: &Input, output: &Output) -> Result<Vec<u8>, &
     for v in &output.0 {
         h.update(v.to_le_bytes());
     }
-    h.update(
-        bincode::serialize(&(&c.mask, &c.selection, &c.output_table))
-            .map_err(|_| "softmax roots encode")?,
-    );
+    h.update(bincode::serialize(&(&c.mask, &c.output_table)).map_err(|_| "softmax roots encode")?);
     Ok(h.finalize().to_vec())
 }
 impl Gpt2CausalSoftmax {
@@ -155,9 +152,9 @@ impl Gpt2CausalSoftmax {
         &mut self,
         resources: &zkie_engine::execution::resources::ExecutionResources,
     ) {
+        self.resources = resources.clone();
         self.score.set_execution_resources(resources);
         self.rows.set_execution_pool(resources.pool());
-        self.selection_wide.set_execution_pool(resources.pool());
         self.output_wide.set_execution_pool(resources.pool());
     }
 
@@ -171,35 +168,34 @@ impl Gpt2CausalSoftmax {
         security: usize,
         pow: usize,
         cfg: Config,
-        selection: Vec<i64>,
         output_table: Vec<i64>,
+        resources: &zkie_engine::execution::resources::ExecutionResources,
     ) -> Result<Self, &'static str> {
         if cfg.heads != HEADS || cfg.tokens != tokens || tokens != 64 {
             return Err("real softmax shape");
         }
         let node = CausalSoftmax::new(cfg)?;
         node.validate_tables(Tables {
-            selection: &selection,
             output: &output_table,
         })?;
         let score = attention_score::Gpt2AttentionScore::new(g, b, w, bias, tokens, security, pow)?;
         let tn = score.tensor_backend().num_variables();
         let rn = (HEADS.next_power_of_two() * tokens).trailing_zeros() as usize;
-        let sw = tn.max(selection.len().next_power_of_two().trailing_zeros() as usize);
         let ow = tn.max(output_table.len().next_power_of_two().trailing_zeros() as usize);
-        Ok(Self {
+        let mut model = Self {
             score,
             node,
             rows: backend(rn, security, pow)?,
-            selection_wide: backend(sw, security, pow)?,
             output_wide: backend(ow, security, pow)?,
-            selection,
             output_table,
+            resources: resources.clone(),
             security,
             pow,
             approved: None,
             timings: std::sync::Mutex::new(Vec::new()),
-        })
+        };
+        model.set_execution_resources(resources);
+        Ok(model)
     }
     #[allow(clippy::too_many_arguments)]
     pub fn verifier(
@@ -211,11 +207,11 @@ impl Gpt2CausalSoftmax {
         security: usize,
         pow: usize,
         cfg: Config,
-        selection: Vec<i64>,
         output_table: Vec<i64>,
         qkv_dag: ProofDagId,
         score_dag: ProofDagId,
         dag: ProofDagId,
+        resources: &zkie_engine::execution::resources::ExecutionResources,
     ) -> Result<Self, &'static str> {
         let mut m = Self::new(
             g.clone(),
@@ -226,14 +222,18 @@ impl Gpt2CausalSoftmax {
             security,
             pow,
             cfg,
-            selection,
             output_table,
+            resources,
         )?;
         m.score = attention_score::Gpt2AttentionScore::verifier(
             g, b, w, bias, tokens, security, pow, qkv_dag, score_dag,
         )?;
         m.approved = Some(dag);
+        m.set_execution_resources(resources);
         Ok(m)
+    }
+    pub fn execution_resources(&self) -> zkie_engine::execution::resources::ExecutionResources {
+        self.resources.clone()
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
         self.timings.lock().expect("timings").clone()
@@ -252,7 +252,6 @@ impl Gpt2CausalSoftmax {
             n,
             self.node.config(),
             &c.mask,
-            &c.selection,
             &c.output_table,
             self.security,
             self.pow,
@@ -280,14 +279,7 @@ impl Model for Gpt2CausalSoftmax {
         let (mask, _) = tensor
             .commit(&mask(self.node.config())?, &mut tensor.context())
             .map_err(|_| "softmax mask commit")?;
-        let (selection, _) = self
-            .selection_wide
-            .commit(
-                &padded_table(&self.selection_wide, &self.selection)?,
-                &mut self.selection_wide.context(),
-            )
-            .map_err(|_| "selection table commit")?;
-        let (output_table, _) = self
+        let (output_table, output_table_data) = self
             .output_wide
             .commit(
                 &padded_table(&self.output_wide, &self.output_table)?,
@@ -297,8 +289,8 @@ impl Model for Gpt2CausalSoftmax {
         let mut c = Commitments {
             score,
             mask,
-            selection,
             output_table,
+            output_table_data: Some(output_table_data),
             dag: ProofDagId([0; 32]),
         };
         c.dag = self.dag(&c)?;
@@ -318,15 +310,14 @@ impl Model for Gpt2CausalSoftmax {
         let (v, _) = score
             .for_request(&self.score.request_key(input, &c.score)?)
             .ok_or("score context")?;
-        let (out, _) = self.node.compute(
+        let (out, softmax) = self.node.compute(
             &v.0,
             Tables {
-                selection: &self.selection,
                 output: &self.output_table,
             },
         )?;
         self.record("inference", t);
-        Ok((Output(out.0), Witness { score }))
+        Ok((Output(out.0), Witness { score, softmax }))
     }
     fn prove_witness(
         &self,
@@ -338,7 +329,7 @@ impl Model for Gpt2CausalSoftmax {
         let (output, w) = execution.values();
         let bind = binding(c, input, output)?;
         let t = std::time::Instant::now();
-        let score = self
+        let (score, data) = self
             .score
             .prove_for_consumer(input, &c.score, &w.score, &bind)?;
         self.record("score_prove", t);
@@ -347,26 +338,21 @@ impl Model for Gpt2CausalSoftmax {
             .for_request(&self.score.request_key(input, &c.score)?)
             .ok_or("score context")?;
         let tensor = self.score.tensor_backend();
-        let mut values: Vec<_> = v.0.iter().copied().map(signed).collect();
-        values.resize(1 << tensor.num_variables(), Scalar::new(0));
-        let (root, data) = tensor
-            .commit(&values, &mut tensor.context())
-            .map_err(|_| "score commit")?;
-        if &root != score.output_root()? {
-            return Err("score commitment mismatch");
-        }
+        let root = score.output_root()?;
         let t = std::time::Instant::now();
         let (actual, mask, softmax, node_witness) = op::proof::prove(
             &self.node,
             &self.rows,
             tensor,
-            &self.selection_wide,
             &self.output_wide,
             &v.0,
-            &root,
+            &op::Output(output.0.clone()),
+            &w.softmax,
+            root,
             &data,
+            &c.output_table,
+            c.output_table_data.as_ref().ok_or("missing table data")?,
             Tables {
-                selection: &self.selection,
                 output: &self.output_table,
             },
             &bind,
@@ -416,11 +402,9 @@ impl Model for Gpt2CausalSoftmax {
             cfg,
             &self.rows,
             tensor,
-            &self.selection_wide,
             &self.output_wide,
             score.output_root()?,
             &c.mask,
-            &c.selection,
             &c.output_table,
             &bind,
             s,
@@ -483,6 +467,6 @@ impl Proof {
 #[cfg(feature = "research-test-hooks")]
 impl Commitments {
     pub fn research_wrong_mask(&mut self) {
-        std::mem::swap(&mut self.mask, &mut self.selection);
+        std::mem::swap(&mut self.mask, &mut self.output_table);
     }
 }

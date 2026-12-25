@@ -1,0 +1,29 @@
+
+running 1 test
+test real_model_commit_inference_prove_verify ... commit=638.809502ms dag=[8e, 7f, d4, 4b, d1, 7e, 6c, 3e, 3e, b9, b9, d3, 2e, 7e, 79, 4f, 26, 42, 39, 53, 78, d8, 1f, 79, 6c, a1, 96, ce, ba, 15, c6, 07]
+commit_metrics=[("pcs_commit", 18, 625246718), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 0, 0), ("equality_basis", 0, 0), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)]
+inference=269.511376ms
+inference_metrics=[("pcs_commit", 30, 40966628), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 0, 0), ("equality_basis", 0, 0), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)]
+prove=20.358100774s
+prove_metrics=[("pcs_commit", 294, 4884160996), ("pcs_open", 425, 8971508970), ("pcs_verify_open", 0, 0), ("range_prove", 63, 18023578398), ("range_verify", 0, 0), ("affine_prove", 30, 462693870), ("affine_verify", 0, 0), ("product_prove", 10, 249013812), ("product_verify", 0, 0), ("merge_prove", 233, 1450494060), ("merge_verify", 0, 0), ("floor_prove", 6, 1645208790), ("floor_verify", 0, 0), ("constant_divisor_prove", 1, 291811101), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 201, 3207947887), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 1, 433775), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 415, 2000795596), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 179, 1413654289), ("range_bit_merge_verify", 0, 0), ("equality_basis", 930, 430736169), ("range_tensor", 179, 36417041), ("range_weights", 179, 106341433), ("range_reconstruction", 179, 943633232), ("range_boolean", 179, 3149848742)]
+reference_equal=49152 valid=24960 masked=24192
+proof_bytes=10012754
+
+thread 'real_model_commit_inference_prove_verify' (3956778) panicked at models/gpt2-124m-block/tests/causal_softmax_model.rs:201:43:
+called `Result::unwrap()` on an `Err` value: "static root"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    real_model_commit_inference_prove_verify
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 21.39s
+
+measurement_wall_seconds=21.401327
+measurement_user_seconds=155.870356
+measurement_system_seconds=1.026595
+measurement_cpu_percent=733.12
+measurement_peak_rss_kib=675896
+measurement_exit_code=101

@@ -1,0 +1,8 @@
+
+running 1 test
+test real_model_commit_and_inference_three_configs ... q10: commit/inference matched 49152 tensor positions
+q12: commit/inference matched 49152 tensor positions
+q14: commit/inference matched 49152 tensor positions
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 2.93s

@@ -26,6 +26,9 @@ fn digest(f: u8) -> [u8; 32] {
     })
 }
 fn fixture(f: u8) -> (Gpt2CausalSoftmax, Input, Vec<i64>) {
+    fixture_with_threads(f, 16)
+}
+fn fixture_with_threads(f: u8, threads: usize) -> (Gpt2CausalSoftmax, Input, Vec<i64>) {
     let q = std::env::var("ZKIE_QKV_DIR").unwrap();
     let q = Path::new(&q);
     let input = read(&q.join("validation-X.i64le"));
@@ -43,15 +46,27 @@ fn fixture(f: u8) -> (Gpt2CausalSoftmax, Input, Vec<i64>) {
     };
     let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
     let dir = Path::new(&dir);
-    let selection = read(&dir.join("exp-q14-q20.i64le"));
     let table = read(&dir.join(format!("exp-q{f}-q20.i64le")));
     let cfg = Config {
         heads: 12,
         tokens: 64,
+        score_fraction_bits: 51,
         exp_fraction_bits: f,
-        selection_table_sha256: digest(14),
+        probability_fraction_bits: 20,
+        exp_clip_magnitude: 16,
+        normalization_tolerance: Config::recommended_tolerance(f).unwrap(),
+        probability_error_budget_q20: Config::required_error_budget(
+            f,
+            Config::recommended_tolerance(f).unwrap(),
+        )
+        .unwrap(),
         output_table_sha256: digest(f),
     };
+    let resources = zkie_gpt2_124m_block::config::execution::ExecutionConfig {
+        pcs_threads: threads,
+    }
+    .resources()
+    .unwrap();
     let model = Gpt2CausalSoftmax::new(
         values("G"),
         values("beta"),
@@ -61,8 +76,8 @@ fn fixture(f: u8) -> (Gpt2CausalSoftmax, Input, Vec<i64>) {
         32,
         10,
         cfg,
-        selection,
         table,
+        &resources,
     )
     .unwrap();
     (
@@ -94,6 +109,7 @@ fn real_model_commit_and_inference_three_configs() {
 fn verifier(
     f: u8,
     c: &zkie_gpt2_124m_block::model::causal_softmax::Commitments,
+    resources: &zkie_engine::execution::resources::ExecutionResources,
 ) -> Gpt2CausalSoftmax {
     let q = std::env::var("ZKIE_QKV_DIR").unwrap();
     let q = Path::new(&q);
@@ -111,13 +127,20 @@ fn verifier(
     };
     let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
     let dir = Path::new(&dir);
-    let selection = read(&dir.join("exp-q14-q20.i64le"));
     let table = read(&dir.join(format!("exp-q{f}-q20.i64le")));
     let cfg = Config {
         heads: 12,
         tokens: 64,
+        score_fraction_bits: 51,
         exp_fraction_bits: f,
-        selection_table_sha256: digest(14),
+        probability_fraction_bits: 20,
+        exp_clip_magnitude: 16,
+        normalization_tolerance: Config::recommended_tolerance(f).unwrap(),
+        probability_error_budget_q20: Config::required_error_budget(
+            f,
+            Config::recommended_tolerance(f).unwrap(),
+        )
+        .unwrap(),
         output_table_sha256: digest(f),
     };
     Gpt2CausalSoftmax::verifier(
@@ -129,11 +152,11 @@ fn verifier(
         32,
         10,
         cfg,
-        selection,
         table,
         c.qkv_dag_id(),
         c.score_dag_id(),
         c.dag_id(),
+        resources,
     )
     .unwrap()
 }
@@ -169,7 +192,7 @@ fn real_model_commit_inference_prove_verify() {
     let bytes = p.to_bytes().unwrap();
     eprintln!("proof_bytes={}", bytes.len());
     std::fs::write(std::env::var("ZKIE_SOFTMAX_PROOF").unwrap(), &bytes).unwrap();
-    let v = verifier(f, &c);
+    let v = verifier(f, &c, &m.execution_resources());
     let statement = Statement {
         input: input.clone(),
         output: out.clone(),
@@ -253,7 +276,7 @@ fn independent_saved_softmax_verify() {
     let f = selected_bits();
     let (m, input, expected) = fixture(f);
     let c = m.commit().unwrap();
-    let v = verifier(f, &c);
+    let v = verifier(f, &c, &m.execution_resources());
     let bytes = std::fs::read(std::env::var("ZKIE_SOFTMAX_PROOF").unwrap()).unwrap();
     let p = Proof::from_bytes(&bytes).unwrap();
     let t = std::time::Instant::now();
@@ -274,8 +297,7 @@ fn independent_saved_softmax_verify() {
 fn execution_configuration_preserves_model_identity_and_output() {
     use zkie_gpt2_124m_block::config::execution::ExecutionConfig;
     assert!(ExecutionConfig { pcs_threads: 0 }.resources().is_err());
-    let (mut serial, input, expected) = fixture(14);
-    serial.set_execution_resources(&ExecutionConfig { pcs_threads: 1 }.resources().unwrap());
+    let (serial, input, expected) = fixture_with_threads(14, 1);
     let c = serial.commit().unwrap();
     let key = serial.request_key(&input, &c).unwrap();
     let context = serial.inference(&input, &c).unwrap();
@@ -284,8 +306,7 @@ fn execution_configuration_preserves_model_identity_and_output() {
     drop(context);
     drop(c);
     drop(serial);
-    let (mut parallel, input, _) = fixture(14);
-    parallel.set_execution_resources(&ExecutionConfig::default().resources().unwrap());
+    let (parallel, input, _) = fixture_with_threads(14, 16);
     let c = parallel.commit().unwrap();
     let parallel_key = parallel.request_key(&input, &c).unwrap();
     assert_eq!(key, parallel_key);
@@ -295,4 +316,43 @@ fn execution_configuration_preserves_model_identity_and_output() {
         *context.for_request(&parallel_key).unwrap().0
     );
     eprintln!("one_vs_sixteen_threads=identity_commitments_output_match");
+}
+
+#[test]
+#[ignore = "requires an earlier serialized proof"]
+fn previous_proof_format_is_explicitly_rejected() {
+    let bytes = std::fs::read(std::env::var("ZKIE_OLD_SOFTMAX_PROOF").unwrap()).unwrap();
+    assert!(zkie_gpt2_124m_block::model::causal_softmax::Proof::from_bytes(&bytes).is_err());
+}
+
+#[test]
+#[ignore = "requires saved proof and captured real fixtures"]
+fn rejects_output_beyond_declared_probability_budget() {
+    use zkie_gpt2_124m_block::model::causal_softmax::{Output, Proof, Statement};
+    let f = selected_bits();
+    let (m, input, mut expected) = fixture(f);
+    let c = m.commit().unwrap();
+    let v = verifier(f, &c, &m.execution_resources());
+    let bytes = std::fs::read(std::env::var("ZKIE_SOFTMAX_PROOF").unwrap()).unwrap();
+    let p = Proof::from_bytes(&bytes).unwrap();
+    let old = expected[0];
+    expected[0] = if old > (1 << 19) { 0 } else { 1 << 20 };
+    assert!(
+        (expected[0] - old).unsigned_abs()
+            > u64::from(
+                Config::required_error_budget(f, Config::recommended_tolerance(f).unwrap())
+                    .unwrap()
+            )
+    );
+    assert!(v
+        .verify(
+            &Statement {
+                input,
+                output: Output(expected)
+            },
+            &c.public(),
+            &p
+        )
+        .is_err());
+    eprintln!("output_beyond_budget=rejected");
 }

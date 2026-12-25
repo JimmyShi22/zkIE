@@ -574,7 +574,7 @@ impl Model for Gpt2LnQkv {
             security_bits: self.security_bits,
             pow_bits: self.pow_bits,
         };
-        let verifier = Gpt2LayerNorm::verifier(
+        let mut verifier = Gpt2LayerNorm::verifier(
             self.gamma.clone(),
             self.beta.clone(),
             ln_params,
@@ -582,6 +582,7 @@ impl Model for Gpt2LnQkv {
             self.tokens,
             c.ln.dag_id(),
         )?;
+        verifier.inherit_execution_resources(&self.ln);
         let t = std::time::Instant::now();
         verifier.verify_output_claims(&statement.input, &c.ln, &proof.ln, &claims)?;
         self.record("ln_verify", t);
@@ -729,7 +730,7 @@ impl Gpt2LnQkv {
             security_bits: self.security_bits,
             pow_bits: self.pow_bits,
         };
-        let verifier = Gpt2LayerNorm::verifier(
+        let mut verifier = Gpt2LayerNorm::verifier(
             self.gamma.clone(),
             self.beta.clone(),
             params,
@@ -737,6 +738,7 @@ impl Gpt2LnQkv {
             self.tokens,
             c.ln.dag_id(),
         )?;
+        verifier.inherit_execution_resources(&self.ln);
         verifier.verify_output_claims(input, &c.ln, &proof.ln, &route_virtual(claims)?)
     }
 }
@@ -845,7 +847,7 @@ impl Gpt2LnQkv {
             security_bits: self.security_bits,
             pow_bits: self.pow_bits,
         };
-        let verifier = Gpt2LayerNorm::verifier(
+        let mut verifier = Gpt2LayerNorm::verifier(
             self.gamma.clone(),
             self.beta.clone(),
             params,
@@ -853,6 +855,7 @@ impl Gpt2LnQkv {
             self.tokens,
             c.ln.dag_id(),
         )?;
+        verifier.inherit_execution_resources(&self.ln);
         verifier.verify_output_claims(input, &c.ln, &proof.ln, &route_virtual(returned)?)
     }
 }

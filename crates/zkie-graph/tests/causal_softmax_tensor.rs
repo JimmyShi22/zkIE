@@ -2,13 +2,27 @@
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 use zkie_graph::node::op_node::causal_softmax::{proof, CausalSoftmax, Config, Tables};
 fn b(n: usize) -> Backend {
-    Backend::new(Parameters {
+    use std::sync::{Arc, OnceLock};
+    static POOL: OnceLock<Arc<rayon::ThreadPool>> = OnceLock::new();
+    let pool = POOL
+        .get_or_init(|| {
+            Arc::new(
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(16)
+                    .build()
+                    .unwrap(),
+            )
+        })
+        .clone();
+    let mut backend = Backend::new(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
         pow_bits: 10,
     })
-    .unwrap()
+    .unwrap();
+    backend.set_execution_pool(pool);
+    backend
 }
 fn hex(s: &str) -> [u8; 32] {
     let mut out = [0; 32];
@@ -31,19 +45,23 @@ fn signed(x: i64) -> Scalar {
         Scalar::new(0) - Scalar::new(x.unsigned_abs())
     }
 }
-fn table_root(b: &Backend, t: &[i64]) -> zkie_core::pcs::whir::Commitment {
+fn table_root(
+    b: &Backend,
+    t: &[i64],
+) -> (
+    zkie_core::pcs::whir::Commitment,
+    zkie_core::pcs::whir::ProverData,
+) {
     let mut s: Vec<_> = t.iter().copied().map(signed).collect();
     s.resize(1 << b.num_variables(), Scalar::new(0));
-    b.commit(&s, &mut b.context()).unwrap().0
+    b.commit(&s, &mut b.context()).unwrap()
 }
 #[test]
 #[ignore = "requires generated real EXP tables"]
 fn tensor_node_all_precisions() {
     let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
-    let select = read(&dir, 14);
     let rows = b(5);
     let tensor = b(8);
-    let selwide = b(19);
     let scores: Vec<i64> = (0..256)
         .map(|i| ((i * 13 % 65) as i64 - 32) * (1i64 << 45))
         .collect();
@@ -53,7 +71,6 @@ fn tensor_node_all_precisions() {
         .map(|i| Scalar::new(u64::from(i % 8 <= i / 8 % 8)))
         .collect();
     let (mr, _) = tensor.commit(&mask, &mut tensor.context()).unwrap();
-    let st = table_root(&selwide, &select);
     for (f, digest) in [
         (
             10,
@@ -70,41 +87,38 @@ fn tensor_node_all_precisions() {
     ] {
         let output = read(&dir, f);
         let outwide = b(f as usize + 5);
-        let ot = table_root(&outwide, &output);
+        let (ot, odata) = table_root(&outwide, &output);
         let cfg = Config {
             heads: 4,
             tokens: 8,
+            score_fraction_bits: 51,
             exp_fraction_bits: f,
-            selection_table_sha256: hex(
-                "8418ce9061aec687d30340410940565b60dce197c369d262dcba4c2c238d74b2",
-            ),
+            probability_fraction_bits: 20,
+            exp_clip_magnitude: 16,
+            normalization_tolerance: Config::recommended_tolerance(f).unwrap(),
+            probability_error_budget_q20: Config::required_error_budget(
+                f,
+                Config::recommended_tolerance(f).unwrap(),
+            )
+            .unwrap(),
             output_table_sha256: hex(digest),
         };
         let node = CausalSoftmax::new(cfg).unwrap();
-        let expected = node
-            .compute(
-                &scores,
-                Tables {
-                    selection: &select,
-                    output: &output,
-                },
-            )
-            .unwrap()
-            .0;
+        let (expected, trace) = node.compute(&scores, Tables { output: &output }).unwrap();
         let start = std::time::Instant::now();
         let (got, mask_root, p, _) = proof::prove(
             &node,
             &rows,
             &tensor,
-            &selwide,
             &outwide,
             &scores,
+            &expected,
+            &trace,
             &sr,
             &sd,
-            Tables {
-                selection: &select,
-                output: &output,
-            },
+            &ot,
+            &odata,
+            Tables { output: &output },
             b"tensor-test",
         )
         .unwrap();
@@ -116,21 +130,73 @@ fn tensor_node_all_precisions() {
             cfg,
             &rows,
             &tensor,
-            &selwide,
             &outwide,
             &sr,
             &mr,
-            &st,
             &ot,
             b"tensor-test",
             &p,
         )
         .unwrap();
+        if f == 10 {
+            let mut bad_c = trace.clone();
+            bad_c.c[0] = (1i64 << 60) + (1i64 << 55) + 1;
+            assert!(proof::prove(
+                &node,
+                &rows,
+                &tensor,
+                &outwide,
+                &scores,
+                &expected,
+                &bad_c,
+                &sr,
+                &sd,
+                &ot,
+                &odata,
+                Tables { output: &output },
+                b"tensor-test"
+            )
+            .is_err());
+            // A different row C and its different probability remain legal
+            // when the lookup and normalization constraints are satisfied.
+            let mut alternative = trace.clone();
+            alternative.c[0] += 1i64 << (51 - f);
+            let mut alt_output = expected.clone();
+            alt_output.0[0] = output[(16usize << f) - 1];
+            assert_ne!(alt_output.0[0], expected.0[0]);
+            let (actual, _, alt_proof, _) = proof::prove(
+                &node,
+                &rows,
+                &tensor,
+                &outwide,
+                &scores,
+                &alt_output,
+                &alternative,
+                &sr,
+                &sd,
+                &ot,
+                &odata,
+                Tables { output: &output },
+                b"tensor-test",
+            )
+            .unwrap();
+            assert_eq!(actual, alt_output.0);
+            proof::verify(
+                cfg,
+                &rows,
+                &tensor,
+                &outwide,
+                &sr,
+                &mr,
+                &ot,
+                b"tensor-test",
+                &alt_proof,
+            )
+            .unwrap();
+            eprintln!("distinct_c_and_output=accepted_under_tolerance");
+        }
         eprintln!("q{f} tensor_verify={:?}", start.elapsed());
-        assert!(proof::verify(
-            cfg, &rows, &tensor, &selwide, &outwide, &sr, &mr, &st, &ot, b"wrong", &p
-        )
-        .is_err());
+        assert!(proof::verify(cfg, &rows, &tensor, &outwide, &sr, &mr, &ot, b"wrong", &p).is_err());
         let mut bad = mask.clone();
         bad[1] = Scalar::new(1);
         let (br, _) = tensor.commit(&bad, &mut tensor.context()).unwrap();
@@ -138,11 +204,9 @@ fn tensor_node_all_precisions() {
             cfg,
             &rows,
             &tensor,
-            &selwide,
             &outwide,
             &sr,
             &br,
-            &st,
             &ot,
             b"tensor-test",
             &p
