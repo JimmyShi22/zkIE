@@ -18,6 +18,21 @@ use p3_whir::fiat_shamir::domain_separator::DomainSeparator;
 use p3_whir::parameters::{FoldingFactor, ProtocolParameters, SecurityAssumption, WhirConfig};
 use p3_whir::pcs::prover::WhirProver;
 use rand::{rngs::SmallRng, SeedableRng};
+use std::sync::{Arc, OnceLock};
+
+/// Shared PCS worker pool; excluded from statement and proof identities.
+pub type ExecutionPool = Arc<rayon::ThreadPool>;
+pub fn execution_pool(threads: usize) -> Result<ExecutionPool, rayon::ThreadPoolBuildError> {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .map(Arc::new)
+}
+fn default_pool() -> ExecutionPool {
+    static POOL: OnceLock<ExecutionPool> = OnceLock::new();
+    POOL.get_or_init(|| execution_pool(16).expect("PCS worker pool"))
+        .clone()
+}
 
 pub type Scalar = Goldilocks;
 
@@ -97,6 +112,7 @@ pub struct ProverData {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Opening(RawProof);
 pub struct Backend {
+    pool: Option<ExecutionPool>,
     pcs: Pcs,
     permutation: Perm,
     protocol: OpeningProtocol,
@@ -183,6 +199,7 @@ impl Backend {
         )])
         .pad_to_min_num_variables(folding.at_round(0));
         Ok(Self {
+            pool: None,
             pcs,
             permutation,
             protocol,
@@ -208,7 +225,18 @@ impl Backend {
         params.num_variables = variables;
         let mut result = Self::new(params)?;
         result.binding = self.binding.clone();
+        result.pool = self.pool.clone();
         Ok(result)
+    }
+    /// Set execution resources without changing any protocol parameter.
+    pub fn set_execution_pool(&mut self, pool: ExecutionPool) {
+        self.pool = Some(pool);
+    }
+    /// Number of workers available to PCS internals.
+    pub fn execution_threads(&self) -> usize {
+        self.pool
+            .as_ref()
+            .map_or(16, |pool| pool.current_num_threads())
     }
     /// Number of variables bound to the configured PCS table shape.
     pub fn num_variables(&self) -> usize {
@@ -261,11 +289,13 @@ impl Backend {
             5,
         );
         context.append(b"zkie-whir-commitment-v1", b"");
-        let (commitment, data) = <Pcs as MultilinearPcs<Ext, Challenger>>::commit(
-            &self.pcs,
-            witness,
-            &mut context.challenger,
-        );
+        let (commitment, data) = self.pool.clone().unwrap_or_else(default_pool).install(|| {
+            <Pcs as MultilinearPcs<Ext, Challenger>>::commit(
+                &self.pcs,
+                witness,
+                &mut context.challenger,
+            )
+        });
         context.bound_commitments.push(commitment.clone());
         Ok((
             Commitment(commitment.clone()),
@@ -299,12 +329,14 @@ impl Backend {
             return Err(Error::UnboundCommitment);
         }
         let point = Point::new(point.iter().rev().map(|&x| Ext::from(x)).collect());
-        let proof = self.pcs.open_at(
-            data.data,
-            &self.protocol,
-            std::slice::from_ref(&point),
-            &mut context.challenger,
-        );
+        let proof = self.pool.clone().unwrap_or_else(default_pool).install(|| {
+            self.pcs.open_at(
+                data.data,
+                &self.protocol,
+                std::slice::from_ref(&point),
+                &mut context.challenger,
+            )
+        });
         let value: Scalar = proof.evals[0].current()[0]
             .as_base()
             .ok_or(Error::OpeningRejected)?;

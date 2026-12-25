@@ -1,3 +1,7 @@
 [workspace]
 members = ["crates/zkie-core", "crates/zkie-graph", "crates/zkie-engine", "models/gpt2-block", "models/poc-arithmetic", "models/gpt2-124m-block"]
 resolver = "2"
+exclude = ["vendor/p3-merkle-tree", "vendor/p3-pcs-rayon"]
+
+[patch.crates-io]
+p3-merkle-tree = { path = "vendor/p3-merkle-tree" }

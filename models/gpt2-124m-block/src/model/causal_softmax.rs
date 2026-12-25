@@ -151,6 +151,16 @@ fn binding(c: &Commitments, input: &Input, output: &Output) -> Result<Vec<u8>, &
     Ok(h.finalize().to_vec())
 }
 impl Gpt2CausalSoftmax {
+    pub fn set_execution_resources(
+        &mut self,
+        resources: &zkie_engine::execution::resources::ExecutionResources,
+    ) {
+        self.score.set_execution_resources(resources);
+        self.rows.set_execution_pool(resources.pool());
+        self.selection_wide.set_execution_pool(resources.pool());
+        self.output_wide.set_execution_pool(resources.pool());
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         g: Vec<i64>,

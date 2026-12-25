@@ -183,6 +183,13 @@ pub struct Gpt2LayerNorm {
     timings: Mutex<Vec<Timing>>,
 }
 impl Gpt2LayerNorm {
+    pub fn set_execution_resources(
+        &mut self,
+        resources: &zkie_engine::execution::resources::ExecutionResources,
+    ) {
+        self.backend.set_execution_pool(resources.pool());
+    }
+
     pub fn new(
         gamma: Vec<i64>,
         beta: Vec<i64>,

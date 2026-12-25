@@ -1,0 +1,35 @@
+
+running 1 test
+test real_model_commit_inference_prove_verify ... commit=729.794032ms dag=[a9, 4b, db, 22, ed, 30, 51, a8, 85, 0e, 8d, df, 2b, d4, 62, ad, 59, 57, 53, 20, 27, 88, b8, 63, 32, 0f, 8c, 6a, 69, 4a, 14, 06]
+commit_metrics=[("pcs_commit", 19, 714651882), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 0, 0), ("equality_basis", 0, 0), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)]
+inference=266.341185ms
+inference_metrics=[("pcs_commit", 30, 40248848), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 0, 0), ("equality_basis", 0, 0), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)]
+prove=87.152924805s
+prove_metrics=[("pcs_commit", 700, 22613334496), ("pcs_open", 999, 37092826053), ("pcs_verify_open", 0, 0), ("range_prove", 132, 80213744420), ("range_verify", 0, 0), ("affine_prove", 68, 1162420831), ("affine_verify", 0, 0), ("product_prove", 28, 751557130), ("product_verify", 0, 0), ("merge_prove", 548, 6352513837), ("merge_verify", 0, 0), ("floor_prove", 6, 1629333678), ("floor_verify", 0, 0), ("constant_divisor_prove", 1, 288091925), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 536, 12941014943), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 2, 6282933), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 1046, 8943515462), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 494, 6316136295), ("range_bit_merge_verify", 0, 0), ("equality_basis", 2279, 1970389308), ("range_tensor", 494, 178374455), ("range_weights", 494, 499187061), ("range_reconstruction", 494, 4340248049), ("range_boolean", 494, 12671442115)]
+reference_equal=49152 valid=24960 masked=24192
+proof_bytes=25884348
+verify=1.573672875s
+verify_metrics=[("pcs_commit", 14, 23283114), ("pcs_open", 0, 0), ("pcs_verify_open", 999, 958272359), ("range_prove", 0, 0), ("range_verify", 132, 1115151798), ("affine_prove", 0, 0), ("affine_verify", 68, 148977949), ("product_prove", 0, 0), ("product_verify", 28, 82325091), ("merge_prove", 0, 0), ("merge_verify", 548, 133145340), ("floor_prove", 0, 0), ("floor_verify", 6, 59270504), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 1, 17238891), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 536, 158749385), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 2, 261428), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 1046, 168064406), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 494, 122092379), ("equality_basis", 496, 187146), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)]
+prover_node_timings=[("commit", 729793419), ("inference", 265640628), ("score_prove", 7501211131), ("softmax_prove", 79644367406), ("softmax_maximum_prove", 50855869363), ("softmax_selection_lookup_prove", 14118273551), ("softmax_previous_lookup_prove", 14138632809), ("softmax_selection_rows_prove", 106422034), ("softmax_previous_rows_prove", 86771346), ("softmax_output_relation_prove", 212206), ("softmax_c_selection_prove", 252000428), ("softmax_bindings_prove", 77923684)]
+verifier_node_timings=[("score_verify", 388936934), ("softmax_verify", 1177695045), ("softmax_maximum_verify", 667878870), ("softmax_selection_lookups_verify", 422568548), ("softmax_selection_rows_verify", 28544045), ("softmax_c_selection_verify", 50180817), ("softmax_output_relation_verify", 162), ("softmax_bindings_verify", 8520562)]
+missing_score=rejected
+missing_softmax=rejected
+wrong_c=rejected
+wrong_exp=rejected
+wrong_tail=rejected
+missing_normalization_range=rejected
+missing_score_range=rejected
+wrong_score_opening=rejected
+wrong_mask=rejected
+wrong_output=rejected
+future_mask_output=rejected
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 95.69s
+
+measurement_wall_seconds=95.703505
+measurement_user_seconds=677.055243
+measurement_system_seconds=4.638465
+measurement_cpu_percent=712.30
+measurement_peak_rss_kib=902772
+measurement_exit_code=0

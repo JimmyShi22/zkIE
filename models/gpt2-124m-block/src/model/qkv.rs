@@ -179,6 +179,14 @@ fn values_hash(weights: &[i64], bias: &[i64]) -> [u8; 32] {
     h.finalize().into()
 }
 impl Gpt2LnQkv {
+    pub fn set_execution_resources(
+        &mut self,
+        resources: &zkie_engine::execution::resources::ExecutionResources,
+    ) {
+        self.ln.set_execution_resources(resources);
+        self.backend.set_execution_pool(resources.pool());
+    }
+
     pub fn new(
         gamma: Vec<i64>,
         beta: Vec<i64>,

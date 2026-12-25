@@ -9,3 +9,4 @@ zkie-core = { path = "../zkie-core" }
 zkie-graph = { path = "../zkie-graph" }
 memmap2 = "=0.9.11"
 serde = { version = "=1.0.229", features = ["derive"] }
+rayon = "=1.12.0"

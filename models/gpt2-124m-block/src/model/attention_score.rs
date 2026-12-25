@@ -154,6 +154,14 @@ fn binding(
     Ok(h.finalize().to_vec())
 }
 impl Gpt2AttentionScore {
+    pub fn set_execution_resources(
+        &mut self,
+        resources: &zkie_engine::execution::resources::ExecutionResources,
+    ) {
+        self.qkv.set_execution_resources(resources);
+        self.backend.set_execution_pool(resources.pool());
+    }
+
     pub fn new(
         g: Vec<i64>,
         b: Vec<i64>,
