@@ -173,7 +173,7 @@ fn build(b: &Backend, merge: bool) -> (c::Plan, [Slot; 3], Slot) {
     )
 }
 fn graph_case(merge: bool) {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -291,3 +291,5 @@ fn real_block_causal_softmax_graph_unmerged() {
 fn real_block_causal_softmax_graph_merged() {
     graph_case(true)
 }
+
+mod support;

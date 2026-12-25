@@ -6,3 +6,6 @@ pub use pcs::{OpeningProver, OpeningVerifier};
 pub mod metrics;
 pub mod polynomial;
 pub mod protocols;
+
+#[cfg(test)]
+mod test_support;

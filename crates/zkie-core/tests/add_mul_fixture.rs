@@ -81,7 +81,7 @@ fn verify(backend: &Backend, roots: [&Commitment; 3], output: &[Scalar], proof: 
 }
 #[test]
 fn exact_addition_feeds_authenticated_multiplication() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -128,3 +128,5 @@ fn exact_addition_feeds_authenticated_multiplication() {
     proof.mul.rounds[2].values[3] += Scalar::new(1);
     assert!(!verify(&backend, [&ra, &rb, &rc], &output, &proof));
 }
+
+mod support;

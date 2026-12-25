@@ -1155,7 +1155,7 @@ mod tests {
     }
     #[test]
     fn real_nodes_reuse_different_slots_and_virtual_must_close() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

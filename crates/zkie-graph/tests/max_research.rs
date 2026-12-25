@@ -10,7 +10,7 @@ fn signed(x: i64) -> Scalar {
 }
 #[test]
 fn row_max_and_subtraction_bind_same_input() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -44,3 +44,5 @@ fn row_max_and_subtraction_bind_same_input() {
     )
     .is_err());
 }
+
+mod support;

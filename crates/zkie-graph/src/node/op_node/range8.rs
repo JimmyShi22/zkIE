@@ -32,7 +32,7 @@ mod tests {
     use zkie_core::pcs::whir::Parameters;
     #[test]
     fn verifies_committed_values_and_rejects_wrong_root() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

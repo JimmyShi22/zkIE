@@ -134,7 +134,7 @@ fn native_input_model_commit_and_inference() {
     {
         {
             use zkie_core::pcs::whir::{Backend, Scalar};
-            let be = Backend::new(p).unwrap();
+            let be = support::backend(p).unwrap();
             let (zero, _) = be
                 .commit(&vec![Scalar::new(0); 512], &mut be.context())
                 .unwrap();
@@ -262,7 +262,7 @@ fn native_q12_two_token_model() {
     assert!(verifier.verify(&wrong, &c.public(), &proof).is_err());
     #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
     {
-        let be = zkie_core::pcs::whir::Backend::new(params).unwrap();
+        let be = support::backend(params).unwrap();
         let (zero, _) = be
             .commit(
                 &vec![zkie_core::pcs::whir::Scalar::new(0); 512],
@@ -277,3 +277,5 @@ fn native_q12_two_token_model() {
         Gpt2LayerNorm::new(vec![256; 768], vec![0; 768], params, q8_config(), 2).unwrap();
     assert!(badconfig.verify(&stmt, &c.public(), &proof).is_err());
 }
+
+mod support;

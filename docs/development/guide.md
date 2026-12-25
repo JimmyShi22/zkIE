@@ -39,3 +39,5 @@ Use `config::execution::ExecutionConfig` to select the PCS worker count; the def
 ### Softmax execution and evidence (Step 4.2.4.2)
 
 Causal Softmax uses a per-instance frozen numerical configuration and a row-shared dynamic C. Its v2 relation permits all values satisfying the authenticated lookup and configured normalization constraint; it does not prove inference's search for C. See `research/step4242-softmax/ERROR-BOUND.md` for the conditional error bound and table assumptions. Execution resources must be constructed by Engine and supplied to the model, including separately constructed verifiers; Core does not create a default PCS pool. `research/step4242-softmax/REPRODUCE.md` describes the actual 64-token entry point and acceptance evidence.
+
+The final Step 4.2.4.2 resource audit supplies explicit PCS resources to framework test fixtures and standalone examples. Legacy standalone model entry points obtain a shared serial pool through Engine; the full model still uses the caller-supplied execution configuration. Core does not create a default pool. See `research/step4242-cleanup/REPORT.md` for the workspace and Q14 regression.

@@ -33,7 +33,7 @@ impl OpeningBoundary for Direct {
 #[test]
 fn ranges_use_backend_shape_and_reject_mismatches() {
     for n in [7, 8, 9] {
-        let b = Backend::new(Parameters {
+        let b = support::backend(Parameters {
             version: 1,
             num_variables: n,
             security_bits: 32,
@@ -51,3 +51,5 @@ fn ranges_use_backend_shape_and_reject_mismatches() {
         );
     }
 }
+
+mod support;

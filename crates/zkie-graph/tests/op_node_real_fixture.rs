@@ -6,7 +6,7 @@ use zkie_graph::node::op_node::multiply::relation::MulNode;
 #[test]
 fn mul_reduction_authenticates_real_terminals() {
     type F = GoldilocksSumcheckField;
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -39,3 +39,5 @@ fn mul_reduction_authenticates_real_terminals() {
         MulNode::verify::<F, Context>(&point, &(sum + Scalar::new(1)), &proof, &mut v).is_err()
     );
 }
+
+mod support;

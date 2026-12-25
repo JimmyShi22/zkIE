@@ -28,7 +28,7 @@ fn serial_mul_reduction_matches_independent_evaluation() {
                 });
             acc + weight * *x * *y
         });
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -42,3 +42,5 @@ fn serial_mul_reduction_matches_independent_evaluation() {
         mul_reduction::verify::<F, _>(&point, &claim, &proof, &mut backend.context()).unwrap();
     assert_eq!(verified, terminal.claim);
 }
+
+mod support;

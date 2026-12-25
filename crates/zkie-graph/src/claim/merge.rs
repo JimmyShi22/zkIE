@@ -60,7 +60,7 @@ mod tests {
     }
     #[test]
     fn merged_claim_matches_table_and_binds_inputs() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

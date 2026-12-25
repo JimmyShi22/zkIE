@@ -31,7 +31,7 @@ impl OpeningBoundary for Direct {
 #[test]
 fn indexed_tensor_dimensions_and_wrong_entries() {
     for n in [7, 8, 9] {
-        let b = Backend::new(Parameters {
+        let b = support::backend(Parameters {
             version: 1,
             num_variables: n,
             security_bits: 32,
@@ -79,7 +79,7 @@ fn real_q14_table_roundtrip() {
     let valid = table.len();
     table.resize(valid.next_power_of_two(), Scalar::new(0));
     let n = table.len().trailing_zeros() as usize;
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -118,7 +118,7 @@ fn real_q14_table_roundtrip() {
 #[test]
 fn tensor_and_legacy_domains_are_distinct() {
     use zkie_core::protocols::lookup::logup_indexed as legacy;
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -162,3 +162,5 @@ fn tensor_and_legacy_domains_are_distinct() {
     assert!(legacy::verify(&Direct, &backend, &roots, &tensor).is_err());
     assert!(lookup::verify(&Direct, &backend, &roots, &old).is_err());
 }
+
+mod support;

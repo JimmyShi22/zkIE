@@ -1,0 +1,52 @@
+{
+  "baseline": "1373424608c59f30825c8f2c03e5d9a6aceecb25",
+  "source_hash_list_sha256": "577bfd91754350467c811b460939ae0a8d8318fd26a83d3455a2db526e30d0a3",
+  "baseline_proof_sha256": "816ee9e386d95f77079002e6ccadc6b62a41767769eef3ab3b69f23ff7df3381",
+  "artifacts": {
+    "workspace-initial.log": {
+      "sha256": "10f769f6209b55fb3403558f4c41607a619092faf7e258ba78f7191922680e00",
+      "bytes": 60391
+    },
+    "debug-build.log": {
+      "sha256": "294c2b80324032a3572af132207e243000a236918500783234e0391ced7a5b84",
+      "bytes": 29370
+    },
+    "fmt.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "model-build.log": {
+      "sha256": "488b8198cc91edf5aa54ace2105077c424fa7a683d3de62371482fb40d2b7f04",
+      "bytes": 494
+    },
+    "model-q14.log": {
+      "sha256": "380f9e37a2ac40d251abc3eda1618322641af3dbd51231335d8885d77c3952b2",
+      "bytes": 4990
+    },
+    "independent-q14.log": {
+      "sha256": "969bf810e5d3a2905c3bc06b3d978d7b58ef74f3fdabc68def6928d8677cd1a4",
+      "bytes": 204
+    },
+    "baseline-proof-cross-verify.log": {
+      "sha256": "87f067bcf8d5e5f155d378de37239479642d7a160405db95859dd92ec2e6d120",
+      "bytes": 204
+    },
+    "budget-negative-q14.log": {
+      "sha256": "ea0dffa5b26777bb2751c86cf5e27499792764001b8ceb5d0aab305e499c44d8",
+      "bytes": 204
+    },
+    "example-standalone.log": {
+      "sha256": "da1132086aa103e4df1a9363b3778abeabeb749be8853e7989322a9e9c1c5a7b",
+      "bytes": 448
+    },
+    "example-exp-commit.log": {
+      "sha256": "4a4e750d84e14b8921676fbe7aa0d7486a403b71dd32e885352b044829d9871c",
+      "bytes": 760
+    },
+    "proof-q14.bin": {
+      "sha256": "816ee9e386d95f77079002e6ccadc6b62a41767769eef3ab3b69f23ff7df3381",
+      "bytes": 10007222
+    }
+  },
+  "storage": "Authorized evidence store. Raw logs retain their original bytes; repository summaries and copies omit machine-specific paths or trailing blank lines."
+}

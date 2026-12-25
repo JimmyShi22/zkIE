@@ -31,7 +31,7 @@ impl OpeningBoundary for Direct {
 #[test]
 fn negative_q51_rounding_ties_and_bounds() {
     for shift in [37u8, 39, 41] {
-        let b = Backend::new(Parameters {
+        let b = support::backend(Parameters {
             version: 1,
             num_variables: 5,
             security_bits: 32,
@@ -114,7 +114,7 @@ fn real_q51_tensor_rne() {
             }
         }
     }
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 16,
         security_bits: 32,
@@ -130,3 +130,5 @@ fn real_q51_tensor_rne() {
     rne::verify(&Direct, &b, &roots, shift, &proof).unwrap();
     eprintln!("rne_q{bits}_verify={:?}", t.elapsed());
 }
+
+mod support;

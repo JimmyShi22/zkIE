@@ -9,7 +9,7 @@ fn integer_normalization_binds_input_and_output() {
     ties[3] = 3;
     let (_, ty) = norm::compute(&ties).unwrap();
     assert_eq!(&ty[..4], &[2097152, 2097150, 0, 2]);
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -45,3 +45,5 @@ fn integer_normalization_binds_input_and_output() {
     )
     .is_err());
 }
+
+mod support;

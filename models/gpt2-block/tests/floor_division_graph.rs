@@ -17,7 +17,7 @@ fn build() -> (zkie_graph::plan::runtime::Plan, Slot, Slot, Slot) {
 }
 #[test]
 fn signed_floor_graph_roundtrip() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -65,3 +65,5 @@ fn signed_floor_graph_roundtrip() {
         })
         .is_err());
 }
+
+mod support;

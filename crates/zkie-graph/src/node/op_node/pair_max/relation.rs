@@ -146,7 +146,7 @@ mod tests {
     use zkie_core::pcs::whir::Parameters;
     #[test]
     fn boundaries_and_component_roundtrip() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

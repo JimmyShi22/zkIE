@@ -10,7 +10,7 @@ fn signed(x: i64) -> Scalar {
 }
 #[test]
 fn linked_rescale_to_committed_exp_table() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -64,3 +64,5 @@ fn linked_rescale_to_committed_exp_table() {
     outside[0] = -256 * scale;
     assert!(stage::compute(&outside, &table).is_err());
 }
+
+mod support;

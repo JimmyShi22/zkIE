@@ -268,13 +268,15 @@ impl Gpt2LnQkv {
             weight: range(&weights)?,
             bias: range(&bias)?,
         })?;
-        let backend = Backend::new(Parameters {
-            version: 1,
-            num_variables: BACKEND_VARIABLES,
-            security_bits,
-            pow_bits,
-        })
-        .map_err(|_| "qkv backend")?;
+        let backend = zkie_engine::execution::resources::serial_backend(
+            Backend::new(Parameters {
+                version: 1,
+                num_variables: BACKEND_VARIABLES,
+                security_bits,
+                pow_bits,
+            })
+            .map_err(|_| "qkv backend")?,
+        )?;
         let weight_digest = values_hash(&weights, &bias);
         Ok(Self {
             ln,

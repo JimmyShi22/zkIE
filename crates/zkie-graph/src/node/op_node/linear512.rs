@@ -17,7 +17,7 @@ mod tests {
     use zkie_core::pcs::whir::Parameters;
     #[test]
     fn rounding_decomposition_affine_relation() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 9,
             security_bits: 32,

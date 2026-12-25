@@ -266,7 +266,7 @@ mod tests {
     }
     #[test]
     fn padded_batch_returns_two_tensor_claims() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 6,
             security_bits: 32,

@@ -10,7 +10,7 @@ fn signed(x: i64) -> Scalar {
 }
 #[test]
 fn committed_softmax_full_row_inside_table() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -60,3 +60,5 @@ fn committed_softmax_full_row_inside_table() {
     outside[255] = -256 * scale;
     assert_eq!(sm::compute(&outside, &table).unwrap()[255], 0);
 }
+
+mod support;

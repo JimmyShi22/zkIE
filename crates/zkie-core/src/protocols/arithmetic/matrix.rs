@@ -255,7 +255,7 @@ mod tests {
     }
     #[test]
     fn matrix_statement_and_openings_roundtrip() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

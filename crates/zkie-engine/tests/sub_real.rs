@@ -49,7 +49,7 @@ fn plan() -> Plan {
 
 #[test]
 fn serial_engine_proves_sub_mul_graph_and_rejects_changed_statement() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -102,3 +102,5 @@ fn serial_engine_proves_sub_mul_graph_and_rejects_changed_statement() {
         .verify(&backend, &wrong_roots, &expected, &proof, drive)
         .is_err());
 }
+
+mod support;

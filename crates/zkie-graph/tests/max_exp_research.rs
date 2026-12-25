@@ -9,7 +9,7 @@ fn signed(x: i64) -> Scalar {
 }
 #[test]
 fn row_max_to_exp_closes_shared_z() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -52,3 +52,5 @@ fn row_max_to_exp_closes_shared_z() {
     };
     assert!(stage::verify(&b, &wrong, &p).is_err());
 }
+
+mod support;

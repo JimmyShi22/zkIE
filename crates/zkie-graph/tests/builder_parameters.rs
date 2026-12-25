@@ -60,7 +60,7 @@ fn feature_axis_width_controls_layernorm() {
 }
 #[test]
 fn key_axis_width_controls_softmax() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -153,3 +153,5 @@ fn primitive_builders_reject_unknown_slots() {
     let g = Builder::new();
     assert!(g.finish(bad, true).is_err());
 }
+
+mod support;

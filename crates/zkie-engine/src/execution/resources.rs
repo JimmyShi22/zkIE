@@ -27,3 +27,18 @@ impl ExecutionResources {
         self.pool.clone()
     }
 }
+
+/// Shared serial resources for legacy standalone entry points. Applications can
+/// explicitly replace these with the execution configuration for their run.
+pub fn serial_backend(
+    mut backend: zkie_core::pcs::whir::Backend,
+) -> Result<zkie_core::pcs::whir::Backend, &'static str> {
+    static RESOURCES: std::sync::OnceLock<Result<ExecutionResources, &'static str>> =
+        std::sync::OnceLock::new();
+    let resources = RESOURCES
+        .get_or_init(|| ExecutionResources::new(1))
+        .as_ref()
+        .map_err(|e| *e)?;
+    backend.set_execution_pool(resources.pool());
+    Ok(backend)
+}

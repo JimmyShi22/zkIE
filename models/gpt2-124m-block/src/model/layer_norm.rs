@@ -211,7 +211,9 @@ impl Gpt2LayerNorm {
             return Err("backend shape");
         }
         Ok(Self {
-            backend: Backend::new(params).map_err(|_| "backend")?,
+            backend: zkie_engine::execution::resources::serial_backend(
+                Backend::new(params).map_err(|_| "backend")?,
+            )?,
             params,
             gamma,
             beta,

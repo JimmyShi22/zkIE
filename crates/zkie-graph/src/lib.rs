@@ -12,3 +12,6 @@ pub mod node;
 pub mod numeric;
 pub mod plan;
 pub mod port;
+
+#[cfg(test)]
+mod test_support;

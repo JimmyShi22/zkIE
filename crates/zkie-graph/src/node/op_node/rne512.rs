@@ -234,7 +234,7 @@ mod tests {
     use zkie_core::pcs::whir::Parameters;
     #[test]
     fn signed_half_even_rounding_with_linked_commitments() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

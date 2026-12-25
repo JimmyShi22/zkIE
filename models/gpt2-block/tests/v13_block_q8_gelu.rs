@@ -29,7 +29,7 @@ fn actual_rows_component_roundtrip() {
     xs.resize(256, 0);
     let w = gelu::prepare(&xs).unwrap();
     let (a, c) = gelu::tables();
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -62,3 +62,5 @@ fn actual_rows_component_roundtrip() {
     let proof = gelu::prove(&b, &s, &d, &xs, &w).unwrap();
     gelu::verify(&b, &s, &proof).unwrap();
 }
+
+mod support;

@@ -40,7 +40,7 @@ fn euclidean_floor_bounded_and_authenticated() {
         quotient_bits: 5,
     };
     for n in [8, 10] {
-        let b = Backend::new(Parameters {
+        let b = support::backend(Parameters {
             version: 1,
             num_variables: n,
             security_bits: 32,
@@ -89,7 +89,7 @@ fn euclidean_floor_bounded_and_authenticated() {
     };
     assert_eq!(implied.numerator_range_implied(), Ok(true));
     assert_eq!(cfg.numerator_range_implied(), Ok(false));
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -111,3 +111,5 @@ fn euclidean_floor_bounded_and_authenticated() {
     .validate()
     .is_err());
 }
+
+mod support;

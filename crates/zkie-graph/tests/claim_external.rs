@@ -60,7 +60,7 @@ fn multiple_external_root_claims_are_closed() {
             point,
         })
         .collect();
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -94,3 +94,5 @@ fn multiple_external_root_claims_are_closed() {
         .verify_claims(&backend, &roots, &claims[..1], &proof, drive)
         .is_err());
 }
+
+mod support;

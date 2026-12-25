@@ -47,7 +47,7 @@ fn backend_512_supports_reused_integer_relations() {
         })
         .unwrap();
     let expected = tables[&out].clone();
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 9,
         security_bits: 32,
@@ -136,3 +136,5 @@ fn token_sizes_keep_tensor_proof_layout_constant() {
     bad.lanes += 1;
     assert!(zkie_gpt2_124m_block::graph::op(bad, q12_config()).is_err());
 }
+
+mod support;

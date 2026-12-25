@@ -188,7 +188,7 @@ mod tests {
     }
     #[test]
     fn variable_denominator_rne_component_roundtrip() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

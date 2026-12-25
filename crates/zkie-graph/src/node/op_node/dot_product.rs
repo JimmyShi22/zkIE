@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn independent_statement_and_authenticated_terminals() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: VARIABLES,
             security_bits: 32,
@@ -216,7 +216,7 @@ mod linear_tests {
 
     #[test]
     fn shared_input_and_verifier_owned_row_order() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: VARIABLES,
             security_bits: 32,

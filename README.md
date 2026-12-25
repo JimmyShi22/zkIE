@@ -36,3 +36,5 @@ The real GPT-2 124M Block 0 experiment is in [models/gpt2-124m-block](models/gpt
 The [PCS execution and directory study](research/step4241-pcs/PLAN.md) records the configurable PCS worker pool and the serial and parallel measurements.
 
 Step 4.2.4.2 Softmax relation, accuracy, Model measurements and reproduction: [report](research/step4242-softmax/REPORT.md), [error bound](research/step4242-softmax/ERROR-BOUND.md), and [reproduction](research/step4242-softmax/REPRODUCE.md).
+
+Step 4.2.4.2 cleanup and full workspace regression: [report](research/step4242-cleanup/REPORT.md).

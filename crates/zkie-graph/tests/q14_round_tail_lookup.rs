@@ -36,7 +36,7 @@ impl OpeningBoundary for Direct {
     }
 }
 fn backend(n: usize) -> Backend {
-    Backend::new(Parameters {
+    support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -218,3 +218,5 @@ fn rounding_zero_tail_and_real_lookup() {
     assert_eq!(small_value[3], Scalar::new(0));
     assert_eq!(small_value[5], Scalar::new(0));
 }
+
+mod support;

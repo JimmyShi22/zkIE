@@ -40,7 +40,7 @@ fn signed_floor_and_batched_dimensions() {
         quotient_bits: 7,
     };
     for n in [7, 8, 9] {
-        let b = Backend::new(Parameters {
+        let b = support::backend(Parameters {
             version: 1,
             num_variables: n,
             security_bits: 32,
@@ -86,7 +86,7 @@ fn numerator_range_is_reused_only_when_mathematically_implied() {
         ..aligned
     };
     assert_eq!(unaligned.numerator_range_implied(), Ok(false));
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -110,3 +110,5 @@ fn numerator_range_is_reused_only_when_mathematically_implied() {
     let (r, d) = floor::commit(&b, &bad).unwrap();
     assert!(floor::prove(&Direct, &b, aligned, &r, &d, &bad).is_err());
 }
+
+mod support;

@@ -134,7 +134,7 @@ mod tests {
     #[test]
     fn inconsistent_remainder_is_rejected() {
         use zkie_core::pcs::whir::Parameters;
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn component_roundtrip() {
         use zkie_core::pcs::whir::Parameters;
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

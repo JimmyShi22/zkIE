@@ -122,7 +122,7 @@ mod shared_terminal_tests {
     }
     #[test]
     fn shared_committed_node_has_two_independently_authenticated_claims() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -257,7 +257,7 @@ mod transcript_handoff_tests {
     }
     #[test]
     fn edge_handoff_is_required_and_only_target_can_receive_it() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -342,7 +342,7 @@ mod broadcast_sum_tests {
     }
     #[test]
     fn broadcast_sum_authenticates_terminal_and_rejects_invalid_proofs() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -441,7 +441,7 @@ mod sub_relation_tests {
     }
     #[test]
     fn field_subtraction_binds_ordered_inputs_and_output_to_whir_terminals() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -624,7 +624,7 @@ mod shared_virtual_dag_tests {
     }
     #[test]
     fn shared_virtual_intermediate_reduces_each_claim_and_roundtrips() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -719,7 +719,7 @@ mod shared_virtual_dag_tests {
     }
     #[test]
     fn shared_virtual_claims_merge_and_still_close() {
-        let backend = Backend::new(Parameters {
+        let backend = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -829,7 +829,7 @@ mod gelu_graph_tests {
     }
     #[test]
     fn gelu_relation_routes_and_opens_graph_claims() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -901,7 +901,7 @@ mod q8_exp_graph_tests {
     }
     #[test]
     fn exp_relation_routes_and_opens_graph_claims() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -984,7 +984,7 @@ mod root_div_graph_tests {
     }
     #[test]
     fn division_and_root_route_claims() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -1055,7 +1055,7 @@ mod bit_permutation_tests {
     #[test]
     fn permutation_routes_and_binds() {
         assert!(BitPermute::new(Slot(0), Slot(1), [0; 8], 0).is_err());
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -1132,7 +1132,7 @@ mod bit_reduction_tests {
     }
     #[test]
     fn bit_reduction_proves_both_claims() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -1294,7 +1294,7 @@ mod packed_linear_tests {
     }
     #[test]
     fn packed_3_by_4_to_16_linear_reference_and_proof() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -1403,7 +1403,7 @@ mod pair_max_graph_tests {
     }
     #[test]
     fn maximum_routes_both_inputs() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -1547,7 +1547,7 @@ mod runtime_inactive_tests {
     }
     #[test]
     fn guarded_inactive_edges_and_shared_terminal() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -1663,7 +1663,7 @@ mod intermediate_fixture_tests {
     }
     #[test]
     fn substituted_intermediate_root_is_rejected() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -1742,7 +1742,7 @@ mod linked_static_lookup_tests {
     }
     #[test]
     fn lookup_static_ports_are_routed_and_bound() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

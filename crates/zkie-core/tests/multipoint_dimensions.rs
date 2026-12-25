@@ -17,7 +17,7 @@ fn eval(table: &[Scalar], p: &[Scalar]) -> Scalar {
 }
 #[test]
 fn merge_checks_dimensions_and_roundtrips_multiple_shapes() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -53,3 +53,5 @@ fn merge_checks_dimensions_and_roundtrips_multiple_shapes() {
         );
     }
 }
+
+mod support;

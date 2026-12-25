@@ -38,8 +38,8 @@ mod tests {
             security_bits: 32,
             pow_bits: 10,
         };
-        let b8 = Backend::new_bound(p, b"example statement".to_vec()).unwrap();
-        let b9 = Backend::new_bound(
+        let b8 = crate::test_support::backend_bound(p, b"example statement".to_vec()).unwrap();
+        let b9 = crate::test_support::backend_bound(
             Parameters {
                 num_variables: 9,
                 ..p

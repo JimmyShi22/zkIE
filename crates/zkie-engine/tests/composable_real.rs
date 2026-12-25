@@ -172,7 +172,7 @@ fn verifier_plan(e: &Expr) -> Plan {
     plan(nodes)
 }
 fn run_case(e: Expr, alter_output: bool) -> bool {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -418,7 +418,7 @@ fn edge_plan(message: u64, observed: Rc<Cell<Option<Scalar>>>) -> Plan {
 }
 #[test]
 fn transcript_edge_transfers_upstream_message_into_real_downstream_challenge() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -455,7 +455,7 @@ fn transcript_edge_transfers_upstream_message_into_real_downstream_challenge() {
 #[test]
 fn substituted_virtual_witness_is_rejected_after_terminal_compute() {
     let expr = mul(add(leaf(1), leaf(2)), leaf(3));
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -648,7 +648,7 @@ fn configured_plan_binds_metadata_and_rejects_legacy_injection() {
     let mut next = 1;
     skeleton(&e, Slot(0), &mut next, &mut invalid_nodes);
     assert!(Plan::new_numeric_experimental(invalid_nodes, Slot(0), vec![], &changed_node).is_err());
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -681,3 +681,5 @@ fn configured_plan_binds_metadata_and_rejects_legacy_injection() {
         .verify(&backend, &roots, &output, &proof, drive)
         .is_err());
 }
+
+mod support;

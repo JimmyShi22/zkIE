@@ -5,3 +5,6 @@ pub mod execution;
 pub mod metrics;
 pub mod scheduler;
 pub mod storage;
+
+#[cfg(test)]
+mod test_support;

@@ -37,13 +37,19 @@ impl OpeningBoundary for Direct {
     }
 }
 fn main() -> Result<(), &'static str> {
-    let b = Backend::new(Parameters {
+    let mut b = Backend::new(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
         pow_bits: 10,
     })
     .map_err(|_| "parameters")?;
+    b.set_execution_pool(std::sync::Arc::new(
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .map_err(|_| "pool")?,
+    ));
     let x: Vec<_> = (0..256).map(|i| Scalar::new(i)).collect();
     let y: Vec<_> = x.iter().map(|v| *v * Scalar::new(2)).collect();
     let (xr, xd) = b.commit(&x, &mut b.context()).map_err(|_| "x")?;

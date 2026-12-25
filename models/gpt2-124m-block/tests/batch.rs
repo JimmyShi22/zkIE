@@ -146,7 +146,7 @@ fn batch_native_model() {
         assert!(verifier.verify(&stmt, &c.public(), &bad).is_err());
         {
             use zkie_core::pcs::whir::{Backend, Scalar};
-            let be = Backend::new(params).unwrap();
+            let be = support::backend(params).unwrap();
             let (zero, _) = be
                 .commit(&vec![Scalar::new(0); n * 256], &mut be.context())
                 .unwrap();
@@ -304,3 +304,5 @@ fn q12_extreme_input_domain_proves_without_wrap() {
         .verify(&Statement { input, output: out }, &c.public(), &proof)
         .unwrap();
 }
+
+mod support;

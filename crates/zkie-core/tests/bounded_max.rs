@@ -30,7 +30,7 @@ impl OpeningBoundary for Direct {
 }
 #[test]
 fn max_proof_handles_q51_bounds_and_rejects_wrong_roots() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 5,
         security_bits: 32,
@@ -99,7 +99,7 @@ fn real_score_max_first_layer() {
             }
         }
     }
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 16,
         security_bits: 32,
@@ -120,3 +120,5 @@ fn real_score_max_first_layer() {
     max::verify(&Direct, &backend, cfg, &roots, &proof).unwrap();
     eprintln!("q51_max_first_layer_verify={:?}", t.elapsed());
 }
+
+mod support;

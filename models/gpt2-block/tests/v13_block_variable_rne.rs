@@ -26,7 +26,7 @@ fn sampled_block_rounding_records_fit_variable_component() {
 #[test]
 fn recorded_block_rounding_batch_has_component_proof() {
     use zkie_core::pcs::whir::{Backend, Parameters};
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -54,3 +54,5 @@ fn recorded_block_rounding_batch_has_component_proof() {
     let proof = variable::prove(&backend, &roots, &data, &witness).unwrap();
     variable::verify(&backend, &roots, &proof).unwrap();
 }
+
+mod support;

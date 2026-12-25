@@ -307,7 +307,7 @@ mod tests {
             right_range: range,
         })
         .unwrap();
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -615,7 +615,7 @@ mod tensor_tests {
             right_range: r,
         })
         .unwrap();
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 10,
             security_bits: 32,

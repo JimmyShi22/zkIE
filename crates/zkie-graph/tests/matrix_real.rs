@@ -55,7 +55,7 @@ fn real_64_q_chunk_field_product() {
             output[j + 1024 * t] = signed(acc[t * 2304 + j]);
         }
     }
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 20,
         security_bits: 32,
@@ -90,3 +90,5 @@ fn real_64_q_chunk_field_product() {
         bytes.len()
     );
 }
+
+mod support;

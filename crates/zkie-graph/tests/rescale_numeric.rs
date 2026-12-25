@@ -175,7 +175,7 @@ fn frozen_mixed_precision_branch_proves_and_binds_configuration() {
         .compute_from_terminals(&[(x, &values)], compute)
         .unwrap();
     assert_eq!(tables[&out], expected);
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -237,3 +237,5 @@ fn frozen_mixed_precision_branch_proves_and_binds_configuration() {
         .verify(&backend, &roots, &expected, &proof, drive)
         .is_err());
 }
+
+mod support;

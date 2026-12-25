@@ -32,7 +32,7 @@ fn real_64_q_chunk_rescale() {
         quotient_bits: 25,
     };
     assert!(config.numerator_range_implied().unwrap());
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 20,
         security_bits: 32,
@@ -55,3 +55,5 @@ fn real_64_q_chunk_rescale() {
         bytes.len()
     );
 }
+
+mod support;

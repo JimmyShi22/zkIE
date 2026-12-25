@@ -31,7 +31,7 @@ impl OpeningBoundary for Direct {
     }
 }
 fn backend(n: usize) -> Backend {
-    Backend::new(Parameters {
+    support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -60,3 +60,5 @@ fn sums_and_statement_are_bound() {
     assert!(row_sum::verify(&Direct, &r, &t, &br, &tr, b"row-test", &p).is_err());
     assert!(row_sum::prove(&Direct, &t, &r, &tr, &rr, &td, &rd, b"row-test").is_err());
 }
+
+mod support;

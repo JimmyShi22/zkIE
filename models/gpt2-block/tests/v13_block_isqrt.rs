@@ -19,7 +19,7 @@ fn sampled_block_roots_fit_component() {
 #[test]
 fn recorded_block_roots_have_component_proof() {
     use zkie_core::pcs::whir::{Backend, Parameters};
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -39,3 +39,5 @@ fn recorded_block_roots_have_component_proof() {
     let proof = square::prove(&backend, &roots, &data, &witness).unwrap();
     square::verify(&backend, &roots, &proof).unwrap();
 }
+
+mod support;

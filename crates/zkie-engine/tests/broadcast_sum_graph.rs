@@ -42,7 +42,7 @@ fn plan() -> Plan {
 }
 #[test]
 fn engine_proves_broadcast_sum_and_rejects_wrong_statement() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -76,3 +76,5 @@ fn engine_proves_broadcast_sum_and_rejects_wrong_statement() {
         .verify(&backend, &roots, &wrong, &proof, drive)
         .is_err());
 }
+
+mod support;

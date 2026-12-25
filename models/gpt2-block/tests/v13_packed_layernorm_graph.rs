@@ -64,7 +64,7 @@ fn layernorm_weights(seed: u64) -> ([i64; 4], [i64; 4]) {
 }
 #[test]
 fn first_layernorm_graph_matches_block_and_proves() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -156,3 +156,5 @@ fn first_layernorm_graph_matches_block_and_proves() {
         })
         .is_err());
 }
+
+mod support;

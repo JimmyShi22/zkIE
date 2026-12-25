@@ -38,14 +38,14 @@ fn signed(x: i64) -> Scalar {
 }
 #[test]
 fn projection_claims_close_through_upstream_graphs() {
-    let upstream = Backend::new(Parameters {
+    let upstream = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
         pow_bits: 10,
     })
     .unwrap();
-    let downstream = Backend::new(Parameters {
+    let downstream = support::backend(Parameters {
         version: 1,
         num_variables: 9,
         security_bits: 32,
@@ -158,3 +158,5 @@ fn projection_claims_close_through_upstream_graphs() {
         )
         .is_err());
 }
+
+mod support;

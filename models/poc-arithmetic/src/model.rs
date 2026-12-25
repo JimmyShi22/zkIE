@@ -402,7 +402,9 @@ impl Arithmetic {
             frozen,
             scheduler: Box::new(zkie_engine::scheduler::Sequential),
             config,
-            backend: Backend::new(p).map_err(|_| "backend")?,
+            backend: zkie_engine::execution::resources::serial_backend(
+                Backend::new(p).map_err(|_| "backend")?,
+            )?,
             op,
             weights,
             identity: h.finalize().to_vec(),

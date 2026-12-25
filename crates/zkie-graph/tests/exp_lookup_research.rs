@@ -12,7 +12,7 @@ fn certified_research_exp_table_lookup() {
     let indices: Vec<_> = (0..256).map(|i| ((i * 17) % 256) as u8).collect();
     let index: Vec<_> = indices.iter().map(|i| Scalar::new(*i as u64)).collect();
     let values: Vec<_> = indices.iter().map(|i| table[*i as usize]).collect();
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -35,3 +35,5 @@ fn certified_research_exp_table_lookup() {
     let proof = logup::prove(&b, &roots, &data, &indices, &values, &table).unwrap();
     assert!(logup::verify(&b, &roots, &proof).is_ok());
 }
+
+mod support;

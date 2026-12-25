@@ -10,7 +10,7 @@ fn build() -> (zkie_graph::plan::runtime::Plan, Slot, Slot) {
 }
 #[test]
 fn tensor_axis_bits_above_eight_are_proved() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 10,
         security_bits: 32,
@@ -56,3 +56,5 @@ fn tensor_axis_bits_above_eight_are_proved() {
         })
         .is_err());
 }
+
+mod support;

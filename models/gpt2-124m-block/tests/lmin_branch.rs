@@ -7,7 +7,7 @@ use zkie_graph::plan::runtime::Witness;
 #[test]
 fn small_variance_uses_lmin_and_proves() {
     let b = build(GraphKind::Scale).unwrap();
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -62,3 +62,5 @@ fn small_variance_uses_lmin_and_proves() {
         })
         .unwrap();
 }
+
+mod support;

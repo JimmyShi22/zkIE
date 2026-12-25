@@ -159,7 +159,7 @@ mod tests {
     }
     #[test]
     fn floor_root_component_roundtrip() {
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

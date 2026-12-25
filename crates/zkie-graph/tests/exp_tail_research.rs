@@ -9,7 +9,7 @@ fn signed(x: i64) -> Scalar {
 }
 #[test]
 fn table_and_zero_tail_share_constrained_branches() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -67,3 +67,5 @@ fn table_and_zero_tail_share_constrained_branches() {
     positive[0] = scale;
     assert!(stage::compute(&positive, &table).is_err());
 }
+
+mod support;

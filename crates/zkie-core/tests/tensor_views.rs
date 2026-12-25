@@ -31,7 +31,7 @@ impl OpeningBoundary for Direct {
     }
 }
 fn b(n: usize) -> Backend {
-    Backend::new(Parameters {
+    support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -75,3 +75,5 @@ fn bit_slice_is_repeated_and_bound() {
         }
     }
 }
+
+mod support;

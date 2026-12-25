@@ -45,7 +45,7 @@ fn real_64k_tensor_range() {
         .collect();
     values.resize(16 * 64 * 64, 0);
     let table: Vec<_> = values.iter().copied().map(range::signed).collect();
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 16,
         security_bits: 32,
@@ -81,3 +81,5 @@ fn real_64k_tensor_range() {
     .unwrap();
     eprintln!("tensor_range_verify={:?}", t.elapsed());
 }
+
+mod support;

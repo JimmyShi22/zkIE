@@ -29,7 +29,7 @@ impl OpeningBoundary for Direct {
     }
 }
 fn backend(n: usize) -> Backend {
-    Backend::new(Parameters {
+    support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -116,3 +116,5 @@ fn real_q14_table_slice() {
     )
     .is_err());
 }
+
+mod support;

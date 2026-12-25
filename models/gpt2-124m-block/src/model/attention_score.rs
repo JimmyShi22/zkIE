@@ -191,14 +191,16 @@ impl Gpt2AttentionScore {
             left_range: range,
             right_range: range,
         })?;
-        let backend = Backend::new(Parameters {
-            version: 1,
-            num_variables: (HEADS.next_power_of_two() * tokens * FEATURES).trailing_zeros()
-                as usize,
-            security_bits: security,
-            pow_bits: pow,
-        })
-        .map_err(|_| "score backend")?;
+        let backend = zkie_engine::execution::resources::serial_backend(
+            Backend::new(Parameters {
+                version: 1,
+                num_variables: (HEADS.next_power_of_two() * tokens * FEATURES).trailing_zeros()
+                    as usize,
+                security_bits: security,
+                pow_bits: pow,
+            })
+            .map_err(|_| "score backend")?,
+        )?;
         if tokens != FEATURES {
             return Err("score proof currently requires equal tokens and head dimension");
         }

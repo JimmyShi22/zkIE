@@ -5,7 +5,7 @@ use zkie_graph::node::op_node::causal_softmax::{
     rows::{prove_rows, verify_rows},
 };
 fn backend(n: usize) -> Backend {
-    Backend::new(Parameters {
+    support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -60,3 +60,5 @@ fn lookup_mask_and_row_sum_are_connected() {
         assert_eq!(sums[i], masked[i * 8..i * 8 + 8].iter().sum());
     }
 }
+
+mod support;

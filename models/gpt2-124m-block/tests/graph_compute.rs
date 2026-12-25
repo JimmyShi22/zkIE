@@ -110,7 +110,7 @@ fn real_two_rows_match_all_graphs() {
             if case_index == 0 && kind == GraphKind::Scale {
                 use zkie_core::pcs::whir::{Backend, Parameters};
                 use zkie_graph::plan::runtime::Witness;
-                let backend = Backend::new(Parameters {
+                let backend = support::backend(Parameters {
                     version: 1,
                     num_variables: 8,
                     security_bits: 32,
@@ -150,3 +150,5 @@ fn real_two_rows_match_all_graphs() {
         }
     }
 }
+
+mod support;

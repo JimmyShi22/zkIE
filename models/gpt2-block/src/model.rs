@@ -278,12 +278,15 @@ fn try_build_configured(
     ))
 }
 pub fn backend() -> Backend {
-    Backend::new(Parameters {
-        version: 1,
-        num_variables: 8,
-        security_bits: 32,
-        pow_bits: 10,
-    })
+    zkie_engine::execution::resources::serial_backend(
+        Backend::new(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap(),
+    )
     .unwrap()
 }
 
@@ -433,7 +436,9 @@ impl Block {
         }
         Ok(Self {
             scheduler: Box::new(zkie_engine::scheduler::Sequential),
-            backend: Backend::new(params).map_err(|_| "backend")?,
+            backend: zkie_engine::execution::resources::serial_backend(
+                Backend::new(params).map_err(|_| "backend")?,
+            )?,
             params,
             config,
             seed,

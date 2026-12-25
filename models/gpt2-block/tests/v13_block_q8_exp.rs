@@ -35,7 +35,7 @@ fn recorded_attention_rows_have_standalone_exp_proof() {
             Scalar::new(0) - Scalar::new(x.unsigned_abs())
         }
     }
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -67,3 +67,5 @@ fn recorded_attention_rows_have_standalone_exp_proof() {
     let proof = exp::prove(&backend, &statement, &data, &table, &witness).unwrap();
     exp::verify(&backend, &statement, &proof).unwrap();
 }
+
+mod support;

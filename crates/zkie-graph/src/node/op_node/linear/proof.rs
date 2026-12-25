@@ -926,7 +926,7 @@ mod tests {
             bias: range,
         })
         .unwrap();
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,
@@ -1326,7 +1326,7 @@ mod direct_tests {
             bias: range,
         })
         .unwrap();
-        let b = Backend::new(Parameters {
+        let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
             security_bits: 32,

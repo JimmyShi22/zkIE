@@ -12,8 +12,8 @@ fn legacy_256_proofs_are_not_accepted_as_512_versions() {
         security_bits: 32,
         pow_bits: 10,
     };
-    let b8 = Backend::new(params).unwrap();
-    let b9 = Backend::new(Parameters {
+    let b8 = support::backend(params).unwrap();
+    let b9 = support::backend(Parameters {
         num_variables: 9,
         ..params
     })
@@ -48,3 +48,5 @@ fn legacy_256_proofs_are_not_accepted_as_512_versions() {
     assert!(product::verify(&b8, &roots, &proof).is_ok());
     assert!(product512::verify(&b9, &roots, &proof).is_err());
 }
+
+mod support;

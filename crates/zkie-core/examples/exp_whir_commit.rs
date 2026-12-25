@@ -81,7 +81,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         pow_bits: 10,
     };
     let setup = Instant::now();
-    let backend = Backend::new(params).map_err(|e| format!("backend: {e:?}"))?;
+    let mut backend = Backend::new(params).map_err(|e| format!("backend: {e:?}"))?;
+    backend.set_execution_pool(std::sync::Arc::new(
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .map_err(|e| format!("pool: {e}"))?,
+    ));
     println!("version=1 variables={num_variables} security_bits=32 pow_bits=10 setup_seconds={:.6} rss_hwm_kib={}", setup.elapsed().as_secs_f64(), rss_kib()?);
     let commit_total = Instant::now();
     // Keep both commitments and their prover data live until the end: peak includes both.

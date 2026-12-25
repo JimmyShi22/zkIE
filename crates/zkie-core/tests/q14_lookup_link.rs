@@ -35,7 +35,7 @@ impl OpeningBoundary for Direct {
     }
 }
 fn backend(n: usize) -> Backend {
-    Backend::new(Parameters {
+    support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -159,3 +159,5 @@ fn q14_tensor_lookup_links_and_checks_valid_indices() {
     )
     .is_err());
 }
+
+mod support;

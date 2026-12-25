@@ -5,7 +5,7 @@ use zkie_graph::{
 };
 #[test]
 fn real_static_dynamic_and_virtual_terminals_fail_closed() {
-    let b = Backend::new(Parameters {
+    let b = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -51,3 +51,5 @@ fn real_static_dynamic_and_virtual_terminals_fail_closed() {
         .is_err());
     assert!(DataNode::new(DataKind::Static, None::<zkie_core::pcs::whir::Commitment>).is_err());
 }
+
+mod support;

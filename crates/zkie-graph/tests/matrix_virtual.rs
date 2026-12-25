@@ -18,7 +18,7 @@ fn evaluate(v: &[Scalar], point: &[Scalar]) -> Scalar {
 }
 #[test]
 fn deferred_input_claims_require_upstream_authentication() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -81,3 +81,5 @@ fn deferred_input_claims_require_upstream_authentication() {
     };
     assert!(verify_virtual(&backend, &wrong, &proof).is_err());
 }
+
+mod support;

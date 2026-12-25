@@ -2,7 +2,7 @@
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 use zkie_graph::node::op_node::causal_softmax::lookup::{prove_lookup, verify_lookup};
 fn backend(n: usize) -> Backend {
-    Backend::new(Parameters {
+    support::backend(Parameters {
         version: 1,
         num_variables: n,
         security_bits: 32,
@@ -73,3 +73,5 @@ fn three_precision_real_tables_and_boundaries() {
         );
     }
 }
+
+mod support;

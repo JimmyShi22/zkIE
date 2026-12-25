@@ -66,7 +66,7 @@ fn check(from: u8, to: u8, conversion: Conversion, source: &[i64], expected: &[i
         .compute_from_terminals(&[(x, &input)], compute)
         .unwrap();
     assert_eq!(tables[&y], wanted);
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -216,7 +216,7 @@ fn shared_q12_with_two_q8_consumers_and_q12_branch() {
         .compute_from_terminals(&[(x, &table)], compute)
         .unwrap();
     assert_eq!(tables[&output], expected);
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -239,3 +239,5 @@ fn shared_q12_with_two_q8_consumers_and_q12_branch() {
     plan.verify(&backend, &roots, &expected, &proof, drive)
         .unwrap();
 }
+
+mod support;

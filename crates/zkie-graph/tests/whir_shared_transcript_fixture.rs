@@ -74,7 +74,7 @@ fn verify(
 }
 #[test]
 fn shared_context_sumcheck_and_whir_roundtrip_and_rejections() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -151,7 +151,7 @@ fn shared_context_sumcheck_and_whir_roundtrip_and_rejections() {
 
 #[test]
 fn context_framing_distinguishes_different_labels_and_messages() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -172,7 +172,7 @@ fn context_framing_distinguishes_different_labels_and_messages() {
 #[test]
 fn unsupported_versions_and_bad_shapes_reject() {
     assert!(matches!(
-        Backend::new(Parameters {
+        support::backend(Parameters {
             version: 2,
             num_variables: 8,
             security_bits: 32,
@@ -181,7 +181,7 @@ fn unsupported_versions_and_bad_shapes_reject() {
         Err(zkie_core::pcs::whir::Error::UnsupportedVersion)
     ));
     assert!(matches!(
-        Backend::new(Parameters {
+        support::backend(Parameters {
             version: 1,
             num_variables: 4,
             security_bits: 32,
@@ -189,7 +189,7 @@ fn unsupported_versions_and_bad_shapes_reject() {
         }),
         Err(zkie_core::pcs::whir::Error::InvalidParameters)
     ));
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -205,7 +205,7 @@ fn unsupported_versions_and_bad_shapes_reject() {
 
 #[test]
 fn prover_data_cannot_be_opened_in_an_unbound_context() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -224,7 +224,7 @@ fn prover_data_cannot_be_opened_in_an_unbound_context() {
 
 #[test]
 fn same_committed_node_verifies_two_independent_openings_in_order() {
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -288,7 +288,7 @@ fn core_linear_sumcheck_authenticates_whir_terminal() {
             )
             .is_ok()
     }
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -384,7 +384,7 @@ fn product_sumcheck_two_authenticated_whir_terminals() {
         )
         .is_ok()
     }
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -542,7 +542,7 @@ fn elementwise_mul_output_reduces_to_two_authenticated_inputs() {
         }
         end.claim == end.weight * values[0] * values[1]
     }
-    let backend = Backend::new(Parameters {
+    let backend = support::backend(Parameters {
         version: 1,
         num_variables: 8,
         security_bits: 32,
@@ -655,3 +655,5 @@ fn elementwise_mul_output_reduces_to_two_authenticated_inputs() {
     ));
     assert!(mul_reduction::prove::<F, _>(&a, &b[..8], &point, &mut backend.context()).is_err());
 }
+
+mod support;
