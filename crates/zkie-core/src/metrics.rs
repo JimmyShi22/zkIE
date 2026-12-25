@@ -115,6 +115,18 @@ pub fn reset() {
     for x in &NANOS {
         x.store(0, Ordering::Relaxed)
     }
+    for array in [
+        &DOMAIN_COMMIT_COUNT,
+        &DOMAIN_COMMIT_NANOS,
+        &DOMAIN_OPEN_COUNT,
+        &DOMAIN_OPEN_NANOS,
+        &DOMAIN_VERIFY_COUNT,
+        &DOMAIN_VERIFY_NANOS,
+    ] {
+        for x in array {
+            x.store(0, Ordering::Relaxed);
+        }
+    }
 }
 pub fn snapshot() -> Vec<(&'static str, u64, u64)> {
     (0..N)
@@ -124,6 +136,76 @@ pub fn snapshot() -> Vec<(&'static str, u64, u64)> {
                 COUNT[i].load(Ordering::Relaxed),
                 NANOS[i].load(Ordering::Relaxed),
             )
+        })
+        .collect()
+}
+
+const DOMAINS: usize = 64;
+static DOMAIN_COMMIT_COUNT: [AtomicU64; DOMAINS] = [const { AtomicU64::new(0) }; DOMAINS];
+static DOMAIN_COMMIT_NANOS: [AtomicU64; DOMAINS] = [const { AtomicU64::new(0) }; DOMAINS];
+static DOMAIN_OPEN_COUNT: [AtomicU64; DOMAINS] = [const { AtomicU64::new(0) }; DOMAINS];
+static DOMAIN_OPEN_NANOS: [AtomicU64; DOMAINS] = [const { AtomicU64::new(0) }; DOMAINS];
+static DOMAIN_VERIFY_COUNT: [AtomicU64; DOMAINS] = [const { AtomicU64::new(0) }; DOMAINS];
+static DOMAIN_VERIFY_NANOS: [AtomicU64; DOMAINS] = [const { AtomicU64::new(0) }; DOMAINS];
+
+#[derive(Clone, Copy)]
+pub enum DomainEvent {
+    Commit,
+    Open,
+    VerifyOpen,
+}
+pub struct DomainGuard {
+    event: DomainEvent,
+    variables: usize,
+    start: Option<Instant>,
+}
+impl DomainGuard {
+    pub fn new(event: DomainEvent, variables: usize) -> Self {
+        Self {
+            event,
+            variables,
+            start: ENABLED.load(Ordering::Relaxed).then(Instant::now),
+        }
+    }
+}
+impl Drop for DomainGuard {
+    fn drop(&mut self) {
+        if let Some(start) = self.start {
+            if self.variables >= DOMAINS {
+                return;
+            }
+            let (count, nanos) = match self.event {
+                DomainEvent::Commit => (&DOMAIN_COMMIT_COUNT, &DOMAIN_COMMIT_NANOS),
+                DomainEvent::Open => (&DOMAIN_OPEN_COUNT, &DOMAIN_OPEN_NANOS),
+                DomainEvent::VerifyOpen => (&DOMAIN_VERIFY_COUNT, &DOMAIN_VERIFY_NANOS),
+            };
+            count[self.variables].fetch_add(1, Ordering::Relaxed);
+            nanos[self.variables].fetch_add(
+                start.elapsed().as_nanos().min(u64::MAX as u128) as u64,
+                Ordering::Relaxed,
+            );
+        }
+    }
+}
+/// Nonzero PCS observations by MLE variable count: commits, opens and
+/// verification openings, each with inclusive count and nanoseconds.
+pub fn domain_snapshot() -> Vec<(usize, u64, u64, u64, u64, u64, u64)> {
+    (0..DOMAINS)
+        .filter_map(|i| {
+            let cc = DOMAIN_COMMIT_COUNT[i].load(Ordering::Relaxed);
+            let oc = DOMAIN_OPEN_COUNT[i].load(Ordering::Relaxed);
+            let vc = DOMAIN_VERIFY_COUNT[i].load(Ordering::Relaxed);
+            (cc + oc + vc > 0).then(|| {
+                (
+                    i,
+                    cc,
+                    DOMAIN_COMMIT_NANOS[i].load(Ordering::Relaxed),
+                    oc,
+                    DOMAIN_OPEN_NANOS[i].load(Ordering::Relaxed),
+                    vc,
+                    DOMAIN_VERIFY_NANOS[i].load(Ordering::Relaxed),
+                )
+            })
         })
         .collect()
 }

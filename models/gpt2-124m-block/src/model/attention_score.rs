@@ -258,7 +258,9 @@ impl Gpt2AttentionScore {
         Ok(m)
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
-        self.timings.lock().expect("timings").clone()
+        let mut result = self.timings.lock().expect("timings").clone();
+        result.extend(self.qkv.timings());
+        result
     }
     fn record(&self, name: &'static str, start: std::time::Instant) {
         self.timings

@@ -283,6 +283,10 @@ impl Backend {
         context: &mut Context,
     ) -> Result<(Commitment, ProverData), Error> {
         let _metric = crate::metrics::Guard::new(crate::metrics::Event::Commit);
+        let _domain_metric = crate::metrics::DomainGuard::new(
+            crate::metrics::DomainEvent::Commit,
+            self.params.num_variables,
+        );
         let pool = self.pool.as_ref().ok_or(Error::MissingExecutionResources)?;
         self.check_context(context)?;
         let len = 1_usize
@@ -332,6 +336,10 @@ impl Backend {
         context: &mut Context,
     ) -> Result<(Opening, Scalar), Error> {
         let _metric = crate::metrics::Guard::new(crate::metrics::Event::Open);
+        let _domain_metric = crate::metrics::DomainGuard::new(
+            crate::metrics::DomainEvent::Open,
+            self.params.num_variables,
+        );
         self.check_context(context)?;
         if data.variables != self.params.num_variables {
             return Err(Error::InvalidShape);
@@ -378,6 +386,10 @@ impl OpeningVerifier for Backend {
         context: &mut Context,
     ) -> Result<(), Error> {
         let _metric = crate::metrics::Guard::new(crate::metrics::Event::VerifyOpen);
+        let _domain_metric = crate::metrics::DomainGuard::new(
+            crate::metrics::DomainEvent::VerifyOpen,
+            self.params.num_variables,
+        );
         self.check_context(context)?;
         if point.len() != self.params.num_variables {
             return Err(Error::InvalidShape);

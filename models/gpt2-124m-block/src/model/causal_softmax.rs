@@ -295,13 +295,26 @@ impl Gpt2CausalSoftmax {
         )
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
-        self.timings.lock().expect("timings").clone()
+        let mut result = self.timings.lock().expect("timings").clone();
+        result.extend(self.score.timings());
+        result
     }
     fn record(&self, name: &'static str, t: std::time::Instant) {
         self.timings
             .lock()
             .expect("timings")
             .push((name, t.elapsed().as_nanos()));
+    }
+    fn record_pcs_delta(&self, names: [&'static str; 6], before: [(u64, u64); 3]) {
+        let delta = zkie_engine::metrics::timing::pcs_delta(
+            before,
+            zkie_engine::metrics::timing::pcs_counters(),
+        );
+        let mut result = self.timings.lock().expect("timings");
+        for (i, (count, nanos)) in delta.into_iter().enumerate() {
+            result.push((names[i * 2], u128::from(count)));
+            result.push((names[i * 2 + 1], u128::from(nanos)));
+        }
     }
     pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
         use bincode::Options;
@@ -445,10 +458,22 @@ impl Model for Gpt2CausalSoftmax {
         let padded = pad_input(input, self.node.config().tokens)?;
         let bind = binding(c, input, output)?;
         let t = std::time::Instant::now();
+        let score_pcs = zkie_engine::metrics::timing::pcs_counters();
         let (score, data) = self
             .score
             .prove_for_consumer(&padded, &c.score, &w.score, &bind)?;
         self.record("score_prove", t);
+        self.record_pcs_delta(
+            [
+                "score_prove_commit_count",
+                "score_prove_commit_ns",
+                "score_prove_open_count",
+                "score_prove_open_ns",
+                "score_prove_verify_open_count",
+                "score_prove_verify_open_ns",
+            ],
+            score_pcs,
+        );
         let (v, _) = w
             .score
             .for_request(&self.score.request_key(&padded, &c.score)?)
@@ -456,6 +481,7 @@ impl Model for Gpt2CausalSoftmax {
         let tensor = self.score.tensor_backend();
         let root = score.output_root()?;
         let t = std::time::Instant::now();
+        let soft_pcs = zkie_engine::metrics::timing::pcs_counters();
         let (actual, mask_root, softmax, node_witness) = op::proof::prove_with_length(
             &self.node,
             &self.rows,
@@ -475,6 +501,17 @@ impl Model for Gpt2CausalSoftmax {
             input.0.len(),
         )?;
         self.record("softmax_prove", t);
+        self.record_pcs_delta(
+            [
+                "soft_prove_commit_count",
+                "soft_prove_commit_ns",
+                "soft_prove_open_count",
+                "soft_prove_open_ns",
+                "soft_prove_verify_open_count",
+                "soft_prove_verify_open_ns",
+            ],
+            soft_pcs,
+        );
         self.timings
             .lock()
             .expect("timings")
@@ -512,11 +549,24 @@ impl Model for Gpt2CausalSoftmax {
         let score = proof.score.as_ref().ok_or("missing score proof")?;
         let s = proof.softmax.as_ref().ok_or("missing softmax proof")?;
         let t = std::time::Instant::now();
+        let score_pcs = zkie_engine::metrics::timing::pcs_counters();
         self.score
             .verify_for_consumer(&padded, &c.score, &bind, score.output_root()?, score)?;
         self.record("score_verify", t);
+        self.record_pcs_delta(
+            [
+                "score_verify_commit_count",
+                "score_verify_commit_ns",
+                "score_verify_open_count",
+                "score_verify_open_ns",
+                "score_verify_verify_open_count",
+                "score_verify_verify_open_ns",
+            ],
+            score_pcs,
+        );
         let tensor = self.score.tensor_backend();
         let t = std::time::Instant::now();
+        let soft_pcs = zkie_engine::metrics::timing::pcs_counters();
         let (mask_root, _) = tensor
             .commit(&mask(cfg, statement.input.0.len())?, &mut tensor.context())
             .map_err(|_| "softmax mask commit")?;
@@ -533,6 +583,17 @@ impl Model for Gpt2CausalSoftmax {
             statement.input.0.len(),
         )?;
         self.record("softmax_verify", t);
+        self.record_pcs_delta(
+            [
+                "soft_verify_commit_count",
+                "soft_verify_commit_ns",
+                "soft_verify_open_count",
+                "soft_verify_open_ns",
+                "soft_verify_verify_open_count",
+                "soft_verify_verify_open_ns",
+            ],
+            soft_pcs,
+        );
         self.timings.lock().expect("timings").extend(node_timings);
         let mut out: Vec<_> = statement.output.0.iter().copied().map(signed).collect();
         out.resize(1 << tensor.num_variables(), Scalar::new(0));

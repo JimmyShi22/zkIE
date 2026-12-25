@@ -415,6 +415,17 @@ impl Gpt2LnQkv {
             .expect("timings")
             .push((name, t.elapsed().as_nanos()));
     }
+    fn record_pcs_delta(&self, names: [&'static str; 6], before: [(u64, u64); 3]) {
+        let delta = zkie_engine::metrics::timing::pcs_delta(
+            before,
+            zkie_engine::metrics::timing::pcs_counters(),
+        );
+        let mut result = self.timings.lock().expect("timings");
+        for (i, (count, nanos)) in delta.into_iter().enumerate() {
+            result.push((names[i * 2], u128::from(count)));
+            result.push((names[i * 2 + 1], u128::from(nanos)));
+        }
+    }
     pub(crate) fn compiled_spec(
         &self,
         ln: &LnCommitments,
@@ -847,6 +858,8 @@ impl Gpt2LnQkv {
         }
         let mut returned = vec![Vec::new(); count];
         let mut linear = Vec::new();
+        let linear_start = std::time::Instant::now();
+        let linear_pcs = zkie_engine::metrics::timing::pcs_counters();
         for claim in claims {
             let (p, cs) = self.linear.prove_direct_claim(
                 &self.backend,
@@ -865,9 +878,35 @@ impl Gpt2LnQkv {
             }
             linear.push(p);
         }
+        self.record("qkv_direct_linear_prove", linear_start);
+        self.record_pcs_delta(
+            [
+                "qkv_prove_commit_count",
+                "qkv_prove_commit_ns",
+                "qkv_prove_open_count",
+                "qkv_prove_open_ns",
+                "qkv_prove_verify_open_count",
+                "qkv_prove_verify_open_ns",
+            ],
+            linear_pcs,
+        );
+        let ln_start = std::time::Instant::now();
+        let ln_pcs = zkie_engine::metrics::timing::pcs_counters();
         let ln =
             self.ln
                 .prove_output_claims(input, &c.ln, &witness.ln, &route_virtual(returned)?)?;
+        self.record("qkv_direct_ln_prove", ln_start);
+        self.record_pcs_delta(
+            [
+                "ln_prove_commit_count",
+                "ln_prove_commit_ns",
+                "ln_prove_open_count",
+                "ln_prove_open_ns",
+                "ln_prove_verify_open_count",
+                "ln_prove_verify_open_ns",
+            ],
+            ln_pcs,
+        );
         Ok(DirectProof { ln, linear })
     }
     pub(crate) fn verify_direct(
@@ -884,6 +923,8 @@ impl Gpt2LnQkv {
         }
         let count = self.linear.config().input_features / (1usize << INPUT_CHUNK_BITS);
         let mut returned = vec![Vec::new(); count];
+        let linear_start = std::time::Instant::now();
+        let linear_pcs = zkie_engine::metrics::timing::pcs_counters();
         for (claim, p) in claims.iter().zip(&proof.linear) {
             let cs = self.linear.verify_direct_claim(
                 &self.backend,
@@ -901,6 +942,18 @@ impl Gpt2LnQkv {
                 v.push(x);
             }
         }
+        self.record("qkv_direct_linear_verify", linear_start);
+        self.record_pcs_delta(
+            [
+                "qkv_verify_commit_count",
+                "qkv_verify_commit_ns",
+                "qkv_verify_open_count",
+                "qkv_verify_open_ns",
+                "qkv_verify_verify_open_count",
+                "qkv_verify_verify_open_ns",
+            ],
+            linear_pcs,
+        );
         let params = Parameters {
             version: 1,
             num_variables: (self.tokens * 256).trailing_zeros() as usize,
@@ -916,7 +969,23 @@ impl Gpt2LnQkv {
             c.ln.dag_id(),
         )?;
         verifier.inherit_execution_resources(&self.ln);
-        verifier.verify_output_claims(input, &c.ln, &proof.ln, &route_virtual(returned)?)
+        let ln_start = std::time::Instant::now();
+        let ln_pcs = zkie_engine::metrics::timing::pcs_counters();
+        let result =
+            verifier.verify_output_claims(input, &c.ln, &proof.ln, &route_virtual(returned)?);
+        self.record("qkv_direct_ln_verify", ln_start);
+        self.record_pcs_delta(
+            [
+                "ln_verify_commit_count",
+                "ln_verify_commit_ns",
+                "ln_verify_open_count",
+                "ln_verify_open_ns",
+                "ln_verify_verify_open_count",
+                "ln_verify_verify_open_ns",
+            ],
+            ln_pcs,
+        );
+        result
     }
 }
 #[cfg(feature = "research-test-hooks")]

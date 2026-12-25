@@ -650,6 +650,7 @@ fn real_60_independent_bucket_model() {
         c.bucket(),
         zkie_core::metrics::snapshot()
     );
+    eprintln!("commit_domains={:?}", zkie_core::metrics::domain_snapshot());
     std::fs::write(
         std::env::var("ZKIE_PUBLISHED_COMMITMENT").unwrap(),
         c.to_public_bytes().unwrap(),
@@ -673,6 +674,7 @@ fn real_60_independent_bucket_model() {
         t.elapsed(),
         zkie_core::metrics::snapshot()
     );
+    eprintln!("prove_domains={:?}", zkie_core::metrics::domain_snapshot());
     assert_eq!(
         out.0,
         read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
@@ -706,7 +708,9 @@ fn real_60_independent_bucket_model() {
         bytes.len(),
         zkie_core::metrics::snapshot()
     );
+    eprintln!("verify_domains={:?}", zkie_core::metrics::domain_snapshot());
     eprintln!("node_timings={:?} dag={:?}", m.timings(), c.dag_id());
+    eprintln!("verifier_node_timings={:?}", v.timings());
     let mut shorter_statement = Statement {
         input: shorter,
         output: out.clone(),
