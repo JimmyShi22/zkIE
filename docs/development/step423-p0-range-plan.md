@@ -10,3 +10,5 @@ Baseline: `35633bbb9ab18ed0cb892c8806399ffe4278d839`. Replace range bit-plane or
 See [the experiment](../../research/step423-p0-range/README.md). This remains Step 4.2.3 and does not include Softmax or a PCS backend redesign.
 
 The P0.1 engineering follow-up and its acceptance evidence are documented in [the performance report](../../research/step423-p01-performance/RESULTS.md).
+
+The serial-only P0.1 follow-up is documented in [the serial report](../../research/step423-p01-serial/RESULTS.md).

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Historical reproduction: run from commit 85ebde275684b11eadfbaab6e7b876d43031d18f.
 set -euo pipefail
 : "${ZKIE_QKV_DIR:?set to the authorized real-input and weight fixture directory}"
 : "${ZKIE_SCORE_REFERENCE:?set to the independent integer reference}"

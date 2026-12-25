@@ -1,9 +1,6 @@
 //! Reduction of an elementwise product evaluation to two input evaluations.
 //! This does not authenticate the output claim or either input commitment.
 use crate::{protocols::sumcheck::product_sumcheck::ProductField, Transcript};
-use rayon::prelude::*;
-
-const PARALLEL_THRESHOLD: usize = 1 << 16;
 
 /// Characteristic must be neither two nor three; inverse_six is 1/6.
 pub trait CubicField: ProductField {
@@ -107,10 +104,7 @@ pub fn prove<F: CubicField, T: Transcript<Challenge = F::Element>>(
     b: &[F::Element],
     out: &[F::Element],
     t: &mut T,
-) -> Result<(F::Element, Proof<F::Element>, ProverTerminal<F::Element>), Error>
-where
-    F::Element: Send + Sync,
-{
+) -> Result<(F::Element, Proof<F::Element>, ProverTerminal<F::Element>), Error> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::MulProve);
     let len = shape(out.len())?;
     if a.len() != len || b.len() != len {
@@ -142,17 +136,7 @@ where
             }
             vals
         };
-        let vals = if x.len() >= PARALLEL_THRESHOLD {
-            (0..x.len() / 2)
-                .into_par_iter()
-                .fold(|| std::array::from_fn(|_| F::zero()), accumulate)
-                .reduce(
-                    || std::array::from_fn(|_| F::zero()),
-                    |a, b| std::array::from_fn(|i| F::add(&a[i], &b[i])),
-                )
-        } else {
-            (0..x.len() / 2).fold(std::array::from_fn(|_| F::zero()), accumulate)
-        };
+        let vals = (0..x.len() / 2).fold(std::array::from_fn(|_| F::zero()), accumulate);
         let m = Round { values: vals };
         let r = absorb::<F, T>(&m, t);
         for i in 0..x.len() / 2 {

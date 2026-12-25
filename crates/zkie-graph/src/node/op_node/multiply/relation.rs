@@ -29,10 +29,7 @@ impl MulNode {
             mul_reduction::ProverTerminal<F::Element>,
         ),
         mul_reduction::Error,
-    >
-    where
-        F::Element: Send + Sync,
-    {
+    > {
         mul_reduction::prove::<F, T>(left, right, point, context)
     }
     /// Return the two terminal point and product claim; caller must compare

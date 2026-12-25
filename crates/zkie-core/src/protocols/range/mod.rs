@@ -1,7 +1,5 @@
 //! Offset range argument using bit tensors and per-chunk claim aggregation.
 //! Returned data claims must still be authenticated by the caller.
-use rayon::prelude::*;
-
 const CENTERED_MAX: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
 
 pub fn checked_bounds(min: i64, width: u8) -> Result<(), &'static str> {
@@ -183,11 +181,7 @@ fn tensor(values: &[i64], min: i64, start: usize, size: usize) -> Vec<Scalar> {
             *dst = Scalar::new((((i128::from(x) - i128::from(min)) as u64) >> (start + j)) & 1);
         }
     };
-    if out.len() >= (1 << 16) && size > 1 {
-        out.par_chunks_mut(values.len()).enumerate().for_each(fill);
-    } else {
-        out.chunks_mut(values.len()).enumerate().for_each(fill);
-    }
+    out.chunks_mut(values.len()).enumerate().for_each(fill);
     out
 }
 fn weighted_table(base: &[Scalar], start: usize, size: usize) -> Vec<Scalar> {
@@ -199,11 +193,7 @@ fn weighted_table(base: &[Scalar], start: usize, size: usize) -> Vec<Scalar> {
             *dst = *x * p;
         }
     };
-    if result.len() >= (1 << 16) && size > 1 {
-        result.par_chunks_mut(base.len()).enumerate().for_each(fill);
-    } else {
-        result.chunks_mut(base.len()).enumerate().for_each(fill);
-    }
+    result.chunks_mut(base.len()).enumerate().for_each(fill);
     result
 }
 pub fn prove(

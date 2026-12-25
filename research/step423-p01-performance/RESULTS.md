@@ -1,5 +1,7 @@
 # Step 4.2.3 P0.1 — measured results
 
+Historical results for commit `85ebde275684b11eadfbaab6e7b876d43031d18f`. The current serial-only follow-up is documented in [the serial report](../step423-p01-serial/RESULTS.md).
+
 The real GPT-2 124M 64-token / 12-head Score Model passed Commit, Inference, Prove and Verify. Its 49,152 score integers matched the saved independent integer reference. The retained result uses the unchanged P0 proof format, DAG IDs and research 32-bit security / 10-bit PoW parameters; these are not production parameters. Both the P0 saved proof and the new proof were verified in separate processes by the new verifier.
 
 ## Implementation
