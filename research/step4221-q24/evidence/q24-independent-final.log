@@ -1,0 +1,8 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/qkv_model.rs (<target>/release/deps/qkv_model-3eecc6312e5e3a9c)
+
+running 1 test
+test verify_saved_qkv_proof ... independent_verify=4.049205963s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 8.74s

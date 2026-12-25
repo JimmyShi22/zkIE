@@ -17,3 +17,7 @@ The current real-input entry is `zkie_gpt2_124m_block::model::Gpt2LayerNorm`; th
 ## LN and fused projection
 
 The composed real-input entry point is `zkie_gpt2_124m_block::model::qkv::Gpt2LnQkv`. The reusable projection instance is `zkie_graph::node::op_node::linear::Linear`; matrix protocol components belong to Core and their graph adapters belong to Graph. The model supplies tensor shapes, Q12 ranges and the quality target, binds the resulting graph and configuration, and forwards the virtual hidden-state claims to the LayerNorm producer. The [QKV study](../../research/step422-qkv/README.md) contains fixture requirements and reproduction commands.
+
+## Delayed requantization
+
+When connecting each new downstream tensor operator, reassess the producer output precision and the consumer requirements. Prefer retaining the natural accumulator precision, or combining conversions, when the full integer ranges, field capacity and error budget permit it. Bind the selected precision, any exact scaling and the resulting range contracts to the graph configuration. A later operator may require a different output representation; use an explicit verified conversion when needed. This is a design preference, not permission to omit necessary integer or range constraints.

@@ -9,3 +9,5 @@ The verifier checks the integer calculation and its committed ranges. Native flo
 See [tensor design and reproduction](../../research/step421-tensor/DESIGN.md), [measured results](../../research/step421-tensor/RESULTS.md), the [prior batch study](../../research/step421-batch/PLAN.md) and the earlier [numeric design](../../research/step421-ln1/INTEGER-DESIGN.md). Release-mode negative-control hooks require the explicit `research-test-hooks` feature, intended only for research testing.
 
 The composed `model::qkv::Gpt2LnQkv` Model uses the real 64-token fixture and real fused projection weights and bias. Its Linear instance computes and proves Q12 integer projection, with the hidden tensor linked to the LN relation. The [QKV reproduction guide](../../research/step422-qkv/README.md) explains the external fixture and independent verification entry points.
+
+The QKV model also accepts a Q24 output instance: the Q12 input and weight product retains its natural Q24 scale and the original Q12 bias is exactly scaled before commitment. The Q12 output instance remains available as the baseline. See the [delayed-requantization study](../../research/step4221-q24/RESULTS.md).

@@ -645,6 +645,222 @@ impl Linear {
         Ok(claims)
     }
 }
+#[derive(serde::Serialize, serde::Deserialize)]
+struct NaturalChunkProof {
+    output: Commitment,
+    accumulator: Commitment,
+    affine: zkie_core::protocols::arithmetic::affine::Proof,
+    matrix: zkie_core::protocols::arithmetic::matrix::virtual_input::Proof,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct NaturalVirtualProof {
+    chunks: Vec<NaturalChunkProof>,
+}
+impl NaturalVirtualProof {
+    pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        bincode::serialize(self).map_err(|_| "natural linear proof encode")
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn omit_last_chunk(&mut self) {
+        self.chunks.pop();
+    }
+}
+impl Linear {
+    /// Natural-precision matrix output with a committed, already-scaled bias.
+    pub fn prove_natural_virtual(
+        &self,
+        b: &Backend,
+        weights: &CommittedWeights,
+        bias: &CommittedBias,
+        output: &[i64],
+        accumulators: &[i64],
+        binding: &[u8],
+        chunk_bits: usize,
+        inputs: &[Vec<Scalar>],
+    ) -> Result<(NaturalVirtualProof, Vec<Vec<GraphClaim>>), &'static str> {
+        use zkie_core::protocols::arithmetic::matrix::virtual_input;
+        let c = self.config();
+        let layout = self.layout(b)?;
+        let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
+        if self.bounds().right_shift != 0
+            || c.rows != layout.rows
+            || c.input_features % width != 0
+            || inputs.len() != c.input_features / width
+            || bias.values.len() != c.output_features
+            || bias.values.iter().any(|&x| !c.bias.contains(x))
+            || output.len() != c.rows * c.output_features
+            || weights.roots.len() != layout.chunks
+            || weights.tables.len() != layout.chunks
+            || weights.data.len() != layout.chunks
+            || bias.roots.len() != layout.chunks
+            || bias.data.len() != layout.chunks
+        {
+            return Err("natural linear shape or precision");
+        }
+        let mut proofs = Vec::new();
+        let mut claims = vec![Vec::new(); inputs.len()];
+        for chunk in 0..layout.chunks {
+            let accumulator = packed_chunk(self, &layout, accumulators, chunk)?;
+            let start = chunk * layout.columns;
+            let count = (c.output_features - start).min(layout.columns);
+            for t in 0..c.rows {
+                for j in 0..count {
+                    let actual = output[t * c.output_features + start + j]
+                        .checked_sub(bias.values[start + j])
+                        .ok_or("natural output overflow")?;
+                    if actual != accumulator[j + layout.columns * t] {
+                        return Err("natural output");
+                    }
+                }
+            }
+            let acc_table: Vec<_> = accumulator.into_iter().map(signed).collect();
+            let (acc_root, acc_data) = b
+                .commit(&acc_table, &mut b.context())
+                .map_err(|_| "natural accumulator commit")?;
+            let statement = virtual_input::Statement {
+                shape: matrix::Shape {
+                    rows: layout.rows,
+                    inner: layout.inner,
+                    columns: layout.columns,
+                },
+                chunk_bits,
+                chunks: inputs.len(),
+                binding: virtual_binding(binding, chunk)?,
+                weight: weights.roots[chunk].clone(),
+                output: acc_root.clone(),
+            };
+            let data = virtual_input::Data {
+                weight: weights.data[chunk].clone(),
+                output: acc_data.clone(),
+            };
+            let (matrix, returned) =
+                matrix::prove_virtual(b, &statement, &data, inputs, &weights.tables[chunk])?;
+            for (target, claim) in claims.iter_mut().zip(returned) {
+                target.push(GraphClaim {
+                    point: claim.point,
+                    value: claim.value,
+                });
+            }
+            let output_table: Vec<_> = packed_chunk(self, &layout, output, chunk)?
+                .into_iter()
+                .map(signed)
+                .collect();
+            let (output_root, output_data) = b
+                .commit(&output_table, &mut b.context())
+                .map_err(|_| "natural output commit")?;
+            let affine = zkie_core::protocols::arithmetic::affine::Statement {
+                roots: vec![
+                    output_root.clone(),
+                    acc_root.clone(),
+                    bias.roots[chunk].clone(),
+                ],
+                coefficients: vec![
+                    Scalar::new(1),
+                    Scalar::new(0) - Scalar::new(1),
+                    Scalar::new(0) - Scalar::new(1),
+                ],
+                constant: Scalar::new(0),
+            };
+            let affine = zkie_core::protocols::arithmetic::affine::prove(
+                &BiasBoundary(&bias.roots[chunk]),
+                zkie_core::protocols::arithmetic::affine::Version::Variables(b.num_variables()),
+                b,
+                &affine,
+                &[output_data, acc_data, bias.data[chunk].clone()],
+            )?;
+            proofs.push(NaturalChunkProof {
+                output: output_root,
+                accumulator: acc_root,
+                affine,
+                matrix,
+            });
+        }
+        Ok((NaturalVirtualProof { chunks: proofs }, claims))
+    }
+    pub fn verify_natural_virtual(
+        &self,
+        b: &Backend,
+        weights: &[Commitment],
+        bias: &[i64],
+        bias_roots: &[Commitment],
+        output: &[i64],
+        binding: &[u8],
+        chunk_bits: usize,
+        proof: &NaturalVirtualProof,
+    ) -> Result<Vec<Vec<GraphClaim>>, &'static str> {
+        use zkie_core::protocols::arithmetic::matrix::virtual_input;
+        let c = self.config();
+        let layout = self.layout(b)?;
+        let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
+        if self.bounds().right_shift != 0
+            || c.rows != layout.rows
+            || c.input_features % width != 0
+            || bias.len() != c.output_features
+            || bias.iter().any(|&x| !c.bias.contains(x))
+            || output.len() != c.rows * c.output_features
+            || weights.len() != layout.chunks
+            || bias_roots.len() != layout.chunks
+            || proof.chunks.len() != layout.chunks
+        {
+            return Err("natural linear shape or precision");
+        }
+        let input_chunks = c.input_features / width;
+        let mut claims = vec![Vec::new(); input_chunks];
+        for (chunk, p) in proof.chunks.iter().enumerate() {
+            let output_table: Vec<_> = packed_chunk(self, &layout, output, chunk)?
+                .into_iter()
+                .map(signed)
+                .collect();
+            let (expected, _) = b
+                .commit(&output_table, &mut b.context())
+                .map_err(|_| "natural output commit")?;
+            if expected != p.output {
+                return Err("natural output root");
+            }
+            let affine = zkie_core::protocols::arithmetic::affine::Statement {
+                roots: vec![
+                    p.output.clone(),
+                    p.accumulator.clone(),
+                    bias_roots[chunk].clone(),
+                ],
+                coefficients: vec![
+                    Scalar::new(1),
+                    Scalar::new(0) - Scalar::new(1),
+                    Scalar::new(0) - Scalar::new(1),
+                ],
+                constant: Scalar::new(0),
+            };
+            zkie_core::protocols::arithmetic::affine::verify(
+                &BiasBoundary(&bias_roots[chunk]),
+                zkie_core::protocols::arithmetic::affine::Version::Variables(b.num_variables()),
+                b,
+                &affine,
+                &p.affine,
+            )?;
+            let statement = virtual_input::Statement {
+                shape: matrix::Shape {
+                    rows: layout.rows,
+                    inner: layout.inner,
+                    columns: layout.columns,
+                },
+                chunk_bits,
+                chunks: input_chunks,
+                binding: virtual_binding(binding, chunk)?,
+                weight: weights[chunk].clone(),
+                output: p.accumulator.clone(),
+            };
+            let returned = matrix::verify_virtual(b, &statement, &p.matrix)?;
+            for (target, claim) in claims.iter_mut().zip(returned) {
+                target.push(GraphClaim {
+                    point: claim.point,
+                    value: claim.value,
+                });
+            }
+        }
+        Ok(claims)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

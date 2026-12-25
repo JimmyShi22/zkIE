@@ -13,13 +13,24 @@ fn read_i64(path: &Path) -> Vec<i64> {
         .map(|b| i64::from_le_bytes(b.try_into().unwrap()))
         .collect()
 }
+fn output_bits() -> u8 {
+    std::env::var("ZKIE_QKV_OUTPUT_BITS")
+        .unwrap_or_else(|_| "12".into())
+        .parse()
+        .unwrap()
+}
 fn fixture() -> (Vec<i64>, Vec<i64>, Vec<i64>, Vec<i64>, Input, Output) {
     let path = std::env::var("ZKIE_QKV_DIR").expect("fixture directory");
     let path = Path::new(&path);
     let raw = read_i64(&path.join("validation-X.i64le"));
     let weights = read_i64(&path.join("validation-W.i64le"));
     let bias = read_i64(&path.join("validation-B.i64le"));
-    let output = read_i64(&path.join("validation-Y.i64le"));
+    let filename = if output_bits() == 24 {
+        "validation-Y24.i64le"
+    } else {
+        "validation-Y.i64le"
+    };
+    let output = read_i64(&path.join(filename));
     let fixture: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/batch64-q12.json")).unwrap();
     let values = |v: &serde_json::Value| -> Vec<i64> {
@@ -42,7 +53,7 @@ fn fixture() -> (Vec<i64>, Vec<i64>, Vec<i64>, Vec<i64>, Input, Output) {
 #[ignore = "requires verified external real-weight fixture"]
 fn real_64_qkv_inference() {
     let (g, b, w, q, input, expected) = fixture();
-    let m = Gpt2LnQkv::new(g, b, w, q, 64, 32, 10).unwrap();
+    let m = Gpt2LnQkv::new_with_output_fraction(g, b, w, q, 64, 32, 10, output_bits()).unwrap();
     let c = m.commit().unwrap();
     let ctx = m.inference(&input, &c).unwrap();
     let (out, _) = ctx
@@ -56,7 +67,17 @@ fn real_64_qkv_model() {
     zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
     let (g, b, w, q, input, expected) = fixture();
-    let m = Gpt2LnQkv::new(g.clone(), b.clone(), w.clone(), q.clone(), 64, 32, 10).unwrap();
+    let m = Gpt2LnQkv::new_with_output_fraction(
+        g.clone(),
+        b.clone(),
+        w.clone(),
+        q.clone(),
+        64,
+        32,
+        10,
+        output_bits(),
+    )
+    .unwrap();
     let t = Instant::now();
     let c = m.commit().unwrap();
     eprintln!("commit={:?} dag={:02x?}", t.elapsed(), c.dag_id().0);
@@ -81,7 +102,7 @@ fn real_64_qkv_model() {
     }
     let mut wrong_weights = w.clone();
     wrong_weights[0] ^= 1;
-    let wrong_static = Gpt2LnQkv::verifier(
+    let wrong_static = Gpt2LnQkv::verifier_with_output_fraction(
         g.clone(),
         b.clone(),
         wrong_weights,
@@ -90,13 +111,33 @@ fn real_64_qkv_model() {
         32,
         10,
         c.dag_id(),
+        output_bits(),
     )
     .unwrap();
-    let verifier = Gpt2LnQkv::verifier(g, b, w, q, 64, 32, 10, c.dag_id()).unwrap();
+    let alternative = if output_bits() == 24 { 12 } else { 24 };
+    let wrong_precision = Gpt2LnQkv::verifier_with_output_fraction(
+        g.clone(),
+        b.clone(),
+        w.clone(),
+        q.clone(),
+        64,
+        32,
+        10,
+        c.dag_id(),
+        alternative,
+    )
+    .unwrap();
+    let verifier =
+        Gpt2LnQkv::verifier_with_output_fraction(g, b, w, q, 64, 32, 10, c.dag_id(), output_bits())
+            .unwrap();
     let statement = Statement {
         input: input.clone(),
         output: out.clone(),
     };
+    assert!(wrong_precision
+        .verify(&statement, &c.public(), &proof)
+        .is_err());
+    eprintln!("negative_cross_precision=rejected");
     assert!(wrong_static
         .verify(&statement, &c.public(), &proof)
         .is_err());
@@ -152,9 +193,21 @@ fn real_64_qkv_model() {
 #[ignore = "requires saved proof and verified external real-weight fixture"]
 fn verify_saved_qkv_proof() {
     let (g, b, w, q, input, output) = fixture();
-    let m = Gpt2LnQkv::new(g.clone(), b.clone(), w.clone(), q.clone(), 64, 32, 10).unwrap();
+    let m = Gpt2LnQkv::new_with_output_fraction(
+        g.clone(),
+        b.clone(),
+        w.clone(),
+        q.clone(),
+        64,
+        32,
+        10,
+        output_bits(),
+    )
+    .unwrap();
     let c = m.commit().unwrap();
-    let verifier = Gpt2LnQkv::verifier(g, b, w, q, 64, 32, 10, c.dag_id()).unwrap();
+    let verifier =
+        Gpt2LnQkv::verifier_with_output_fraction(g, b, w, q, 64, 32, 10, c.dag_id(), output_bits())
+            .unwrap();
     let bytes = std::fs::read(std::env::var("ZKIE_QKV_PROOF").expect("proof path")).unwrap();
     let proof = Proof::from_bytes(&bytes).unwrap();
     let t = Instant::now();

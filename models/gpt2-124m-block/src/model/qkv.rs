@@ -11,7 +11,9 @@ use zkie_engine::{
     execution::context::{Context, RequestKey},
     Model, ProvingInput,
 };
-use zkie_graph::node::op_node::linear::proof::{CommittedBias, CommittedWeights, VirtualProof};
+use zkie_graph::node::op_node::linear::proof::{
+    CommittedBias, CommittedWeights, NaturalVirtualProof, VirtualProof,
+};
 use zkie_graph::node::op_node::linear::{Config as LinearConfig, Linear, Range};
 use zkie_graph::numeric::contract::ProofDagId;
 
@@ -52,33 +54,71 @@ impl Commitments {
     }
 }
 #[derive(serde::Serialize, serde::Deserialize)]
+enum ProjectionProof {
+    Requantized(VirtualProof),
+    Natural(NaturalVirtualProof),
+}
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
     ln: LnProof,
-    linear: VirtualProof,
+    linear: ProjectionProof,
 }
 impl Proof {
     #[cfg(feature = "research-test-hooks")]
     pub fn omit_linear_chunk(&mut self) {
-        self.linear.omit_last_chunk();
+        match &mut self.linear {
+            ProjectionProof::Requantized(p) => p.omit_last_chunk(),
+            ProjectionProof::Natural(p) => p.omit_last_chunk(),
+        }
     }
     #[cfg(feature = "research-test-hooks")]
     pub fn omit_ln_graph(&mut self) -> Result<(), &'static str> {
         self.ln.omit_graph()
     }
     pub fn component_sizes(&self) -> Result<(usize, usize), &'static str> {
-        Ok((self.ln.to_bytes()?.len(), self.linear.to_bytes()?.len()))
+        let linear = match &self.linear {
+            ProjectionProof::Requantized(p) => p.to_bytes()?.len(),
+            ProjectionProof::Natural(p) => p.to_bytes()?.len(),
+        };
+        Ok((self.ln.to_bytes()?.len(), linear))
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        bincode::serialize(self).map_err(|_| "qkv proof encode")
+        match &self.linear {
+            ProjectionProof::Requantized(p) => {
+                bincode::serialize(&(&self.ln, p)).map_err(|_| "qkv proof encode")
+            }
+            ProjectionProof::Natural(p) => {
+                let mut out = b"zkie-qkv-natural-v1".to_vec();
+                out.extend(bincode::serialize(&(&self.ln, p)).map_err(|_| "qkv proof encode")?);
+                Ok(out)
+            }
+        }
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
-        bincode::DefaultOptions::new()
-            .with_fixint_encoding()
-            .with_limit(8 * 1024 * 1024 * 1024)
-            .reject_trailing_bytes()
-            .deserialize(bytes)
-            .map_err(|_| "qkv proof decode")
+        let options = || {
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(8 * 1024 * 1024 * 1024)
+                .reject_trailing_bytes()
+        };
+        if let Some(data) = bytes.strip_prefix(b"zkie-qkv-natural-v1") {
+            let (ln, linear): (LnProof, NaturalVirtualProof) = options()
+                .deserialize(data)
+                .map_err(|_| "qkv natural proof decode")?;
+            Ok(Self {
+                ln,
+                linear: ProjectionProof::Natural(linear),
+            })
+        } else {
+            let (ln, linear): (LnProof, VirtualProof) = options()
+                .deserialize(bytes)
+                .map_err(|_| "qkv proof decode")?;
+            Ok(Self {
+                ln,
+                linear: ProjectionProof::Requantized(linear),
+            })
+        }
     }
 }
 pub struct Gpt2LnQkv {
@@ -148,6 +188,37 @@ impl Gpt2LnQkv {
         security_bits: usize,
         pow_bits: usize,
     ) -> Result<Self, &'static str> {
+        Self::new_with_output_fraction(
+            gamma,
+            beta,
+            weights,
+            bias,
+            tokens,
+            security_bits,
+            pow_bits,
+            12,
+        )
+    }
+    pub fn new_with_output_fraction(
+        gamma: Vec<i64>,
+        beta: Vec<i64>,
+        weights: Vec<i64>,
+        bias: Vec<i64>,
+        tokens: usize,
+        security_bits: usize,
+        pow_bits: usize,
+        output_fraction_bits: u8,
+    ) -> Result<Self, &'static str> {
+        if output_fraction_bits != 12 && output_fraction_bits != 24 {
+            return Err("unsupported qkv output precision");
+        }
+        let factor = 1i64
+            .checked_shl(u32::from(output_fraction_bits - 12))
+            .ok_or("bias scale")?;
+        let bias: Vec<i64> = bias
+            .into_iter()
+            .map(|value| value.checked_mul(factor).ok_or("bias scale overflow"))
+            .collect::<Result<_, _>>()?;
         if !tokens.is_power_of_two()
             || !(2..=64).contains(&tokens)
             || weights.len() != 768 * 2304
@@ -180,7 +251,7 @@ impl Gpt2LnQkv {
             output_features: 2304,
             input_fraction_bits: 12,
             weight_fraction_bits: 12,
-            output_fraction_bits: 12,
+            output_fraction_bits,
             quality_budget_numerator: 1,
             quality_budget_denominator: 64,
             input: Range {
@@ -227,6 +298,30 @@ impl Gpt2LnQkv {
         let mut m = Self::new(gamma, beta, weights, bias, tokens, security_bits, pow_bits)?;
         m.approved = Some(approved);
         Ok(m)
+    }
+    pub fn verifier_with_output_fraction(
+        gamma: Vec<i64>,
+        beta: Vec<i64>,
+        weights: Vec<i64>,
+        bias: Vec<i64>,
+        tokens: usize,
+        security_bits: usize,
+        pow_bits: usize,
+        approved: ProofDagId,
+        output_fraction_bits: u8,
+    ) -> Result<Self, &'static str> {
+        let mut model = Self::new_with_output_fraction(
+            gamma,
+            beta,
+            weights,
+            bias,
+            tokens,
+            security_bits,
+            pow_bits,
+            output_fraction_bits,
+        )?;
+        model.approved = Some(approved);
+        Ok(model)
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
         self.timings.lock().expect("timings").clone()
@@ -491,7 +586,11 @@ impl Gpt2LnQkv {
             model,
             relation_versions: b"layernorm-v1;linear-matrix-floor-bias-v1".to_vec(),
             static_commitments: bincode::serialize(&(weights, bias)).map_err(|_| "qkv roots")?,
-            rules: b"row-major;qkv-concatenated;weight-rne;bias-rne;rescale-floor".to_vec(),
+            rules: if cfg.output_fraction_bits == 24 {
+                b"row-major;qkv-concatenated;weight-rne;bias-rne;natural-output-v1".to_vec()
+            } else {
+                b"row-major;qkv-concatenated;weight-rne;bias-rne;rescale-floor".to_vec()
+            },
             node_configs,
             data_nodes,
             ports,
@@ -622,16 +721,34 @@ impl Model for Gpt2LnQkv {
             }
         }
         let t = std::time::Instant::now();
-        let (linear, claims) = self.linear.prove_virtual(
-            &self.backend,
-            c.private.as_ref().ok_or("qkv static data")?,
-            c.bias_private.as_ref().ok_or("qkv bias data")?,
-            &output.0,
-            &witness.accumulators,
-            &self.binding(c, input, output),
-            INPUT_CHUNK_BITS,
-            &chunks,
-        )?;
+        let weights = c.private.as_ref().ok_or("qkv static data")?;
+        let bias = c.bias_private.as_ref().ok_or("qkv bias data")?;
+        let binding = self.binding(c, input, output);
+        let (linear, claims) = if self.linear.bounds().right_shift == 0 {
+            let (p, claims) = self.linear.prove_natural_virtual(
+                &self.backend,
+                weights,
+                bias,
+                &output.0,
+                &witness.accumulators,
+                &binding,
+                INPUT_CHUNK_BITS,
+                &chunks,
+            )?;
+            (ProjectionProof::Natural(p), claims)
+        } else {
+            let (p, claims) = self.linear.prove_virtual(
+                &self.backend,
+                weights,
+                bias,
+                &output.0,
+                &witness.accumulators,
+                &binding,
+                INPUT_CHUNK_BITS,
+                &chunks,
+            )?;
+            (ProjectionProof::Requantized(p), claims)
+        };
         self.record("linear_prove", t);
         let claims = route_virtual(claims)?;
         let t = std::time::Instant::now();
@@ -652,16 +769,30 @@ impl Model for Gpt2LnQkv {
             return Err("unapproved qkv dag");
         }
         let t = std::time::Instant::now();
-        let claims = self.linear.verify_virtual(
-            &self.backend,
-            &c.weights,
-            &self.bias,
-            &c.bias,
-            &statement.output.0,
-            &self.binding(c, &statement.input, &statement.output),
-            INPUT_CHUNK_BITS,
-            &proof.linear,
-        )?;
+        let binding = self.binding(c, &statement.input, &statement.output);
+        let claims = match (&proof.linear, self.linear.bounds().right_shift) {
+            (ProjectionProof::Natural(p), 0) => self.linear.verify_natural_virtual(
+                &self.backend,
+                &c.weights,
+                &self.bias,
+                &c.bias,
+                &statement.output.0,
+                &binding,
+                INPUT_CHUNK_BITS,
+                p,
+            )?,
+            (ProjectionProof::Requantized(p), shift) if shift > 0 => self.linear.verify_virtual(
+                &self.backend,
+                &c.weights,
+                &self.bias,
+                &c.bias,
+                &statement.output.0,
+                &binding,
+                INPUT_CHUNK_BITS,
+                p,
+            )?,
+            _ => return Err("qkv proof precision"),
+        };
         self.record("linear_verify", t);
         let claims = route_virtual(claims)?;
         let ln_params = Parameters {
