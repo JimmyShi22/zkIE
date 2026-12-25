@@ -108,6 +108,7 @@ impl LayerNorm {
             let entries: std::collections::HashMap<_, Vec<_>> = built
                 .slots
                 .iter()
+                .filter(|(name, _)| !is_public_constant(name))
                 .map(|(name, slot)| {
                     Ok((
                         *slot,

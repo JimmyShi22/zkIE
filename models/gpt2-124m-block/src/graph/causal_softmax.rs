@@ -300,12 +300,13 @@ pub(crate) fn compile(
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {
         instance: op.0 as u64,
-        relation: "tensor-causal-softmax-normalized-c-prefix-v3".into(),
+        relation: "tensor-causal-softmax-normalized-c-prefix-v4-heterogeneous-lookup".into(),
         parameters: params,
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "softmax node config")?;
     spec.approved_graph = graph.canonical_topology();
-    spec.model.extend(b";causal-softmax-prefix-v3");
+    spec.model
+        .extend(b";causal-softmax-prefix-v4-heterogeneous-lookup");
     spec.relation_versions
         .extend(b";round-even-v1;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1");
     spec.rules

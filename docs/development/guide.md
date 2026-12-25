@@ -44,4 +44,4 @@ The final Step 4.2.4.2 resource audit supplies explicit PCS resources to framewo
 
 ## Fixed tensor capacities
 
-Model publications declare an ordered capacity list in model configuration. Give each DataNode a frozen shape and valid-domain rule, derive legacy Port shape copies from the bound DataNode, and compile each enabled capacity before publication. Keep request length, graph selection, padding and masks request-bound. See the [fixed-shape architecture](../architecture/tensor-shape.md) and the associated experiment report.
+Models declare an ordered capacity list. Freeze each DataNode's native shape and valid domain and derive Port shape copies from that DataNode. Select and initialize only the requested bucket; the verifier obtains its approved execution commitment from a trusted registry. Bind length, graph selection, padding and masks to the request. Broadcast mappings and lookup domains must be explicit; prove masks and partial valid regions rather than assuming a full broadcast identity. See the [tensor-shape architecture](../architecture/tensor-shape.md) and the associated experiment report.

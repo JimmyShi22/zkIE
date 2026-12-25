@@ -16,7 +16,7 @@ pub enum DataKind {
     Virtual,
 }
 
-pub use data_node::{StaticTerminal, Terminal, Virtual};
+pub use data_node::{NativeTerminal, PublicConstant, StaticTerminal, Terminal, Virtual};
 pub use op_node::{
     add::Add, bit_permutation::BitPermute, broadcast_bit::BroadcastBit,
     broadcast_sum::BroadcastSum, constant_divisor::ConstantDivisor, constant_floor::ConstantFloor,

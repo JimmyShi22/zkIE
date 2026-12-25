@@ -49,6 +49,47 @@ impl Builder {
         let s = self.slot();
         self.add(Box::new(crate::node::StaticTerminal { slot: s }))
     }
+    /// A verifier-owned scalar, broadcast over the current tensor domain.
+    pub fn public_constant(&mut self, value: zkie_core::pcs::whir::Scalar) -> Slot {
+        let slot = self.slot();
+        self.add(Box::new(crate::node::PublicConstant { slot, value }))
+    }
+    /// A committed source with its own native MLE dimension.
+    pub fn native_terminal(
+        &mut self,
+        variables: usize,
+        is_static: bool,
+    ) -> Result<Slot, &'static str> {
+        let map = zkie_core::protocols::tensor::tensor_broadcast::AxisMap::new(
+            variables,
+            (0..variables).collect(),
+        )?;
+        let slot = self.slot();
+        Ok(self.add(Box::new(crate::node::NativeTerminal {
+            slot,
+            is_static,
+            map,
+            zero_axes: Vec::new(),
+        })))
+    }
+    /// Full broadcast with an explicit bit-axis mapping.
+    pub fn native_broadcast(
+        &mut self,
+        source: Slot,
+        tensor_variables: usize,
+        axes: Vec<usize>,
+    ) -> Result<Slot, &'static str> {
+        if !self.kind.contains_key(&source) {
+            return Err("unknown slot");
+        }
+        let map =
+            zkie_core::protocols::tensor::tensor_broadcast::AxisMap::new(tensor_variables, axes)?;
+        let input = self.edge(source)?;
+        let out = self.slot();
+        Ok(self.add(Box::new(
+            crate::node::op_node::native_broadcast::NativeBroadcast { out, input, map },
+        )))
+    }
     fn edge(&mut self, s: Slot) -> Result<Slot, &'static str> {
         let kind = *self.kind.get(&s).ok_or("unknown slot")?;
         if kind == NodeKind::Op {

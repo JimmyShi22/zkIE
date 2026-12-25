@@ -13,17 +13,38 @@ fn terminal(
     m.insert(name, s);
     s
 }
+fn public_value(g: &mut Builder, m: &mut BTreeMap<String, Slot>, name: &str, value: u64) -> Slot {
+    let slot = g.public_constant(zkie_core::pcs::whir::Scalar::new(value));
+    m.insert(name.into(), slot);
+    slot
+}
 fn row_value(
     g: &mut Builder,
     m: &mut BTreeMap<String, Slot>,
     name: &str,
-    features: u8,
+    layout: Layout,
 ) -> Result<Slot, &'static str> {
-    let mut x = terminal(g, m, name.into(), false);
-    for bit in 0..features {
-        x = g.broadcast(x, bit, false)?;
-    }
-    Ok(x)
+    let row_bits = layout.tokens.trailing_zeros() as usize;
+    let input = g.native_terminal(row_bits, false)?;
+    m.insert(name.into(), input);
+    let feature_bits = layout.feature_bits as usize;
+    g.native_broadcast(
+        input,
+        feature_bits + row_bits,
+        (feature_bits..feature_bits + row_bits).collect(),
+    )
+}
+fn feature_value(
+    g: &mut Builder,
+    m: &mut BTreeMap<String, Slot>,
+    name: String,
+    layout: Layout,
+) -> Result<Slot, &'static str> {
+    let feature_bits = layout.feature_bits as usize;
+    let row_bits = layout.tokens.trailing_zeros() as usize;
+    let input = g.native_terminal(feature_bits, true)?;
+    m.insert(name, input);
+    g.native_broadcast(input, feature_bits + row_bits, (0..feature_bits).collect())
 }
 pub fn build(
     layout: Layout,
@@ -44,7 +65,7 @@ pub fn build(
             .collect(),
         Kind::Output(i) => vec![terminal(&mut g, &mut slots, format!("x{i}"), false)],
     };
-    let a = row_value(&mut g, &mut slots, "a", layout.feature_bits)?;
+    let a = row_value(&mut g, &mut slots, "a", layout)?;
     let root = match kind {
         Kind::Mean => {
             let mut total = None;
@@ -76,26 +97,26 @@ pub fn build(
                     None => sq,
                 });
             }
-            let e = terminal(&mut g, &mut slots, "epsilon".into(), true);
+            let e = public_value(&mut g, &mut slots, "epsilon", config.epsilon as u64);
             let q = g.add_op(total.ok_or("chunks")?, e)?;
             let r = g.sqrt(q)?;
-            let one = terminal(&mut g, &mut slots, "one".into(), true);
+            let one = public_value(&mut g, &mut slots, "one", 1);
             let rp = g.add_op(r, one)?;
-            let min = terminal(&mut g, &mut slots, "lmin".into(), true);
+            let min = public_value(&mut g, &mut slots, "lmin", config.l_min as u64);
             let l = g.max(rp, min)?;
-            let t = terminal(&mut g, &mut slots, "target".into(), true);
+            let t = public_value(&mut g, &mut slots, "target", config.target as u64);
             let expected = g.floor_div(t, l)?;
-            let b = row_value(&mut g, &mut slots, "b", layout.feature_bits)?;
+            let b = row_value(&mut g, &mut slots, "b", layout)?;
             g.sub(expected, b)?
         }
         Kind::Output(i) => {
-            let b = row_value(&mut g, &mut slots, "b", layout.feature_bits)?;
+            let b = row_value(&mut g, &mut slots, "b", layout)?;
             let delta = g.sub(chunks[0], a)?;
             let n = g.mul(delta, b)?;
             let floor_config = config.floor;
             let z = g.floor_div_const(n, floor_config)?;
-            let gamma = terminal(&mut g, &mut slots, format!("gamma{i}"), true);
-            let beta = terminal(&mut g, &mut slots, format!("beta{i}"), true);
+            let gamma = feature_value(&mut g, &mut slots, format!("gamma{i}"), layout)?;
+            let beta = feature_value(&mut g, &mut slots, format!("beta{i}"), layout)?;
             let prod = g.mul(z, gamma)?;
             let y = g.floor_div_const(prod, floor_config)?;
             g.add_op(y, beta)?

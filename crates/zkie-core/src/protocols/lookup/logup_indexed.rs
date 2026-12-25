@@ -5,7 +5,7 @@ use crate::{
     protocols::sumcheck::mul_reduction, protocols::sumcheck::product_sumcheck,
     protocols::sumcheck::sumcheck, Transcript,
 };
-use p3_field::Field;
+use p3_field::{Field, PrimeField64};
 
 use crate::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,
@@ -508,4 +508,462 @@ pub fn verify(
         return Err("shape");
     }
     verify_inner(boundary, backend, roots, proof, Encoding::Legacy)
+}
+
+/// Indexed lookup with independently dimensioned query and table domains.
+/// The caller must authenticate the source roots and constrain legal indices
+/// and padding as part of the surrounding relation.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct HeterogeneousProof {
+    count_root: Commitment,
+    query_inverse_root: Commitment,
+    table_inverse_root: Commitment,
+    query: QueryInverse,
+    table: TableInverse,
+    total: Scalar,
+    sum: SumProof,
+    query_sum_open: Open,
+    product: ProductSum,
+}
+
+impl HeterogeneousProof {
+    #[doc(hidden)]
+    pub fn research_shift_query_value(&mut self, delta: Scalar) {
+        self.query.value.value += delta;
+    }
+    #[doc(hidden)]
+    pub fn research_shift_count_value(&mut self, delta: Scalar) {
+        self.product.count.value += delta;
+    }
+    #[doc(hidden)]
+    pub fn research_replace_count_root(&mut self, root: Commitment) {
+        self.count_root = root;
+    }
+}
+
+struct MeasuredBoundary<'a, B> {
+    inner: &'a B,
+    query: bool,
+}
+impl<B: OpeningBoundary> OpeningBoundary for MeasuredBoundary<'_, B> {
+    fn open(
+        &self,
+        b: &Backend,
+        role: OpeningRole,
+        root: &Commitment,
+        data: ProverData,
+        point: &Vec<Scalar>,
+        ctx: &mut Context,
+    ) -> Result<(Opening, Scalar), &'static str> {
+        let event = if self.query {
+            crate::metrics::Event::LookupQueryOpen
+        } else {
+            crate::metrics::Event::LookupTableOpen
+        };
+        let _guard = crate::metrics::Guard::new(event);
+        self.inner.open(b, role, root, data, point, ctx)
+    }
+    fn verify(
+        &self,
+        b: &Backend,
+        role: OpeningRole,
+        root: &Commitment,
+        point: &Vec<Scalar>,
+        value: &Scalar,
+        proof: &Opening,
+        ctx: &mut Context,
+    ) -> Result<(), &'static str> {
+        let event = if self.query {
+            crate::metrics::Event::LookupQueryVerifyOpen
+        } else {
+            crate::metrics::Event::LookupTableVerifyOpen
+        };
+        let _guard = crate::metrics::Guard::new(event);
+        self.inner.verify(b, role, root, point, value, proof, ctx)
+    }
+}
+
+fn hetero_context(
+    backend: &Backend,
+    query_variables: usize,
+    table_variables: usize,
+    roots: &Roots,
+    count: &Commitment,
+    binding: &[u8],
+) -> Result<Context, &'static str> {
+    if binding.is_empty() {
+        return Err("missing lookup binding");
+    }
+    let mut ctx = backend.context();
+    ctx.append(b"zkie-logup-indexed-heterogeneous-v1", binding);
+    ctx.append(b"query-variables", &(query_variables as u64).to_le_bytes());
+    ctx.append(b"table-variables", &(table_variables as u64).to_le_bytes());
+    for r in [&roots.index, &roots.value, &roots.table, count] {
+        backend.bind_commitment(r, &mut ctx).map_err(|_| "bind")?;
+    }
+    Ok(ctx)
+}
+
+fn bind_hetero_inverses(
+    backend: &Backend,
+    ctx: &mut Context,
+    query: &Commitment,
+    table: &Commitment,
+) -> Result<(), &'static str> {
+    backend
+        .bind_commitment(query, ctx)
+        .map_err(|_| "query inverse root")?;
+    backend
+        .bind_commitment(table, ctx)
+        .map_err(|_| "table inverse root")?;
+    Ok(())
+}
+
+/// The separate PCS backends must use matching security parameters and
+/// statement bindings, except for their domain dimensions.
+#[allow(clippy::too_many_arguments)]
+pub fn prove_heterogeneous(
+    boundary: &impl OpeningBoundary,
+    query_backend: &Backend,
+    table_backend: &Backend,
+    roots: &Roots,
+    data: &Data,
+    indices: &[usize],
+    values: &[Scalar],
+    table: &[Scalar],
+    binding: &[u8],
+) -> Result<HeterogeneousProof, &'static str> {
+    if !query_backend.compatible_except_shape(table_backend) {
+        return Err("incompatible lookup backends");
+    }
+    let query_boundary = MeasuredBoundary {
+        inner: boundary,
+        query: true,
+    };
+    let table_boundary = MeasuredBoundary {
+        inner: boundary,
+        query: false,
+    };
+    let qn = query_backend.num_variables();
+    let tn = table_backend.num_variables();
+    let qlen = 1usize.checked_shl(qn as u32).ok_or("query shape")?;
+    let tlen = 1usize.checked_shl(tn as u32).ok_or("table shape")?;
+    if indices.len() != qlen
+        || values.len() != qlen
+        || table.len() != tlen
+        || indices.iter().any(|&i| i >= tlen)
+    {
+        return Err("shape");
+    }
+    let index: Vec<_> = indices.iter().map(|&i| Scalar::new(i as u64)).collect();
+    let mut counts = vec![Scalar::new(0); tlen];
+    for &i in indices {
+        counts[i] += Scalar::new(1);
+    }
+    let (count_root, count_data) = {
+        let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupMultiplicityCommit);
+        table_backend
+            .commit(&counts, &mut table_backend.context())
+            .map_err(|_| "count commitment")?
+    };
+    let mut qc = hetero_context(query_backend, qn, tn, roots, &count_root, binding)?;
+    let beta = qc.challenge(b"pair-compression");
+    let gamma = qc.challenge(b"inverse-shift");
+    let qden: Vec<_> = index
+        .iter()
+        .zip(values)
+        .map(|(i, v)| gamma + *i + beta * *v)
+        .collect();
+    let tden: Vec<_> = table
+        .iter()
+        .enumerate()
+        .map(|(i, v)| gamma + Scalar::new(i as u64) + beta * *v)
+        .collect();
+    let qinv = invert(&qden)?;
+    let tinv = invert(&tden)?;
+    let (query_inverse_root, query_inverse_data) = {
+        let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupQueryCommit);
+        query_backend
+            .commit(&qinv, &mut query_backend.context())
+            .map_err(|_| "query inverse")?
+    };
+    let (table_inverse_root, table_inverse_data) = {
+        let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupTableCommit);
+        table_backend
+            .commit(&tinv, &mut table_backend.context())
+            .map_err(|_| "table inverse")?
+    };
+    bind_hetero_inverses(
+        query_backend,
+        &mut qc,
+        &query_inverse_root,
+        &table_inverse_root,
+    )?;
+    let (reduction, inverse, index_open, value_open) = boolean_product(
+        &query_boundary,
+        query_backend,
+        &mut qc,
+        &qinv,
+        &qden,
+        &query_inverse_root,
+        &query_inverse_data,
+        &roots.index,
+        &data.index,
+        OpeningRole::Dynamic,
+        Some((&roots.value, &data.value)),
+    )?;
+    let query = QueryInverse {
+        reduction,
+        inverse,
+        index: index_open,
+        value: value_open.ok_or("value")?,
+    };
+    let (total, sum, sum_end) = sumcheck::prove::<F, Context>(&qinv, &mut qc).map_err(|_| "sum")?;
+    let query_sum_open = open(
+        &query_boundary,
+        query_backend,
+        OpeningRole::Dynamic,
+        &query_inverse_root,
+        &query_inverse_data,
+        &sum_end.point,
+        &mut qc,
+    )?;
+    if query_sum_open.value != sum_end.value {
+        return Err("sum opening");
+    }
+
+    let mut tc = hetero_context(table_backend, qn, tn, roots, &count_root, binding)?;
+    tc.append(
+        b"query-challenges",
+        &[
+            beta.as_canonical_u64().to_le_bytes(),
+            gamma.as_canonical_u64().to_le_bytes(),
+        ]
+        .concat(),
+    );
+    bind_hetero_inverses(
+        table_backend,
+        &mut tc,
+        &query_inverse_root,
+        &table_inverse_root,
+    )?;
+    tc.append(b"query-total", &total.as_canonical_u64().to_le_bytes());
+    let (reduction, inverse, table_open, _) = boolean_product(
+        &table_boundary,
+        table_backend,
+        &mut tc,
+        &tinv,
+        &tden,
+        &table_inverse_root,
+        &table_inverse_data,
+        &roots.table,
+        &data.table,
+        OpeningRole::Static,
+        None,
+    )?;
+    let table_proof = TableInverse {
+        reduction,
+        inverse,
+        table: table_open,
+    };
+    let (product_sum, reduction, end) =
+        product_sumcheck::prove::<F, Context>(&counts, &tinv, &mut tc)
+            .map_err(|_| "product sum")?;
+    if total != product_sum {
+        return Err("lookup multiset");
+    }
+    let count = open(
+        &table_boundary,
+        table_backend,
+        OpeningRole::Dynamic,
+        &count_root,
+        &count_data,
+        &end.claim.point,
+        &mut tc,
+    )?;
+    let inverse = open(
+        &table_boundary,
+        table_backend,
+        OpeningRole::Dynamic,
+        &table_inverse_root,
+        &table_inverse_data,
+        &end.claim.point,
+        &mut tc,
+    )?;
+    if count.value != end.left || inverse.value != end.right {
+        return Err("product opening");
+    }
+    Ok(HeterogeneousProof {
+        count_root,
+        query_inverse_root,
+        table_inverse_root,
+        query,
+        table: table_proof,
+        total,
+        sum,
+        query_sum_open,
+        product: ProductSum {
+            reduction,
+            count,
+            inverse,
+        },
+    })
+}
+
+pub fn verify_heterogeneous(
+    boundary: &impl OpeningBoundary,
+    query_backend: &Backend,
+    table_backend: &Backend,
+    roots: &Roots,
+    proof: &HeterogeneousProof,
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    if !query_backend.compatible_except_shape(table_backend) {
+        return Err("incompatible lookup backends");
+    }
+    let query_boundary = MeasuredBoundary {
+        inner: boundary,
+        query: true,
+    };
+    let table_boundary = MeasuredBoundary {
+        inner: boundary,
+        query: false,
+    };
+    let qn = query_backend.num_variables();
+    let tn = table_backend.num_variables();
+    let mut qc = hetero_context(query_backend, qn, tn, roots, &proof.count_root, binding)?;
+    let beta = qc.challenge(b"pair-compression");
+    let gamma = qc.challenge(b"inverse-shift");
+    bind_hetero_inverses(
+        query_backend,
+        &mut qc,
+        &proof.query_inverse_root,
+        &proof.table_inverse_root,
+    )?;
+    let r = point(&mut qc, b"inverse-check-point", qn);
+    let end =
+        mul_reduction::verify::<F, Context>(&r, &Scalar::new(1), &proof.query.reduction, &mut qc)
+            .map_err(|_| "query reduction")?;
+    check(
+        &query_boundary,
+        query_backend,
+        OpeningRole::Dynamic,
+        &proof.query_inverse_root,
+        &end.point,
+        &proof.query.inverse,
+        &mut qc,
+    )?;
+    check(
+        &query_boundary,
+        query_backend,
+        OpeningRole::Dynamic,
+        &roots.index,
+        &end.point,
+        &proof.query.index,
+        &mut qc,
+    )?;
+    check(
+        &query_boundary,
+        query_backend,
+        OpeningRole::Dynamic,
+        &roots.value,
+        &end.point,
+        &proof.query.value,
+        &mut qc,
+    )?;
+    if end.claim
+        != end.weight
+            * proof.query.inverse.value
+            * (gamma + proof.query.index.value + beta * proof.query.value.value)
+    {
+        return Err("query relation");
+    }
+    let end =
+        sumcheck::verify::<F, Context>(qn, &proof.total, &proof.sum, &mut qc).map_err(|_| "sum")?;
+    check(
+        &query_boundary,
+        query_backend,
+        OpeningRole::Dynamic,
+        &proof.query_inverse_root,
+        &end.point,
+        &proof.query_sum_open,
+        &mut qc,
+    )?;
+    if end.value != proof.query_sum_open.value {
+        return Err("sum terminal");
+    }
+
+    let mut tc = hetero_context(table_backend, qn, tn, roots, &proof.count_root, binding)?;
+    tc.append(
+        b"query-challenges",
+        &[
+            beta.as_canonical_u64().to_le_bytes(),
+            gamma.as_canonical_u64().to_le_bytes(),
+        ]
+        .concat(),
+    );
+    bind_hetero_inverses(
+        table_backend,
+        &mut tc,
+        &proof.query_inverse_root,
+        &proof.table_inverse_root,
+    )?;
+    tc.append(
+        b"query-total",
+        &proof.total.as_canonical_u64().to_le_bytes(),
+    );
+    let r = point(&mut tc, b"inverse-check-point", tn);
+    let end =
+        mul_reduction::verify::<F, Context>(&r, &Scalar::new(1), &proof.table.reduction, &mut tc)
+            .map_err(|_| "table reduction")?;
+    check(
+        &table_boundary,
+        table_backend,
+        OpeningRole::Dynamic,
+        &proof.table_inverse_root,
+        &end.point,
+        &proof.table.inverse,
+        &mut tc,
+    )?;
+    check(
+        &table_boundary,
+        table_backend,
+        OpeningRole::Static,
+        &roots.table,
+        &end.point,
+        &proof.table.table,
+        &mut tc,
+    )?;
+    if end.claim
+        != end.weight
+            * proof.table.inverse.value
+            * (gamma + index_eval(&end.point) + beta * proof.table.table.value)
+    {
+        return Err("table relation");
+    }
+    let end =
+        product_sumcheck::verify::<F, Context>(tn, &proof.total, &proof.product.reduction, &mut tc)
+            .map_err(|_| "product sum")?;
+    check(
+        &table_boundary,
+        table_backend,
+        OpeningRole::Dynamic,
+        &proof.count_root,
+        &end.point,
+        &proof.product.count,
+        &mut tc,
+    )?;
+    check(
+        &table_boundary,
+        table_backend,
+        OpeningRole::Dynamic,
+        &proof.table_inverse_root,
+        &end.point,
+        &proof.product.inverse,
+        &mut tc,
+    )?;
+    if end.product != proof.product.count.value * proof.product.inverse.value {
+        return Err("product terminal");
+    }
+    Ok(())
 }

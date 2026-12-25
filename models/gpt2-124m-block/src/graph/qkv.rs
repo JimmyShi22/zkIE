@@ -252,7 +252,7 @@ pub(crate) fn compiled_spec(
         },
     ])
     .map_err(|_| "qkv frozen nodes")?;
-    let mut model = b"gpt2-ln-fused-qkv-v2".to_vec();
+    let mut model = b"gpt2-ln-fused-qkv-v3-native-bias".to_vec();
     model.extend(ln_dag.0);
     model.extend(weight_digest);
     model.extend((security_bits as u64).to_le_bytes());
@@ -261,7 +261,7 @@ pub(crate) fn compiled_spec(
         shape_authority: None,
         approved_graph: graph.canonical_topology(),
         model,
-        relation_versions: b"layernorm-v1;linear-matrix-floor-bias-v1".to_vec(),
+        relation_versions: b"layernorm-native-v1;linear-matrix-native-bias-v2".to_vec(),
         static_commitments: bincode::serialize(&(weights, bias)).map_err(|_| "qkv roots")?,
         rules: if cfg.output_fraction_bits == 24 {
             b"row-major;qkv-concatenated;weight-rne;bias-rne;natural-output-v1".to_vec()

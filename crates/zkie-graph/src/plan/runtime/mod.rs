@@ -15,7 +15,7 @@ pub(crate) use zkie_core::pcs::whir::{
 pub(crate) use zkie_core::{protocols::sumcheck::sumcheck::Field, Transcript};
 
 mod state;
-use crate::node::{StaticTerminal, Terminal};
+use crate::node::{NativeTerminal, PublicConstant, StaticTerminal, Terminal};
 pub(crate) use state::{bind_pair, bind_slot, eval, C};
 pub use state::{Item, Relation, State, Witness};
 mod execution;

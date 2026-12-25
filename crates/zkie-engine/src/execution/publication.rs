@@ -187,3 +187,117 @@ mod tests {
         );
     }
 }
+/// An identity for a model definition, independent of execution capacity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ModelDefinitionId(pub [u8; 32]);
+
+/// Verifier-approved identity of one fixed graph and its static commitments.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BucketCommitment(pub [u8; 32]);
+
+impl BucketCommitment {
+    /// The caller must validate that these records describe the intended model.
+    pub fn derive(
+        model: ModelDefinitionId,
+        capacity: usize,
+        dag: ProofDagId,
+        static_id: StaticSetId,
+    ) -> Result<Self, &'static str> {
+        let capacity = u64::try_from(capacity).map_err(|_| "bucket identity length")?;
+        if capacity == 0 || !capacity.is_power_of_two() {
+            return Err("invalid bucket identity");
+        }
+        let mut h = Sha256::new();
+        h.update(b"zkie-bucket-execution-v1");
+        h.update(model.0);
+        h.update(capacity.to_le_bytes());
+        h.update(dag.0);
+        h.update(static_id.0);
+        Ok(Self(h.finalize().into()))
+    }
+}
+
+/// Externally approved bucket commitments. Entries may be loaded independently.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApprovedBuckets {
+    buckets: BucketSet,
+    entries: Box<[(usize, BucketCommitment)]>,
+}
+impl ApprovedBuckets {
+    pub fn new(
+        buckets: BucketSet,
+        entries: &[(usize, BucketCommitment)],
+    ) -> Result<Self, &'static str> {
+        if entries.windows(2).any(|p| p[0].0 >= p[1].0)
+            || entries
+                .iter()
+                .any(|(t, _)| !buckets.capacities().contains(t))
+        {
+            return Err("invalid approved bucket registry");
+        }
+        Ok(Self {
+            buckets,
+            entries: entries.into(),
+        })
+    }
+    pub fn select(&self, length: usize) -> Result<(usize, BucketCommitment), &'static str> {
+        let bucket = self.buckets.select(length)?;
+        let (_, commitment) = self
+            .entries
+            .iter()
+            .find(|(t, _)| *t == bucket)
+            .ok_or("missing approved bucket commitment")?;
+        Ok((bucket, *commitment))
+    }
+    pub fn check_request(
+        &self,
+        length: usize,
+        bucket: usize,
+        commitment: BucketCommitment,
+    ) -> Result<(), &'static str> {
+        if self.select(length)? != (bucket, commitment) {
+            return Err("request bucket commitment mismatch");
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod independent_bucket_tests {
+    use super::*;
+    #[test]
+    fn approved_selection_is_independent_and_canonical() {
+        let set = BucketSet::new(&[16, 64, 512], 512).unwrap();
+        let id = ModelDefinitionId([1; 32]);
+        let a =
+            BucketCommitment::derive(id, 16, ProofDagId([2; 32]), StaticSetId([3; 32])).unwrap();
+        let b =
+            BucketCommitment::derive(id, 64, ProofDagId([4; 32]), StaticSetId([3; 32])).unwrap();
+        let registry = ApprovedBuckets::new(set.clone(), &[(16, a), (64, b)]).unwrap();
+        assert_eq!(registry.select(1), Ok((16, a)));
+        assert_eq!(registry.select(60), Ok((64, b)));
+        assert!(registry.select(65).is_err());
+        assert!(registry.check_request(60, 16, a).is_err());
+        assert!(registry.check_request(60, 64, a).is_err());
+        assert!(registry.select(0).is_err());
+        assert!(ApprovedBuckets::new(set, &[(64, b), (16, a)]).is_err());
+        assert_ne!(
+            a,
+            BucketCommitment::derive(
+                ModelDefinitionId([9; 32]),
+                16,
+                ProofDagId([2; 32]),
+                StaticSetId([3; 32])
+            )
+            .unwrap()
+        );
+        assert_ne!(
+            a,
+            BucketCommitment::derive(id, 16, ProofDagId([8; 32]), StaticSetId([3; 32])).unwrap()
+        );
+        assert_ne!(
+            a,
+            BucketCommitment::derive(id, 16, ProofDagId([2; 32]), StaticSetId([7; 32])).unwrap()
+        );
+    }
+}

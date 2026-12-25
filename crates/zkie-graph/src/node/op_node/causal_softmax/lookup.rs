@@ -6,8 +6,8 @@ use crate::node::data_node::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{
     arithmetic::{affine, bounded_max},
-    lookup::logup_tensor as lookup,
-    range, tensor_projection as projection,
+    lookup::logup_indexed as lookup,
+    range,
 };
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -21,10 +21,8 @@ pub struct LookupProof {
     index_low: range::Proof,
     index_high: range::Proof,
     lookup_roots: lookup::Roots,
-    lookup_proof: lookup::Proof,
+    lookup_proof: lookup::HeterogeneousProof,
     value_root: Commitment,
-    index_link: projection::Proof,
-    value_link: projection::Proof,
 }
 impl LookupProof {
     pub fn input_root(&self) -> Option<&Commitment> {
@@ -52,11 +50,11 @@ fn checked(bits: u8, small: &Backend, wide: &Backend) -> Result<(usize, usize, i
     let cutoff = usize::from(EXP_CLIP_MAGNITUDE)
         .checked_shl(bits.into())
         .ok_or("softmax table shape")?;
-    let minimum = n.max((cutoff + 1).next_power_of_two());
+    let minimum = (cutoff + 1).next_power_of_two();
     let wide_len = 1usize
         .checked_shl(wide.num_variables() as u32)
         .ok_or("softmax lookup backend")?;
-    if wide_len < minimum {
+    if wide_len != minimum {
         return Err("softmax lookup backend");
     }
     Ok((n, wide_len, cutoff as i64))
@@ -186,60 +184,27 @@ pub fn prove_lookup_reusing_table(
         -(cutoff - 1),
         bits + 5,
     )?;
-    let mut big_indices = indices;
-    big_indices.resize(wide_len, 0);
-    let big_index: Vec<Scalar> = big_indices.iter().map(|&v| Scalar::new(v as u64)).collect();
-    let mut big_value = small_value;
-    big_value.resize(wide_len, Scalar::new(0));
-    let mut big_table: Vec<Scalar> = table.iter().map(|&v| Scalar::new(v as u64)).collect();
-    big_table.resize(wide_len, Scalar::new(0));
-    let (ir, id) = wide
-        .commit(&big_index, &mut wide.context())
-        .map_err(|_| "softmax index commit")?;
-    let (vr, vd) = wide
-        .commit(&big_value, &mut wide.context())
-        .map_err(|_| "softmax value commit")?;
-    let tr = table_root.clone();
-    let td = table_data.clone();
+    let mut padded_table: Vec<Scalar> = table.iter().map(|&v| Scalar::new(v as u64)).collect();
+    padded_table.resize(wide_len, Scalar::new(0));
     let roots = lookup::Roots {
-        index: ir,
-        value: vr,
-        table: tr,
+        index: mr.columns[bounded_max::OUTPUT].clone(),
+        value: value_root.clone(),
+        table: table_root.clone(),
     };
     let data = lookup::Data {
-        index: id,
-        value: vd,
-        table: td,
+        index: md.columns[bounded_max::OUTPUT].clone(),
+        value: value_data.clone(),
+        table: table_data.clone(),
     };
-    let lp = lookup::prove(
+    let lp = lookup::prove_heterogeneous(
         &GraphBoundary,
+        small,
         wide,
         &roots,
         &data,
-        &big_indices,
-        &big_value,
-        &big_table,
-    )?;
-    let il = projection::prove(
-        &GraphBoundary,
-        small,
-        wide,
-        &roots.index,
-        &mr.columns[bounded_max::OUTPUT],
-        &data.index,
-        &md.columns[bounded_max::OUTPUT],
-        0,
-        binding,
-    )?;
-    let vl = projection::prove(
-        &GraphBoundary,
-        small,
-        wide,
-        &roots.value,
-        &value_root,
-        &data.value,
-        &value_data,
-        0,
+        &indices,
+        &small_value,
+        &padded_table,
         binding,
     )?;
     let witness = LookupWitness {
@@ -260,8 +225,6 @@ pub fn prove_lookup_reusing_table(
             lookup_roots: roots,
             lookup_proof: lp,
             value_root,
-            index_link: il,
-            value_link: vl,
         },
         witness,
     ))
@@ -323,26 +286,18 @@ pub fn verify_lookup(
         bits + 5,
         &p.index_high,
     )?;
-    lookup::verify(&GraphBoundary, wide, &p.lookup_roots, &p.lookup_proof)?;
-    projection::verify(
+    if p.lookup_roots.index != p.clamped.columns[bounded_max::OUTPUT]
+        || p.lookup_roots.value != p.value_root
+    {
+        return Err("softmax lookup query binding");
+    }
+    lookup::verify_heterogeneous(
         &GraphBoundary,
         small,
         wide,
-        &p.lookup_roots.index,
-        &p.clamped.columns[bounded_max::OUTPUT],
-        0,
+        &p.lookup_roots,
+        &p.lookup_proof,
         binding,
-        &p.index_link,
-    )?;
-    projection::verify(
-        &GraphBoundary,
-        small,
-        wide,
-        &p.lookup_roots.value,
-        &p.value_root,
-        0,
-        binding,
-        &p.value_link,
     )
 }
 #[cfg(feature = "research-test-hooks")]

@@ -2,7 +2,10 @@
 use super::{lookup, mask, normalization, rows, CausalSoftmax, Config, Tables};
 use crate::node::data_node::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
-use zkie_core::protocols::{arithmetic::affine, range, tensor_broadcast as broadcast};
+use zkie_core::protocols::{
+    arithmetic::affine_broadcast as affine, opening::OpeningRole, range,
+    tensor::tensor_broadcast::AxisMap,
+};
 const B: i64 = super::SCORE_BOUND;
 const C_MAX: i64 =
     super::SCORE_BOUND + ((super::EXP_CLIP_MAGNITUDE as i64) << super::SCORE_FRACTION_BITS);
@@ -10,10 +13,8 @@ const C_MAX: i64 =
 pub struct Proof {
     mask: mask::Proof,
     c: Commitment,
-    c_tensor: Commitment,
     c_low: range::Proof,
     c_high: range::Proof,
-    c_broadcast: broadcast::Proof,
     c_padding: mask::Proof,
     lookup: lookup::LookupProof,
     rows: rows::RowsProof,
@@ -60,7 +61,7 @@ fn scoped(binding: &[u8], c: Config, valid_length: usize) -> Result<Vec<u8>, &'s
         return Err("softmax binding");
     }
     let mut out = binding.to_vec();
-    out.extend_from_slice(b"zkie-causal-softmax-proof-v3-prefix");
+    out.extend_from_slice(b"zkie-causal-softmax-proof-v4-heterogeneous-prefix");
     out.extend_from_slice(&(valid_length as u64).to_le_bytes());
     out.extend_from_slice(&(c.heads as u64).to_le_bytes());
     out.extend_from_slice(&(c.tokens as u64).to_le_bytes());
@@ -73,12 +74,52 @@ fn scoped(binding: &[u8], c: Config, valid_length: usize) -> Result<Vec<u8>, &'s
     out.extend_from_slice(&c.output_table_sha256);
     Ok(out)
 }
-fn delta_statement(masked: &Commitment, c: &Commitment, d: &Commitment) -> affine::Statement {
-    affine::Statement {
-        roots: vec![d.clone(), masked.clone(), c.clone()],
-        coefficients: vec![signed(1), signed(-1), signed(1)],
+fn delta_statement<'a>(
+    tensor: &'a Backend,
+    rows: &'a Backend,
+    masked: &'a Commitment,
+    c: &'a Commitment,
+    d: &'a Commitment,
+    tokens: usize,
+) -> Result<affine::Statement<'a>, &'static str> {
+    let full = AxisMap::new(
+        tensor.num_variables(),
+        (0..tensor.num_variables()).collect(),
+    )?;
+    let key_bits = tokens.trailing_zeros() as usize;
+    let row = AxisMap::new(
+        tensor.num_variables(),
+        (key_bits..key_bits + rows.num_variables()).collect(),
+    )?;
+    Ok(affine::Statement {
+        columns: vec![
+            affine::Column {
+                backend: tensor,
+                root: d,
+                coefficient: signed(1),
+                role: OpeningRole::Dynamic,
+                map: full.clone(),
+                zero_axes: Vec::new(),
+            },
+            affine::Column {
+                backend: tensor,
+                root: masked,
+                coefficient: signed(-1),
+                role: OpeningRole::Dynamic,
+                map: full,
+                zero_axes: Vec::new(),
+            },
+            affine::Column {
+                backend: rows,
+                root: c,
+                coefficient: signed(1),
+                role: OpeningRole::Dynamic,
+                map: row,
+                zero_axes: Vec::new(),
+            },
+        ],
         constant: signed(0),
-    }
+    })
 }
 #[allow(clippy::too_many_arguments)]
 pub fn prove(
@@ -165,13 +206,9 @@ pub fn prove_with_length(
         cfull.extend(std::iter::repeat_n(v, cfg.tokens));
     }
     let row_values: Vec<_> = cs.iter().copied().map(signed).collect();
-    let full_values: Vec<_> = cfull.iter().copied().map(signed).collect();
     let (c, cd) = rows_b
         .commit(&row_values, &mut rows_b.context())
         .map_err(|_| "softmax C commit")?;
-    let (ct, ctd) = tensor
-        .commit(&full_values, &mut tensor.context())
-        .map_err(|_| "softmax C tensor")?;
     let t = std::time::Instant::now();
     let c_low = range::prove(&GraphBoundary, rows_b, &c, cd.clone(), &cs, -B, 62)?;
     let c_high = range::prove(
@@ -183,7 +220,6 @@ pub fn prove_with_length(
         C_MAX - ((1i64 << 62) - 1),
         62,
     )?;
-    let cb = broadcast::prove(&GraphBoundary, rows_b, tensor, &c, &ct, &cd, &ctd, &bind)?;
     let (active_root, _, active) =
         normalization::active(rows_b, cfg.heads, cfg.tokens, valid_length)?;
     let (checked_active_root, c_padding, _) =
@@ -243,12 +279,13 @@ pub fn prove_with_length(
     timings.push(("softmax_normalization_prove", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
     let d = lp.input_root().ok_or("softmax delta root")?;
+    let statement = delta_statement(tensor, rows_b, mask_proof.masked_root(), &c, d, cfg.tokens)?;
     let dp = affine::prove(
         &GraphBoundary,
-        affine::Version::Variables(tensor.num_variables()),
         tensor,
-        &delta_statement(mask_proof.masked_root(), &ct, d),
-        &[lw.input, mask_w.masked, ctd],
+        &statement,
+        &[lw.input, mask_w.masked, cd],
+        &bind,
     )?;
     timings.push(("softmax_binding_prove", t.elapsed().as_nanos()));
     Ok((
@@ -257,10 +294,8 @@ pub fn prove_with_length(
         Proof {
             mask: mask_proof,
             c,
-            c_tensor: ct,
             c_low,
             c_high,
-            c_broadcast: cb,
             c_padding,
             lookup: lp,
             rows: rp,
@@ -333,15 +368,6 @@ pub fn verify_with_length(
     if p.c_padding.masked_root() != &p.c {
         return Err("softmax padded C");
     }
-    broadcast::verify(
-        &GraphBoundary,
-        rows_b,
-        tensor,
-        &p.c,
-        &p.c_tensor,
-        &bind,
-        &p.c_broadcast,
-    )?;
     timings.push(("softmax_c_constraints_verify", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
     lookup::verify_lookup(
@@ -374,13 +400,8 @@ pub fn verify_with_length(
     timings.push(("softmax_normalization_verify", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
     let d = p.lookup.input_root().ok_or("softmax delta root")?;
-    affine::verify(
-        &GraphBoundary,
-        affine::Version::Variables(tensor.num_variables()),
-        tensor,
-        &delta_statement(p.mask.masked_root(), &p.c_tensor, d),
-        &p.delta,
-    )?;
+    let statement = delta_statement(tensor, rows_b, p.mask.masked_root(), &p.c, d, cfg.tokens)?;
+    affine::verify(&GraphBoundary, tensor, &statement, &p.delta, &bind)?;
     timings.push(("softmax_binding_verify", t.elapsed().as_nanos()));
     Ok(timings)
 }
@@ -390,7 +411,7 @@ impl Proof {
         std::mem::swap(&mut self.mask, &mut self.c_padding);
     }
     pub fn research_wrong_c(&mut self) {
-        self.c = self.c_tensor.clone();
+        self.c = self.mask.masked_root().clone();
     }
     pub fn research_omit_normalization_range(&mut self) {
         self.normalization = None;

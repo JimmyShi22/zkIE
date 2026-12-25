@@ -12,3 +12,5 @@ No new operator or performance project is included. Preserve v1.5 layering and M
 ## Review status
 
 The fixed-bucket publication, shared static roots with verified expansion links, DataNode shape authority, request-bound valid prefix and unified Model entry have been implemented and tested to the coverage in the [experiment report](../../research/step4243-v15/REPORT.md). The real 60-row Model proof and separate-process verification passed. A full 512-capacity proof remains future work; this stage does not include Attention×V.
+
+The all-buckets publication strategy recorded here is historical and was superseded by Step 4.2.4.4; see the current [tensor-shape architecture](../architecture/tensor-shape.md). Historical evidence remains unchanged.

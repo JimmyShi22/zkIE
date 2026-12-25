@@ -9,6 +9,9 @@ pub struct ComputeState {
     pub(crate) lanes: usize,
 }
 impl ComputeState {
+    pub fn lanes(&self) -> usize {
+        self.lanes
+    }
     pub fn input(&self, slot: Slot) -> Result<&[Scalar], &'static str> {
         if !self.active.as_ref().is_some_and(|x| x.1.contains(&slot)) {
             return Err("wrong input port");

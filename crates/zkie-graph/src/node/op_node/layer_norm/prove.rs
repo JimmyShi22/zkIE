@@ -40,6 +40,9 @@ impl LayerNorm {
                         let roots = roots(&built.slots, dynamic_roots, static_roots)?;
                         let mut openings = std::collections::HashMap::new();
                         for (name, slot) in &built.slots {
+                            if is_public_constant(name) {
+                                continue;
+                            }
                             openings.insert(
                                 *slot,
                                 dynamic_data
@@ -110,6 +113,9 @@ impl LayerNorm {
             let roots = roots(&built.slots, dynamic_roots, static_roots)?;
             let mut openings = std::collections::HashMap::new();
             for (name, slot) in &built.slots {
+                if is_public_constant(name) {
+                    continue;
+                }
                 openings.insert(
                     *slot,
                     dynamic_data

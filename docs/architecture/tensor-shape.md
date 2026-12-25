@@ -1,11 +1,45 @@
-# Fixed Tensor Shapes and Model publication
+# Native tensor dimensions and independent bucket execution
 
-The GPT-2 block publication declares the ordered token capacities `[16, 64, 512]` in the model configuration. A request length L selects the smallest capacity T containing it; L outside `1..=512` is rejected. The graph is fixed per T. The attention head dimension remains 64 independently of T. With 12 heads padded to 16, Q/K have 14, 16 and 19 MLE variables for T=16, 64 and 512; score/probability have 12, 16 and 22, respectively. These are encoded axes, not a claim that a 512-token proof has been benchmarked.
+The GPT-2 prefix declares capacities [16, 64, 512]. Request length L selects
+the smallest capacity T containing it; 0 and lengths above 512 are rejected.
+The head dimension remains 64 independently of T. Shape and valid-region rules
+belong to DataNodes; ports reference those specifications.
 
-The DataNode specification owns the axes and valid-region rule. For v1.5 compilation, each numeric Port binds to a DataNode; compatibility fields on legacy Port structures are derived and checked. The v6 numerical identity records the DataNode shape once and port-to-data references. Legacy models can retain the older identity encoding. The score and probability domain is `[12,T,T]`; the row-shared Softmax auxiliary C is `[12,T,1]`. The valid causal region is `head < 12 && row < L && column <= row`; all other probability elements are zero. Invalid rows do not contribute to row-normalization constraints. The actual L and the selected graph identity are bound to each request.
+A model-definition identity is separate from a bucket execution commitment.
+A verifier-owned ApprovedBuckets registry maps approved capacities to their
+commitments. PublishedModel builds only the selected graph and backends.
+Each bucket commitment binds the model definition, bucket, DAG identity and
+encoded static commitments. The verifier independently selects from L and the
+trusted registry. Request keys also bind L, input and configuration; witness
+contexts cannot be substituted across requests. Earlier all-bucket publication
+and its cross-bucket expansion links are historical, not the current policy.
 
-One publication identity binds the ordered capacities and DAG identities, canonical static commitments and the selection/valid-region rules. LN gamma/beta and QKV bias use compact shared commitments. Each graph's expanded representation is bound to the compact source by an explicit repeated-prefix and zero-padding relation. The QKV weight and EXP table commitments and prover data are reused across graph capacities. Graph-specific derived commitments have different layouts and are not presented as identical commitments. The public publication contains the static link proofs; a verifier loads these once and validates them before accepting a per-request proof. Per-request proof and publication sizes are reported separately.
+For each DataNode, storage and PCS domains follow its own tensor dimensions,
+with only required power-of-two and backend-minimum padding. The current WHIR
+backend requires at least five variables. Tensor operations use explicit
+axis mappings for complete broadcast claims. Rectangular zero-padding in an
+affine relation is represented by verifier-evaluated indicators on axes
+disjoint from the source mapping. Arbitrary masks sharing source axes require
+their own constrained relation; multiplying MLE evaluations is not generally
+valid. Public constants are verifier-owned terminals without commitments.
 
-The request context keys include the publication, fixed graph, L, input and request parameters. A supplied context for a different request is rejected. Public publication data and proofs have versioned encodings; v1.5 graph identities and proofs are not claimed to be compatible with the earlier v1.4 formats. A verifier must obtain the expected publication identity through its trusted model-registration process.
+LayerNorm commits A/B per row, gamma/beta per feature chunk, and authenticates
+their broadcasts directly. Its epsilon, one, lower threshold and target are
+public constants. Linear's bias is committed per feature chunk and its
+broadcast is tied to output claims; the private natural-output path retains
+direct claim reduction. Softmax C stays in its row domain and is bound through
+the native broadcast affine relation. Indexed EXP lookup uses separate query
+and table backends: query index and value retain the query domain, while table
+and multiplicity use the table domain. Its caller must authenticate roots and
+constrain legal indices and padding.
 
-Core supplies generic field/PCS and repeated-prefix relations; Graph owns DataNode, bindings and shape validation; Engine owns the bucket catalogue, execution and request lifecycle; the model defines its own capacities, precision and composition. No model-specific scheduling is required in Engine.
+The heterogeneous lookup and native broadcast encodings have new protocol
+domains; the affected graph identities and proof formats are versioned.
+No compatibility with earlier proof bytes is implied. Protocol functions are
+components: callers must supply authenticated roots, request bindings, range
+and mask constraints, and close the resulting claims.
+
+Core owns generic PCS, lookup and tensor relations; Graph owns DataNode, port
+bindings, constraints and operator composition; Engine owns generic resource,
+request and trusted-registry management; Models define configuration and graph
+composition. See the Step 4.2.4.4 report for actual tests and their limits.

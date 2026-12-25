@@ -345,7 +345,7 @@ impl CommittedBias {
     }
 }
 impl Linear {
-    /// Commit the broadcast bias as a static DataNode for each output chunk.
+    /// Commit each output-feature bias chunk at its native dimension.
     pub fn commit_bias(&self, b: &Backend, bias: &[i64]) -> Result<CommittedBias, &'static str> {
         let c = self.config();
         let layout = self.layout(b)?;
@@ -356,14 +356,17 @@ impl Linear {
         for chunk in 0..layout.chunks {
             let start = chunk * layout.columns;
             let count = (c.output_features - start).min(layout.columns);
-            let mut table = vec![Scalar::new(0); layout.lanes];
-            for t in 0..c.rows {
-                for j in 0..count {
-                    table[j + layout.columns * t] = signed(bias[start + j]);
-                }
+            let vars =
+                (layout.columns.trailing_zeros() as usize).max(Backend::minimum_num_variables());
+            let mut table = vec![Scalar::new(0); 1usize << vars];
+            for j in 0..count {
+                table[j] = signed(bias[start + j]);
             }
-            let (root, opening) = b
-                .commit(&table, &mut b.context())
+            let bias_backend = b
+                .with_num_variables(vars)
+                .map_err(|_| "linear bias backend")?;
+            let (root, opening) = bias_backend
+                .commit(&table, &mut bias_backend.context())
                 .map_err(|_| "linear bias commit")?;
             roots.push(root);
             data.push(opening);
@@ -375,48 +378,10 @@ impl Linear {
         })
     }
 }
-struct BiasBoundary<'a>(&'a Commitment);
-impl zkie_core::protocols::opening::OpeningBoundary for BiasBoundary<'_> {
-    fn open(
-        &self,
-        b: &Backend,
-        _: zkie_core::protocols::opening::OpeningRole,
-        root: &Commitment,
-        data: ProverData,
-        p: &Vec<Scalar>,
-        ctx: &mut zkie_core::pcs::whir::Context,
-    ) -> Result<(zkie_core::pcs::whir::Opening, Scalar), &'static str> {
-        use zkie_core::protocols::opening::OpeningRole;
-        let role = if root == self.0 {
-            OpeningRole::Static
-        } else {
-            OpeningRole::Dynamic
-        };
-        crate::node::data_node::GraphBoundary.open(b, role, root, data, p, ctx)
-    }
-    fn verify(
-        &self,
-        b: &Backend,
-        _: zkie_core::protocols::opening::OpeningRole,
-        root: &Commitment,
-        p: &Vec<Scalar>,
-        value: &Scalar,
-        opening: &zkie_core::pcs::whir::Opening,
-        ctx: &mut zkie_core::pcs::whir::Context,
-    ) -> Result<(), &'static str> {
-        use zkie_core::protocols::opening::OpeningRole;
-        let role = if root == self.0 {
-            OpeningRole::Static
-        } else {
-            OpeningRole::Dynamic
-        };
-        crate::node::data_node::GraphBoundary.verify(b, role, root, p, value, opening, ctx)
-    }
-}
 #[derive(serde::Serialize, serde::Deserialize)]
 struct VirtualChunkProof {
     output: Commitment,
-    bias: zkie_core::protocols::arithmetic::affine::Proof,
+    bias: zkie_core::protocols::arithmetic::affine_broadcast::Proof,
     roots: rescaling::Roots,
     matrix: zkie_core::protocols::arithmetic::matrix::virtual_input::Proof,
     floor: rescaling::Proof,
@@ -536,25 +501,57 @@ impl Linear {
             let (output_root, output_data) = b
                 .commit(&output_table, &mut b.context())
                 .map_err(|_| "linear output commit")?;
-            let affine = zkie_core::protocols::arithmetic::affine::Statement {
-                roots: vec![
-                    output_root.clone(),
-                    roots.quotient.clone(),
-                    bias.roots[chunk].clone(),
-                ],
-                coefficients: vec![
-                    Scalar::new(1),
-                    Scalar::new(0) - Scalar::new(1),
-                    Scalar::new(0) - Scalar::new(1),
+            use zkie_core::protocols::{
+                arithmetic::affine_broadcast as affine, opening::OpeningRole,
+                tensor::tensor_broadcast::AxisMap,
+            };
+            let bias_backend = b
+                .with_num_variables(
+                    (layout.columns.trailing_zeros() as usize)
+                        .max(Backend::minimum_num_variables()),
+                )
+                .map_err(|_| "linear bias backend")?;
+            let full = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
+            let feature_bits = layout.columns.trailing_zeros() as usize;
+            let bias_map = AxisMap::new(b.num_variables(), (0..feature_bits).collect())?
+                .with_fixed_zeros(bias_backend.num_variables() - feature_bits)?;
+            let active_bits = (layout.rows * layout.columns).trailing_zeros() as usize;
+            let zero_axes: Vec<usize> = (active_bits..b.num_variables()).collect();
+            let affine = affine::Statement {
+                columns: vec![
+                    affine::Column {
+                        backend: b,
+                        root: &output_root,
+                        coefficient: Scalar::new(1),
+                        role: OpeningRole::Dynamic,
+                        map: full.clone(),
+                        zero_axes: Vec::new(),
+                    },
+                    affine::Column {
+                        backend: b,
+                        root: &roots.quotient,
+                        coefficient: Scalar::new(0) - Scalar::new(1),
+                        role: OpeningRole::Dynamic,
+                        map: full,
+                        zero_axes: Vec::new(),
+                    },
+                    affine::Column {
+                        backend: &bias_backend,
+                        root: &bias.roots[chunk],
+                        coefficient: Scalar::new(0) - Scalar::new(1),
+                        role: OpeningRole::Static,
+                        map: bias_map,
+                        zero_axes,
+                    },
                 ],
                 constant: Scalar::new(0),
             };
-            let bias_proof = zkie_core::protocols::arithmetic::affine::prove(
-                &BiasBoundary(&bias.roots[chunk]),
-                zkie_core::protocols::arithmetic::affine::Version::Variables(b.num_variables()),
+            let bias_proof = affine::prove(
+                &crate::node::data_node::GraphBoundary,
                 b,
                 &affine,
                 &[output_data, data.quotient.clone(), bias.data[chunk].clone()],
+                &virtual_binding(binding, chunk)?,
             )?;
             proofs.push(VirtualChunkProof {
                 output: output_root,
@@ -607,25 +604,57 @@ impl Linear {
             if expected != p.output {
                 return Err("linear output root");
             }
-            let affine = zkie_core::protocols::arithmetic::affine::Statement {
-                roots: vec![
-                    p.output.clone(),
-                    p.roots.quotient.clone(),
-                    bias_roots[chunk].clone(),
-                ],
-                coefficients: vec![
-                    Scalar::new(1),
-                    Scalar::new(0) - Scalar::new(1),
-                    Scalar::new(0) - Scalar::new(1),
+            use zkie_core::protocols::{
+                arithmetic::affine_broadcast as affine, opening::OpeningRole,
+                tensor::tensor_broadcast::AxisMap,
+            };
+            let bias_backend = b
+                .with_num_variables(
+                    (layout.columns.trailing_zeros() as usize)
+                        .max(Backend::minimum_num_variables()),
+                )
+                .map_err(|_| "linear bias backend")?;
+            let full = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
+            let feature_bits = layout.columns.trailing_zeros() as usize;
+            let bias_map = AxisMap::new(b.num_variables(), (0..feature_bits).collect())?
+                .with_fixed_zeros(bias_backend.num_variables() - feature_bits)?;
+            let active_bits = (layout.rows * layout.columns).trailing_zeros() as usize;
+            let zero_axes: Vec<usize> = (active_bits..b.num_variables()).collect();
+            let affine = affine::Statement {
+                columns: vec![
+                    affine::Column {
+                        backend: b,
+                        root: &p.output,
+                        coefficient: Scalar::new(1),
+                        role: OpeningRole::Dynamic,
+                        map: full.clone(),
+                        zero_axes: Vec::new(),
+                    },
+                    affine::Column {
+                        backend: b,
+                        root: &p.roots.quotient,
+                        coefficient: Scalar::new(0) - Scalar::new(1),
+                        role: OpeningRole::Dynamic,
+                        map: full,
+                        zero_axes: Vec::new(),
+                    },
+                    affine::Column {
+                        backend: &bias_backend,
+                        root: &bias_roots[chunk],
+                        coefficient: Scalar::new(0) - Scalar::new(1),
+                        role: OpeningRole::Static,
+                        map: bias_map,
+                        zero_axes,
+                    },
                 ],
                 constant: Scalar::new(0),
             };
-            zkie_core::protocols::arithmetic::affine::verify(
-                &BiasBoundary(&bias_roots[chunk]),
-                zkie_core::protocols::arithmetic::affine::Version::Variables(b.num_variables()),
+            affine::verify(
+                &crate::node::data_node::GraphBoundary,
                 b,
                 &affine,
                 &p.bias,
+                &virtual_binding(binding, chunk)?,
             )?;
             let statement = virtual_input::Statement {
                 shape: matrix::Shape {
@@ -655,7 +684,7 @@ impl Linear {
 struct NaturalChunkProof {
     output: Commitment,
     accumulator: Commitment,
-    affine: zkie_core::protocols::arithmetic::affine::Proof,
+    affine: zkie_core::protocols::arithmetic::affine_broadcast::Proof,
     matrix: zkie_core::protocols::arithmetic::matrix::virtual_input::Proof,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -757,25 +786,57 @@ impl Linear {
             let (output_root, output_data) = b
                 .commit(&output_table, &mut b.context())
                 .map_err(|_| "natural output commit")?;
-            let affine = zkie_core::protocols::arithmetic::affine::Statement {
-                roots: vec![
-                    output_root.clone(),
-                    acc_root.clone(),
-                    bias.roots[chunk].clone(),
-                ],
-                coefficients: vec![
-                    Scalar::new(1),
-                    Scalar::new(0) - Scalar::new(1),
-                    Scalar::new(0) - Scalar::new(1),
+            use zkie_core::protocols::{
+                arithmetic::affine_broadcast as affine, opening::OpeningRole,
+                tensor::tensor_broadcast::AxisMap,
+            };
+            let bias_backend = b
+                .with_num_variables(
+                    (layout.columns.trailing_zeros() as usize)
+                        .max(Backend::minimum_num_variables()),
+                )
+                .map_err(|_| "linear bias backend")?;
+            let full = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
+            let feature_bits = layout.columns.trailing_zeros() as usize;
+            let bias_map = AxisMap::new(b.num_variables(), (0..feature_bits).collect())?
+                .with_fixed_zeros(bias_backend.num_variables() - feature_bits)?;
+            let active_bits = (layout.rows * layout.columns).trailing_zeros() as usize;
+            let zero_axes: Vec<usize> = (active_bits..b.num_variables()).collect();
+            let statement = affine::Statement {
+                columns: vec![
+                    affine::Column {
+                        backend: b,
+                        root: &output_root,
+                        coefficient: Scalar::new(1),
+                        role: OpeningRole::Dynamic,
+                        map: full.clone(),
+                        zero_axes: Vec::new(),
+                    },
+                    affine::Column {
+                        backend: b,
+                        root: &acc_root,
+                        coefficient: Scalar::new(0) - Scalar::new(1),
+                        role: OpeningRole::Dynamic,
+                        map: full,
+                        zero_axes: Vec::new(),
+                    },
+                    affine::Column {
+                        backend: &bias_backend,
+                        root: &bias.roots[chunk],
+                        coefficient: Scalar::new(0) - Scalar::new(1),
+                        role: OpeningRole::Static,
+                        map: bias_map,
+                        zero_axes,
+                    },
                 ],
                 constant: Scalar::new(0),
             };
-            let affine = zkie_core::protocols::arithmetic::affine::prove(
-                &BiasBoundary(&bias.roots[chunk]),
-                zkie_core::protocols::arithmetic::affine::Version::Variables(b.num_variables()),
+            let affine = affine::prove(
+                &crate::node::data_node::GraphBoundary,
                 b,
-                &affine,
+                &statement,
                 &[output_data, acc_data, bias.data[chunk].clone()],
+                &virtual_binding(binding, chunk)?,
             )?;
             proofs.push(NaturalChunkProof {
                 output: output_root,
@@ -866,25 +927,57 @@ impl Linear {
                     return Err("natural output root");
                 }
             }
-            let affine = zkie_core::protocols::arithmetic::affine::Statement {
-                roots: vec![
-                    p.output.clone(),
-                    p.accumulator.clone(),
-                    bias_roots[chunk].clone(),
-                ],
-                coefficients: vec![
-                    Scalar::new(1),
-                    Scalar::new(0) - Scalar::new(1),
-                    Scalar::new(0) - Scalar::new(1),
+            use zkie_core::protocols::{
+                arithmetic::affine_broadcast as affine, opening::OpeningRole,
+                tensor::tensor_broadcast::AxisMap,
+            };
+            let bias_backend = b
+                .with_num_variables(
+                    (layout.columns.trailing_zeros() as usize)
+                        .max(Backend::minimum_num_variables()),
+                )
+                .map_err(|_| "linear bias backend")?;
+            let full = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
+            let feature_bits = layout.columns.trailing_zeros() as usize;
+            let bias_map = AxisMap::new(b.num_variables(), (0..feature_bits).collect())?
+                .with_fixed_zeros(bias_backend.num_variables() - feature_bits)?;
+            let active_bits = (layout.rows * layout.columns).trailing_zeros() as usize;
+            let zero_axes: Vec<usize> = (active_bits..b.num_variables()).collect();
+            let statement = affine::Statement {
+                columns: vec![
+                    affine::Column {
+                        backend: b,
+                        root: &p.output,
+                        coefficient: Scalar::new(1),
+                        role: OpeningRole::Dynamic,
+                        map: full.clone(),
+                        zero_axes: Vec::new(),
+                    },
+                    affine::Column {
+                        backend: b,
+                        root: &p.accumulator,
+                        coefficient: Scalar::new(0) - Scalar::new(1),
+                        role: OpeningRole::Dynamic,
+                        map: full,
+                        zero_axes: Vec::new(),
+                    },
+                    affine::Column {
+                        backend: &bias_backend,
+                        root: &bias_roots[chunk],
+                        coefficient: Scalar::new(0) - Scalar::new(1),
+                        role: OpeningRole::Static,
+                        map: bias_map,
+                        zero_axes,
+                    },
                 ],
                 constant: Scalar::new(0),
             };
-            zkie_core::protocols::arithmetic::affine::verify(
-                &BiasBoundary(&bias_roots[chunk]),
-                zkie_core::protocols::arithmetic::affine::Version::Variables(b.num_variables()),
+            affine::verify(
+                &crate::node::data_node::GraphBoundary,
                 b,
-                &affine,
+                &statement,
                 &p.affine,
+                &virtual_binding(binding, chunk)?,
             )?;
             let statement = virtual_input::Statement {
                 shape: matrix::Shape {
@@ -1147,13 +1240,7 @@ impl Linear {
         inputs: &[Vec<Scalar>],
         claim: &OutputClaim,
     ) -> Result<(DirectClaimProof, Vec<GraphClaim>), &'static str> {
-        use zkie_core::{
-            protocols::{
-                arithmetic::matrix::virtual_claim as m,
-                opening::{OpeningBoundary, OpeningRole},
-            },
-            Transcript,
-        };
+        use zkie_core::protocols::{arithmetic::matrix::virtual_claim as m, opening::OpeningRole};
         let l = self.layout(b)?;
         let c = self.config();
         let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
@@ -1167,22 +1254,24 @@ impl Linear {
         {
             return Err("linear direct shape");
         }
-        let mut ctx = b.context();
-        ctx.append(
-            b"zkie-linear-direct-bias-v1",
-            &virtual_binding(binding, claim.chunk)?,
-        );
-        let mut point = claim.point.clone();
-        point.resize(b.num_variables(), Scalar::new(0));
-        b.bind_commitment(&bias.roots[claim.chunk], &mut ctx)
-            .map_err(|_| "bias root")?;
-        let (bias_opening, bias_value) = crate::node::data_node::GraphBoundary.open(
-            b,
+        use zkie_core::protocols::tensor::tensor_broadcast::{self, AxisMap};
+        let feature_bits = l.columns.trailing_zeros() as usize;
+        let bias_backend = b
+            .with_num_variables(feature_bits.max(Backend::minimum_num_variables()))
+            .map_err(|_| "bias backend")?;
+        let map = AxisMap::new(claim.point.len(), (0..feature_bits).collect())?
+            .with_fixed_zeros(bias_backend.num_variables() - feature_bits)?;
+        let mut bias_binding = virtual_binding(binding, claim.chunk)?;
+        bias_binding.extend_from_slice(b"zkie-linear-direct-native-bias-v2");
+        let (bias_value, bias_opening) = tensor_broadcast::prove_native(
+            &crate::node::data_node::GraphBoundary,
+            &bias_backend,
             OpeningRole::Static,
             &bias.roots[claim.chunk],
-            bias.data[claim.chunk].clone(),
-            &point,
-            &mut ctx,
+            &bias.data[claim.chunk],
+            &map,
+            &claim.point,
+            &bias_binding,
         )?;
         let statement = m::Statement {
             shape: matrix::Shape {
@@ -1233,13 +1322,7 @@ impl Linear {
         claim: &OutputClaim,
         proof: &DirectClaimProof,
     ) -> Result<Vec<GraphClaim>, &'static str> {
-        use zkie_core::{
-            protocols::{
-                arithmetic::matrix::virtual_claim as m,
-                opening::{OpeningBoundary, OpeningRole},
-            },
-            Transcript,
-        };
+        use zkie_core::protocols::{arithmetic::matrix::virtual_claim as m, opening::OpeningRole};
         let l = self.layout(b)?;
         let c = self.config();
         let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
@@ -1254,23 +1337,25 @@ impl Linear {
         {
             return Err("linear direct shape");
         }
-        let mut ctx = b.context();
-        ctx.append(
-            b"zkie-linear-direct-bias-v1",
-            &virtual_binding(binding, claim.chunk)?,
-        );
-        let mut point = claim.point.clone();
-        point.resize(b.num_variables(), Scalar::new(0));
-        b.bind_commitment(&bias[claim.chunk], &mut ctx)
-            .map_err(|_| "bias root")?;
-        crate::node::data_node::GraphBoundary.verify(
-            b,
+        use zkie_core::protocols::tensor::tensor_broadcast::{self, AxisMap};
+        let feature_bits = l.columns.trailing_zeros() as usize;
+        let bias_backend = b
+            .with_num_variables(feature_bits.max(Backend::minimum_num_variables()))
+            .map_err(|_| "bias backend")?;
+        let map = AxisMap::new(claim.point.len(), (0..feature_bits).collect())?
+            .with_fixed_zeros(bias_backend.num_variables() - feature_bits)?;
+        let mut bias_binding = virtual_binding(binding, claim.chunk)?;
+        bias_binding.extend_from_slice(b"zkie-linear-direct-native-bias-v2");
+        tensor_broadcast::verify_native(
+            &crate::node::data_node::GraphBoundary,
+            &bias_backend,
             OpeningRole::Static,
             &bias[claim.chunk],
-            &point,
-            &proof.bias_value,
+            &map,
+            &claim.point,
+            proof.bias_value,
+            &bias_binding,
             &proof.bias_opening,
-            &mut ctx,
         )?;
         let statement = m::Statement {
             shape: matrix::Shape {

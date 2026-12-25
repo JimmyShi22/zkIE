@@ -2,7 +2,7 @@
 //! Counts and durations overlap when protocols call other protocols.
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
-const N: usize = 28;
+const N: usize = 35;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static COUNT: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
 static NANOS: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
@@ -36,6 +36,13 @@ pub enum Event {
     RangeWeights,
     RangeReconstruction,
     RangeBoolean,
+    LookupQueryCommit,
+    LookupTableCommit,
+    LookupMultiplicityCommit,
+    LookupQueryOpen,
+    LookupTableOpen,
+    LookupQueryVerifyOpen,
+    LookupTableVerifyOpen,
 }
 const NAMES: [&str; N] = [
     "pcs_commit",
@@ -66,6 +73,13 @@ const NAMES: [&str; N] = [
     "range_weights",
     "range_reconstruction",
     "range_boolean",
+    "lookup_query_inverse_commit",
+    "lookup_table_inverse_commit",
+    "lookup_multiplicity_commit",
+    "lookup_query_open",
+    "lookup_table_open",
+    "lookup_query_verify_open",
+    "lookup_table_verify_open",
 ];
 pub struct Guard {
     event: Event,

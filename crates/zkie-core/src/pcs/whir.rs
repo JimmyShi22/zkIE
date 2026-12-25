@@ -98,6 +98,7 @@ pub struct Commitment(RawCommitment);
 pub struct ProverData {
     data: RawData,
     commitment: RawCommitment,
+    variables: usize,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Opening(RawProof);
@@ -232,6 +233,17 @@ impl Backend {
             .as_ref()
             .map_or(0, |pool| pool.current_num_threads())
     }
+    /// Whether only the polynomial dimension differs between two backends.
+    pub fn compatible_except_shape(&self, other: &Self) -> bool {
+        self.params.version == other.params.version
+            && self.params.security_bits == other.params.security_bits
+            && self.params.pow_bits == other.params.pow_bits
+            && self.binding == other.binding
+    }
+    /// Minimum supported WHIR polynomial dimension for the current backend.
+    pub const fn minimum_num_variables() -> usize {
+        5
+    }
     /// Number of variables bound to the configured PCS table shape.
     pub fn num_variables(&self) -> usize {
         self.params.num_variables
@@ -294,7 +306,11 @@ impl Backend {
         context.bound_commitments.push(commitment.clone());
         Ok((
             Commitment(commitment.clone()),
-            ProverData { data, commitment },
+            ProverData {
+                data,
+                commitment,
+                variables: self.params.num_variables,
+            },
         ))
     }
     /// Mirror the prover commit in the verifier-owned context before sampling.
@@ -317,6 +333,9 @@ impl Backend {
     ) -> Result<(Opening, Scalar), Error> {
         let _metric = crate::metrics::Guard::new(crate::metrics::Event::Open);
         self.check_context(context)?;
+        if data.variables != self.params.num_variables {
+            return Err(Error::InvalidShape);
+        }
         if point.len() != self.params.num_variables {
             return Err(Error::InvalidShape);
         }

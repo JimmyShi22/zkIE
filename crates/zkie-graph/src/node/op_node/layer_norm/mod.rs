@@ -324,6 +324,10 @@ fn signed(x: i64) -> zkie_core::pcs::whir::Scalar {
         Scalar::new(0) - Scalar::new(x.unsigned_abs())
     }
 }
+pub fn is_public_constant(name: &str) -> bool {
+    matches!(name, "epsilon" | "one" | "lmin" | "target")
+}
+
 fn roots(
     slots: &BTreeMap<String, Slot>,
     dynamic: &BTreeMap<String, zkie_core::pcs::whir::Commitment>,
@@ -331,6 +335,7 @@ fn roots(
 ) -> Result<std::collections::HashMap<Slot, zkie_core::pcs::whir::Commitment>, &'static str> {
     slots
         .iter()
+        .filter(|(name, _)| !is_public_constant(name))
         .map(|(n, s)| {
             Ok((
                 *s,

@@ -49,9 +49,7 @@ impl Commitments {
         bincode::serialize(&(self.ln.encode_public()?, &self.weights, &self.bias))
             .map_err(|_| "qkv public encoding")
     }
-    pub(crate) fn weight_roots_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        bincode::serialize(&self.weights).map_err(|_| "weight roots")
-    }
+
     pub fn dag_id(&self) -> ProofDagId {
         self.dag
     }
@@ -98,10 +96,12 @@ impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         match &self.linear {
             ProjectionProof::Requantized(p) => {
-                bincode::serialize(&(&self.ln, p)).map_err(|_| "qkv proof encode")
+                let mut out = b"zkie-qkv-requantized-native-bias-v2".to_vec();
+                out.extend(bincode::serialize(&(&self.ln, p)).map_err(|_| "qkv proof encode")?);
+                Ok(out)
             }
             ProjectionProof::Natural(p) => {
-                let mut out = b"zkie-qkv-natural-v1".to_vec();
+                let mut out = b"zkie-qkv-natural-native-bias-v2".to_vec();
                 out.extend(bincode::serialize(&(&self.ln, p)).map_err(|_| "qkv proof encode")?);
                 Ok(out)
             }
@@ -115,7 +115,7 @@ impl Proof {
                 .with_limit(8 * 1024 * 1024 * 1024)
                 .reject_trailing_bytes()
         };
-        if let Some(data) = bytes.strip_prefix(b"zkie-qkv-natural-v1") {
+        if let Some(data) = bytes.strip_prefix(b"zkie-qkv-natural-native-bias-v2") {
             let (ln, linear): (LnProof, NaturalVirtualProof) = options()
                 .deserialize(data)
                 .map_err(|_| "qkv natural proof decode")?;
@@ -123,14 +123,16 @@ impl Proof {
                 ln,
                 linear: ProjectionProof::Natural(linear),
             })
-        } else {
+        } else if let Some(data) = bytes.strip_prefix(b"zkie-qkv-requantized-native-bias-v2") {
             let (ln, linear): (LnProof, VirtualProof) = options()
-                .deserialize(bytes)
+                .deserialize(data)
                 .map_err(|_| "qkv proof decode")?;
             Ok(Self {
                 ln,
                 linear: ProjectionProof::Requantized(linear),
             })
+        } else {
+            Err("qkv proof version")
         }
     }
 }
@@ -192,26 +194,6 @@ fn values_hash(weights: &[i64], bias: &[i64]) -> [u8; 32] {
     h.finalize().into()
 }
 impl Gpt2LnQkv {
-    pub(crate) fn expanded_static_targets<'a>(
-        &'a self,
-        c: &'a Commitments,
-    ) -> Vec<super::published::StaticTarget<'a>> {
-        let mut targets = self.ln.expanded_static_targets(&c.ln);
-        for (i, root) in c.bias.iter().enumerate() {
-            targets.push(super::published::StaticTarget {
-                name: format!("qkv-bias{i}"),
-                root,
-                data: c
-                    .bias_private
-                    .as_ref()
-                    .and_then(|b| b.opening_data().get(i)),
-                backend: &self.backend,
-                source_variables: 10,
-                repeat_bits: self.tokens.trailing_zeros() as usize,
-            });
-        }
-        targets
-    }
     pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
         use bincode::Options;
         let (ln, weights, bias): (Vec<u8>, Vec<Commitment>, Vec<Commitment>) =

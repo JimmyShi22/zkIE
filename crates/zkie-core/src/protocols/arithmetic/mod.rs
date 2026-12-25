@@ -8,3 +8,5 @@ pub mod pair_max;
 
 pub mod bounded_max;
 pub mod einsum;
+
+pub mod affine_broadcast;

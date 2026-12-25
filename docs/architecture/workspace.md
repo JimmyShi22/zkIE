@@ -26,3 +26,5 @@ The reusable tensor relations, including repeated-prefix static binding, are gro
 Engine `execution::resources` owns the generic shared worker pool. Core PCS runs Merkle commitment work in the supplied pool, while the Core Sumcheck and graph scheduler remain serial. Execution settings are not part of the numeric configuration or proof identity. The real model separates `config/{precision,execution}`, `graph/` specifications and `model/` lifecycle entry points. Legacy model-level re-exports remain for callers.
 
 See [fixed tensor shapes and publication](tensor-shape.md) for the v1.5 shape authority, selection, static sharing and verifier lifecycle.
+
+Native-dimension broadcasting and independently dimensioned lookup belong to Core tensor and lookup protocols. Graph binds native data, axes, public constants, masks and operator semantics; Engine holds verifier-owned bucket registration and execution resources. See tensor-shape.md for current publication rules.

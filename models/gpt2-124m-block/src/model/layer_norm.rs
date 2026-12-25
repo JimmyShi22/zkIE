@@ -69,10 +69,15 @@ impl Proof {
         self.graphs.len()
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        bincode::serialize(self).map_err(|_| "proof encode")
+        let mut out = b"zkie-ln-native-dimensions-v1".to_vec();
+        out.extend(bincode::serialize(self).map_err(|_| "proof encode")?);
+        Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
+        let bytes = bytes
+            .strip_prefix(b"zkie-ln-native-dimensions-v1")
+            .ok_or("proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
             .with_limit(8 * 1024 * 1024 * 1024)
@@ -306,22 +311,7 @@ impl Gpt2LayerNorm {
             Ok(())
         }
     }
-    pub(crate) fn expanded_static_targets<'a>(
-        &'a self,
-        c: &'a Commitments,
-    ) -> Vec<super::published::StaticTarget<'a>> {
-        c.roots
-            .iter()
-            .map(|(name, root)| super::published::StaticTarget {
-                name: format!("ln-{name}"),
-                root,
-                data: c.data.as_ref().and_then(|d| d.get(name)),
-                backend: &self.backend,
-                source_variables: 8,
-                repeat_bits: self.layout.tokens.trailing_zeros() as usize,
-            })
-            .collect()
-    }
+
     pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
         use bincode::Options;
         let roots: BTreeMap<String, Commitment> = bincode::DefaultOptions::new()
@@ -331,7 +321,12 @@ impl Gpt2LayerNorm {
             .deserialize(bytes)
             .map_err(|_| "ln public decoding")?;
         let values = self.static_values();
-        if roots.len() != values.len() || values.keys().any(|k| !roots.contains_key(k)) {
+        let committed: Vec<_> = values
+            .keys()
+            .filter(|name| !zkie_graph::node::op_node::layer_norm::is_public_constant(name))
+            .collect();
+        if roots.len() != committed.len() || committed.iter().any(|name| !roots.contains_key(*name))
+        {
             return Err("ln public root set");
         }
         let specs = self
@@ -355,22 +350,12 @@ impl Gpt2LayerNorm {
             ("lmin", self.config.l_min as i64),
             ("target", self.config.target as i64),
         ] {
-            m.insert(name.into(), vec![value; self.layout.lanes]);
+            m.insert(name.into(), vec![value]);
         }
         let f = self.layout.features_per_chunk;
         for i in 0..self.layout.chunks {
-            m.insert(
-                format!("gamma{i}"),
-                (0..self.layout.lanes)
-                    .map(|j| self.gamma[i * f + j % f])
-                    .collect(),
-            );
-            m.insert(
-                format!("beta{i}"),
-                (0..self.layout.lanes)
-                    .map(|j| self.beta[i * f + j % f])
-                    .collect(),
-            );
+            m.insert(format!("gamma{i}"), self.gamma[i * f..(i + 1) * f].to_vec());
+            m.insert(format!("beta{i}"), self.beta[i * f..(i + 1) * f].to_vec());
         }
         m
     }
@@ -400,14 +385,8 @@ impl Gpt2LayerNorm {
     }
     fn dynamic_values(&self, input: &Input, w: &Witness) -> BTreeMap<String, Vec<i64>> {
         let mut m = self.packed(input);
-        let f = self.layout.features_per_chunk;
         for (name, v) in [("a", &w.a), ("b", &w.b)] {
-            m.insert(
-                name.into(),
-                (0..self.layout.lanes)
-                    .map(|j| if j % f == 0 { v[j / f] } else { 0 })
-                    .collect(),
-            );
+            m.insert(name.into(), v.clone());
         }
         m
     }
@@ -435,9 +414,12 @@ impl Gpt2LayerNorm {
         let values = self.static_values();
         let mut roots = BTreeMap::new();
         for (name, v) in &values {
-            let (r, _) = self
-                .backend
-                .commit(&vals(v), &mut self.backend.context())
+            if zkie_graph::node::op_node::layer_norm::is_public_constant(name) {
+                continue;
+            }
+            let b = self.terminal_backend(name)?;
+            let (r, _) = b
+                .commit(&vals(&self.padded_terminal(name, v)?), &mut b.context())
                 .map_err(|_| "static root")?;
             roots.insert(name.clone(), r);
         }
@@ -468,6 +450,30 @@ impl Gpt2LayerNorm {
                 .map(|j| scalar(out.0[j / f][i * f + j % f]))
                 .collect(),
         })
+    }
+    fn terminal_backend(&self, name: &str) -> Result<Backend, &'static str> {
+        let vars = if name == "a" || name == "b" {
+            (self.layout.tokens.trailing_zeros() as usize).max(Backend::minimum_num_variables())
+        } else if name.starts_with("gamma") || name.starts_with("beta") {
+            self.layout.feature_bits as usize
+        } else {
+            self.backend.num_variables()
+        };
+        self.backend
+            .with_num_variables(vars)
+            .map_err(|_| "terminal backend")
+    }
+    fn padded_terminal(&self, name: &str, values: &[i64]) -> Result<Vec<i64>, &'static str> {
+        let b = self.terminal_backend(name)?;
+        let len = 1usize
+            .checked_shl(b.num_variables() as u32)
+            .ok_or("terminal size")?;
+        if values.len() > len {
+            return Err("terminal size");
+        }
+        let mut padded = values.to_vec();
+        padded.resize(len, 0);
+        Ok(padded)
     }
     fn range_config(&self, name: &str) -> (i64, u8) {
         if name == "b" {
@@ -502,12 +508,10 @@ impl Gpt2LayerNorm {
         let (mut roots, mut data) = (BTreeMap::new(), BTreeMap::new());
         let names = self.names();
         for name in &names {
-            let (r, d) = self
-                .backend
-                .commit(
-                    &vals(dynamic.get(name).ok_or("dynamic")?),
-                    &mut self.backend.context(),
-                )
+            let b = self.terminal_backend(name)?;
+            let values = self.padded_terminal(name, dynamic.get(name).ok_or("dynamic")?)?;
+            let (r, d) = b
+                .commit(&vals(&values), &mut b.context())
                 .map_err(|_| "dynamic commit")?;
             roots.insert(name.clone(), r);
             data.insert(name.clone(), d);
@@ -515,11 +519,13 @@ impl Gpt2LayerNorm {
         let mut ranges = Vec::new();
         for name in &names {
             let (min, width) = self.range_config(name);
+            let b = self.terminal_backend(name)?;
+            let values = self.padded_terminal(name, &dynamic[name])?;
             ranges.push(zkie_graph::node::op_node::range8::prove(
-                &self.backend,
+                &b,
                 &roots[name],
                 data[name].clone(),
-                &dynamic[name],
+                &values,
                 min,
                 width,
             )?);
@@ -577,8 +583,9 @@ impl Gpt2LayerNorm {
         }
         for (name, range) in names.iter().zip(&p.ranges) {
             let (min, width) = self.range_config(name);
+            let b = self.terminal_backend(name)?;
             zkie_graph::node::op_node::range8::verify(
-                &self.backend,
+                &b,
                 p.dynamic.get(name).ok_or("dynamic root")?,
                 min,
                 width,
@@ -612,9 +619,14 @@ impl Model for Gpt2LayerNorm {
         let mut data = BTreeMap::new();
         let values = self.static_values();
         for (name, v) in &values {
+            if zkie_graph::node::op_node::layer_norm::is_public_constant(name) {
+                continue;
+            }
+            let b = self.terminal_backend(name)?;
+            let values = self.padded_terminal(name, v)?;
             let (result, timing) =
                 zkie_engine::metrics::timing::measure_node("commit", roots.len() as u64, || {
-                    self.backend.commit(&vals(v), &mut self.backend.context())
+                    b.commit(&vals(&values), &mut b.context())
                 });
             let (r, d) = result.map_err(|_| "static commit")?;
             self.record("model", timing);
@@ -702,12 +714,10 @@ impl Model for Gpt2LayerNorm {
         let mut data = BTreeMap::new();
         let names = self.names();
         for name in &names {
-            let (r, d) = self
-                .backend
-                .commit(
-                    &vals(dynamic.get(name).ok_or("dynamic")?),
-                    &mut self.backend.context(),
-                )
+            let b = self.terminal_backend(name)?;
+            let values = self.padded_terminal(name, dynamic.get(name).ok_or("dynamic")?)?;
+            let (r, d) = b
+                .commit(&vals(&values), &mut b.context())
                 .map_err(|_| "dynamic commit")?;
             roots.insert(name.clone(), r);
             data.insert(name.clone(), d);
@@ -715,12 +725,14 @@ impl Model for Gpt2LayerNorm {
         let mut ranges = Vec::new();
         for (i, name) in names.iter().enumerate() {
             let (min, width) = self.range_config(name);
+            let b = self.terminal_backend(name)?;
+            let values = self.padded_terminal(name, &dynamic[name])?;
             let (r, t) = zkie_engine::metrics::timing::measure_node("prove", i as u64, || {
                 zkie_graph::node::op_node::range8::prove(
-                    &self.backend,
+                    &b,
                     &roots[name],
                     data[name].clone(),
-                    &dynamic[name],
+                    &values,
                     min,
                     width,
                 )
@@ -778,9 +790,10 @@ impl Model for Gpt2LayerNorm {
         }
         for (i, (name, range)) in names.iter().zip(&p.ranges).enumerate() {
             let (min, width) = self.range_config(name);
+            let b = self.terminal_backend(name)?;
             let (r, t) = zkie_engine::metrics::timing::measure_node("verify", i as u64, || {
                 zkie_graph::node::op_node::range8::verify(
-                    &self.backend,
+                    &b,
                     p.dynamic.get(name).ok_or("dynamic root")?,
                     min,
                     width,

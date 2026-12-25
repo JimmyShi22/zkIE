@@ -625,169 +625,103 @@ fn published_fixture() -> (
 }
 #[test]
 #[ignore = "requires captured GPT-2 fixture"]
-fn real_60_published_model() {
-    zkie_core::metrics::enable(true);
+fn real_60_independent_bucket_model() {
     use std::time::Instant;
     use zkie_gpt2_124m_block::model::{causal_softmax::Statement, published::PublishedModel};
     let (p, input) = published_fixture();
-    let m = PublishedModel::new(&p).unwrap();
+    let init = Instant::now();
+    let m = PublishedModel::new(&p, input.0.len()).unwrap();
+    eprintln!("selected_model_init={:?}", init.elapsed());
+    assert_eq!(m.bucket(), 64);
+    assert_eq!(m.initialized_buckets(), [64]);
+    assert_eq!(m.actual_domains(), (65536, 524288, 524288));
+    eprintln!(
+        "initialized_buckets={:?} query_table_multiplicity={:?}",
+        m.initialized_buckets(),
+        m.actual_domains()
+    );
+    zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
     let t = Instant::now();
     let c = m.commit().unwrap();
-    let public_bytes = c.to_public_bytes().unwrap();
+    eprintln!(
+        "independent_bucket_commit={:?} bucket={} metrics={:?}",
+        t.elapsed(),
+        c.bucket(),
+        zkie_core::metrics::snapshot()
+    );
     std::fs::write(
         std::env::var("ZKIE_PUBLISHED_COMMITMENT").unwrap(),
-        &public_bytes,
+        c.to_public_bytes().unwrap(),
     )
     .unwrap();
     std::fs::write(std::env::var("ZKIE_PUBLISHED_ID").unwrap(), c.identity().0).unwrap();
-    eprintln!("public_commitment_bytes={}", public_bytes.len());
-    eprintln!(
-        "published_commit={:?} identity={:02x?}",
-        t.elapsed(),
-        c.identity().0
-    );
-    eprintln!(
-        "commit_metrics={:?} static_links={:?}",
-        zkie_core::metrics::snapshot(),
-        c.static_link_statistics().unwrap()
-    );
-    zkie_core::metrics::reset();
-    for (length, expected) in [
-        (1, 16usize),
-        (16, 16),
-        (17, 64),
-        (60, 64),
-        (64, 64),
-        (65, 512),
-        (511, 512),
-        (512, 512),
-    ] {
-        let mut request = input.clone();
-        request.0.resize(length, vec![0; 768]);
-        let key = m.request_key(&request, &c).unwrap();
-        let actual = u64::from_le_bytes(
-            key.parameters[key.parameters.len() - 8..]
-                .try_into()
-                .unwrap(),
-        ) as usize;
-        assert_eq!(actual, expected);
-    }
-    eprintln!("selector_boundaries=passed");
-    // Exercise the actual 512-capacity published entry point using 60 real
-    // rows plus five deterministic synthetic rows; no 512 proof is claimed.
-    let mut request65 = input.clone();
-    request65.0.resize(65, vec![0; 768]);
-    let ctx512 = m.inference(&request65, &c).unwrap();
-    let out512 = &ctx512
-        .for_request(&m.request_key(&request65, &c).unwrap())
-        .unwrap()
-        .0
-         .0;
-    let reference = read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()));
-    for h in 0..12 {
-        for i in 0..512 {
-            for j in 0..512 {
-                let v = out512[(h * 512 + i) * 512 + j];
-                if i < 60 && j < 60 {
-                    assert_eq!(v, reference[(h * 64 + i) * 64 + j]);
-                }
-                if i >= 65 || j >= 65 || j > i {
-                    assert_eq!(v, 0);
-                }
-            }
-        }
-    }
-    drop(ctx512);
-    eprintln!("published_512_inference_65_valid_prefix=passed");
-
-    let mut empty = input.clone();
-    empty.0.clear();
-    assert!(m.request_key(&empty, &c).is_err());
-    let mut too_long = input.clone();
-    too_long.0.resize(513, vec![0; 768]);
-    assert!(m.request_key(&too_long, &c).is_err());
-    assert!(PublishedModel::verifier(
-        &p,
-        &c.public(),
-        zkie_engine::execution::publication::ModelCommitment([0; 32])
-    )
-    .is_err());
-    zkie_core::metrics::reset();
     let t = Instant::now();
     let ctx = m.inference(&input, &c).unwrap();
-    eprintln!(
-        "inference={:?} metrics={:?}",
-        t.elapsed(),
-        zkie_core::metrics::snapshot()
-    );
-    let mut wrong = input.clone();
-    wrong.0.truncate(59);
-    assert!(m.prove(&wrong, &c, Some(&ctx)).is_err());
-    let mut short = input.clone();
-    short.0.truncate(16);
-    let short_ctx = m.inference(&short, &c).unwrap();
-    assert!(m.prove(&input, &c, Some(&short_ctx)).is_err());
+    eprintln!("independent_bucket_inference={:?}", t.elapsed());
+    let mut other = input.clone();
+    other.0.truncate(16);
+    assert!(m.request_key(&other, &c).is_err());
+    let mut shorter = input.clone();
+    shorter.0.truncate(59);
+    assert!(m.prove(&shorter, &c, Some(&ctx)).is_err());
     zkie_core::metrics::reset();
     let t = Instant::now();
     let (out, proof) = m.prove(&input, &c, Some(&ctx)).unwrap();
     eprintln!(
-        "prove={:?} metrics={:?}",
+        "independent_bucket_prove={:?} metrics={:?}",
         t.elapsed(),
         zkie_core::metrics::snapshot()
     );
-    zkie_core::metrics::reset();
     assert_eq!(
         out.0,
         read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
     );
     let bytes = proof.to_bytes().unwrap();
     std::fs::write(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap(), &bytes).unwrap();
-    let init = Instant::now();
-    let v = PublishedModel::verifier(&p, &c.public(), c.identity()).unwrap();
+    let registry = zkie_engine::execution::publication::ApprovedBuckets::new(
+        zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
+        &[(64, c.identity())],
+    )
+    .unwrap();
+    let t = Instant::now();
+    zkie_core::metrics::reset();
+    let v = PublishedModel::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
     eprintln!(
-        "verifier_initialization={:?} metrics={:?}",
-        init.elapsed(),
+        "verifier_init={:?} metrics={:?}",
+        t.elapsed(),
         zkie_core::metrics::snapshot()
     );
-    zkie_core::metrics::reset();
+    assert!(PublishedModel::verifier_for_request(&p, &c.public(), &registry, 16).is_err());
     let statement = Statement {
         input: input.clone(),
         output: out.clone(),
     };
     let t = Instant::now();
+    zkie_core::metrics::reset();
     v.verify(&statement, &c.public(), &proof).unwrap();
     eprintln!(
-        "verify={:?} proof_bytes={} metrics={:?}",
+        "independent_bucket_verify={:?} proof_bytes={} metrics={:?}",
         t.elapsed(),
         bytes.len(),
         zkie_core::metrics::snapshot()
     );
-    eprintln!("node_timings={:?}", m.timings(64).unwrap());
-    let shorter = Statement {
-        input: wrong,
+    eprintln!("node_timings={:?} dag={:?}", m.timings(), c.dag_id());
+    let mut shorter_statement = Statement {
+        input: shorter,
         output: out.clone(),
     };
-    assert!(v.verify(&shorter, &c.public(), &proof).is_err());
-    let mut changed = out.clone();
-    changed.0[1] = 1;
-    assert!(v
-        .verify(
-            &Statement {
-                input: input.clone(),
-                output: changed
-            },
-            &c.public(),
-            &proof
-        )
-        .is_err());
-    let mut padding = out;
-    padding.0[60 * 64] = 1;
+    assert!(v.verify(&shorter_statement, &c.public(), &proof).is_err());
+    shorter_statement.input = input.clone();
+    shorter_statement.output.0[1] = 1;
+    assert!(v.verify(&shorter_statement, &c.public(), &proof).is_err());
+    let mut padded = out;
+    padded.0[60 * 64] = 1;
     assert!(v
         .verify(
             &Statement {
                 input,
-                output: padding
+                output: padded
             },
             &c.public(),
             &proof
@@ -795,7 +729,7 @@ fn real_60_published_model() {
         .is_err());
     #[cfg(feature = "research-test-hooks")]
     {
-        use zkie_gpt2_124m_block::model::published::Proof;
+        use zkie_gpt2_124m_block::model::independent::Proof;
         for mutate in [
             Proof::research_wrong_bucket,
             Proof::research_wrong_publication,
@@ -803,22 +737,27 @@ fn real_60_published_model() {
             Proof::research_wrong_mask,
             Proof::research_wrong_exp,
             Proof::research_omit_score,
+            Proof::research_wrong_score_opening,
+            Proof::research_omit_score_range,
         ] {
             let mut bad = Proof::from_bytes(&bytes).unwrap();
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
         }
-        let mut bad_static = c.public();
-        bad_static.research_wrong_static_link().unwrap();
-        assert!(v.verify(&statement, &bad_static, &proof).is_err());
-        assert!(PublishedModel::verifier(&p, &bad_static, c.identity()).is_err());
-        eprintln!("wrong_bucket_publication_c_mask_exp_missing_score_static_link=rejected");
+        let mut bad_c = c.public();
+        bad_c.research_wrong_identity();
+        assert!(v.verify(&statement, &bad_c, &proof).is_err());
+        eprintln!(
+            "wrong_bucket_publication_c_mask_exp_missing_score_opening_range_identity=rejected"
+        );
     }
-    eprintln!("reference_equal=49152 wrong_context_length_future_padding=rejected");
+    eprintln!("reference_equal=49152 wrong_length_future_padding_cross_context=rejected");
 }
+
 #[test]
-#[ignore = "requires saved published proof and captured GPT-2 fixture"]
-fn independent_published_60_verifier() {
+#[ignore = "requires saved independent bucket proof and captured GPT-2 fixture"]
+fn independent_bucket_saved_proof_verifier() {
+    use zkie_engine::execution::publication::BucketCommitment;
     use zkie_gpt2_124m_block::model::{
         causal_softmax::{Output, Statement},
         published::{Proof, PublishedModel},
@@ -826,81 +765,78 @@ fn independent_published_60_verifier() {
     let (p, input) = published_fixture();
     zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
-    let m = PublishedModel::new(&p).unwrap();
-    let bytes = std::fs::read(std::env::var("ZKIE_PUBLISHED_COMMITMENT").unwrap()).unwrap();
+    let m = PublishedModel::new(&p, input.0.len()).unwrap();
     let id: [u8; 32] = std::fs::read(std::env::var("ZKIE_PUBLISHED_ID").unwrap())
         .unwrap()
         .try_into()
         .unwrap();
-    let expected = zkie_engine::execution::publication::ModelCommitment(id);
-    let c = m.read_public_commitments(&bytes, expected).unwrap();
-    let v = PublishedModel::verifier(&p, &c, expected).unwrap();
-    let events = zkie_core::metrics::snapshot();
-    assert_eq!(events.iter().find(|v| v.0 == "pcs_commit").unwrap().1, 0);
-    eprintln!(
-        "public_commitment_loaded_without_recommit=true bytes={} static_metrics={:?}",
-        bytes.len(),
-        events
-    );
-    let bytes = std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap();
-    let proof = Proof::from_bytes(&bytes).unwrap();
-    let out = Output(read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap())));
-    v.verify(&Statement { input, output: out }, &c.public(), &proof)
+    let c = m
+        .read_public_commitments(
+            &std::fs::read(std::env::var("ZKIE_PUBLISHED_COMMITMENT").unwrap()).unwrap(),
+            BucketCommitment(id),
+        )
         .unwrap();
-    eprintln!(
-        "independent_published_verification=ok proof_bytes={}",
-        bytes.len()
+    let registry = zkie_engine::execution::publication::ApprovedBuckets::new(
+        zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
+        &[(64, BucketCommitment(id))],
+    )
+    .unwrap();
+    let v = PublishedModel::verifier_for_request(&p, &c, &registry, input.0.len()).unwrap();
+    assert_eq!(
+        zkie_core::metrics::snapshot()
+            .iter()
+            .find(|v| v.0 == "pcs_commit")
+            .unwrap()
+            .1,
+        0
     );
+    eprintln!("saved_publication_loaded_without_recommit=true");
+    let proof =
+        Proof::from_bytes(&std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap())
+            .unwrap();
+    let output = Output(read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap())));
+    v.verify(&Statement { input, output }, &c.public(), &proof)
+        .unwrap();
+    eprintln!("independent_bucket_saved_proof_verified");
 }
 
 #[test]
-#[ignore = "requires captured GPT-2 fixture"]
-fn real_64_published_comparison() {
-    zkie_core::metrics::enable(true);
-    use std::time::Instant;
-    use zkie_gpt2_124m_block::model::{causal_softmax::Statement, published::PublishedModel};
-    let (p, mut input) = published_fixture();
-    let q = std::env::var("ZKIE_QKV_DIR").unwrap();
-    input.0 = read(&Path::new(&q).join("validation-X.i64le"))
-        .chunks_exact(768)
-        .map(|r| r.to_vec())
-        .collect();
-    assert_eq!(input.0.len(), 64);
-    let m = PublishedModel::new(&p).unwrap();
-    zkie_core::metrics::reset();
-    let t = Instant::now();
-    let c = m.commit().unwrap();
-    eprintln!(
-        "commit={:?} metrics={:?} static_links={:?}",
-        t.elapsed(),
-        zkie_core::metrics::snapshot(),
-        c.static_link_statistics().unwrap()
-    );
-    zkie_core::metrics::reset();
-    let t = Instant::now();
-    let ctx = m.inference(&input, &c).unwrap();
-    eprintln!("inference={:?}", t.elapsed());
-    zkie_core::metrics::reset();
-    let t = Instant::now();
-    let (out, proof) = m.prove(&input, &c, Some(&ctx)).unwrap();
-    eprintln!(
-        "prove={:?} metrics={:?}",
-        t.elapsed(),
-        zkie_core::metrics::snapshot()
-    );
-    let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
-    assert_eq!(out.0, read(&Path::new(&dir).join("P-q14-q20.i64le")));
-    let t = Instant::now();
-    let v = PublishedModel::verifier(&p, &c.public(), c.identity()).unwrap();
-    eprintln!("verifier_init={:?}", t.elapsed());
-    zkie_core::metrics::reset();
-    let t = Instant::now();
-    v.verify(&Statement { input, output: out }, &c.public(), &proof)
-        .unwrap();
-    eprintln!(
-        "verify={:?} metrics={:?} proof_bytes={}",
-        t.elapsed(),
-        zkie_core::metrics::snapshot(),
-        proof.to_bytes().unwrap().len()
-    );
+#[ignore = "requires captured GPT-2 fixture; 512 is inference only"]
+fn independent_bucket_basic_16_and_512() {
+    use zkie_gpt2_124m_block::model::published::PublishedModel;
+    let (p, original) = published_fixture();
+    let reference = read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()));
+    for (length, bucket, domains) in [
+        (16usize, 16usize, (4096usize, 524288usize, 524288usize)),
+        (65usize, 512usize, (4194304usize, 524288usize, 524288usize)),
+    ] {
+        let mut input = original.clone();
+        input.0.resize(length, vec![0; 768]);
+        let model = PublishedModel::new(&p, length).unwrap();
+        assert_eq!(model.initialized_buckets(), [bucket]);
+        assert_eq!(model.actual_domains(), domains);
+        zkie_core::metrics::reset();
+        let c = model.commit().unwrap();
+        assert_eq!(c.bucket(), bucket);
+        let ctx = model.inference(&input, &c).unwrap();
+        let output = &ctx
+            .for_request(&model.request_key(&input, &c).unwrap())
+            .unwrap()
+            .0
+             .0;
+        for h in 0..12 {
+            for i in 0..bucket {
+                for j in 0..bucket {
+                    let v = output[(h * bucket + i) * bucket + j];
+                    if i < length.min(60) && j < length.min(60) {
+                        assert_eq!(v, reference[(h * 64 + i) * 64 + j]);
+                    }
+                    if i >= length || j >= length || j > i {
+                        assert_eq!(v, 0);
+                    }
+                }
+            }
+        }
+        eprintln!("bucket={bucket} length={length} domains={domains:?} initialized={:?} commit_and_inference=ok 512_proof_not_run", model.initialized_buckets());
+    }
 }

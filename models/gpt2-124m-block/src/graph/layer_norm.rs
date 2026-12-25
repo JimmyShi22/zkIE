@@ -114,19 +114,23 @@ pub(crate) fn spec(
     let mut ports = Vec::new();
     for (node, port, slot) in built.plan.numeric_port_slots()? {
         let b = *bounds.get(&slot).ok_or("port")?;
+        let name = built
+            .slots
+            .iter()
+            .find(|(_, value)| **value == slot)
+            .map(|(name, _)| name.as_str());
+        let shape = match name {
+            Some("a" | "b") => vec![layout.tokens as u64],
+            Some(n) if n.starts_with("gamma") || n.starts_with("beta") => {
+                vec![layout.features_per_chunk as u64]
+            }
+            _ => vec![layout.tokens as u64, layout.features_per_chunk as u64],
+        };
         ports.push(NumericPort {
             node,
             port,
-            shape: vec![layout.tokens as u64, layout.features_per_chunk as u64],
-            valid_shape: if built
-                .slots
-                .iter()
-                .any(|(name, value)| (name == "a" || name == "b") && *value == slot)
-            {
-                vec![layout.tokens as u64, 1]
-            } else {
-                vec![layout.tokens as u64, layout.features_per_chunk as u64]
-            },
+            shape: shape.clone(),
+            valid_shape: shape,
             encoding: "mle-feature-lsb".into(),
             min: b.lo as i64,
             max: b.hi as i64,
@@ -148,7 +152,10 @@ pub(crate) fn spec(
         });
     }
     let mut static_commitments = b"tensor-static-roots-v1".to_vec();
-    for name in built.slots.keys().filter(|name| values.contains_key(*name)) {
+    for name in built.slots.keys().filter(|name| {
+        values.contains_key(*name)
+            && !zkie_graph::node::op_node::layer_norm::is_public_constant(name)
+    }) {
         let r = roots.get(name).ok_or("static root")?;
         let bytes = bincode::serialize(r).map_err(|_| "root")?;
         static_commitments.extend((name.len() as u64).to_le_bytes());
@@ -156,7 +163,7 @@ pub(crate) fn spec(
         static_commitments.extend((bytes.len() as u64).to_le_bytes());
         static_commitments.extend(bytes);
     }
-    let mut model = b"gpt2-ln1-tensor-op-v2".to_vec();
+    let mut model = b"gpt2-ln1-tensor-op-v3-native".to_vec();
     model.extend(zkie_graph::node::op_node::layer_norm::topology()?);
     model.extend(graph::op(layout, config)?.canonical_port_specs());
     for n in [
@@ -169,7 +176,7 @@ pub(crate) fn spec(
         model.extend(n.to_le_bytes());
     }
     let c = config;
-    let rules=format!("kind={kind:?};tokens={};features={};N=768;fx={};fg={};fb={};fy={};k={};E={};T={};Lmin={};input-width={};B-width={};output-limit={};floor;vector-roots-v1",layout.tokens,layout.features_per_chunk,c.fx,c.fg,c.fb,c.fy,c.k,c.epsilon,c.target,c.l_min,input_width(c),b_width(c),output_limit(c)).into_bytes();
+    let rules=format!("kind={kind:?};tokens={};features={};N=768;fx={};fg={};fb={};fy={};k={};E={};T={};Lmin={};input-width={};B-width={};output-limit={};floor;native-row-feature-roots-v1",layout.tokens,layout.features_per_chunk,c.fx,c.fg,c.fb,c.fy,c.k,c.epsilon,c.target,c.l_min,input_width(c),b_width(c),output_limit(c)).into_bytes();
     let mut spec = CompiledSpec {
         shape_authority: None,
         approved_graph: built.plan.topology_bytes()?,
@@ -190,7 +197,7 @@ pub(crate) fn spec(
 }
 pub(crate) fn dag(specs: &[CompiledSpec]) -> Result<ProofDagId, &'static str> {
     let mut h = Sha256::new();
-    h.update(b"gpt2-ln1-tensor-op-v2");
+    h.update(b"gpt2-ln1-tensor-op-v3-native");
     h.update(zkie_graph::node::op_node::layer_norm::topology()?);
     for s in specs {
         h.update(s.id().map_err(|_| "spec")?.0);

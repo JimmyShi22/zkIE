@@ -164,3 +164,132 @@ fn tensor_and_legacy_domains_are_distinct() {
 }
 
 mod support;
+
+#[test]
+fn heterogeneous_query_and_table_domains() {
+    use zkie_core::protocols::lookup::logup_indexed as hetero;
+    for (qn, tn) in [(6, 8), (7, 7), (8, 6)] {
+        let mk = |n| {
+            support::backend(Parameters {
+                version: 1,
+                num_variables: n,
+                security_bits: 32,
+                pow_bits: 10,
+            })
+            .unwrap()
+        };
+        let qb = mk(qn);
+        let tb = mk(tn);
+        let qlen = 1usize << qn;
+        let tlen = 1usize << tn;
+        let table: Vec<_> = (0..tlen).map(|i| Scalar::new((3 * i + 7) as u64)).collect();
+        let indices: Vec<_> = (0..qlen).map(|i| (i * 7) % (tlen / 2)).collect();
+        let index: Vec<_> = indices.iter().map(|&i| Scalar::new(i as u64)).collect();
+        let values: Vec<_> = indices.iter().map(|&i| table[i]).collect();
+        let (ir, id) = qb.commit(&index, &mut qb.context()).unwrap();
+        let (vr, vd) = qb.commit(&values, &mut qb.context()).unwrap();
+        let (tr, td) = tb.commit(&table, &mut tb.context()).unwrap();
+        let roots = hetero::Roots {
+            index: ir,
+            value: vr,
+            table: tr,
+        };
+        let data = hetero::Data {
+            index: id,
+            value: vd,
+            table: td,
+        };
+        let proof = hetero::prove_heterogeneous(
+            &Direct,
+            &qb,
+            &tb,
+            &roots,
+            &data,
+            &indices,
+            &values,
+            &table,
+            b"hetero-test",
+        )
+        .unwrap();
+        hetero::verify_heterogeneous(&Direct, &qb, &tb, &roots, &proof, b"hetero-test").unwrap();
+        assert!(hetero::verify_heterogeneous(&Direct, &qb, &tb, &roots, &proof, b"wrong").is_err());
+        let mut corrupted = proof;
+        corrupted.research_shift_count_value(Scalar::new(1));
+        assert!(hetero::verify_heterogeneous(
+            &Direct,
+            &qb,
+            &tb,
+            &roots,
+            &corrupted,
+            b"hetero-test"
+        )
+        .is_err());
+        let mut wrong_pair = values.clone();
+        wrong_pair[0] += Scalar::new(1);
+        let (wrong_root, wrong_data) = qb.commit(&wrong_pair, &mut qb.context()).unwrap();
+        let wrong_roots = hetero::Roots {
+            index: roots.index.clone(),
+            value: wrong_root,
+            table: roots.table.clone(),
+        };
+        let wrong_data = hetero::Data {
+            index: data.index.clone(),
+            value: wrong_data,
+            table: data.table.clone(),
+        };
+        assert!(hetero::prove_heterogeneous(
+            &Direct,
+            &qb,
+            &tb,
+            &wrong_roots,
+            &wrong_data,
+            &indices,
+            &wrong_pair,
+            &table,
+            b"hetero-test"
+        )
+        .is_err());
+        corrupted.research_shift_count_value(Scalar::new(0) - Scalar::new(1));
+        let (wrong_counts_root, _) = tb
+            .commit(&vec![Scalar::new(0); tlen], &mut tb.context())
+            .unwrap();
+        corrupted.research_replace_count_root(wrong_counts_root);
+        assert!(hetero::verify_heterogeneous(
+            &Direct,
+            &qb,
+            &tb,
+            &roots,
+            &corrupted,
+            b"hetero-test"
+        )
+        .is_err());
+        let mut invalid = indices.clone();
+        invalid[0] = tlen;
+        assert!(hetero::prove_heterogeneous(
+            &Direct,
+            &qb,
+            &tb,
+            &roots,
+            &data,
+            &invalid,
+            &values,
+            &table,
+            b"hetero-test"
+        )
+        .is_err());
+        let mut wrong = values.clone();
+        wrong[0] += Scalar::new(1);
+        assert!(hetero::prove_heterogeneous(
+            &Direct,
+            &qb,
+            &tb,
+            &roots,
+            &data,
+            &indices,
+            &wrong,
+            &table,
+            b"hetero-test"
+        )
+        .is_err());
+    }
+}

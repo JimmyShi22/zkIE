@@ -53,6 +53,7 @@ impl Plan {
                 .ok_or("unknown input")?;
             if node.as_ref().type_id() != std::any::TypeId::of::<Terminal>()
                 && node.as_ref().type_id() != std::any::TypeId::of::<StaticTerminal>()
+                && node.as_ref().type_id() != std::any::TypeId::of::<NativeTerminal>()
             {
                 return Err("input is not a terminal");
             }
@@ -149,22 +150,25 @@ impl Plan {
         ) -> Result<(), &'static str>,
     ) -> Result<HashMap<Slot, Vec<Scalar>>, &'static str> {
         let p = self.compute_program()?;
-        let lanes = inputs
-            .first()
+        let mut lanes = inputs
+            .iter()
             .map(|(_, table)| table.len())
+            .max()
             .ok_or("missing terminals")?;
+        for node in &self.nodes {
+            if let Some(broadcast) = (node.as_ref() as &dyn Any)
+                .downcast_ref::<crate::node::op_node::native_broadcast::NativeBroadcast>(
+            ) {
+                let n = 1usize
+                    .checked_shl(broadcast.map.tensor_variables() as u32)
+                    .ok_or("broadcast shape")?;
+                lanes = lanes.max(n);
+            }
+        }
         if zkie_core::protocols::shape::Shape::from_lanes(lanes).is_err() {
             return Err("unsupported shape");
         }
-        if let Some(spec) = &self.numeric_spec {
-            if spec.ports.iter().any(|p| {
-                p.shape.iter().try_fold(1usize, |a, &x| {
-                    usize::try_from(x).ok().and_then(|v| a.checked_mul(v))
-                }) != Some(lanes)
-            }) {
-                return Err("numeric shape");
-            }
-        }
+        self.validate_execution_shapes(lanes)?;
         let mut state = ComputeState {
             tables: HashMap::new(),
             active: None,
@@ -173,10 +177,21 @@ impl Plan {
             lanes,
         };
         for &(slot, table) in inputs {
-            if table.len() != lanes
-                || !self.nodes.iter().any(|n| n.output() == slot)
-                || state.tables.insert(slot, table.to_vec()).is_some()
+            let node = self
+                .nodes
+                .iter()
+                .find(|n| n.output() == slot)
+                .ok_or("unknown input")?;
+            let expected = if let Some(native) =
+                (node.as_ref() as &dyn Any).downcast_ref::<NativeTerminal>()
             {
+                1usize
+                    .checked_shl(native.map.source_variables() as u32)
+                    .ok_or("native shape")?
+            } else {
+                lanes
+            };
+            if table.len() != expected || state.tables.insert(slot, table.to_vec()).is_some() {
                 return Err("invalid terminal");
             }
         }
@@ -191,6 +206,38 @@ impl Plan {
             return Err("incomplete compute");
         }
         Ok(state.tables)
+    }
+    fn validate_execution_shapes(&self, lanes: usize) -> Result<(), &'static str> {
+        if let Some(spec) = &self.numeric_spec {
+            for (node, port, slot) in self.numeric_port_slots()? {
+                let p = spec
+                    .ports
+                    .iter()
+                    .find(|p| p.node == node && p.port == port)
+                    .ok_or("numeric port")?;
+                let source = self
+                    .nodes
+                    .iter()
+                    .find(|n| n.output() == slot)
+                    .ok_or("numeric source")?;
+                let expected = if let Some(native) =
+                    (source.as_ref() as &dyn Any).downcast_ref::<NativeTerminal>()
+                {
+                    1usize
+                        .checked_shl(native.map.source_variables() as u32)
+                        .ok_or("native shape")?
+                } else {
+                    lanes
+                };
+                let actual = p.shape.iter().try_fold(1usize, |a, &x| {
+                    usize::try_from(x).ok().and_then(|v| a.checked_mul(v))
+                });
+                if actual != Some(expected) {
+                    return Err("numeric shape");
+                }
+            }
+        }
+        Ok(())
     }
     /// Caller supplies the exact operator transcript chain. There is no transcript
     /// aggregation or forking, and an omitted/extra/reordered edge is rejected.
@@ -213,6 +260,8 @@ impl Plan {
             if n.inputs().is_empty()
                 && !(&**n as &dyn Any).is::<Terminal>()
                 && !(&**n as &dyn Any).is::<StaticTerminal>()
+                && !(&**n as &dyn Any).is::<NativeTerminal>()
+                && !(&**n as &dyn Any).is::<PublicConstant>()
             {
                 return Err("untrusted terminal");
             }
@@ -442,6 +491,22 @@ impl Plan {
                     return Err("static source");
                 }
                 DataSource::Static
+            } else if (relation.as_ref() as &dyn Any).is::<PublicConstant>() {
+                if !writers.is_empty() {
+                    return Err("public source");
+                }
+                DataSource::Public
+            } else if let Some(native) =
+                (relation.as_ref() as &dyn Any).downcast_ref::<NativeTerminal>()
+            {
+                if !writers.is_empty() {
+                    return Err("native source");
+                }
+                if native.is_static {
+                    DataSource::Static
+                } else {
+                    DataSource::Dynamic
+                }
             } else if relation.as_ref().type_id() == std::any::TypeId::of::<crate::node::Virtual>()
             {
                 if writers.len() != 1 {
@@ -821,7 +886,7 @@ impl Plan {
                 ports[i].push((edge.from, child));
                 ports[j].push((edge.to, child));
             }
-            if n.inputs().is_empty() {
+            if n.inputs().is_empty() && !(n.as_ref() as &dyn Any).is::<PublicConstant>() {
                 expected_roots.insert(n.output());
             }
         }
@@ -837,13 +902,7 @@ impl Plan {
             let lanes = 1usize
                 .checked_shl(backend.num_variables() as u32)
                 .ok_or("numeric shape")?;
-            if spec.ports.iter().any(|p| {
-                p.shape.iter().try_fold(1usize, |a, &x| {
-                    usize::try_from(x).ok().and_then(|v| a.checked_mul(v))
-                }) != Some(lanes)
-            }) {
-                return Err("numeric shape");
-            }
+            self.validate_execution_shapes(lanes)?;
             graph
                 .validate_numeric_ports(spec)
                 .map_err(|_| "numeric port coverage")?;
@@ -854,7 +913,7 @@ impl Plan {
             return Err("roots");
         }
         for n in &self.nodes {
-            if n.inputs().is_empty() {
+            if n.inputs().is_empty() && !(n.as_ref() as &dyn Any).is::<PublicConstant>() {
                 let slot = n.output();
                 bind_slot(&mut ctx, b"root-slot", slot);
                 backend

@@ -61,6 +61,7 @@ pub struct DataSpec {
 pub enum DataSource {
     Static,
     Dynamic,
+    Public,
     Virtual { producer_port: u64 },
 }
 impl DataSpec {
@@ -69,6 +70,7 @@ impl DataSpec {
         match self.source {
             DataSource::Static => bytes.push(0),
             DataSource::Dynamic => bytes.push(1),
+            DataSource::Public => bytes.push(3),
             DataSource::Virtual { producer_port } => {
                 bytes.push(2);
                 bytes.extend(producer_port.to_le_bytes());
