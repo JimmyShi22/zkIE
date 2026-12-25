@@ -201,6 +201,15 @@ impl Backend {
         backend.binding = binding;
         Ok(backend)
     }
+    /// Derive a table-shape-specific backend with identical security settings
+    /// and application binding. This does not alter the PCS protocol.
+    pub fn with_num_variables(&self, variables: usize) -> Result<Self, Error> {
+        let mut params = self.params;
+        params.num_variables = variables;
+        let mut result = Self::new(params)?;
+        result.binding = self.binding.clone();
+        Ok(result)
+    }
     /// Number of variables bound to the configured PCS table shape.
     pub fn num_variables(&self) -> usize {
         self.params.num_variables

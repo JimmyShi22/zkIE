@@ -265,7 +265,7 @@ impl CompiledSpec {
         }
         let mut ports: Vec<_> = self.ports.iter().collect();
         ports.sort_by_key(|p| (p.node, p.port));
-        let mut bytes = b"zkie-numeric-proofdag-spec-v4".to_vec();
+        let mut bytes = b"zkie-numeric-proofdag-spec-v5-tensor-range".to_vec();
         for v in [
             &self.approved_graph,
             &self.model,

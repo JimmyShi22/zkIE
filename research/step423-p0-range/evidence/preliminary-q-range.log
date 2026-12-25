@@ -1,0 +1,66 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling autocfg v1.5.1
+   Compiling libc v0.2.189
+   Compiling serde_core v1.0.229
+   Compiling getrandom v0.4.3
+   Compiling rand_core v0.10.1
+   Compiling serde v1.0.229
+   Compiling cfg-if v1.0.5
+   Compiling paste v1.0.15
+   Compiling cpufeatures v0.3.1
+   Compiling p3-maybe-rayon v0.7.0
+   Compiling pin-project-lite v0.2.17
+   Compiling either v1.18.0
+   Compiling tracing-core v0.1.36
+   Compiling scopeguard v1.2.0
+   Compiling chacha20 v0.10.2
+   Compiling lock_api v0.4.14
+   Compiling thiserror v2.0.20
+   Compiling libm v0.2.16
+   Compiling equivalent v1.0.2
+   Compiling itertools v0.15.0
+   Compiling allocator-api2 v0.2.21
+   Compiling spin v0.12.3
+   Compiling foldhash v0.2.0
+   Compiling num-traits v0.2.19
+   Compiling hashbrown v0.17.1
+   Compiling syn v3.0.6
+   Compiling syn v2.0.119
+   Compiling num-integer v0.1.47
+   Compiling rand v0.10.3
+   Compiling num-bigint v0.5.1
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.20
+   Compiling tracing-attributes v0.1.31
+   Compiling tracing v0.1.44
+   Compiling p3-util v0.7.0
+   Compiling p3-field v0.7.0
+   Compiling p3-matrix v0.7.0
+   Compiling p3-symmetric v0.7.0
+   Compiling p3-challenger v0.7.0
+   Compiling p3-dft v0.7.0
+   Compiling p3-multilinear-util v0.7.0
+   Compiling p3-air v0.7.0
+   Compiling p3-commit v0.7.0
+   Compiling p3-mds v0.7.0
+   Compiling p3-zk-codes v0.7.0
+   Compiling p3-security v0.7.0
+   Compiling p3-poseidon2 v0.7.0
+   Compiling p3-poseidon1 v0.7.0
+   Compiling p3-merkle-tree v0.7.0
+   Compiling p3-sumcheck v0.7.0
+   Compiling p3-goldilocks v0.7.0
+   Compiling p3-whir v0.7.0
+   Compiling zkie-core v0.1.0 (<local-artifact>)
+    Finished `release` profile [optimized] target(s) in 22.09s
+     Running tests/tensor_range_fixture.rs (<local-artifact>)
+
+running 1 test
+test real_64k_tensor_range ... source_commit=46.853595ms
+tensor_range_prove=6.824302674s
+tensor_range_verify=7.877884ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.88s

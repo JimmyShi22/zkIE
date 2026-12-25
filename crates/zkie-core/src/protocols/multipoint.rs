@@ -62,10 +62,18 @@ fn expected(claims: &[C], coefficients: &[Scalar]) -> Scalar {
         .zip(coefficients)
         .fold(Scalar::new(0), |sum, (c, a)| sum + *a * c.value)
 }
-fn point_for(i: usize, variables: usize) -> Vec<Scalar> {
-    (0..variables)
-        .map(|j| Scalar::new(((i >> j) & 1) as u64))
-        .collect()
+fn basis(point: &[Scalar]) -> Vec<Scalar> {
+    let mut out = vec![Scalar::new(1)];
+    for &r in point {
+        let n = out.len();
+        out.resize(n * 2, Scalar::new(0));
+        for i in 0..n {
+            let x = out[i];
+            out[i] = x * (Scalar::new(1) - r);
+            out[i + n] = x * r;
+        }
+    }
+    out
 }
 /// The caller must route the returned claim through its producer, not accept it.
 pub fn prove(
@@ -80,9 +88,12 @@ pub fn prove(
         return Err("merge table");
     }
     let coefficients = bind(ctx, slot, claims)?;
-    let weights: Vec<_> = (0..table.len())
-        .map(|i| weight_at(claims, &coefficients, &point_for(i, variables)))
-        .collect();
+    let mut weights = vec![Scalar::new(0); table.len()];
+    for (claim, coefficient) in claims.iter().zip(&coefficients) {
+        for (w, b) in weights.iter_mut().zip(basis(&claim.point)) {
+            *w += *coefficient * b;
+        }
+    }
     let (sum, sumcheck, end) =
         product_sumcheck::prove::<F, Context>(table, &weights, ctx).map_err(|_| "merge prove")?;
     if sum != expected(claims, &coefficients)

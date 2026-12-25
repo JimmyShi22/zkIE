@@ -8,3 +8,5 @@ Baseline: `d957312d20926868204bc0c71d2e203b1489222f`. This work retains the exis
 - Compile the workspace; run targeted Core, Graph, Engine and model tests; execute the real model and independent saved-proof verifier with negative controls. Compare Release metrics to the baseline using the same fixtures and research parameters.
 
 See [the experiment](../../research/step423-tensor/README.md) for commands, data provenance and final evidence.
+
+The range bit-tensor follow-up is tracked in [step423-p0-range-plan.md](step423-p0-range-plan.md); it remains Step 4.2.3.

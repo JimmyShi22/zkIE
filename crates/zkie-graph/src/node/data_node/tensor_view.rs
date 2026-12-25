@@ -183,6 +183,12 @@ mod tests {
         let (p, claims) = prove(l, &c, &tables).unwrap();
         assert_eq!(claims.len(), 3);
         assert_eq!(verify(l, &c, &p).unwrap().len(), 3);
+        view[12 * 2 * 4] = Scalar::new(1);
+        let wrong_padding = C {
+            point: point.clone(),
+            value: eval(&view, &point).unwrap(),
+        };
+        assert!(prove(l, &wrong_padding, &tables).is_err());
         let bad = C {
             value: c.value + Scalar::new(1),
             point,

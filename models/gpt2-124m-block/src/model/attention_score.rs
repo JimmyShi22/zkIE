@@ -55,14 +55,14 @@ pub struct Proof {
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-attention-score-tensor-v2".to_vec();
+        let mut out = b"zkie-attention-score-tensor-v3-range".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "score proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-attention-score-tensor-v2")
+            .strip_prefix(b"zkie-attention-score-tensor-v3-range")
             .ok_or("score proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
