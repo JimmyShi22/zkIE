@@ -109,7 +109,7 @@ fn backend_512_supports_reused_integer_relations() {
 #[ignore = "large 512-token commitment; run separately when resources permit"]
 fn layernorm_512_layout_compiles_and_commits() {
     use zkie_engine::Model;
-    use zkie_gpt2_124m_block::model::Gpt2LayerNorm;
+    use zkie_gpt2_124m_block::model::layer_norm::Gpt2LayerNorm;
     let params = Parameters {
         version: 1,
         num_variables: 17,

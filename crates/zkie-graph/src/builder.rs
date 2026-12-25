@@ -60,7 +60,7 @@ impl Builder {
         variables: usize,
         is_static: bool,
     ) -> Result<Slot, &'static str> {
-        let map = zkie_core::protocols::tensor::tensor_broadcast::AxisMap::new(
+        let map = zkie_core::protocols::tensor::axis_map::AxisMap::new(
             variables,
             (0..variables).collect(),
         )?;
@@ -82,13 +82,16 @@ impl Builder {
         if !self.kind.contains_key(&source) {
             return Err("unknown slot");
         }
-        let map =
-            zkie_core::protocols::tensor::tensor_broadcast::AxisMap::new(tensor_variables, axes)?;
+        let map = zkie_core::protocols::tensor::axis_map::AxisMap::new(tensor_variables, axes)?;
         let input = self.edge(source)?;
         let out = self.slot();
-        Ok(self.add(Box::new(
-            crate::node::op_node::native_broadcast::NativeBroadcast { out, input, map },
-        )))
+        Ok(
+            self.add(Box::new(crate::node::op_node::broadcast::Broadcast {
+                out,
+                input,
+                map,
+            })),
+        )
     }
     fn edge(&mut self, s: Slot) -> Result<Slot, &'static str> {
         let kind = *self.kind.get(&s).ok_or("unknown slot")?;

@@ -1,49 +1,57 @@
-//! Experimental per-bucket entry point. The trusted verifier supplies the
-//! approved commitment for the selected bucket.
-use super::{causal_softmax as soft, published::ModelParameters, Input};
-use crate::config::buckets::{bucket_set, TOKEN_BUCKETS};
-use sha2::{Digest, Sha256};
+//! Unified GPT-2 Block Model entry point.
+pub use super::layer_norm::Input;
+use super::{causal_softmax as soft, publication::identity};
+use crate::config::{
+    buckets::{bucket_set, TOKEN_BUCKETS},
+    parameters::ModelParameters,
+};
 use zkie_engine::{
     execution::{
         context::{Context, RequestKey},
-        publication::{BucketCommitment, ModelDefinitionId, StaticRecord, StaticSetId},
+        publication::BucketCommitment,
     },
     Model, ProvingInput,
 };
 
-fn definition(p: &ModelParameters) -> ModelDefinitionId {
-    let mut h = Sha256::new();
-    h.update(b"gpt2-block0-prefix-independent-buckets-v1");
-    h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
-    for &t in TOKEN_BUCKETS {
-        h.update((t as u64).to_le_bytes());
+impl ModelParameters {
+    pub(crate) fn prover(&self, tokens: usize) -> Result<soft::Gpt2CausalSoftmax, &'static str> {
+        soft::Gpt2CausalSoftmax::new(
+            self.gamma.clone(),
+            self.beta.clone(),
+            self.weights.clone(),
+            self.bias.clone(),
+            tokens,
+            self.security,
+            self.pow,
+            self.config(tokens)?,
+            self.table.clone(),
+            &self.resources,
+        )
     }
-    h.update((p.security as u64).to_le_bytes());
-    h.update((p.pow as u64).to_le_bytes());
-    h.update([p.exp_bits]);
-    h.update(p.table_digest);
-    ModelDefinitionId(h.finalize().into())
-}
-fn identity(
-    p: &ModelParameters,
-    bucket: usize,
-    c: &soft::Commitments,
-) -> Result<BucketCommitment, &'static str> {
-    let record = StaticRecord {
-        name: "bucket-static-commitments".into(),
-        encoding: b"gpt2-prefix-static-v1".to_vec(),
-        pcs_parameters: format!("security={};pow={}", p.security, p.pow).into_bytes(),
-        commitment: c.commitment_material()?,
-    };
-    BucketCommitment::derive(
-        definition(p),
-        bucket,
-        c.dag_id(),
-        StaticSetId::from_records(&[record])?,
-    )
+    pub(crate) fn verifier(
+        &self,
+        tokens: usize,
+        c: &soft::Commitments,
+    ) -> Result<soft::Gpt2CausalSoftmax, &'static str> {
+        soft::Gpt2CausalSoftmax::verifier(
+            self.gamma.clone(),
+            self.beta.clone(),
+            self.weights.clone(),
+            self.bias.clone(),
+            tokens,
+            self.security,
+            self.pow,
+            self.config(tokens)?,
+            self.table.clone(),
+            c.qkv_dag_id(),
+            c.score_dag_id(),
+            c.dag_id(),
+            &self.resources,
+        )
+    }
 }
 
-pub struct IndependentModel {
+pub struct Gpt2Block {
     bucket: usize,
     model: soft::Gpt2CausalSoftmax,
     parameters: ModelParameters,
@@ -145,7 +153,7 @@ impl Proof {
             .map_err(|_| "bucket proof decoding")
     }
 }
-impl IndependentModel {
+impl Gpt2Block {
     /// Creates exactly one graph and backend, selected by request length.
     pub fn new(p: &ModelParameters, length: usize) -> Result<Self, &'static str> {
         let bucket = bucket_set()?.select(length)?;
@@ -243,7 +251,7 @@ impl IndependentModel {
         Ok(())
     }
 }
-impl Model for IndependentModel {
+impl Model for Gpt2Block {
     type Input = Input;
     type Output = soft::Output;
     type Statement = soft::Statement;

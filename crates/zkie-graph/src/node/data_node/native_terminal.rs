@@ -3,7 +3,7 @@ use crate::node::data_node::GraphBoundary;
 use crate::node::support::*;
 use p3_field::PrimeField64;
 use zkie_core::protocols::opening::OpeningRole;
-use zkie_core::protocols::tensor::tensor_broadcast::{self, AxisMap};
+use zkie_core::protocols::tensor::{axis_map::AxisMap, broadcast as tensor_broadcast};
 
 pub struct NativeTerminal {
     pub slot: Slot,

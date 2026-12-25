@@ -5,7 +5,7 @@ use zkie_core::pcs::whir::Parameters;
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::{
     config::q12_config,
-    model::{Gpt2LayerNorm, Input, Output, Proof, Statement},
+    model::layer_norm::{Gpt2LayerNorm, Input, Output, Proof, Statement},
 };
 fn arr(v: &Value) -> Vec<i64> {
     v.as_array()

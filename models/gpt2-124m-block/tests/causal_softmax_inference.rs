@@ -1,7 +1,7 @@
 //! Real Score Model followed by experimental Softmax compute. No proof here.
 use std::path::Path;
 use zkie_engine::Model;
-use zkie_gpt2_124m_block::model::{attention_score::Gpt2AttentionScore, Input};
+use zkie_gpt2_124m_block::model::{attention_score::Gpt2AttentionScore, layer_norm::Input};
 use zkie_graph::node::op_node::causal_softmax::{CausalSoftmax, Config, Tables};
 fn read(path: &Path) -> Vec<i64> {
     std::fs::read(path)

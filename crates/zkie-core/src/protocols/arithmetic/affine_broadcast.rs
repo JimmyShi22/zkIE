@@ -5,7 +5,7 @@ use crate::pcs::whir::{
 };
 use crate::protocols::opening::{OpeningBoundary, OpeningRole};
 use crate::protocols::sumcheck::sumcheck::Field;
-use crate::protocols::tensor::tensor_broadcast::{self, AxisMap};
+use crate::protocols::tensor::{axis_map::AxisMap, broadcast as tensor_broadcast};
 use crate::Transcript;
 
 pub struct Column<'a> {

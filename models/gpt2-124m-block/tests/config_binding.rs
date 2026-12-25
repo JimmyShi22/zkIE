@@ -2,7 +2,7 @@ use zkie_core::pcs::whir::Parameters;
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::{
     config::{q12_config, q8_config},
-    model::{Gpt2LayerNorm, Input, Statement},
+    model::layer_norm::{Gpt2LayerNorm, Input, Statement},
 };
 #[test]
 fn q8_and_q12_instances_reject_cross_configuration_proof() {

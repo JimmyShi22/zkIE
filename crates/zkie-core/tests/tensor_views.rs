@@ -1,7 +1,7 @@
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
 use zkie_core::protocols::{
+    bit_view as view, broadcast,
     opening::{OpeningBoundary, OpeningRole},
-    tensor_bit_view as view, tensor_broadcast as broadcast,
 };
 use zkie_core::{OpeningProver, OpeningVerifier};
 struct Direct;

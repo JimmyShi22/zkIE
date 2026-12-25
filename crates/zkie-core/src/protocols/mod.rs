@@ -9,4 +9,4 @@ pub mod sumcheck;
 pub mod vector_projection;
 
 pub mod tensor;
-pub use tensor::{row_sum, tensor_bit_view, tensor_broadcast, tensor_projection};
+pub use tensor::{bit_view, broadcast, projection, row_sum};

@@ -3,8 +3,7 @@ use super::{lookup, mask, normalization, rows, CausalSoftmax, Config, Tables};
 use crate::node::data_node::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{
-    arithmetic::affine_broadcast as affine, opening::OpeningRole, range,
-    tensor::tensor_broadcast::AxisMap,
+    arithmetic::affine_broadcast as affine, opening::OpeningRole, range, tensor::axis_map::AxisMap,
 };
 const B: i64 = super::SCORE_BOUND;
 const C_MAX: i64 =

@@ -1,5 +1,5 @@
 //! Real GPT-2 LN1 → fused QKV → score → causal Softmax Model.
-use super::{attention_score, Input};
+use super::{attention_score, layer_norm::Input};
 use crate::graph;
 use sha2::{Digest, Sha256};
 use zkie_core::pcs::whir::{Backend, Commitment, Parameters, ProverData, Scalar};

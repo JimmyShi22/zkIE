@@ -1,20 +1,20 @@
 //! Full broadcast from a native-dimension source. Masking is a separate relation.
 use crate::node::support::*;
-use zkie_core::protocols::tensor::tensor_broadcast::AxisMap;
+use zkie_core::protocols::tensor::axis_map::AxisMap;
 
-pub struct NativeBroadcast {
+pub struct Broadcast {
     pub out: Slot,
     pub input: Slot,
     pub map: AxisMap,
 }
-impl NativeBroadcast {
+impl Broadcast {
     fn route(&self, s: &mut State<'_>) -> Result<(), &'static str> {
         let mut claim = s.take(self.out)?;
         claim.point = self.map.source_point(&claim.point)?;
         s.put(self.input, claim)
     }
 }
-impl Relation for NativeBroadcast {
+impl Relation for Broadcast {
     fn kind(&self) -> NodeKind {
         NodeKind::Op
     }

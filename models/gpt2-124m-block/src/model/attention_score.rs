@@ -1,5 +1,5 @@
 //! Composed real GPT-2 LN1, fused QKV and scaled attention score.
-use super::{qkv, Input};
+use super::{layer_norm::Input, qkv};
 use sha2::{Digest, Sha256};
 use zkie_core::pcs::whir::{Backend, Commitment, Parameters, Scalar};
 use zkie_engine::{

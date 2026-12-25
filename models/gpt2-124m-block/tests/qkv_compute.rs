@@ -4,7 +4,7 @@ use zkie_core::pcs::whir::Parameters;
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::{
     config::{output_limit, q12_config},
-    model::{Gpt2LayerNorm, Input},
+    model::layer_norm::{Gpt2LayerNorm, Input},
 };
 use zkie_graph::node::op_node::linear::{Config, Linear, Range};
 

@@ -1,5 +1,5 @@
 //! GPT-2 Block 0: LN1 followed by fused QKV, with virtual hidden-state claims.
-use super::{
+use super::layer_norm::{
     Commitments as LnCommitments, Gpt2LayerNorm, Input, Output as LnOutput, Proof as LnProof,
     Witness as LnWitness,
 };

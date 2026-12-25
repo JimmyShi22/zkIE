@@ -503,7 +503,7 @@ impl Linear {
                 .map_err(|_| "linear output commit")?;
             use zkie_core::protocols::{
                 arithmetic::affine_broadcast as affine, opening::OpeningRole,
-                tensor::tensor_broadcast::AxisMap,
+                tensor::axis_map::AxisMap,
             };
             let bias_backend = b
                 .with_num_variables(
@@ -606,7 +606,7 @@ impl Linear {
             }
             use zkie_core::protocols::{
                 arithmetic::affine_broadcast as affine, opening::OpeningRole,
-                tensor::tensor_broadcast::AxisMap,
+                tensor::axis_map::AxisMap,
             };
             let bias_backend = b
                 .with_num_variables(
@@ -788,7 +788,7 @@ impl Linear {
                 .map_err(|_| "natural output commit")?;
             use zkie_core::protocols::{
                 arithmetic::affine_broadcast as affine, opening::OpeningRole,
-                tensor::tensor_broadcast::AxisMap,
+                tensor::axis_map::AxisMap,
             };
             let bias_backend = b
                 .with_num_variables(
@@ -929,7 +929,7 @@ impl Linear {
             }
             use zkie_core::protocols::{
                 arithmetic::affine_broadcast as affine, opening::OpeningRole,
-                tensor::tensor_broadcast::AxisMap,
+                tensor::axis_map::AxisMap,
             };
             let bias_backend = b
                 .with_num_variables(
@@ -1254,7 +1254,7 @@ impl Linear {
         {
             return Err("linear direct shape");
         }
-        use zkie_core::protocols::tensor::tensor_broadcast::{self, AxisMap};
+        use zkie_core::protocols::tensor::{axis_map::AxisMap, broadcast as tensor_broadcast};
         let feature_bits = l.columns.trailing_zeros() as usize;
         let bias_backend = b
             .with_num_variables(feature_bits.max(Backend::minimum_num_variables()))
@@ -1337,7 +1337,7 @@ impl Linear {
         {
             return Err("linear direct shape");
         }
-        use zkie_core::protocols::tensor::tensor_broadcast::{self, AxisMap};
+        use zkie_core::protocols::tensor::{axis_map::AxisMap, broadcast as tensor_broadcast};
         let feature_bits = l.columns.trailing_zeros() as usize;
         let bias_backend = b
             .with_num_variables(feature_bits.max(Backend::minimum_num_variables()))

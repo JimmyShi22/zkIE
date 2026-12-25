@@ -5,7 +5,7 @@ use zkie_core::protocols::{
     arithmetic::{affine, bounded_max},
     lookup::logup_tensor as lookup,
     opening::{OpeningBoundary, OpeningRole},
-    range, tensor_projection as projection,
+    projection, range,
 };
 use zkie_core::{OpeningProver, OpeningVerifier};
 use zkie_graph::node::op_node::causal_softmax::rne_score as rne;

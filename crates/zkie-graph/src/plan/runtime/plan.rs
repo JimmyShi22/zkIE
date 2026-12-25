@@ -157,8 +157,8 @@ impl Plan {
             .ok_or("missing terminals")?;
         for node in &self.nodes {
             if let Some(broadcast) = (node.as_ref() as &dyn Any)
-                .downcast_ref::<crate::node::op_node::native_broadcast::NativeBroadcast>(
-            ) {
+                .downcast_ref::<crate::node::op_node::broadcast::Broadcast>()
+            {
                 let n = 1usize
                     .checked_shl(broadcast.map.tensor_variables() as u32)
                     .ok_or("broadcast shape")?;

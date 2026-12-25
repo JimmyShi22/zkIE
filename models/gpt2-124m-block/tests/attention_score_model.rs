@@ -3,7 +3,7 @@ use std::{path::Path, time::Instant};
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::model::{
     attention_score::{Gpt2AttentionScore, Output, Proof, Statement},
-    Input,
+    layer_norm::Input,
 };
 fn read(path: &Path) -> Vec<i64> {
     let data = std::fs::read(path).expect("fixture");

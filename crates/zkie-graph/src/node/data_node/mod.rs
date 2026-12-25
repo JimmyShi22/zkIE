@@ -231,7 +231,7 @@ impl OpeningBoundary for GraphBoundary {
 pub(crate) mod virtual_data;
 
 pub(crate) mod dynamic_data;
-pub(crate) mod native_broadcast;
+pub(crate) mod native_terminal;
 pub(crate) mod public_constant;
 
 pub(crate) mod static_data;
@@ -239,7 +239,7 @@ pub(crate) mod static_data;
 pub(crate) mod static_opening;
 
 pub use dynamic_data::Terminal;
-pub use native_broadcast::NativeTerminal;
+pub use native_terminal::NativeTerminal;
 pub use public_constant::PublicConstant;
 pub use static_data::StaticTerminal;
 pub use virtual_data::Virtual;

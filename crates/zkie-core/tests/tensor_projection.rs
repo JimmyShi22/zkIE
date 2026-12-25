@@ -1,6 +1,6 @@
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
 use zkie_core::protocols::opening::{OpeningBoundary, OpeningRole};
-use zkie_core::protocols::tensor_projection as projection;
+use zkie_core::protocols::projection;
 use zkie_core::{OpeningProver, OpeningVerifier};
 struct Direct;
 impl OpeningBoundary for Direct {

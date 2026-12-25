@@ -1,7 +1,7 @@
 //! End-to-end model tests require the captured real GPT-2 fixtures.
 use std::path::Path;
 use zkie_engine::Model;
-use zkie_gpt2_124m_block::model::{causal_softmax::Gpt2CausalSoftmax, Input};
+use zkie_gpt2_124m_block::model::{block::Input, causal_softmax::Gpt2CausalSoftmax};
 use zkie_graph::node::op_node::causal_softmax::Config;
 fn read(path: &Path) -> Vec<i64> {
     std::fs::read(path)
@@ -587,10 +587,10 @@ fn exp_table_commitment_is_equal_across_buckets() {
 }
 
 fn published_fixture() -> (
-    zkie_gpt2_124m_block::model::published::ModelParameters,
+    zkie_gpt2_124m_block::config::parameters::ModelParameters,
     Input,
 ) {
-    use zkie_gpt2_124m_block::model::published::ModelParameters;
+    use zkie_gpt2_124m_block::config::parameters::ModelParameters;
     let q = std::env::var("ZKIE_QKV_DIR").unwrap();
     let q = Path::new(&q);
     let input = read(&q.join("validation-X.i64le"));
@@ -627,10 +627,10 @@ fn published_fixture() -> (
 #[ignore = "requires captured GPT-2 fixture"]
 fn real_60_independent_bucket_model() {
     use std::time::Instant;
-    use zkie_gpt2_124m_block::model::{causal_softmax::Statement, published::PublishedModel};
+    use zkie_gpt2_124m_block::model::{block::Gpt2Block, causal_softmax::Statement};
     let (p, input) = published_fixture();
     let init = Instant::now();
-    let m = PublishedModel::new(&p, input.0.len()).unwrap();
+    let m = Gpt2Block::new(&p, input.0.len()).unwrap();
     eprintln!("selected_model_init={:?}", init.elapsed());
     assert_eq!(m.bucket(), 64);
     assert_eq!(m.initialized_buckets(), [64]);
@@ -688,13 +688,13 @@ fn real_60_independent_bucket_model() {
     .unwrap();
     let t = Instant::now();
     zkie_core::metrics::reset();
-    let v = PublishedModel::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+    let v = Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
     eprintln!(
         "verifier_init={:?} metrics={:?}",
         t.elapsed(),
         zkie_core::metrics::snapshot()
     );
-    assert!(PublishedModel::verifier_for_request(&p, &c.public(), &registry, 16).is_err());
+    assert!(Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 16).is_err());
     let statement = Statement {
         input: input.clone(),
         output: out.clone(),
@@ -733,7 +733,7 @@ fn real_60_independent_bucket_model() {
         .is_err());
     #[cfg(feature = "research-test-hooks")]
     {
-        use zkie_gpt2_124m_block::model::independent::Proof;
+        use zkie_gpt2_124m_block::model::block::Proof;
         for mutate in [
             Proof::research_wrong_bucket,
             Proof::research_wrong_publication,
@@ -763,13 +763,13 @@ fn real_60_independent_bucket_model() {
 fn independent_bucket_saved_proof_verifier() {
     use zkie_engine::execution::publication::BucketCommitment;
     use zkie_gpt2_124m_block::model::{
+        block::{Gpt2Block, Proof},
         causal_softmax::{Output, Statement},
-        published::{Proof, PublishedModel},
     };
     let (p, input) = published_fixture();
     zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
-    let m = PublishedModel::new(&p, input.0.len()).unwrap();
+    let m = Gpt2Block::new(&p, input.0.len()).unwrap();
     let id: [u8; 32] = std::fs::read(std::env::var("ZKIE_PUBLISHED_ID").unwrap())
         .unwrap()
         .try_into()
@@ -785,7 +785,7 @@ fn independent_bucket_saved_proof_verifier() {
         &[(64, BucketCommitment(id))],
     )
     .unwrap();
-    let v = PublishedModel::verifier_for_request(&p, &c, &registry, input.0.len()).unwrap();
+    let v = Gpt2Block::verifier_for_request(&p, &c, &registry, input.0.len()).unwrap();
     assert_eq!(
         zkie_core::metrics::snapshot()
             .iter()
@@ -807,7 +807,7 @@ fn independent_bucket_saved_proof_verifier() {
 #[test]
 #[ignore = "requires captured GPT-2 fixture; 512 is inference only"]
 fn independent_bucket_basic_16_and_512() {
-    use zkie_gpt2_124m_block::model::published::PublishedModel;
+    use zkie_gpt2_124m_block::model::block::Gpt2Block;
     let (p, original) = published_fixture();
     let reference = read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()));
     for (length, bucket, domains) in [
@@ -816,7 +816,7 @@ fn independent_bucket_basic_16_and_512() {
     ] {
         let mut input = original.clone();
         input.0.resize(length, vec![0; 768]);
-        let model = PublishedModel::new(&p, length).unwrap();
+        let model = Gpt2Block::new(&p, length).unwrap();
         assert_eq!(model.initialized_buckets(), [bucket]);
         assert_eq!(model.actual_domains(), domains);
         zkie_core::metrics::reset();

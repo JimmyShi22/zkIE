@@ -5,7 +5,7 @@ use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, Pr
 use zkie_core::protocols::{
     lookup::logup_tensor as lookup,
     opening::{OpeningBoundary, OpeningRole},
-    range, tensor_projection as projection,
+    projection, range,
 };
 use zkie_core::{OpeningProver, OpeningVerifier};
 struct Direct;

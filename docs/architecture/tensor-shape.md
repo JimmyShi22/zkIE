@@ -7,7 +7,7 @@ belong to DataNodes; ports reference those specifications.
 
 A model-definition identity is separate from a bucket execution commitment.
 A verifier-owned ApprovedBuckets registry maps approved capacities to their
-commitments. PublishedModel builds only the selected graph and backends.
+commitments. model::block::Gpt2Block builds only the selected graph and backends.
 Each bucket commitment binds the model definition, bucket, DAG identity and
 encoded static commitments. The verifier independently selects from L and the
 trusted registry. Request keys also bind L, input and configuration; witness
@@ -43,3 +43,5 @@ Core owns generic PCS, lookup and tensor relations; Graph owns DataNode, port
 bindings, constraints and operator composition; Engine owns generic resource,
 request and trusted-registry management; Models define configuration and graph
 composition. See the Step 4.2.4.4 report for actual tests and their limits.
+
+Core places reusable axis mapping in `protocols/tensor/axis_map.rs`; broadcast, bit view, projection and repeated-prefix relations are separate protocol modules. Graph uses a native terminal for committed data and a Broadcast OpNode for mapped claim routing. BroadcastBit, BroadcastSum and repeated-prefix binding retain their distinct relations and existing encoding.

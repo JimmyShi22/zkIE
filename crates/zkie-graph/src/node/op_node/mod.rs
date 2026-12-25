@@ -53,4 +53,4 @@ pub mod batched_matmul;
 
 pub mod causal_softmax;
 
-pub mod native_broadcast;
+pub mod broadcast;
