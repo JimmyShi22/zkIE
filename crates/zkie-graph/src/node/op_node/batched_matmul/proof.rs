@@ -357,3 +357,237 @@ impl RangeProofs {
         self.proofs.pop();
     }
 }
+
+/// Tensor-wide contraction. Returned operands remain upstream obligations.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct TensorProof {
+    root: Commitment,
+    relation: zkie_core::protocols::arithmetic::einsum::Proof,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct TensorRangeProof {
+    roots: Vec<Commitment>,
+    proofs: Vec<zkie_core::protocols::range::Proof>,
+}
+pub type TensorClaim = zkie_core::protocols::arithmetic::einsum::InputClaim;
+impl BatchedMatMul {
+    fn tensor_shape(
+        &self,
+    ) -> Result<zkie_core::protocols::arithmetic::einsum::Shape, &'static str> {
+        let c = self.config();
+        Ok(zkie_core::protocols::arithmetic::einsum::Shape {
+            batches: c.batches,
+            padded_batches: c
+                .batches
+                .checked_next_power_of_two()
+                .ok_or("tensor batches")?,
+            rows: c.rows,
+            inner: c.inner,
+            columns: c.columns,
+        })
+    }
+    pub fn prove_tensor(
+        &self,
+        b: &Backend,
+        left: &[i64],
+        right: &[i64],
+        output: &[i64],
+        base: &[u8],
+    ) -> Result<(TensorProof, TensorClaim, TensorClaim), &'static str> {
+        use zkie_core::protocols::arithmetic::einsum;
+        let c = self.config();
+        let sh = self.tensor_shape()?;
+        if self.compute(left, right)? != output {
+            return Err("tensor output");
+        }
+        let mut y = vec![Scalar::new(0); sh.padded_batches * c.rows * c.columns];
+        for (v, x) in y.iter_mut().zip(output) {
+            *v = signed(*x);
+        }
+        let (root, data) = b
+            .commit(&y, &mut b.context())
+            .map_err(|_| "tensor output commit")?;
+        let mut l = vec![Scalar::new(0); sh.padded_batches * c.rows * c.inner];
+        let mut r = vec![Scalar::new(0); sh.padded_batches * c.columns * c.inner];
+        for (v, x) in l.iter_mut().zip(left) {
+            *v = signed(*x);
+        }
+        for (v, x) in r.iter_mut().zip(right) {
+            *v = signed(*x);
+        }
+        let s = einsum::Statement {
+            shape: sh,
+            binding: base.to_vec(),
+            output: root.clone(),
+        };
+        let (relation, a, d) = einsum::prove(&GraphBoundary, b, &s, data, &l, &r)?;
+        Ok((TensorProof { root, relation }, a, d))
+    }
+    pub fn verify_tensor(
+        &self,
+        b: &Backend,
+        output: &[i64],
+        base: &[u8],
+        p: &TensorProof,
+    ) -> Result<(TensorClaim, TensorClaim), &'static str> {
+        use zkie_core::protocols::arithmetic::einsum;
+        let c = self.config();
+        let sh = self.tensor_shape()?;
+        if output.len() != c.batches * c.rows * c.columns {
+            return Err("tensor output shape");
+        }
+        let mut y = vec![Scalar::new(0); sh.padded_batches * c.rows * c.columns];
+        for (v, x) in y.iter_mut().zip(output) {
+            *v = signed(*x);
+        }
+        let (root, _) = b
+            .commit(&y, &mut b.context())
+            .map_err(|_| "tensor output commit")?;
+        if root != p.root {
+            return Err("tensor output root");
+        }
+        let s = einsum::Statement {
+            shape: sh,
+            binding: base.to_vec(),
+            output: root,
+        };
+        einsum::verify(&GraphBoundary, b, &s, &p.relation)
+    }
+    pub fn prove_tensor_ranges(
+        &self,
+        b: &Backend,
+        left: &[i64],
+        right: &[i64],
+        base: &[u8],
+        width: u8,
+    ) -> Result<(TensorRangeProof, TensorClaim, TensorClaim), &'static str> {
+        let c = self.config();
+        let sh = self.tensor_shape()?;
+        let min = self.range_params(width)?;
+        if c.rows * c.inner * sh.padded_batches != (1usize << b.num_variables())
+            || c.columns * c.inner * sh.padded_batches != (1usize << b.num_variables())
+            || left.len() != c.batches * c.rows * c.inner
+            || right.len() != c.batches * c.columns * c.inner
+        {
+            return Err("tensor range shape");
+        }
+        let mut roots = Vec::new();
+        let mut proofs = Vec::new();
+        let mut claims = Vec::new();
+        for (i, source) in [left, right].into_iter().enumerate() {
+            let mut values = vec![0i64; 1usize << b.num_variables()];
+            values[..source.len()].copy_from_slice(source);
+            let table: Vec<_> = values.iter().copied().map(signed).collect();
+            let (root, data) = b
+                .commit(&table, &mut b.context())
+                .map_err(|_| "tensor range commit")?;
+            let bind = range_binding(base, i)?;
+            let proof = zkie_core::protocols::range::prove_bound(
+                &GraphBoundary,
+                b,
+                &root,
+                data,
+                &values,
+                min,
+                width,
+                &bind,
+            )?;
+            let (point, value) =
+                zkie_core::protocols::range::bound_claim(b, &root, min, width, &proof, &bind)?;
+            roots.push(root);
+            proofs.push(proof);
+            claims.push(TensorClaim { point, value });
+        }
+        Ok((
+            TensorRangeProof { roots, proofs },
+            claims.remove(0),
+            claims.remove(0),
+        ))
+    }
+    pub fn verify_tensor_ranges(
+        &self,
+        b: &Backend,
+        base: &[u8],
+        width: u8,
+        p: &TensorRangeProof,
+    ) -> Result<(TensorClaim, TensorClaim), &'static str> {
+        let min = self.range_params(width)?;
+        if p.roots.len() != 2 || p.proofs.len() != 2 {
+            return Err("tensor range count");
+        }
+        let mut claims = Vec::new();
+        for i in 0..2 {
+            let bind = range_binding(base, i)?;
+            zkie_core::protocols::range::verify_bound(
+                &GraphBoundary,
+                b,
+                &p.roots[i],
+                min,
+                width,
+                &p.proofs[i],
+                &bind,
+            )?;
+            let (point, value) = zkie_core::protocols::range::bound_claim(
+                b,
+                &p.roots[i],
+                min,
+                width,
+                &p.proofs[i],
+                &bind,
+            )?;
+            claims.push(TensorClaim { point, value });
+        }
+        Ok((claims.remove(0), claims.remove(0)))
+    }
+}
+
+#[cfg(test)]
+mod tensor_tests {
+    use super::*;
+    use crate::node::op_node::{batched_matmul::Config, linear::Range};
+    use zkie_core::pcs::whir::Parameters;
+    #[test]
+    fn whole_tensor_and_range_claims() {
+        let r = Range { min: -8, max: 7 };
+        let op = BatchedMatMul::new(Config {
+            batches: 3,
+            rows: 16,
+            inner: 16,
+            columns: 16,
+            left_fraction_bits: 2,
+            right_fraction_bits: 2,
+            scale_down_bits: 3,
+            left_range: r,
+            right_range: r,
+        })
+        .unwrap();
+        let b = Backend::new(Parameters {
+            version: 1,
+            num_variables: 10,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let a: Vec<i64> = (0..768).map(|i| i % 15 - 7).collect();
+        let d: Vec<i64> = (0..768).map(|i| i * 3 % 15 - 7).collect();
+        let y = op.compute(&a, &d).unwrap();
+        let (p, l, r) = op.prove_tensor(&b, &a, &d, &y, b"request").unwrap();
+        let (vl, vr) = op.verify_tensor(&b, &y, b"request", &p).unwrap();
+        assert_eq!((l, r), (vl, vr));
+        let (p, l, r) = op.prove_tensor_ranges(&b, &a, &d, b"request", 4).unwrap();
+        let (vl, vr) = op.verify_tensor_ranges(&b, b"request", 4, &p).unwrap();
+        assert_eq!((l, r), (vl, vr));
+        let mut bad = y;
+        bad[0] += 1;
+        assert!(op
+            .verify_tensor(
+                &b,
+                &bad,
+                b"request",
+                &op.prove_tensor(&b, &a, &d, &op.compute(&a, &d).unwrap(), b"request")
+                    .unwrap()
+                    .0
+            )
+            .is_err());
+    }
+}

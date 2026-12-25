@@ -984,3 +984,134 @@ impl Gpt2LnQkv {
         verifier.verify_output_claims(input, &c.ln, &proof.ln, &route_virtual(claims)?)
     }
 }
+
+/// Complete reduction of requested projection claims into the LN producer.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct DirectProof {
+    ln: LnProof,
+    linear: Vec<zkie_graph::node::op_node::linear::proof::DirectClaimProof>,
+}
+impl Gpt2LnQkv {
+    pub(crate) fn output_chunk_table(
+        &self,
+        output: &Output,
+        chunk: usize,
+    ) -> Result<Vec<Scalar>, &'static str> {
+        self.linear
+            .output_chunk_table(&self.backend, &output.0, chunk)
+    }
+    pub(crate) fn prove_direct(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        ctx: &Context<Output, Witness>,
+        binding: &[u8],
+        claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
+    ) -> Result<DirectProof, &'static str> {
+        self.check(c)?;
+        if claims.is_empty() || self.linear.bounds().right_shift != 0 {
+            return Err("direct qkv claims");
+        }
+        let (_, witness) = ctx
+            .for_request(&self.request_key(input, c)?)
+            .ok_or("qkv context")?;
+        let (h, _) = witness
+            .ln
+            .for_request(&self.ln.request_key(input, &c.ln)?)
+            .ok_or("ln context")?;
+        let width = 1usize << INPUT_CHUNK_BITS;
+        let count = self.linear.config().input_features / width;
+        let mut chunks = vec![Vec::with_capacity(self.tokens * width); count];
+        for row in &h.0 {
+            for (i, chunk) in chunks.iter_mut().enumerate() {
+                chunk.extend(row[i * width..(i + 1) * width].iter().copied().map(signed));
+            }
+        }
+        let mut returned = vec![Vec::new(); count];
+        let mut linear = Vec::new();
+        for claim in claims {
+            let (p, cs) = self.linear.prove_direct_claim(
+                &self.backend,
+                c.private.as_ref().ok_or("qkv static data")?,
+                c.bias_private.as_ref().ok_or("qkv bias data")?,
+                binding,
+                INPUT_CHUNK_BITS,
+                &chunks,
+                claim,
+            )?;
+            if cs.len() != count {
+                return Err("qkv input claims");
+            }
+            for (v, x) in returned.iter_mut().zip(cs) {
+                v.push(x);
+            }
+            linear.push(p);
+        }
+        let ln =
+            self.ln
+                .prove_output_claims(input, &c.ln, &witness.ln, &route_virtual(returned)?)?;
+        Ok(DirectProof { ln, linear })
+    }
+    pub(crate) fn verify_direct(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        binding: &[u8],
+        claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
+        proof: &DirectProof,
+    ) -> Result<(), &'static str> {
+        self.check(c)?;
+        if self.approved != Some(c.dag) || claims.is_empty() || claims.len() != proof.linear.len() {
+            return Err("direct qkv claims");
+        }
+        let count = self.linear.config().input_features / (1usize << INPUT_CHUNK_BITS);
+        let mut returned = vec![Vec::new(); count];
+        for (claim, p) in claims.iter().zip(&proof.linear) {
+            let cs = self.linear.verify_direct_claim(
+                &self.backend,
+                &c.weights,
+                &c.bias,
+                binding,
+                INPUT_CHUNK_BITS,
+                claim,
+                p,
+            )?;
+            if cs.len() != count {
+                return Err("qkv input claims");
+            }
+            for (v, x) in returned.iter_mut().zip(cs) {
+                v.push(x);
+            }
+        }
+        let params = Parameters {
+            version: 1,
+            num_variables: (self.tokens * 256).trailing_zeros() as usize,
+            security_bits: self.security_bits,
+            pow_bits: self.pow_bits,
+        };
+        let verifier = Gpt2LayerNorm::verifier(
+            self.gamma.clone(),
+            self.beta.clone(),
+            params,
+            config::q12_config(),
+            self.tokens,
+            c.ln.dag_id(),
+        )?;
+        verifier.verify_output_claims(input, &c.ln, &proof.ln, &route_virtual(returned)?)
+    }
+}
+#[cfg(feature = "research-test-hooks")]
+impl DirectProof {
+    pub fn omit_linear(&mut self) {
+        self.linear.pop();
+    }
+    pub fn swap_bias_openings(&mut self) {
+        if self.linear.len() >= 2 {
+            let (a, b) = self.linear.split_at_mut(1);
+            a[0].swap_bias_opening(&mut b[0]);
+        }
+    }
+    pub fn omit_ln(&mut self) -> Result<(), &'static str> {
+        self.ln.omit_graph()
+    }
+}

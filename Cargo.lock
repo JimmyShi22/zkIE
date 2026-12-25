@@ -736,6 +736,7 @@ name = "zkie-engine"
 version = "0.1.0"
 dependencies = [
  "memmap2",
+ "serde",
  "zkie-core",
  "zkie-graph",
 ]

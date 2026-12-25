@@ -10,3 +10,5 @@ Baseline: `29892e7a383dbeb692daf6d48962d621b24c5358`. Extend the real 64-token L
 The current instance proves Q/K in the signed 28-bit integer interval `[-2^27, 2^27-1]` (real `[-8, 8)` at Q24). This is a configured legal domain, not a guarantee about arbitrary GPT-2 inputs. Inputs outside it are rejected; no precision is silently reduced.
 
 The 64-token candidate and the tests described above are recorded in [the results](../../research/step423-attention-score/RESULTS.md); it is awaiting review. This does not start the next operator.
+
+The follow-up Tensor contraction and direct Claim work is tracked separately in [step423-tensor-plan.md](step423-tensor-plan.md); this remains Step 4.2.3.

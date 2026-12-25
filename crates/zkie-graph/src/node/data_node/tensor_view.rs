@@ -1,0 +1,192 @@
+//! Direct claims for a batch/feature view of row-major producer chunks.
+//! Returned claims must be independently routed to the exact source chunks.
+use crate::Claim;
+use zkie_core::pcs::whir::Scalar;
+type C = Claim<Vec<Scalar>, Scalar>;
+#[derive(Clone, Copy)]
+pub struct Layout {
+    pub batches: usize,
+    pub tokens: usize,
+    pub features: usize,
+    pub source_chunk: usize,
+    pub offset: usize,
+    pub source_chunks: usize,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Proof {
+    values: Vec<Scalar>,
+}
+pub struct SourceClaim {
+    pub chunk: usize,
+    pub claim: C,
+}
+struct Term {
+    chunk: usize,
+    point: Vec<Scalar>,
+    weight: Scalar,
+}
+fn terms(l: Layout, c: &C) -> Result<Vec<Term>, &'static str> {
+    if l.batches == 0
+        || !l.tokens.is_power_of_two()
+        || !l.features.is_power_of_two()
+        || !l.source_chunk.is_power_of_two()
+        || l.source_chunk < l.features
+        || l.offset % l.features != 0
+        || l.source_chunks == 0
+    {
+        return Err("view shape");
+    }
+    let f = l.features.trailing_zeros() as usize;
+    let t = l.tokens.trailing_zeros() as usize;
+    let h = l
+        .batches
+        .checked_next_power_of_two()
+        .ok_or("view shape")?
+        .trailing_zeros() as usize;
+    let g = (l.source_chunk / l.features).trailing_zeros() as usize;
+    if c.point.len() != f + t + h
+        || l.offset
+            .checked_add(l.batches.checked_mul(l.features).ok_or("view overflow")?)
+            .ok_or("view overflow")?
+            > l.source_chunks
+                .checked_mul(l.source_chunk)
+                .ok_or("view overflow")?
+    {
+        return Err("view point");
+    }
+    let hp = &c.point[f + t..];
+    let mut start = 0;
+    let mut result = Vec::new();
+    while start < l.batches {
+        let source = l.offset / l.features + start;
+        let local = source % (1usize << g);
+        let remain = l.batches - start;
+        let mut block = 1usize;
+        while block.checked_mul(2).is_some_and(|x| {
+            x <= remain && start % x == 0 && local % x == 0 && local + x <= 1usize << g
+        }) {
+            block *= 2;
+        }
+        let bits = block.trailing_zeros() as usize;
+        let mut weight = Scalar::new(1);
+        for (bit, x) in hp.iter().enumerate().skip(bits) {
+            weight *= if (start >> bit) & 1 == 0 {
+                Scalar::new(1) - *x
+            } else {
+                *x
+            };
+        }
+        let mut point = c.point[..f].to_vec();
+        for bit in 0..g {
+            point.push(if bit < bits {
+                hp[bit]
+            } else {
+                Scalar::new(((local >> bit) & 1) as u64)
+            });
+        }
+        point.extend_from_slice(&c.point[f..f + t]);
+        result.push(Term {
+            chunk: source >> g,
+            point,
+            weight,
+        });
+        start += block;
+    }
+    Ok(result)
+}
+fn eval(table: &[Scalar], point: &[Scalar]) -> Result<Scalar, &'static str> {
+    if table.len() != 1usize.checked_shl(point.len() as u32).ok_or("view table")? {
+        return Err("view table");
+    }
+    let mut a = table.to_vec();
+    for r in point {
+        a = a
+            .chunks_exact(2)
+            .map(|x| x[0] + *r * (x[1] - x[0]))
+            .collect();
+    }
+    Ok(a[0])
+}
+pub fn prove(
+    l: Layout,
+    c: &C,
+    tables: &[Vec<Scalar>],
+) -> Result<(Proof, Vec<SourceClaim>), &'static str> {
+    if tables.len() != l.source_chunks {
+        return Err("view sources");
+    }
+    let plan = terms(l, c)?;
+    let values = plan
+        .iter()
+        .map(|t| eval(&tables[t.chunk], &t.point))
+        .collect::<Result<Vec<_>, _>>()?;
+    let proof = Proof { values };
+    let claims = verify(l, c, &proof)?;
+    Ok((proof, claims))
+}
+pub fn verify(l: Layout, c: &C, p: &Proof) -> Result<Vec<SourceClaim>, &'static str> {
+    let plan = terms(l, c)?;
+    if plan.len() != p.values.len() {
+        return Err("view proof shape");
+    }
+    let mut total = Scalar::new(0);
+    let mut result = Vec::new();
+    for (t, value) in plan.into_iter().zip(&p.values) {
+        total += t.weight * *value;
+        result.push(SourceClaim {
+            chunk: t.chunk,
+            claim: C {
+                point: t.point,
+                value: *value,
+            },
+        });
+    }
+    if total != c.value {
+        return Err("view claim mismatch");
+    }
+    Ok(result)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn slices_across_chunks_and_padded_batches() {
+        let l = Layout {
+            batches: 12,
+            tokens: 2,
+            features: 4,
+            source_chunk: 16,
+            offset: 48,
+            source_chunks: 6,
+        };
+        let tables: Vec<Vec<Scalar>> = (0..6)
+            .map(|k| {
+                (0..32)
+                    .map(|i| Scalar::new((k * 101 + i * 3) as u64))
+                    .collect()
+            })
+            .collect();
+        let point: Vec<_> = (2..9).map(Scalar::new).collect();
+        let mut view = vec![Scalar::new(0); 16 * 2 * 4];
+        for h in 0..12 {
+            for t in 0..2 {
+                for f in 0..4 {
+                    let col = l.offset + h * 4 + f;
+                    view[f + 4 * (t + 2 * h)] = tables[col / 16][col % 16 + 16 * t];
+                }
+            }
+        }
+        let c = C {
+            point: point.clone(),
+            value: eval(&view, &point).unwrap(),
+        };
+        let (p, claims) = prove(l, &c, &tables).unwrap();
+        assert_eq!(claims.len(), 3);
+        assert_eq!(verify(l, &c, &p).unwrap().len(), 3);
+        let bad = C {
+            value: c.value + Scalar::new(1),
+            point,
+        };
+        assert!(verify(l, &bad, &p).is_err());
+    }
+}

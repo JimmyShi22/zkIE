@@ -1103,3 +1103,292 @@ impl OutputClaimOpenings {
         }
     }
 }
+
+/// A direct reduction of a claimed natural-precision output to input claims.
+/// The caller must authenticate every returned input claim and the static roots.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct DirectClaimProof {
+    bias_value: Scalar,
+    bias_opening: zkie_core::pcs::whir::Opening,
+    matrix: zkie_core::protocols::arithmetic::matrix::virtual_claim::Proof,
+}
+impl Linear {
+    /// Compact table of an output chunk, with no backend padding variables.
+    pub fn output_chunk_table(
+        &self,
+        b: &Backend,
+        values: &[i64],
+        chunk: usize,
+    ) -> Result<Vec<Scalar>, &'static str> {
+        let l = self.layout(b)?;
+        if chunk >= l.chunks {
+            return Err("linear output chunk");
+        }
+        let length = l.rows.checked_mul(l.columns).ok_or("linear output shape")?;
+        Ok(packed_chunk(self, &l, values, chunk)?
+            .into_iter()
+            .take(length)
+            .map(signed)
+            .collect())
+    }
+    pub fn prove_direct_claim(
+        &self,
+        b: &Backend,
+        weights: &CommittedWeights,
+        bias: &CommittedBias,
+        binding: &[u8],
+        chunk_bits: usize,
+        inputs: &[Vec<Scalar>],
+        claim: &OutputClaim,
+    ) -> Result<(DirectClaimProof, Vec<GraphClaim>), &'static str> {
+        use zkie_core::{
+            protocols::{
+                arithmetic::matrix::virtual_claim as m,
+                opening::{OpeningBoundary, OpeningRole},
+            },
+            Transcript,
+        };
+        let l = self.layout(b)?;
+        let c = self.config();
+        let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
+        if self.bounds().right_shift != 0
+            || c.rows != l.rows
+            || c.input_features % width != 0
+            || inputs.len() != c.input_features / width
+            || claim.chunk >= l.chunks
+            || claim.point.len() != (l.rows * l.columns).trailing_zeros() as usize
+            || binding.is_empty()
+        {
+            return Err("linear direct shape");
+        }
+        let mut ctx = b.context();
+        ctx.append(
+            b"zkie-linear-direct-bias-v1",
+            &virtual_binding(binding, claim.chunk)?,
+        );
+        let mut point = claim.point.clone();
+        point.resize(b.num_variables(), Scalar::new(0));
+        b.bind_commitment(&bias.roots[claim.chunk], &mut ctx)
+            .map_err(|_| "bias root")?;
+        let (bias_opening, bias_value) = crate::node::data_node::GraphBoundary.open(
+            b,
+            OpeningRole::Static,
+            &bias.roots[claim.chunk],
+            bias.data[claim.chunk].clone(),
+            &point,
+            &mut ctx,
+        )?;
+        let statement = m::Statement {
+            shape: matrix::Shape {
+                rows: l.rows,
+                inner: l.inner,
+                columns: l.columns,
+            },
+            chunk_bits,
+            chunks: inputs.len(),
+            binding: virtual_binding(binding, claim.chunk)?,
+            weight: weights.roots[claim.chunk].clone(),
+            output_point: claim.point.clone(),
+            output_value: claim.value - bias_value,
+        };
+        let data = m::Data {
+            weight: weights.data[claim.chunk].clone(),
+        };
+        let (proof, claims) = m::prove(
+            &crate::node::data_node::GraphBoundary,
+            b,
+            &statement,
+            &data,
+            inputs,
+            &weights.tables[claim.chunk],
+        )?;
+        Ok((
+            DirectClaimProof {
+                bias_value,
+                bias_opening,
+                matrix: proof,
+            },
+            claims
+                .into_iter()
+                .map(|x| GraphClaim {
+                    point: x.point,
+                    value: x.value,
+                })
+                .collect(),
+        ))
+    }
+    pub fn verify_direct_claim(
+        &self,
+        b: &Backend,
+        weights: &[Commitment],
+        bias: &[Commitment],
+        binding: &[u8],
+        chunk_bits: usize,
+        claim: &OutputClaim,
+        proof: &DirectClaimProof,
+    ) -> Result<Vec<GraphClaim>, &'static str> {
+        use zkie_core::{
+            protocols::{
+                arithmetic::matrix::virtual_claim as m,
+                opening::{OpeningBoundary, OpeningRole},
+            },
+            Transcript,
+        };
+        let l = self.layout(b)?;
+        let c = self.config();
+        let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
+        if self.bounds().right_shift != 0
+            || c.rows != l.rows
+            || c.input_features % width != 0
+            || weights.len() != l.chunks
+            || bias.len() != l.chunks
+            || claim.chunk >= l.chunks
+            || claim.point.len() != (l.rows * l.columns).trailing_zeros() as usize
+            || binding.is_empty()
+        {
+            return Err("linear direct shape");
+        }
+        let mut ctx = b.context();
+        ctx.append(
+            b"zkie-linear-direct-bias-v1",
+            &virtual_binding(binding, claim.chunk)?,
+        );
+        let mut point = claim.point.clone();
+        point.resize(b.num_variables(), Scalar::new(0));
+        b.bind_commitment(&bias[claim.chunk], &mut ctx)
+            .map_err(|_| "bias root")?;
+        crate::node::data_node::GraphBoundary.verify(
+            b,
+            OpeningRole::Static,
+            &bias[claim.chunk],
+            &point,
+            &proof.bias_value,
+            &proof.bias_opening,
+            &mut ctx,
+        )?;
+        let statement = m::Statement {
+            shape: matrix::Shape {
+                rows: l.rows,
+                inner: l.inner,
+                columns: l.columns,
+            },
+            chunk_bits,
+            chunks: c.input_features / width,
+            binding: virtual_binding(binding, claim.chunk)?,
+            weight: weights[claim.chunk].clone(),
+            output_point: claim.point.clone(),
+            output_value: claim.value - proof.bias_value,
+        };
+        let claims = m::verify(
+            &crate::node::data_node::GraphBoundary,
+            b,
+            &statement,
+            &proof.matrix,
+        )?;
+        Ok(claims
+            .into_iter()
+            .map(|x| GraphClaim {
+                point: x.point,
+                value: x.value,
+            })
+            .collect())
+    }
+}
+
+#[cfg(test)]
+mod direct_tests {
+    use super::*;
+    use crate::node::op_node::linear::{Config, Range};
+    use zkie_core::pcs::whir::Parameters;
+    fn eval(mut t: Vec<Scalar>, p: &[Scalar]) -> Scalar {
+        for r in p {
+            t = t
+                .chunks_exact(2)
+                .map(|x| x[0] + *r * (x[1] - x[0]))
+                .collect();
+        }
+        t[0]
+    }
+    #[test]
+    fn direct_claim_routes_to_inputs() {
+        let range = Range { min: -8, max: 7 };
+        let op = Linear::new(Config {
+            rows: 2,
+            input_features: 4,
+            output_features: 4,
+            input_fraction_bits: 2,
+            weight_fraction_bits: 2,
+            output_fraction_bits: 4,
+            quality_budget_numerator: 1,
+            quality_budget_denominator: 64,
+            input: range,
+            weight: range,
+            bias: range,
+        })
+        .unwrap();
+        let b = Backend::new(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let x = vec![1, 2, 3, 4, 4, 3, 2, 1];
+        let w: Vec<_> = (0..16).map(|i| (i % 7) as i64 - 3).collect();
+        let bias = vec![1, -1, 2, 0];
+        let (y, _) = op.compute_with_witness(&x, &w, &bias).unwrap();
+        let weights = op.commit_weights(&b, &w).unwrap();
+        let biases = op.commit_bias(&b, &bias).unwrap();
+        let point = vec![Scalar::new(2), Scalar::new(3), Scalar::new(4)];
+        let claim = OutputClaim {
+            chunk: 0,
+            value: eval(op.output_chunk_table(&b, &y, 0).unwrap(), &point),
+            point,
+        };
+        let chunks = vec![
+            vec![signed(1), signed(2), signed(4), signed(3)],
+            vec![signed(3), signed(4), signed(2), signed(1)],
+        ];
+        let (proof, returns) = op
+            .prove_direct_claim(&b, &weights, &biases, b"request", 1, &chunks, &claim)
+            .unwrap();
+        let got = op
+            .verify_direct_claim(
+                &b,
+                &weights.roots,
+                &biases.roots,
+                b"request",
+                1,
+                &claim,
+                &proof,
+            )
+            .unwrap();
+        assert_eq!(returns.len(), 2);
+        for (i, c) in returns.iter().enumerate() {
+            assert_eq!(c.point, got[i].point);
+            assert_eq!(c.value, eval(chunks[i].clone(), &c.point));
+        }
+        let wrong = OutputClaim {
+            chunk: 0,
+            point: claim.point.clone(),
+            value: claim.value + Scalar::new(1),
+        };
+        assert!(op
+            .verify_direct_claim(
+                &b,
+                &weights.roots,
+                &biases.roots,
+                b"request",
+                1,
+                &wrong,
+                &proof
+            )
+            .is_err());
+    }
+}
+#[cfg(feature = "research-test-hooks")]
+impl DirectClaimProof {
+    pub fn swap_bias_opening(&mut self, other: &mut Self) {
+        std::mem::swap(&mut self.bias_opening, &mut other.bias_opening);
+    }
+}

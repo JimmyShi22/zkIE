@@ -8,10 +8,7 @@ use zkie_engine::{
 };
 use zkie_graph::node::op_node::{
     batched_matmul::{proof as matproof, BatchedMatMul, Config as MatConfig},
-    linear::{
-        proof::{OutputClaim, OutputClaimOpenings},
-        Range,
-    },
+    linear::{proof::OutputClaim, Range},
 };
 use zkie_graph::numeric::contract::ProofDagId;
 const WIDTH: u8 = 28;
@@ -50,21 +47,22 @@ impl Commitments {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
-    qkv: qkv::Proof,
-    score: matproof::Proof,
-    ranges: matproof::RangeProofs,
-    openings: OutputClaimOpenings,
+    qkv: qkv::DirectProof,
+    score: Option<matproof::TensorProof>,
+    ranges: Option<matproof::TensorRangeProof>,
+    views: Vec<zkie_graph::node::data_node::tensor_view::Proof>,
+    merges: Vec<zkie_engine::execution::claims::Reduction>,
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-attention-score-v1".to_vec();
+        let mut out = b"zkie-attention-score-tensor-v2".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "score proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-attention-score-v1")
+            .strip_prefix(b"zkie-attention-score-tensor-v2")
             .ok_or("score proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -99,6 +97,7 @@ fn slices(output: &qkv::Output, tokens: usize) -> Result<(Vec<i64>, Vec<i64>), &
     }
     Ok((q, k))
 }
+#[cfg(test)]
 fn source_claims(
     c: matproof::OperandClaims,
     tokens: usize,
@@ -186,7 +185,8 @@ impl Gpt2AttentionScore {
         })?;
         let backend = Backend::new(Parameters {
             version: 1,
-            num_variables: (tokens * FEATURES).trailing_zeros() as usize,
+            num_variables: (HEADS.next_power_of_two() * tokens * FEATURES).trailing_zeros()
+                as usize,
             security_bits: security,
             pow_bits: pow,
         })
@@ -300,32 +300,37 @@ impl Model for Gpt2AttentionScore {
     ) -> Result<Proof, Self::Error> {
         self.check(c)?;
         let (output, w) = execution.values();
+        let bind = binding(c.dag, input, &[], output)?;
         let t = std::time::Instant::now();
-        let qkv = self.qkv.prove_private(input, &c.qkv, &w.qkv)?;
-        self.record("qkv_prove", t);
-        let bind = binding(c.dag, input, &qkv.private_output_roots()?, output)?;
-        let t = std::time::Instant::now();
-        let (score, score_claims) = self
+        let (score, q, k) = self
             .mat
-            .prove(&self.backend, &w.q, &w.k, &output.0, &bind)?;
-        self.record("score_prove", t);
+            .prove_tensor(&self.backend, &w.q, &w.k, &output.0, &bind)?;
+        self.record("score_tensor_prove", t);
         let t = std::time::Instant::now();
-        let (ranges, range_claims) =
+        let (ranges, rq, rk) =
             self.mat
-                .prove_operand_ranges(&self.backend, &w.q, &w.k, &bind, WIDTH)?;
-        self.record("operand_ranges_prove", t);
-        let mut claims = source_claims(score_claims, self.tokens)?;
-        claims.extend(source_claims(range_claims, self.tokens)?);
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, &bind, WIDTH)?;
+        self.record("operand_tensor_ranges_prove", t);
         let t = std::time::Instant::now();
-        let openings = self
+        let tables = vec![
+            self.qkv.output_chunk_table(&w.qkv_output, 0)?,
+            self.qkv.output_chunk_table(&w.qkv_output, 1)?,
+            self.qkv.output_chunk_table(&w.qkv_output, 2)?,
+        ];
+        let (views, merges, claims) =
+            prove_views(&self.backend, self.tokens, &bind, &[q, k, rq, rk], &tables)?;
+        self.record("view_claim_merge_prove", t);
+        let t = std::time::Instant::now();
+        let qkv = self
             .qkv
-            .prove_output_claims(&w.qkv_output, &qkv, &bind, &claims)?;
-        self.record("qkv_claim_openings_prove", t);
+            .prove_direct(input, &c.qkv, &w.qkv, &bind, &claims)?;
+        self.record("qkv_direct_prove", t);
         Ok(Proof {
             qkv,
-            score,
-            ranges,
-            openings,
+            score: Some(score),
+            ranges: Some(ranges),
+            views,
+            merges,
         })
     }
     fn verify(
@@ -346,32 +351,37 @@ impl Model for Gpt2AttentionScore {
         {
             return Err("score output range");
         }
+        let bind = binding(c.dag, &statement.input, &[], &statement.output)?;
         let t = std::time::Instant::now();
-        self.qkv
-            .verify_private(&statement.input, &c.qkv, &proof.qkv)?;
-        self.record("qkv_verify", t);
-        let bind = binding(
-            c.dag,
-            &statement.input,
-            &proof.qkv.private_output_roots()?,
-            &statement.output,
+        let (q, k) = self.mat.verify_tensor(
+            &self.backend,
+            &statement.output.0,
+            &bind,
+            proof.score.as_ref().ok_or("missing tensor score")?,
         )?;
+        self.record("score_tensor_verify", t);
         let t = std::time::Instant::now();
-        let score_claims =
-            self.mat
-                .verify(&self.backend, &statement.output.0, &bind, &proof.score)?;
-        self.record("score_verify", t);
+        let (rq, rk) = self.mat.verify_tensor_ranges(
+            &self.backend,
+            &bind,
+            WIDTH,
+            proof.ranges.as_ref().ok_or("missing tensor ranges")?,
+        )?;
+        self.record("operand_tensor_ranges_verify", t);
         let t = std::time::Instant::now();
-        let range_claims =
-            self.mat
-                .verify_operand_ranges(&self.backend, &bind, WIDTH, &proof.ranges)?;
-        self.record("operand_ranges_verify", t);
-        let mut claims = source_claims(score_claims, self.tokens)?;
-        claims.extend(source_claims(range_claims, self.tokens)?);
+        let claims = verify_views(
+            &self.backend,
+            self.tokens,
+            &bind,
+            &[q, k, rq, rk],
+            &proof.views,
+            &proof.merges,
+        )?;
+        self.record("view_claim_merge_verify", t);
         let t = std::time::Instant::now();
         self.qkv
-            .verify_output_claims(&proof.qkv, &bind, &claims, &proof.openings)?;
-        self.record("qkv_claim_openings_verify", t);
+            .verify_direct(&statement.input, &c.qkv, &bind, &claims, &proof.qkv)?;
+        self.record("qkv_direct_verify", t);
         Ok(())
     }
 }
@@ -518,9 +528,21 @@ fn score_dag(
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {
         instance: op.0 as u64,
-        relation: "tensor-batched-matmul-virtual-pair-v1".into(),
+        relation: "tensor-batched-einsum-direct-v2".into(),
         parameters: vec![
             ("heads".into(), Parameter::Unsigned(cfg.batches as u64)),
+            (
+                "padded_heads".into(),
+                Parameter::Unsigned(cfg.batches.next_power_of_two() as u64),
+            ),
+            (
+                "tensor_variables".into(),
+                Parameter::Unsigned(
+                    (cfg.batches.next_power_of_two() * cfg.rows * cfg.columns).trailing_zeros()
+                        as u64,
+                ),
+            ),
+            ("view_source_chunks".into(), Parameter::Unsigned(3)),
             ("rows".into(), Parameter::Unsigned(cfg.rows as u64)),
             ("inner".into(), Parameter::Unsigned(cfg.inner as u64)),
             ("columns".into(), Parameter::Unsigned(cfg.columns as u64)),
@@ -549,11 +571,11 @@ fn score_dag(
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "score config")?;
     spec.approved_graph = graph.canonical_topology();
-    spec.model.extend(b";attention-score-v1");
+    spec.model.extend(b";attention-score-tensor-v2");
     spec.relation_versions
-        .extend(b";virtual-pair-matmul-v1;bound-range-v1");
+        .extend(b";tensor-einsum-v1;batch-range-v1;direct-linear-v1;claim-merge-v1");
     spec.rules
-        .extend(b";qk-head-split;score-q48-scale-q51;private-qkv");
+        .extend(b";qk-tensor-view;score-q48-scale-q51;direct-qkv");
     graph
         .validate_numeric_ports(&spec)
         .map_err(|_| "score numeric ports")?;
@@ -562,25 +584,27 @@ fn score_dag(
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub fn omit_score(&mut self) {
-        self.score.omit_last_product();
+        self.score = None;
     }
-    pub fn swap_heads(&mut self) {
-        self.score.swap_first_two_products();
+    pub fn swap_operands(&mut self) {
+        if self.views.len() >= 2 {
+            self.views.swap(0, 1);
+        }
     }
     pub fn omit_range(&mut self) {
-        self.ranges.omit_last_range();
+        self.ranges = None;
     }
-    pub fn omit_opening(&mut self) {
-        self.openings.omit_last();
+    pub fn omit_view(&mut self) {
+        self.views.pop();
     }
     pub fn swap_openings(&mut self) {
-        self.openings.swap_first_two();
+        self.qkv.swap_bias_openings();
     }
     pub fn omit_qkv(&mut self) {
-        self.qkv.omit_linear_chunk();
+        self.qkv.omit_linear();
     }
     pub fn omit_ln(&mut self) -> Result<(), &'static str> {
-        self.qkv.omit_ln_graph()
+        self.qkv.omit_ln()
     }
 }
 
@@ -621,4 +645,123 @@ mod tests {
             assert!(c.point[16..].iter().all(|x| *x == Scalar::new(0)));
         }
     }
+}
+
+fn view_layout(tokens: usize, side: usize) -> zkie_graph::node::data_node::tensor_view::Layout {
+    zkie_graph::node::data_node::tensor_view::Layout {
+        batches: HEADS,
+        tokens,
+        features: FEATURES,
+        source_chunk: 1024,
+        offset: side * 768,
+        source_chunks: 3,
+    }
+}
+fn as_claim(c: &matproof::TensorClaim) -> zkie_graph::Claim<Vec<Scalar>, Scalar> {
+    zkie_graph::Claim {
+        point: c.point.clone(),
+        value: c.value,
+    }
+}
+fn prove_views(
+    b: &Backend,
+    tokens: usize,
+    binding: &[u8],
+    input: &[matproof::TensorClaim],
+    tables: &[Vec<Scalar>],
+) -> Result<
+    (
+        Vec<zkie_graph::node::data_node::tensor_view::Proof>,
+        Vec<zkie_engine::execution::claims::Reduction>,
+        Vec<OutputClaim>,
+    ),
+    &'static str,
+> {
+    use zkie_engine::execution::claims as ec;
+    use zkie_graph::node::data_node::tensor_view as tv;
+    if input.len() != 4 || tables.len() != 3 {
+        return Err("view claim count");
+    }
+    let source = crate::graph::qkv_topology()?.output;
+    let mut pending = Vec::new();
+    let mut proofs = Vec::new();
+    for (i, c) in input.iter().enumerate() {
+        let (p, cs) = tv::prove(view_layout(tokens, i % 2), &as_claim(c), tables)?;
+        pending.extend(cs.into_iter().map(|x| {
+            (
+                ec::PolynomialKey {
+                    node: source,
+                    chunk: x.chunk,
+                },
+                x.claim,
+            )
+        }));
+        proofs.push(p);
+    }
+    let sources: Vec<_> = (0..2)
+        .map(|chunk| {
+            (
+                ec::PolynomialKey {
+                    node: source,
+                    chunk,
+                },
+                tables[chunk].as_slice(),
+            )
+        })
+        .collect();
+    let (claims, merges) = ec::prove_sources(b, binding, pending, &sources)?;
+    let claims = claims
+        .into_iter()
+        .enumerate()
+        .map(|(chunk, c)| OutputClaim {
+            chunk,
+            point: c.point,
+            value: c.value,
+        })
+        .collect();
+    Ok((proofs, merges, claims))
+}
+fn verify_views(
+    b: &Backend,
+    tokens: usize,
+    binding: &[u8],
+    input: &[matproof::TensorClaim],
+    proofs: &[zkie_graph::node::data_node::tensor_view::Proof],
+    merges: &[zkie_engine::execution::claims::Reduction],
+) -> Result<Vec<OutputClaim>, &'static str> {
+    use zkie_engine::execution::claims as ec;
+    use zkie_graph::node::data_node::tensor_view as tv;
+    if input.len() != 4 || proofs.len() != 4 || merges.len() != 2 {
+        return Err("view proof count");
+    }
+    let source = crate::graph::qkv_topology()?.output;
+    let mut pending = Vec::new();
+    for (i, (c, p)) in input.iter().zip(proofs).enumerate() {
+        let cs = tv::verify(view_layout(tokens, i % 2), &as_claim(c), p)?;
+        pending.extend(cs.into_iter().map(|x| {
+            (
+                ec::PolynomialKey {
+                    node: source,
+                    chunk: x.chunk,
+                },
+                x.claim,
+            )
+        }));
+    }
+    let sources: Vec<_> = (0..2)
+        .map(|chunk| ec::PolynomialKey {
+            node: source,
+            chunk,
+        })
+        .collect();
+    let claims = ec::verify_sources(b, binding, pending, &sources, merges)?;
+    Ok(claims
+        .into_iter()
+        .enumerate()
+        .map(|(chunk, c)| OutputClaim {
+            chunk,
+            point: c.point,
+            value: c.value,
+        })
+        .collect())
 }

@@ -5,3 +5,5 @@ pub mod matrix;
 pub mod pointwise_product;
 
 pub mod pair_max;
+
+pub mod einsum;

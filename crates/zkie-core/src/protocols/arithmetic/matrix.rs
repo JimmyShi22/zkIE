@@ -7,6 +7,7 @@ use crate::pcs::whir::{
 use crate::protocols::opening::{OpeningBoundary, OpeningRole};
 use crate::protocols::sumcheck::product_sumcheck;
 use crate::Transcript;
+pub mod virtual_claim;
 pub mod virtual_input;
 pub mod virtual_pair;
 

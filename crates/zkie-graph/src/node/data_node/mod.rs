@@ -238,3 +238,5 @@ pub(crate) mod static_opening;
 pub use dynamic_data::Terminal;
 pub use static_data::StaticTerminal;
 pub use virtual_data::Virtual;
+
+pub mod tensor_view;
