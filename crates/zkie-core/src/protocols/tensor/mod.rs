@@ -8,3 +8,5 @@ pub mod repeated_prefix;
 pub mod row_sum;
 
 pub mod limbs;
+
+pub mod weighted_bits;
