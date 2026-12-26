@@ -16,6 +16,33 @@ pub struct BoundedMeanPlan {
 /// Construct the bounded row-sum check. Inputs use a shared row divisor,
 /// |quotient| < 2^17 and 0 <= remainder < divisor < 3*2^44.
 pub fn build(chunks: usize, feature_bits: u8) -> Result<BoundedMeanPlan, &'static str> {
+    let mut g = Builder::new();
+    let quotients: Vec<_> = (0..chunks).map(|_| g.terminal()).collect();
+    let remainders: Vec<_> = (0..chunks).map(|_| g.terminal()).collect();
+    let divisor = g.terminal();
+    let root = append(&mut g, &quotients, &remainders, divisor, feature_bits)?;
+    let plan = g.finish(root, true)?;
+    Ok(BoundedMeanPlan {
+        plan,
+        quotients,
+        remainders,
+        divisor,
+        root,
+    })
+}
+/// Append the row check to a caller-owned tensor graph. The caller binds and
+/// proves the documented per-item inputs and the shared divisor.
+pub fn append(
+    g: &mut Builder,
+    quotients: &[Slot],
+    remainders: &[Slot],
+    divisor: Slot,
+    feature_bits: u8,
+) -> Result<Slot, &'static str> {
+    let chunks = quotients.len();
+    if remainders.len() != chunks {
+        return Err("mean chunks");
+    }
     if chunks == 0 || feature_bits == 0 || feature_bits > 16 {
         return Err("mean layout");
     }
@@ -43,16 +70,9 @@ pub fn build(chunks: usize, feature_bits: u8) -> Result<BoundedMeanPlan, &'stati
     };
     gate(features as u32).validate()?;
     gate((features + 1) as u32).validate()?;
-    let mut g = Builder::new();
-    let mut quotients = Vec::with_capacity(chunks);
-    let mut remainders = Vec::with_capacity(chunks);
     let mut sum_q = None;
     let mut sum_r = None;
-    for _ in 0..chunks {
-        let q = g.terminal();
-        let r = g.terminal();
-        quotients.push(q);
-        remainders.push(r);
+    for (&q, &r) in quotients.iter().zip(remainders) {
         let mut qsum = q;
         let mut rsum = r;
         for bit in 0..feature_bits {
@@ -68,7 +88,6 @@ pub fn build(chunks: usize, feature_bits: u8) -> Result<BoundedMeanPlan, &'stati
             Some(prev) => g.add_op(prev, rsum)?,
         });
     }
-    let divisor = g.terminal();
     let zero = g.public_constant(Scalar::new(0));
     let qsum = sum_q.ok_or("mean chunks")?;
     let minus_q = g.sub(zero, qsum)?;
@@ -77,12 +96,5 @@ pub fn build(chunks: usize, feature_bits: u8) -> Result<BoundedMeanPlan, &'stati
     let rem = g.add_op(product, sum_r.ok_or("mean chunks")?)?;
     let r_check = g.floor_divisor(rem, gate(features as u32))?;
     let root = g.add_op(q_check, r_check)?;
-    let plan = g.finish(root, true)?;
-    Ok(BoundedMeanPlan {
-        plan,
-        quotients,
-        remainders,
-        divisor,
-        root,
-    })
+    Ok(root)
 }

@@ -165,3 +165,19 @@ relations. The A measurement for all three standalone rescale chunks including
 merge was 1.108054 s Prove. These scopes differ, so this is a cost warning for
 the present implementation, not a complete B-versus-A benchmark or an
 impossibility result. Fixture and log hashes are retained in the task evidence.
+
+A provisional combined relation graph now joins the wide-floor divisions,
+bounded quotient-sum mean, epsilon guards, normalization tolerance and output
+checks. It passed an isolated one-row real-fixture proof and selected mutation
+checks, and a standalone T64 component run on 60 real and four padded rows.
+The T64 component measured Commit 0.011392 s, Inference 0.048376 s,
+Prove 13.300061 s, Verify 0.671108 s, proof 11,217,068 bytes and process peak
+253,472 KiB (16 PCS threads, 32/10 research parameters). For padding, this
+experiment uses internal beta values in the invalid rows; it does not prove the
+final output mask. Its inputs and outputs are independent committed terminals;
+there is no binding to the upstream residual or public model output and no
+complete Model proof. It is not a fully accepted fused implementation. Compared
+with the A LN2-plus-rescale scope (6.924427 s Prove, 0.486604 s Verify), the
+measured component is slower in these runs, though its terminal and claim
+handling differs. No general impossibility or fully controlled end-to-end
+comparison follows from this measurement.

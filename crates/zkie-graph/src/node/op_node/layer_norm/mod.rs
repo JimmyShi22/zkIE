@@ -519,3 +519,4 @@ pub fn program<C: TensorRuntime>(
 
 pub mod bounded_epsilon;
 pub mod bounded_mean;
+pub mod fused_relation;
