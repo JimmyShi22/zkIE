@@ -21,3 +21,14 @@ instance. The existing Tensor LayerNorm internal inputs currently require
 commitments; those roots are shared with the conversion proof. Fully virtual
 LN2 input terminals remain outside this implementation and must not be reported
 as already achieved.
+
+## A/B update
+
+Preserve A (independent floor conversion) at source commit
+`8674f1152abe3207e170ac29ac73014275f62bbc`; its test results and proof
+artifacts are recorded in REPORT.md. B is an exploratory fused arithmetic
+candidate, not an accepted implementation. Its integer constraints,
+non-uniqueness and remaining proof obligations are in FUSED-CHECKPOINT.md;
+the independent offline sample is in fused_reference.py. Do not substitute
+that sample for final proof, correctness or performance evidence. Keep A as
+model path until B has complete constraints and passes the requested tests.

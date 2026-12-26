@@ -1,0 +1,23 @@
+{
+  "output_abs_difference_vs_native_fp32": {
+    "max": 0.0022575855255126953,
+    "mean": 0.0003276191992968987,
+    "p99": 0.0011229842901229856,
+    "p999": 0.0014252606630325362
+  },
+  "status": "offline numeric only; no proof, no certified capacity or approximation bound",
+  "D_method": "floor exact rational square root",
+  "mean_and_Z_rounding": "Euclidean floor",
+  "epsilon": "1/100000",
+  "D_min": 643833940798,
+  "D_max": 811427958964,
+  "Z_max_abs": 59109,
+  "observed_normalization_max_deviation": 0.007579437741242145,
+  "output_abs_difference_vs_A": {
+    "max": 0.000732421875,
+    "mean": 0.00010591612921820747,
+    "p99": 0.00048828125,
+    "p999": 0.00048828125
+  },
+  "integer_output_sha256": "b289777aa06c86edda779abf4c549fee57e0d247db0b5a9ff74f48d9c929b45e"
+}

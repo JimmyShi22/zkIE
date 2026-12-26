@@ -17,3 +17,7 @@ machine; it measures the actual entry, saves proof and commitments, verifies
 in an independent process, and checks T16/T512 construction and inference.
 T512 full proof is not run by this script. Run Workspace regular tests and
 Debug/Release test-target compilation separately; retain their logs.
+
+The final-source A measurements and limitations are in REPORT.md. The separate
+fused B arithmetic checkpoint and offline reference are exploratory and do not
+constitute a proved model or a performance comparison.
