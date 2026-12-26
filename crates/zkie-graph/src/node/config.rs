@@ -79,7 +79,7 @@ impl FrozenNodeConfigs {
                         max,
                         rounding,
                     } => {
-                        if *total_bits == 0 || *total_bits > 63 || fraction_bits >= total_bits {
+                        if *total_bits == 0 || *total_bits > 64 || fraction_bits >= total_bits {
                             return Err(ConfigError::InvalidPrecision);
                         }
                         let max_signed = (1i128 << (*total_bits - 1)) - 1;
@@ -168,6 +168,29 @@ mod tests {
                 },
             )],
         }
+    }
+    #[test]
+    fn permits_wide_signed_config_only_inside_centered_field() {
+        let mut node = one();
+        node.parameters[0].1 = Parameter::Fixed {
+            total_bits: 64,
+            fraction_bits: 51,
+            min: -6_576_731_853_854_605_312,
+            max: 6_576_731_853_854_605_312,
+            rounding: Rounding::Exact,
+        };
+        assert!(FrozenNodeConfigs::compile(vec![node.clone()]).is_ok());
+        node.parameters[0].1 = Parameter::Fixed {
+            total_bits: 64,
+            fraction_bits: 51,
+            min: 0,
+            max: i64::MAX,
+            rounding: Rounding::Exact,
+        };
+        assert!(matches!(
+            FrozenNodeConfigs::compile(vec![node]),
+            Err(ConfigError::InvalidRange)
+        ));
     }
     #[test]
     fn rejects_bad_or_ambiguous_configuration() {

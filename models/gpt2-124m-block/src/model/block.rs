@@ -7,7 +7,7 @@ pub struct Statement {
     pub input: Input,
     pub output: Output,
 }
-use super::{causal_softmax as soft, publication::identity};
+use super::{causal_softmax as soft, output_projection as projection, publication::identity};
 use crate::config::{
     buckets::{bucket_set, TOKEN_BUCKETS},
     parameters::ModelParameters,
@@ -65,12 +65,14 @@ pub struct Gpt2Block {
     bucket: usize,
     softmax: soft::CausalSoftmaxComponent,
     attention: AttentionValue,
+    projection: projection::Component,
     parameters: ModelParameters,
     approved: Option<BucketCommitment>,
 }
 pub struct Commitments {
     bucket: usize,
     graph: soft::Commitments,
+    projection: projection::Commitments,
     dag: zkie_graph::numeric::contract::ProofDagId,
     identity: BucketCommitment,
 }
@@ -92,16 +94,19 @@ impl Commitments {
         Self {
             bucket: self.bucket,
             graph: self.graph.public(),
+            projection: self.projection.public(),
             dag: self.dag,
             identity: self.identity,
         }
     }
     pub fn to_public_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-bucket-v2".to_vec();
+        let mut bytes = b"zkie-independent-bucket-v3-projection".to_vec();
         bytes.extend(
             bincode::serialize(&(
                 self.bucket,
                 self.graph.encode_public()?,
+                &self.projection.weights,
+                &self.projection.bias,
                 self.dag.0,
                 self.identity.0,
             ))
@@ -114,6 +119,7 @@ pub struct Witness {
     inner: soft::Witness,
     probabilities: Vec<i64>,
     values: Vec<i64>,
+    context: Vec<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
@@ -122,8 +128,31 @@ pub struct Proof {
     identity: [u8; 32],
     inner: soft::Proof,
     attention: Option<value_proof::Proof>,
+    projection: Option<projection::Proof>,
 }
 impl Proof {
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_omit_projection(&mut self) {
+        self.projection = None;
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_projection_floor(&mut self) {
+        if let Some(p) = &mut self.projection {
+            p.research_wrong_floor();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_omit_projection_view(&mut self) {
+        if let Some(p) = &mut self.projection {
+            p.research_omit_view();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_omit_projection_linear(&mut self) {
+        if let Some(p) = &mut self.projection {
+            p.research_omit_linear();
+        }
+    }
     #[cfg(feature = "research-test-hooks")]
     pub fn research_omit_attention(&mut self) {
         self.attention = None;
@@ -199,14 +228,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v8-public-output".to_vec();
+        let mut bytes = b"zkie-independent-proof-v9-output-projection".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v8-public-output")
+            .strip_prefix(b"zkie-independent-proof-v9-output-projection")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -220,10 +249,19 @@ impl Gpt2Block {
     /// Creates exactly one graph and backend, selected by request length.
     pub fn new(p: &ModelParameters, length: usize) -> Result<Self, &'static str> {
         let bucket = bucket_set()?.select(length)?;
+        let softmax = p.build_component(bucket)?;
+        let projection = projection::Component::new(
+            bucket,
+            u64::from(p.config(bucket)?.normalization_tolerance),
+            p.output_weights.clone(),
+            p.output_bias.clone(),
+            softmax.score.value_backend(),
+        )?;
         Ok(Self {
             bucket,
-            softmax: p.build_component(bucket)?,
+            softmax,
             attention: AttentionValue::new(p.attention_value_config(bucket)?)?,
+            projection,
             parameters: p.clone(),
             approved: None,
         })
@@ -247,25 +285,40 @@ impl Gpt2Block {
     ) -> Result<Commitments, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-independent-bucket-v2")
+            .strip_prefix(b"zkie-independent-bucket-v3-projection")
             .ok_or("bucket publication version")?;
-        let (bucket, encoded, dag, id): (usize, Vec<u8>, [u8; 32], [u8; 32]) =
-            bincode::DefaultOptions::new()
-                .with_fixint_encoding()
-                .with_limit(1 << 30)
-                .reject_trailing_bytes()
-                .deserialize(data)
-                .map_err(|_| "bucket publication decoding")?;
+        let (bucket, encoded, weights, bias, dag, id): (
+            usize,
+            Vec<u8>,
+            Vec<zkie_core::pcs::whir::Commitment>,
+            Vec<zkie_core::pcs::whir::Commitment>,
+            [u8; 32],
+            [u8; 32],
+        ) = bincode::DefaultOptions::new()
+            .with_fixint_encoding()
+            .with_limit(1 << 30)
+            .reject_trailing_bytes()
+            .deserialize(data)
+            .map_err(|_| "bucket publication decoding")?;
         if bucket != self.bucket || id != expected.0 {
             return Err("bucket publication mismatch");
         }
         let graph = self.softmax.decode_public(&encoded)?;
         let dag = zkie_graph::numeric::contract::ProofDagId(dag);
-        if self
-            .softmax
-            .attention_value_dag(&graph, self.parameters.attention_value_config(bucket)?)?
-            != dag
-            || identity(&self.parameters, bucket, &graph, dag)? != expected
+        let projection = projection::Commitments {
+            weights,
+            bias,
+            weight_data: None,
+            bias_data: None,
+        };
+        if self.softmax.output_projection_dag(
+            &graph,
+            self.parameters.attention_value_config(bucket)?,
+            &self.projection.op,
+            &projection.weights,
+            &projection.bias,
+        )? != dag
+            || identity(&self.parameters, bucket, &graph, &projection, dag)? != expected
             || graph.publication() != Some(id)
         {
             return Err("bucket publication identity");
@@ -273,6 +326,7 @@ impl Gpt2Block {
         Ok(Commitments {
             bucket,
             graph,
+            projection,
             dag,
             identity: expected,
         })
@@ -284,20 +338,36 @@ impl Gpt2Block {
     ) -> Result<Self, &'static str> {
         if !TOKEN_BUCKETS.contains(&c.bucket)
             || c.identity != expected
-            || identity(p, c.bucket, &c.graph, c.dag)? != expected
+            || identity(p, c.bucket, &c.graph, &c.projection, c.dag)? != expected
             || c.graph.publication() != Some(expected.0)
         {
             return Err("unapproved bucket publication");
         }
         let softmax = p.verifier_component(c.bucket, &c.graph)?;
         softmax.check(&c.graph)?;
-        if softmax.attention_value_dag(&c.graph, p.attention_value_config(c.bucket)?)? != c.dag {
-            return Err("attention value dag mismatch");
+        let projection = projection::Component::new(
+            c.bucket,
+            u64::from(p.config(c.bucket)?.normalization_tolerance),
+            p.output_weights.clone(),
+            p.output_bias.clone(),
+            softmax.score.value_backend(),
+        )?;
+        projection.check_static(&c.projection)?;
+        if softmax.output_projection_dag(
+            &c.graph,
+            p.attention_value_config(c.bucket)?,
+            &projection.op,
+            &c.projection.weights,
+            &c.projection.bias,
+        )? != c.dag
+        {
+            return Err("projection dag mismatch");
         }
         Ok(Self {
             bucket: c.bucket,
             softmax,
             attention: AttentionValue::new(p.attention_value_config(c.bucket)?)?,
+            projection,
             parameters: p.clone(),
             approved: Some(expected),
         })
@@ -318,10 +388,19 @@ impl Gpt2Block {
     fn check_request(&self, input: &Input, c: &Commitments) -> Result<(), &'static str> {
         if bucket_set()?.select(input.0.len())? != self.bucket
             || c.bucket != self.bucket
-            || identity(&self.parameters, self.bucket, &c.graph, c.dag)? != c.identity
-            || self.softmax.attention_value_dag(
+            || identity(
+                &self.parameters,
+                self.bucket,
+                &c.graph,
+                &c.projection,
+                c.dag,
+            )? != c.identity
+            || self.softmax.output_projection_dag(
                 &c.graph,
                 self.parameters.attention_value_config(self.bucket)?,
+                &self.projection.op,
+                &c.projection.weights,
+                &c.projection.bias,
             )? != c.dag
             || c.graph.publication() != Some(c.identity.0)
         {
@@ -332,7 +411,7 @@ impl Gpt2Block {
 }
 fn request_binding(input: &Input, output: &Output, c: &Commitments) -> Vec<u8> {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block-attention-value-request-v1");
+    h.update(b"gpt2-block-output-projection-request-v1");
     h.update(c.identity.0);
     h.update(c.dag.0);
     h.update((input.0.len() as u64).to_le_bytes());
@@ -361,14 +440,20 @@ impl Model for Gpt2Block {
         let table = self.softmax.prepare_exp_table()?;
         let mut graph = self.softmax.commit_reusing_exp_table(&table)?;
         self.softmax.record("commit_with_table", t);
-        let dag = self
-            .softmax
-            .attention_value_dag(&graph, self.parameters.attention_value_config(self.bucket)?)?;
-        let id = identity(&self.parameters, self.bucket, &graph, dag)?;
+        let projection = self.projection.commit()?;
+        let dag = self.softmax.output_projection_dag(
+            &graph,
+            self.parameters.attention_value_config(self.bucket)?,
+            &self.projection.op,
+            &projection.weights,
+            &projection.bias,
+        )?;
+        let id = identity(&self.parameters, self.bucket, &graph, &projection, dag)?;
         graph.set_publication(id.0);
         Ok(Commitments {
             bucket: self.bucket,
             graph,
+            projection,
             dag,
             identity: id,
         })
@@ -416,17 +501,22 @@ impl Model for Gpt2Block {
             .attention
             .compute(&probabilities, &values, input.0.len())?;
         self.softmax.record("attention_value_inference", av_start);
+        let projection_start = std::time::Instant::now();
+        let projected = self.projection.compute(&result, input.0.len())?;
+        self.softmax
+            .record("output_projection_inference", projection_start);
         let inner = soft::Witness {
             score_output,
             score,
             softmax,
         };
         Ok((
-            Output(result),
+            Output(projected),
             Witness {
                 inner,
                 probabilities,
                 values,
+                context: result,
             },
         ))
     }
@@ -440,15 +530,21 @@ impl Model for Gpt2Block {
         let (expected, w) = execution.values();
         let bind = request_binding(input, expected, c);
         let backend = self.softmax.score.value_backend();
+        let t = std::time::Instant::now();
+        let (projection, context_claim) =
+            self.projection
+                .prove(&c.projection, &w.context, &expected.0, input.0.len(), &bind)?;
+        self.softmax.record("output_projection_prove", t);
         let av_start = std::time::Instant::now();
-        let (attention, claims) = self.attention.prove_tensor(
+        let (attention, claims) = self.attention.prove_tensor_virtual_output(
             backend,
             backend,
             &w.probabilities,
             &w.values,
-            &expected.0,
+            &w.context,
             input.0.len(),
             &bind,
+            &context_claim,
         )?;
         self.softmax.record("attention_value_prove", av_start);
         let v_claims = [claims.value, claims.value_range];
@@ -467,6 +563,7 @@ impl Model for Gpt2Block {
             identity: c.identity.0,
             inner,
             attention: Some(attention),
+            projection: Some(projection),
         })
     }
     fn verify(&self, s: &Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
@@ -478,24 +575,28 @@ impl Model for Gpt2Block {
         {
             return Err("unapproved bucket proof");
         }
-        if s.output
-            .0
-            .iter()
-            .any(|&x| i128::from(x).abs() > self.attention.accumulator_abs())
-        {
-            return Err("attention value output range");
-        }
         let bind = request_binding(&s.input, &s.output, c);
         let backend = self.softmax.score.value_backend();
-        let av_start = std::time::Instant::now();
-        let claims = self.attention.verify_tensor(
-            backend,
-            backend,
+        let t = std::time::Instant::now();
+        let context_claim = self.projection.verify(
+            &c.projection,
             &s.output.0,
+            s.input.0.len(),
+            &bind,
+            p.projection
+                .as_ref()
+                .ok_or("missing output projection proof")?,
+        )?;
+        self.softmax.record("output_projection_verify", t);
+        let av_start = std::time::Instant::now();
+        let claims = self.attention.verify_tensor_virtual_output(
+            backend,
+            backend,
             &bind,
             p.attention
                 .as_ref()
                 .ok_or("missing attention value proof")?,
+            &context_claim,
         )?;
         self.softmax.record("attention_value_verify", av_start);
         let v_claims = [claims.value, claims.value_range];

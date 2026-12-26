@@ -53,6 +53,7 @@ pub struct Bounds {
 pub struct Linear {
     config: Config,
     bounds: Bounds,
+    static_parameters: Option<([u8; 32], [u8; 32])>,
 }
 
 impl Linear {
@@ -107,7 +108,119 @@ impl Linear {
                 output_abs: output,
                 right_shift: shift,
             },
+            static_parameters: None,
         })
+    }
+    /// Tight bounds using exact static weight columns and bias. The caller must
+    /// bind the returned digests to the frozen graph and authenticate the PCS
+    /// commitments against these same parameters before verification.
+    pub fn new_with_static_parameters(
+        config: Config,
+        weights: &[i64],
+        bias: &[i64],
+    ) -> Result<Self, &'static str> {
+        if config.quality_budget_denominator == 0
+            || config.rows == 0
+            || config.input_features == 0
+            || config.output_features == 0
+        {
+            return Err("invalid linear configuration");
+        }
+        config
+            .rows
+            .checked_mul(config.input_features)
+            .ok_or("linear shape overflow")?;
+        config
+            .rows
+            .checked_mul(config.output_features)
+            .ok_or("linear shape overflow")?;
+        let len = config
+            .input_features
+            .checked_mul(config.output_features)
+            .ok_or("linear shape overflow")?;
+        if weights.len() != len
+            || bias.len() != config.output_features
+            || weights.iter().any(|&v| !config.weight.contains(v))
+            || bias.iter().any(|&v| !config.bias.contains(v))
+        {
+            return Err("linear static parameters");
+        }
+        let shift = config
+            .input_fraction_bits
+            .checked_add(config.weight_fraction_bits)
+            .and_then(|x| x.checked_sub(config.output_fraction_bits))
+            .filter(|x| *x <= 62)
+            .ok_or("unsupported linear precision")?;
+        let input = config.input.magnitude()?;
+        config.weight.magnitude()?;
+        config.bias.magnitude()?;
+        let mut acc = 0i128;
+        let mut out = 0i128;
+        let scale = 1i128 << shift;
+        for col in 0..config.output_features {
+            let mut sum = 0i128;
+            for row in 0..config.input_features {
+                sum = sum
+                    .checked_add(i128::from(weights[row * config.output_features + col]).abs())
+                    .ok_or("linear accumulator overflow")?;
+            }
+            let product = input
+                .checked_mul(sum)
+                .ok_or("linear accumulator overflow")?;
+            let quotient = product
+                .checked_add(scale - 1)
+                .ok_or("linear rounding bound")?
+                / scale;
+            let result = quotient
+                .checked_add(i128::from(bias[col]).abs())
+                .ok_or("linear output overflow")?;
+            acc = acc.max(product);
+            out = out.max(result);
+        }
+        let limit = crate::numeric::contract::CENTERED_MAX.min(i128::from(i64::MAX));
+        if acc > limit || out > limit {
+            return Err("linear field wrap");
+        }
+        Ok(Self {
+            config,
+            bounds: Bounds {
+                accumulator_abs: acc,
+                output_abs: out,
+                right_shift: shift,
+            },
+            static_parameters: Some((Self::digest(weights), Self::digest(bias))),
+        })
+    }
+    fn digest(values: &[i64]) -> [u8; 32] {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        h.update((values.len() as u64).to_le_bytes());
+        for x in values {
+            h.update(x.to_le_bytes());
+        }
+        h.finalize().into()
+    }
+    /// These hashes are identities, not commitments or proof of their opening.
+    pub fn static_parameter_digests(&self) -> Option<([u8; 32], [u8; 32])> {
+        self.static_parameters
+    }
+    fn check_static_weights(&self, weights: &[i64]) -> Result<(), &'static str> {
+        if self
+            .static_parameters
+            .is_some_and(|(w, _)| Self::digest(weights) != w)
+        {
+            return Err("linear static weight mismatch");
+        }
+        Ok(())
+    }
+    fn check_static_bias(&self, bias: &[i64]) -> Result<(), &'static str> {
+        if self
+            .static_parameters
+            .is_some_and(|(_, b)| Self::digest(bias) != b)
+        {
+            return Err("linear static bias mismatch");
+        }
+        Ok(())
     }
     pub fn config(&self) -> Config {
         self.config

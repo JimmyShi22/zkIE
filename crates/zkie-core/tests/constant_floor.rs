@@ -112,3 +112,51 @@ fn numerator_range_is_reused_only_when_mathematically_implied() {
 }
 
 mod support;
+
+#[test]
+fn virtual_floor_returns_a_claim_bound_to_its_numerator() {
+    let cfg = Config {
+        shift: 2,
+        numerator_min: -128,
+        numerator_bits: 8,
+        quotient_min: -32,
+        quotient_bits: 6,
+    };
+    let b = support::backend(Parameters {
+        version: 1,
+        num_variables: 8,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    let values: Vec<i64> = (0..256).map(|i| i as i64 - 128).collect();
+    let w = floor::compute(&values, cfg).unwrap();
+    let (roots, data) = floor::commit_virtual(&b, &w).unwrap();
+    let (p, claim) = floor::prove_virtual(&Direct, &b, cfg, &roots, &data, &w, b"request").unwrap();
+    let actual = zkie_core::protocols::tensor::public::evaluate(&claim.point, |i| {
+        zkie_core::protocols::range::signed(values[i])
+    })
+    .unwrap();
+    assert_eq!(claim.value, actual);
+    let v = floor::verify_virtual(&Direct, &b, cfg, &roots, &p, b"request").unwrap();
+    assert_eq!(v.point, claim.point);
+    assert_eq!(v.value, claim.value);
+    assert!(floor::verify_virtual(&Direct, &b, cfg, &roots, &p, b"different").is_err());
+    assert!(floor::verify_virtual(
+        &Direct,
+        &b,
+        Config {
+            quotient_min: -64,
+            quotient_bits: 7,
+            ..cfg
+        },
+        &roots,
+        &p,
+        b"request"
+    )
+    .is_err());
+    let mut bad = floor::compute(&values, cfg).unwrap();
+    bad.remainder[0] = 4;
+    let (r, d) = floor::commit_virtual(&b, &bad).unwrap();
+    assert!(floor::prove_virtual(&Direct, &b, cfg, &r, &d, &bad, b"request").is_err());
+}

@@ -20,6 +20,8 @@ impl Linear {
         bias: &[i64],
     ) -> Result<(Vec<i64>, Vec<i64>), &'static str> {
         let c = self.config;
+        self.check_static_weights(weights)?;
+        self.check_static_bias(bias)?;
         if input.len() != c.rows * c.input_features
             || weights.len() != c.input_features * c.output_features
             || bias.len() != c.output_features

@@ -1,0 +1,242 @@
+//! Model graph wiring for Context rescale, head view and Linear projection.
+use super::causal_softmax::{dataspec, link, numerics};
+use zkie_core::pcs::whir::Commitment;
+use zkie_graph::node::config::{FrozenNodeConfigs, NodeConfig, Parameter};
+use zkie_graph::node::op_node::{attention_value, causal_softmax, linear::Linear};
+use zkie_graph::numeric::contract::{CompiledSpec, DataSource, ProofDagId};
+use zkie_graph::port::ComputeRole;
+use zkie_graph::{Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port};
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn compile(
+    graph: Graph,
+    spec: CompiledSpec,
+    score: NodeId,
+    soft: causal_softmax::Config,
+    table: &Commitment,
+    security: usize,
+    pow: usize,
+    av: attention_value::Config,
+    op: &Linear,
+    weight_roots: &[Commitment],
+    bias_roots: &[Commitment],
+) -> Result<ProofDagId, &'static str> {
+    let (mut graph, mut spec, context) =
+        super::attention_value::build(graph, spec, score, soft, table, security, pow, av)?;
+    let template = spec
+        .ports
+        .iter()
+        .find(|p| p.node == context.0 as u64)
+        .ok_or("context port")?
+        .clone();
+    let context_producer = spec
+        .data_nodes
+        .iter()
+        .find(|d| d.node == context.0 as u64)
+        .and_then(|d| match d.source {
+            DataSource::Virtual { producer_port } => Some(producer_port),
+            _ => None,
+        })
+        .ok_or("context producer")?;
+    let upstream = graph
+        .port(zkie_graph::port::PortId(context_producer as usize))
+        .ok_or("context producer port")?
+        .node;
+    let rescale = graph.add_node(NodeKind::Op);
+    link(
+        &mut graph,
+        &mut spec,
+        context,
+        rescale,
+        ComputeRole::Read,
+        template.clone(),
+    )?;
+    let quotient = graph.add_node(NodeKind::Data);
+    let c = op.config();
+    let qp = numerics(
+        template.clone(),
+        vec![12, av.tokens as u64, 64],
+        "context-q39-head-major-v1",
+        44,
+        39,
+        c.input.min,
+        c.input.max,
+    );
+    let qw = link(
+        &mut graph,
+        &mut spec,
+        quotient,
+        rescale,
+        ComputeRole::Write,
+        qp.clone(),
+    )?;
+    spec.data_nodes.push(dataspec(
+        quotient,
+        DataSource::Virtual { producer_port: qw },
+        &qp,
+    ));
+    let view = graph.add_node(NodeKind::Op);
+    link(
+        &mut graph,
+        &mut spec,
+        quotient,
+        view,
+        ComputeRole::Read,
+        qp.clone(),
+    )?;
+    let concat = graph.add_node(NodeKind::Data);
+    let cp = numerics(
+        template.clone(),
+        vec![av.tokens as u64, 768],
+        "context-q39-row-major-v1",
+        44,
+        39,
+        c.input.min,
+        c.input.max,
+    );
+    let cpw = link(
+        &mut graph,
+        &mut spec,
+        concat,
+        view,
+        ComputeRole::Write,
+        cp.clone(),
+    )?;
+    spec.data_nodes.push(dataspec(
+        concat,
+        DataSource::Virtual { producer_port: cpw },
+        &cp,
+    ));
+    let linear = graph.add_node(NodeKind::Op);
+    link(&mut graph, &mut spec, concat, linear, ComputeRole::Read, cp)?;
+    let weights = graph.add_node(NodeKind::Data);
+    let wp = numerics(
+        template.clone(),
+        vec![768, 768],
+        "projection-weight-q12-v1",
+        32,
+        12,
+        c.weight.min,
+        c.weight.max,
+    );
+    link(
+        &mut graph,
+        &mut spec,
+        weights,
+        linear,
+        ComputeRole::Read,
+        wp.clone(),
+    )?;
+    spec.data_nodes
+        .push(dataspec(weights, DataSource::Static, &wp));
+    let bias = graph.add_node(NodeKind::Data);
+    let bp = numerics(
+        template.clone(),
+        vec![768],
+        "projection-bias-q51-v1",
+        64,
+        51,
+        c.bias.min,
+        c.bias.max,
+    );
+    link(
+        &mut graph,
+        &mut spec,
+        bias,
+        linear,
+        ComputeRole::Read,
+        bp.clone(),
+    )?;
+    spec.data_nodes
+        .push(dataspec(bias, DataSource::Static, &bp));
+    let output = graph.add_node(NodeKind::Data);
+    let bound = i64::try_from(op.bounds().output_abs).map_err(|_| "projection range")?;
+    let yp = numerics(
+        template,
+        vec![av.tokens as u64, 768],
+        "projection-output-q51-valid-prefix-v1",
+        64,
+        51,
+        -bound,
+        bound,
+    );
+    let writer = link(
+        &mut graph,
+        &mut spec,
+        output,
+        linear,
+        ComputeRole::Write,
+        yp.clone(),
+    )?;
+    spec.data_nodes.push(dataspec(
+        output,
+        DataSource::Virtual {
+            producer_port: writer,
+        },
+        &yp,
+    ));
+    for (consumer, producer) in [(linear, view), (view, rescale), (rescale, upstream)] {
+        let from = graph
+            .add_port(Port {
+                node: consumer,
+                kind: EdgeKind::Transcript,
+                direction: Direction::Output,
+            })
+            .map_err(|_| "projection transcript")?;
+        let to = graph
+            .add_port(Port {
+                node: producer,
+                kind: EdgeKind::Transcript,
+                direction: Direction::Input,
+            })
+            .map_err(|_| "projection transcript")?;
+        graph
+            .add_edge(Edge {
+                from,
+                to,
+                kind: EdgeKind::Transcript,
+            })
+            .map_err(|_| "projection transcript")?;
+    }
+    let mut nodes = spec.node_configs.nodes().to_vec();
+    nodes.push(NodeConfig {
+        instance: rescale.0 as u64,
+        relation: "context-floor-rescale-virtual-input-v1".into(),
+        parameters: vec![("shift".into(), Parameter::Unsigned(5))],
+    });
+    nodes.push(NodeConfig {
+        instance: view.0 as u64,
+        relation: "head-concat-blocked-view-v1".into(),
+        parameters: vec![
+            ("heads".into(), Parameter::Unsigned(12)),
+            ("head_dimension".into(), Parameter::Unsigned(64)),
+            ("tokens".into(), Parameter::Unsigned(av.tokens as u64)),
+        ],
+    });
+    nodes.push(NodeConfig {
+        instance: linear.0 as u64,
+        relation: "linear-natural-precision-static-column-bound-v1".into(),
+        parameters: vec![
+            ("input_fraction".into(), Parameter::Unsigned(39)),
+            ("weight_fraction".into(), Parameter::Unsigned(12)),
+            ("output_fraction".into(), Parameter::Unsigned(51)),
+            ("input_bound".into(), Parameter::Signed(c.input.max)),
+            ("output_bound".into(), Parameter::Signed(bound)),
+        ],
+    });
+    spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "projection node config")?;
+    spec.static_commitments
+        .extend(bincode::serialize(&(weight_roots, bias_roots)).map_err(|_| "projection roots")?);
+    let (wd, bd) = op
+        .static_parameter_digests()
+        .ok_or("projection static digest")?;
+    spec.rules.extend(wd);
+    spec.rules.extend(bd);
+    spec.relation_versions
+        .extend(b";context-floor-virtual-v1;blocked-head-view-v1;projection-q51-valid-prefix-v1");
+    spec.approved_graph = graph.canonical_topology();
+    graph
+        .freeze_data_shapes(&mut spec)
+        .map_err(|_| "projection graph shapes")?;
+    spec.id().map_err(|_| "projection dag")
+}

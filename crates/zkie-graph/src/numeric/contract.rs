@@ -138,7 +138,7 @@ impl NumericPort {
         {
             return Err(Error::InvalidShape);
         }
-        if self.total_bits == 0 || self.total_bits > 63 || self.fraction_bits >= self.total_bits {
+        if self.total_bits == 0 || self.total_bits > 64 || self.fraction_bits >= self.total_bits {
             return Err(Error::InvalidPrecision);
         }
         let limit = 1i128 << (self.total_bits - 1);
@@ -460,6 +460,21 @@ mod tests {
         let mut t = s.clone();
         t.ports[0].min = -32769;
         assert_eq!(t.id(), Err(Error::InvalidRange));
+    }
+    #[test]
+    fn wide_signed_port_still_enforces_centered_field_limit() {
+        let mut p = port();
+        p.total_bits = 64;
+        p.fraction_bits = 51;
+        p.min = -6_576_731_853_854_605_312;
+        p.max = 6_576_731_853_854_605_312;
+        p.conversion = Conversion::Identity;
+        assert!(p.validate().is_ok());
+        p.max = i64::MAX;
+        assert_eq!(p.validate(), Err(Error::InvalidRange));
+        p.max = 1;
+        p.total_bits = 65;
+        assert_eq!(p.validate(), Err(Error::InvalidPrecision));
     }
     #[test]
     fn accumulator_bounds_reject_field_wrap_and_host_overflow() {

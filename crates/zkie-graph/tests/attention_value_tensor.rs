@@ -70,6 +70,42 @@ fn rectangular_proof_emits_claims_for_original_operands() {
         evaluate(&v, &claims.value_range.point),
         claims.value_range.value
     );
+    let point: Vec<_> = (2..10).map(Scalar::new).collect();
+    let context_claim = zkie_graph::node::op_node::batched_matmul::proof::TensorClaim {
+        value: evaluate(&o, &point),
+        point,
+    };
+    let (virtual_proof, virtual_claims) = op
+        .prove_tensor_virtual_output(
+            &backend,
+            &backend,
+            &p,
+            &v,
+            &o,
+            16,
+            b"request",
+            &context_claim,
+        )
+        .unwrap();
+    let virtual_verified = op
+        .verify_tensor_virtual_output(
+            &backend,
+            &backend,
+            b"request",
+            &virtual_proof,
+            &context_claim,
+        )
+        .unwrap();
+    assert_eq!(virtual_claims.probability, virtual_verified.probability);
+    assert_eq!(virtual_claims.value, virtual_verified.value);
+    let mut altered = context_claim.clone();
+    altered.value += Scalar::new(1);
+    assert!(op
+        .verify_tensor_virtual_output(&backend, &backend, b"request", &virtual_proof, &altered)
+        .is_err());
+    assert!(op
+        .verify_tensor_virtual_output(&backend, &backend, b"other", &virtual_proof, &context_claim)
+        .is_err());
     let mut wrong = o.clone();
     wrong[0] += 1;
     assert!(op

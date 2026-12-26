@@ -72,6 +72,183 @@ pub fn swap_adjacent_axes(
         value: claim.value,
     })
 }
+/// Route a [row, block*feature] slice evaluation to its source tensor
+/// [batch, row, feature]. Source batch padding is included in `batches`.
+pub fn blocked_axis_slice(
+    claim: &C,
+    feature: usize,
+    rows: usize,
+    batches: usize,
+    block_batches: usize,
+    block: usize,
+) -> Result<C, &'static str> {
+    if !feature.is_power_of_two()
+        || !rows.is_power_of_two()
+        || !batches.is_power_of_two()
+        || !block_batches.is_power_of_two()
+        || block_batches > batches
+        || block >= batches / block_batches
+    {
+        return Err("blocked view shape");
+    }
+    let f = feature.trailing_zeros() as usize;
+    let r = rows.trailing_zeros() as usize;
+    let b = batches.trailing_zeros() as usize;
+    let local = block_batches.trailing_zeros() as usize;
+    if claim.point.len() != f + local + r {
+        return Err("blocked view point");
+    }
+    let mut point = Vec::with_capacity(f + r + b);
+    point.extend_from_slice(&claim.point[..f]);
+    point.extend_from_slice(&claim.point[f + local..]);
+    point.extend_from_slice(&claim.point[f..f + local]);
+    for bit in 0..(b - local) {
+        point.push(Scalar::new(((block >> bit) & 1) as u64));
+    }
+    Ok(C {
+        point,
+        value: claim.value,
+    })
+}
+/// Authenticated openings for a collection of blocked tensor-view claims.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct BlockedOpenings {
+    openings: Vec<zkie_core::pcs::whir::Opening>,
+}
+#[cfg(feature = "research-test-hooks")]
+impl BlockedOpenings {
+    pub fn research_omit_one(&mut self) {
+        self.openings.pop();
+    }
+}
+#[derive(Clone, Copy)]
+pub struct BlockedLayout {
+    pub feature: usize,
+    pub rows: usize,
+    pub batches: usize,
+    pub block_batches: usize,
+}
+fn blocked_context(
+    backend: &zkie_core::pcs::whir::Backend,
+    root: &zkie_core::pcs::whir::Commitment,
+    binding: &[u8],
+    layout: BlockedLayout,
+    block: usize,
+    index: usize,
+) -> Result<zkie_core::pcs::whir::Context, &'static str> {
+    use zkie_core::Transcript;
+    if binding.is_empty() {
+        return Err("blocked opening binding");
+    }
+    let mut ctx = backend.context();
+    ctx.append(b"zkie-blocked-view-opening-v1", binding);
+    for v in [
+        layout.feature,
+        layout.rows,
+        layout.batches,
+        layout.block_batches,
+        block,
+        index,
+    ] {
+        ctx.append(b"dimension", &(v as u64).to_le_bytes());
+    }
+    backend
+        .bind_commitment(root, &mut ctx)
+        .map_err(|_| "blocked root")?;
+    Ok(ctx)
+}
+pub fn prove_blocked_openings(
+    backend: &zkie_core::pcs::whir::Backend,
+    root: &zkie_core::pcs::whir::Commitment,
+    data: &zkie_core::pcs::whir::ProverData,
+    layout: BlockedLayout,
+    claims: &[Vec<C>],
+    binding: &[u8],
+) -> Result<BlockedOpenings, &'static str> {
+    if claims.len()
+        > layout
+            .batches
+            .checked_div(layout.block_batches)
+            .ok_or("blocked shape")?
+    {
+        return Err("blocked claims shape");
+    }
+    let mut openings = Vec::new();
+    for (block, group) in claims.iter().enumerate() {
+        for (i, claim) in group.iter().enumerate() {
+            let mapped = blocked_axis_slice(
+                claim,
+                layout.feature,
+                layout.rows,
+                layout.batches,
+                layout.block_batches,
+                block,
+            )?;
+            if mapped.point.len() != backend.num_variables() {
+                return Err("blocked backend shape");
+            }
+            let mut ctx = blocked_context(backend, root, binding, layout, block, i)?;
+            let (opening, value) = super::whir_open(
+                backend,
+                crate::DataKind::Dynamic,
+                root,
+                data.clone(),
+                &mapped.point,
+                &mut ctx,
+            )?;
+            if value != mapped.value {
+                return Err("blocked opening value");
+            }
+            openings.push(opening);
+        }
+    }
+    Ok(BlockedOpenings { openings })
+}
+pub fn verify_blocked_openings(
+    backend: &zkie_core::pcs::whir::Backend,
+    root: &zkie_core::pcs::whir::Commitment,
+    layout: BlockedLayout,
+    claims: &[Vec<C>],
+    binding: &[u8],
+    proof: &BlockedOpenings,
+) -> Result<(), &'static str> {
+    if claims.len()
+        > layout
+            .batches
+            .checked_div(layout.block_batches)
+            .ok_or("blocked shape")?
+        || claims.iter().map(Vec::len).sum::<usize>() != proof.openings.len()
+    {
+        return Err("blocked claims shape");
+    }
+    let mut openings = proof.openings.iter();
+    for (block, group) in claims.iter().enumerate() {
+        for (i, claim) in group.iter().enumerate() {
+            let mapped = blocked_axis_slice(
+                claim,
+                layout.feature,
+                layout.rows,
+                layout.batches,
+                layout.block_batches,
+                block,
+            )?;
+            if mapped.point.len() != backend.num_variables() {
+                return Err("blocked backend shape");
+            }
+            let mut ctx = blocked_context(backend, root, binding, layout, block, i)?;
+            super::whir_verify(
+                backend,
+                crate::DataKind::Dynamic,
+                root,
+                &mapped.point,
+                &mapped.value,
+                openings.next().ok_or("blocked opening")?,
+                &mut ctx,
+            )?;
+        }
+    }
+    Ok(())
+}
 pub struct SourceClaim {
     pub chunk: usize,
     pub claim: C,
@@ -257,6 +434,40 @@ mod tests {
             assert_eq!(eval(&source, &source_claim.point).unwrap(), claim.value);
             assert!(swap_adjacent_axes(&claim, 6, 12, tokens).is_err());
             assert!(swap_adjacent_axes(&claim, n, 16, tokens).is_err());
+        }
+    }
+    #[test]
+    fn blocked_slice_maps_to_original_padded_tensor() {
+        for rows in [16usize, 64, 512] {
+            let mut source = vec![Scalar::new(0); 16 * rows * 64];
+            for h in 0..12 {
+                for t in 0..rows {
+                    for f in 0..64 {
+                        source[f + 64 * (t + rows * h)] =
+                            Scalar::new((h * 19 + t * 7 + f + 1) as u64);
+                    }
+                }
+            }
+            for block in 0..4 {
+                let mut chunk = vec![Scalar::new(0); rows * 256];
+                for t in 0..rows {
+                    for h in 0..4 {
+                        for f in 0..64 {
+                            chunk[f + 64 * (h + 4 * t)] =
+                                source[f + 64 * (t + rows * (block * 4 + h))];
+                        }
+                    }
+                }
+                let n = 8 + rows.trailing_zeros() as usize;
+                let point: Vec<_> = (0..n).map(|i| Scalar::new((i + 3) as u64)).collect();
+                let claim = C {
+                    value: eval(&chunk, &point).unwrap(),
+                    point,
+                };
+                let mapped = blocked_axis_slice(&claim, 64, rows, 16, 4, block).unwrap();
+                assert_eq!(eval(&source, &mapped.point).unwrap(), claim.value);
+                assert!(blocked_axis_slice(&claim, 64, rows, 16, 4, 4).is_err());
+            }
         }
     }
     #[test]

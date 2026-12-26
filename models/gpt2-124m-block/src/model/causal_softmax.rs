@@ -405,6 +405,29 @@ impl CausalSoftmaxComponent {
             cfg,
         )
     }
+    pub(crate) fn output_projection_dag(
+        &self,
+        c: &Commitments,
+        cfg: zkie_graph::node::op_node::attention_value::Config,
+        linear: &zkie_graph::node::op_node::linear::Linear,
+        weights: &[zkie_core::pcs::whir::Commitment],
+        bias: &[zkie_core::pcs::whir::Commitment],
+    ) -> Result<ProofDagId, &'static str> {
+        let (g, s, n) = self.score.compiled_graph_for(&c.score)?;
+        graph::output_projection::compile(
+            g,
+            s,
+            n,
+            self.node.config(),
+            &c.output_table,
+            self.security,
+            self.pow,
+            cfg,
+            linear,
+            weights,
+            bias,
+        )
+    }
     pub(crate) fn check(&self, c: &Commitments) -> Result<(), &'static str> {
         if self.dag(c)? != c.dag {
             return Err("softmax dag");

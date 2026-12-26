@@ -5,7 +5,7 @@ The dependency direction is Models → Engine → Graph → Core. Upper layers m
 * `crates/zkie-core` contains the field and polynomial interfaces, PCS backend and reusable protocols. Protocol source is grouped under `protocols/arithmetic`, `division`, `range` and `lookup`; graph data binding and operator semantics stay outside Core.
 * `crates/zkie-graph` defines graph topology, nodes, ports, edges, numeric contracts, claims, planning and the graph adapters for relations. `node/op_node/layer_norm` separates relation assembly, Compute, Prove and Verify. The generic plan runtime retains its existing internal adapter interfaces and closure rules. Graph describes dependencies; changing the Engine execution interface is outside this organization-only change.
 * `crates/zkie-engine` supplies the `Model` contract, execution context and verifier, scheduler strategies, storage and metrics. It has no GPT-2-specific dispatch.
-* `models` holds model configuration and graph composition. `gpt2-124m-block` composes LN, QKV, attention score and causal Softmax, including a fixed-bucket publication entry. The separate integer reference and legacy graph comparison helpers are test-only. The reduced Block and arithmetic POC remain regression models.
+* `models` holds model configuration and graph composition. `gpt2-124m-block` composes LN, QKV, attention score, causal Softmax, Attention×V, head view and output projection, including a fixed-bucket publication entry. The separate integer reference and legacy graph comparison helpers are test-only. The reduced Block and arithmetic POC remain regression models.
 
 The default OpNode represents a complete tensor mathematical operation. Split it only for a concrete scheduling, sharing, commitment or claim-reduction benefit. Each instance receives an explicit numeric configuration; compilation freezes effective values and binds them to its ProofDAGId. Range assumptions require enforced constraints.
 
@@ -66,3 +66,11 @@ Engine manages generic execution and resources, and Models compose the graph.
 The current indexed lookup and bounded integer protocols retain the internal
 commitment boundaries required by their implemented interfaces; see the
 Step 4.2.5.2 design and measured report for concrete scope and limitations.
+
+The output projection derives its static per-column numerical bounds from the
+exact authenticated weight and bias values; these values and the bound are
+frozen into the graph identity. The verifier authenticates the static roots.
+The Q44 Context claim is reduced upstream without a Context commitment. A
+committed rescale quotient is a protocol witness, routed through blocked
+tensor views to the general Linear relation. Padded rows are zero in the
+public output and excluded from valid-row evaluation.

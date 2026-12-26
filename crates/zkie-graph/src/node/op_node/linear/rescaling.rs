@@ -21,3 +21,29 @@ pub fn verify(
 ) -> Result<(), &'static str> {
     core::verify(&GraphBoundary, b, config, roots, proof)
 }
+
+pub fn prove_virtual(
+    b: &Backend,
+    config: Config,
+    roots: &core::VirtualRoots,
+    data: &core::VirtualData,
+    witness: &Witness,
+    binding: &[u8],
+) -> Result<
+    (
+        core::VirtualProof,
+        zkie_core::protocols::multipoint::Evaluation,
+    ),
+    &'static str,
+> {
+    core::prove_virtual(&GraphBoundary, b, config, roots, data, witness, binding)
+}
+pub fn verify_virtual(
+    b: &Backend,
+    config: Config,
+    roots: &core::VirtualRoots,
+    proof: &core::VirtualProof,
+    binding: &[u8],
+) -> Result<zkie_core::protocols::multipoint::Evaluation, &'static str> {
+    core::verify_virtual(&GraphBoundary, b, config, roots, proof, binding)
+}

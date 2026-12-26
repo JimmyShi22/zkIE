@@ -633,6 +633,12 @@ fn published_fixture() -> (
         beta: values("beta"),
         weights: read(&q.join("validation-W.i64le")),
         bias: read(&q.join("validation-B.i64le")),
+        output_weights: read(
+            &Path::new(&std::env::var("ZKIE_PROJECTION_NUMERIC").unwrap()).join("weight-q12.i64le"),
+        ),
+        output_bias: read(
+            &Path::new(&std::env::var("ZKIE_PROJECTION_NUMERIC").unwrap()).join("bias-q51.i64le"),
+        ),
         exp_bits: 14,
         table_digest: digest(14),
         table: read(&Path::new(&dir).join("exp-q14-q20.i64le")),
@@ -749,8 +755,9 @@ fn real_60_independent_bucket_model() {
     shorter_statement.input = input.clone();
     shorter_statement.output.0[1] = 1;
     assert!(v.verify(&shorter_statement, &c.public(), &proof).is_err());
+    assert!(out.0[60 * 768..].iter().all(|&x| x == 0));
     let mut padded = out;
-    padded.0[60 * 64] = 1;
+    padded.0[60 * 768] = 1;
     assert!(v
         .verify(
             &Statement {
@@ -778,6 +785,10 @@ fn real_60_independent_bucket_model() {
             Proof::research_wrong_range_claim,
             Proof::research_wrong_lookup_index,
             Proof::research_omit_normalization,
+            Proof::research_omit_projection,
+            Proof::research_wrong_projection_floor,
+            Proof::research_omit_projection_view,
+            Proof::research_omit_projection_linear,
             Proof::research_omit_attention,
             Proof::research_omit_value_range,
             Proof::research_wrong_p_merge,
@@ -788,11 +799,17 @@ fn real_60_independent_bucket_model() {
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
         }
+        let mut bad_params = p.clone();
+        bad_params.output_weights[0] += 1;
+        assert!(Gpt2Block::verifier(&bad_params, &c.public(), c.identity()).is_err());
+        let mut bad_params = p.clone();
+        bad_params.output_bias[0] += 1;
+        assert!(Gpt2Block::verifier(&bad_params, &c.public(), c.identity()).is_err());
         let mut bad_c = c.public();
         bad_c.research_wrong_identity();
         assert!(v.verify(&statement, &bad_c, &proof).is_err());
         eprintln!(
-            "wrong_bucket_publication_c_mask_exp_score_claim_range_claim_lookup_index_normalization_missing_score_opening_range_attention_value_probability_merge_reduction_identity=rejected"
+            "wrong_bucket_publication_c_mask_exp_score_claim_range_claim_lookup_index_normalization_missing_projection_floor_view_linear_weights_bias_score_opening_range_attention_value_probability_merge_reduction_identity=rejected"
         );
     }
     eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");
@@ -825,7 +842,6 @@ fn independent_bucket_saved_proof_verifier() {
         &[(64, BucketCommitment(id))],
     )
     .unwrap();
-    let v = Gpt2Block::verifier_for_request(&p, &c, &registry, input.0.len()).unwrap();
     assert_eq!(
         zkie_core::metrics::snapshot()
             .iter()
@@ -835,6 +851,14 @@ fn independent_bucket_saved_proof_verifier() {
         0
     );
     eprintln!("saved_publication_loaded_without_recommit=true");
+    let v = Gpt2Block::verifier_for_request(&p, &c, &registry, input.0.len()).unwrap();
+    let static_commits = zkie_core::metrics::snapshot()
+        .iter()
+        .find(|v| v.0 == "pcs_commit")
+        .unwrap()
+        .1;
+    assert_eq!(static_commits, 2);
+    eprintln!("projection_static_authentication_commitments={static_commits}");
     let proof =
         Proof::from_bytes(&std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap())
             .unwrap();
@@ -868,16 +892,14 @@ fn independent_bucket_basic_16_and_512() {
             .unwrap()
             .0
              .0;
-        for h in 0..12 {
-            for i in 0..bucket {
-                for d in 0..64 {
-                    let v = output[(h * bucket + i) * 64 + d];
-                    if i < length.min(60) {
-                        assert_eq!(v, reference[(h * 64 + i) * 64 + d]);
-                    }
-                    if i >= length {
-                        assert_eq!(v, 0);
-                    }
+        for i in 0..bucket {
+            for d in 0..768 {
+                let v = output[i * 768 + d];
+                if i < length.min(60) {
+                    assert_eq!(v, reference[i * 768 + d]);
+                }
+                if i >= length {
+                    assert_eq!(v, 0);
                 }
             }
         }

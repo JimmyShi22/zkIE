@@ -3,6 +3,7 @@ pub(crate) mod attention_score;
 pub mod block;
 pub(crate) mod causal_softmax;
 pub(crate) mod layer_norm;
+pub(crate) mod output_projection;
 mod publication;
 pub(crate) mod qkv;
 

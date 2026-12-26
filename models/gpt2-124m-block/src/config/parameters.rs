@@ -8,6 +8,8 @@ pub struct ModelParameters {
     pub beta: Vec<i64>,
     pub weights: Vec<i64>,
     pub bias: Vec<i64>,
+    pub output_weights: Vec<i64>,
+    pub output_bias: Vec<i64>,
     pub exp_bits: u8,
     pub table_digest: [u8; 32],
     pub table: Vec<i64>,

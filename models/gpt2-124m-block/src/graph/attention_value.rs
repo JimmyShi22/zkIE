@@ -7,7 +7,7 @@ use zkie_graph::numeric::contract::{CompiledSpec, DataSource, ProofDagId};
 use zkie_graph::port::ComputeRole;
 use zkie_graph::{Graph, NodeId, NodeKind};
 
-pub(crate) fn compile(
+pub(super) fn build(
     graph: Graph,
     spec: CompiledSpec,
     score: NodeId,
@@ -16,7 +16,7 @@ pub(crate) fn compile(
     security: usize,
     pow: usize,
     cfg: Config,
-) -> Result<ProofDagId, &'static str> {
+) -> Result<(Graph, CompiledSpec, NodeId), &'static str> {
     let (mut graph, mut spec, probability) =
         super::causal_softmax::build(graph, spec, score, soft, table, security, pow)?;
     let value_source = super::qkv_topology()?.output;
@@ -163,5 +163,19 @@ pub(crate) fn compile(
     graph
         .freeze_data_shapes(&mut spec)
         .map_err(|_| "attention value numeric ports")?;
+    Ok((graph, spec, output))
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn compile(
+    graph: Graph,
+    spec: CompiledSpec,
+    score: NodeId,
+    soft: zkie_graph::node::op_node::causal_softmax::Config,
+    table: &Commitment,
+    security: usize,
+    pow: usize,
+    cfg: Config,
+) -> Result<ProofDagId, &'static str> {
+    let (_, spec, _) = build(graph, spec, score, soft, table, security, pow, cfg)?;
     spec.id().map_err(|_| "attention value dag")
 }

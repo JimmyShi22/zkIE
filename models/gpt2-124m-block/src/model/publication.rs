@@ -1,5 +1,5 @@
 //! GPT-2 Block definition and independent execution commitment binding.
-use super::causal_softmax as soft;
+use super::{causal_softmax as soft, output_projection};
 use crate::config::{buckets::TOKEN_BUCKETS, parameters::ModelParameters};
 use sha2::{Digest, Sha256};
 use zkie_engine::execution::publication::{
@@ -8,7 +8,7 @@ use zkie_engine::execution::publication::{
 
 pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block0-attention-value-independent-buckets-v2");
+    h.update(b"gpt2-block0-output-projection-independent-buckets-v1");
     h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
@@ -17,12 +17,19 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     h.update((p.pow as u64).to_le_bytes());
     h.update([p.exp_bits]);
     h.update(p.table_digest);
+    for x in &p.output_weights {
+        h.update(x.to_le_bytes());
+    }
+    for x in &p.output_bias {
+        h.update(x.to_le_bytes());
+    }
     ModelDefinitionId(h.finalize().into())
 }
 pub(super) fn identity(
     p: &ModelParameters,
     bucket: usize,
     c: &soft::Commitments,
+    projection: &output_projection::Commitments,
     dag: zkie_graph::numeric::contract::ProofDagId,
 ) -> Result<BucketCommitment, &'static str> {
     let record = StaticRecord {
@@ -31,10 +38,17 @@ pub(super) fn identity(
         pcs_parameters: format!("security={};pow={}", p.security, p.pow).into_bytes(),
         commitment: c.commitment_material()?,
     };
+    let output_record = StaticRecord {
+        name: "output-projection-static".into(),
+        encoding: b"gpt2-projection-q12-q51-v1".to_vec(),
+        pcs_parameters: format!("security={};pow={}", p.security, p.pow).into_bytes(),
+        commitment: bincode::serialize(&(&projection.weights, &projection.bias))
+            .map_err(|_| "projection static encoding")?,
+    };
     BucketCommitment::derive(
         definition(p),
         bucket,
         dag,
-        StaticSetId::from_records(&[record])?,
+        StaticSetId::from_records(&[record, output_record])?,
     )
 }

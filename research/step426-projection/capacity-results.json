@@ -100,6 +100,8 @@
   "observed_q56_fits_centered_field": true,
   "q51_vs_q56_output_max_abs": 3.056761788133855e-11,
   "q51_vs_q56_output_mean_abs": 1.0944843640092584e-12,
+  "floor_q51_vs_q56_output_max_abs": 6.070161040483413e-11,
+  "floor_q51_vs_q56_output_mean_abs": 2.1584608136331835e-12,
   "valid_outputs": 46080,
   "caveat": "Bounds conditional on actually enforcing probability row sum, nonnegative P, V signed-28, and exact authenticated weight/bias; this script neither binds weights nor proves these conditions. Sample error is not a proof bound."
 }

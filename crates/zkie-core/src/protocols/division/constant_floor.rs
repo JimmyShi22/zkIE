@@ -196,3 +196,172 @@ pub fn verify(
     }
     affine::verify(boundary, version(b), b, &statement(r, cfg), &p.equation)
 }
+
+/// Floor relation with an uncommitted numerator. The returned numerator claim
+/// must be closed by its producer; quotient and remainder remain committed.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualRoots {
+    pub quotient: Commitment,
+    pub remainder: Commitment,
+}
+pub struct VirtualData {
+    pub quotient: ProverData,
+    pub remainder: ProverData,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualProof {
+    quotient_range: range::Proof,
+    remainder_range: range::Proof,
+    equation: crate::protocols::arithmetic::affine_broadcast::Proof,
+}
+fn virtual_scope(cfg: Config, binding: &[u8]) -> Result<Vec<u8>, &'static str> {
+    if binding.is_empty() || !cfg.numerator_range_implied()? {
+        return Err("virtual floor requires binding and implied numerator range");
+    }
+    let mut out = binding.to_vec();
+    out.extend_from_slice(b"zkie-virtual-floor-v1");
+    out.push(cfg.shift);
+    out.extend_from_slice(&cfg.numerator_min.to_le_bytes());
+    out.push(cfg.numerator_bits);
+    out.extend_from_slice(&cfg.quotient_min.to_le_bytes());
+    out.push(cfg.quotient_bits);
+    Ok(out)
+}
+pub fn commit_virtual(
+    b: &Backend,
+    w: &Witness,
+) -> Result<(VirtualRoots, VirtualData), &'static str> {
+    let len = Shape::new(b.num_variables())?.lanes();
+    if [w.numerator.len(), w.quotient.len(), w.remainder.len()] != [len; 3] {
+        return Err("shape");
+    }
+    let q: Vec<_> = w.quotient.iter().copied().map(range::signed).collect();
+    let r: Vec<_> = w.remainder.iter().copied().map(range::signed).collect();
+    let (qr, qd) = b
+        .commit(&q, &mut b.context())
+        .map_err(|_| "quotient commit")?;
+    let (rr, rd) = b
+        .commit(&r, &mut b.context())
+        .map_err(|_| "remainder commit")?;
+    Ok((
+        VirtualRoots {
+            quotient: qr,
+            remainder: rr,
+        },
+        VirtualData {
+            quotient: qd,
+            remainder: rd,
+        },
+    ))
+}
+fn virtual_statement<'a>(
+    b: &'a Backend,
+    r: &'a VirtualRoots,
+    cfg: Config,
+) -> Result<crate::protocols::arithmetic::affine_broadcast::Statement<'a>, &'static str> {
+    use crate::protocols::{
+        arithmetic::affine_broadcast::{Column, Statement},
+        opening::OpeningRole,
+        tensor::axis_map::AxisMap,
+    };
+    let map = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
+    Ok(Statement {
+        constant: Scalar::new(0),
+        columns: vec![
+            Column {
+                backend: b,
+                root: &r.quotient,
+                coefficient: Scalar::new(0) - Scalar::new(1u64 << cfg.shift),
+                role: OpeningRole::Dynamic,
+                map: map.clone(),
+                zero_axes: vec![],
+            },
+            Column {
+                backend: b,
+                root: &r.remainder,
+                coefficient: Scalar::new(0) - Scalar::new(1),
+                role: OpeningRole::Dynamic,
+                map,
+                zero_axes: vec![],
+            },
+        ],
+    })
+}
+pub fn prove_virtual(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    cfg: Config,
+    r: &VirtualRoots,
+    d: &VirtualData,
+    w: &Witness,
+    binding: &[u8],
+) -> Result<(VirtualProof, crate::protocols::multipoint::Evaluation), &'static str> {
+    let scope = virtual_scope(cfg, binding)?;
+    let len = Shape::new(b.num_variables())?.lanes();
+    if [w.numerator.len(), w.quotient.len(), w.remainder.len()] != [len; 3] {
+        return Err("shape");
+    }
+    let qp = range::prove(
+        boundary,
+        b,
+        &r.quotient,
+        d.quotient.clone(),
+        &w.quotient,
+        cfg.quotient_min,
+        cfg.quotient_bits,
+    )?;
+    let rp = range::prove(
+        boundary,
+        b,
+        &r.remainder,
+        d.remainder.clone(),
+        &w.remainder,
+        0,
+        cfg.shift,
+    )?;
+    let statement = virtual_statement(b, r, cfg)?;
+    let (equation, claim) = crate::protocols::arithmetic::affine_broadcast::prove_virtual_column(
+        boundary,
+        b,
+        &statement,
+        &[d.quotient.clone(), d.remainder.clone()],
+        &scope,
+        Scalar::new(1),
+    )?;
+    Ok((
+        VirtualProof {
+            quotient_range: qp,
+            remainder_range: rp,
+            equation,
+        },
+        claim,
+    ))
+}
+pub fn verify_virtual(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    cfg: Config,
+    r: &VirtualRoots,
+    p: &VirtualProof,
+    binding: &[u8],
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let scope = virtual_scope(cfg, binding)?;
+    range::verify(
+        boundary,
+        b,
+        &r.quotient,
+        cfg.quotient_min,
+        cfg.quotient_bits,
+        &p.quotient_range,
+    )?;
+    range::verify(boundary, b, &r.remainder, 0, cfg.shift, &p.remainder_range)?;
+    let statement = virtual_statement(b, r, cfg)?;
+    crate::protocols::arithmetic::affine_broadcast::verify_virtual_column(
+        boundary,
+        b,
+        &statement,
+        &p.equation,
+        &scope,
+        Scalar::new(1),
+    )
+}

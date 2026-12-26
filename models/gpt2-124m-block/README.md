@@ -1,6 +1,6 @@
 # GPT-2 124M Block 0 experiments
 
-The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score and causal Softmax. They do not implement embeddings, Attention×V, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
+The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score, causal Softmax, Attention×V, head concatenation and output projection. They do not implement embeddings, residual addition, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
 
 The internal LayerNorm component is accessible to standalone research tests via `model::component_test_support`; its constructor accepts the token count and explicit instance configuration. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
 
@@ -25,3 +25,9 @@ Execution settings are independent of precision. `config::execution::ExecutionCo
 The unified `model::block::Gpt2Block` selects one of capacities 16/64/512 by actual length. Each capacity has a separately approved commitment bound to the model definition and graph; a saved public publication can be checked by a separate verifier. The 60-row real-input full proof and bucket-specific coverage are recorded in the [v1.5 report](../../research/step4243-v15/REPORT.md); a full 512-capacity proof is not claimed.
 
 Only `model::block::Gpt2Block` implements the formal Model lifecycle. Its `Input`, `Output`, `Statement`, `Commitments`, `Witness` and `Proof` are exported from the Block module. LN, QKV, score and Softmax are internal components; their standalone test adapters are in integration tests, not production Model implementations. The Block stores one request-bound engine context with per-component witness data. New operators extend this Block and its graph rather than introduce stage Models.
+
+The output projection consumes Q44 Context, applies a proved Euclidean floor
+rescale to Q39, uses authenticated Q12 static weights and Q51 bias, and
+produces Q51 output. The 12-head layout is a virtual tensor view. Valid rows
+are projected; padded output rows are zero. See the Step 4.2.6 research
+directory for numerical assumptions, reproduction and validation scope.

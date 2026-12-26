@@ -189,6 +189,7 @@ impl Linear {
         b: &Backend,
         weights: &[i64],
     ) -> Result<CommittedWeights, &'static str> {
+        self.check_static_weights(weights)?;
         let layout = self.layout(b)?;
         let (mut roots, mut tables, mut data) = (Vec::new(), Vec::new(), Vec::new());
         for i in 0..layout.chunks {
@@ -347,6 +348,7 @@ impl CommittedBias {
 impl Linear {
     /// Commit each output-feature bias chunk at its native dimension.
     pub fn commit_bias(&self, b: &Backend, bias: &[i64]) -> Result<CommittedBias, &'static str> {
+        self.check_static_bias(bias)?;
         let c = self.config();
         let layout = self.layout(b)?;
         if bias.len() != c.output_features || bias.iter().any(|&x| !c.bias.contains(x)) {
@@ -899,6 +901,14 @@ impl Linear {
         use zkie_core::protocols::arithmetic::matrix::virtual_input;
         let c = self.config();
         let layout = self.layout(b)?;
+        self.check_static_bias(bias)?;
+        if output.is_some_and(|values| {
+            values
+                .iter()
+                .any(|&v| i128::from(v).abs() > self.bounds().output_abs)
+        }) {
+            return Err("natural linear output range");
+        }
         let width = 1usize.checked_shl(chunk_bits as u32).ok_or("input chunk")?;
         if self.bounds().right_shift != 0
             || c.rows != layout.rows

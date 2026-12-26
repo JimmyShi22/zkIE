@@ -59,19 +59,42 @@ impl AttentionValue {
         valid_length: usize,
         binding: &[u8],
     ) -> Result<(Proof, Claims), &'static str> {
+        let output_claim = self
+            .matmul()
+            .public_output_claim(output_backend, output, binding)?;
+        self.prove_tensor_virtual_output(
+            output_backend,
+            value_backend,
+            probabilities,
+            values,
+            output,
+            valid_length,
+            binding,
+            &output_claim,
+        )
+    }
+    /// Route the claimed Context evaluation to P and V without committing Context.
+    pub fn prove_tensor_virtual_output(
+        &self,
+        output_backend: &Backend,
+        value_backend: &Backend,
+        probabilities: &[i64],
+        values: &[i64],
+        output: &[i64],
+        valid_length: usize,
+        binding: &[u8],
+        output_claim: &TensorClaim,
+    ) -> Result<(Proof, Claims), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("attention-value");
         if self.compute(probabilities, values, valid_length)? != output {
             return Err("attention value output mismatch");
         }
         let right = self.matmul().transpose_right(values)?;
-        let output_claim = self
-            .matmul()
-            .public_output_claim(output_backend, output, binding)?;
         let (product, probability, value) = self.matmul().prove_tensor_virtual(
             output_backend,
             probabilities,
             &right,
-            &output_claim,
+            output_claim,
             binding,
         )?;
         let cfg = self.config();
@@ -121,13 +144,30 @@ impl AttentionValue {
         binding: &[u8],
         proof: &Proof,
     ) -> Result<Claims, &'static str> {
-        let _scope = zkie_core::metrics::Scope::new("attention-value");
         let output_claim = self
             .matmul()
             .public_output_claim(output_backend, output, binding)?;
+        self.verify_tensor_virtual_output(
+            output_backend,
+            value_backend,
+            binding,
+            proof,
+            &output_claim,
+        )
+    }
+    /// Verify a Context claim supplied by the downstream relation.
+    pub fn verify_tensor_virtual_output(
+        &self,
+        output_backend: &Backend,
+        value_backend: &Backend,
+        binding: &[u8],
+        proof: &Proof,
+        output_claim: &TensorClaim,
+    ) -> Result<Claims, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("attention-value");
         let (probability, value) = self.matmul().verify_tensor_virtual(
             output_backend,
-            &output_claim,
+            output_claim,
             binding,
             &proof.product,
         )?;
