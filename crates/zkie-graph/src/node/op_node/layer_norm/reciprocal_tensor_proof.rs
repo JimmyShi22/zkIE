@@ -29,11 +29,15 @@ pub struct Proof {
     graphs: Vec<Vec<u8>>,
     input_merges: Vec<crate::claim::merge::Proof>,
     normalized_merges: Vec<crate::claim::merge::Proof>,
+    remainder_merges: Vec<crate::claim::merge::Proof>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub fn research_omit_relation(&mut self) {
         self.graphs.pop();
+    }
+    pub fn research_omit_remainder_merge(&mut self) {
+        self.remainder_merges.pop();
     }
     pub fn research_omit_normalized_merge(&mut self) {
         self.normalized_merges.pop();
@@ -142,7 +146,12 @@ fn roots_for(
 ) -> Result<HashMap<Slot, Commitment>, &'static str> {
     mapping
         .iter()
-        .filter(|(_, source)| !matches!(source, Source::Input(_) | Source::Normalized(_)))
+        .filter(|(_, source)| {
+            !matches!(
+                source,
+                Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+            )
+        })
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -193,7 +202,12 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
-        .filter(|(_, source)| !matches!(source, Source::Input(_) | Source::Normalized(_)))
+        .filter(|(_, source)| {
+            !matches!(
+                source,
+                Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+            )
+        })
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -254,7 +268,12 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
-        .filter(|(_, source)| !matches!(source, Source::Input(_) | Source::Normalized(_)))
+        .filter(|(_, source)| {
+            !matches!(
+                source,
+                Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+            )
+        })
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -375,6 +394,61 @@ fn normalized_merge_context(
 ) -> zkie_core::pcs::whir::Context {
     let mut ctx = backend.context();
     ctx.append(b"reciprocal-normalized-virtual-merge-v1", global);
+    ctx.append(b"chunk", &(chunk as u64).to_le_bytes());
+    ctx
+}
+fn remainder_entries(plan: &TensorPlan) -> Vec<(usize, usize)> {
+    let mut entries = Vec::new();
+    for (limb, slots) in plan.statistics.feature.remainders.iter().enumerate() {
+        if limb == 1 && plan.statistics.feature.middle.is_some() {
+            continue;
+        }
+        for k in 0..slots.len() {
+            entries.push((limb, k));
+        }
+    }
+    entries
+}
+fn remainder_pending(
+    plan: &TensorPlan,
+    statistics: &HashMap<Slot, Vec<Evaluation>>,
+    mean: &HashMap<Slot, Vec<Evaluation>>,
+    ranges: &HashMap<Source, zkie_core::protocols::multipoint::Evaluation>,
+    limb: usize,
+    chunk: usize,
+) -> Result<Vec<Evaluation>, &'static str> {
+    let mut claims = Vec::new();
+    for (map, groups) in [
+        (statistics, &plan.statistics.feature.remainders),
+        (mean, &plan.mean.feature.remainders),
+    ] {
+        let slot = groups
+            .get(limb)
+            .and_then(|v| v.get(chunk))
+            .ok_or("reciprocal remainder slot")?;
+        let group = map
+            .get(slot)
+            .filter(|v| !v.is_empty())
+            .ok_or("reciprocal remainder claim")?;
+        claims.extend(group.iter().cloned());
+    }
+    if let Some(range) = ranges.get(&Source::Remainder(limb, chunk)) {
+        claims.push(Claim {
+            point: range.point.clone(),
+            value: range.value,
+        });
+    }
+    Ok(claims)
+}
+fn remainder_merge_context(
+    backend: &Backend,
+    global: &[u8],
+    limb: usize,
+    chunk: usize,
+) -> zkie_core::pcs::whir::Context {
+    let mut ctx = backend.context();
+    ctx.append(b"reciprocal-remainder-virtual-merge-v1", global);
+    ctx.append(b"limb", &(limb as u64).to_le_bytes());
     ctx.append(b"chunk", &(chunk as u64).to_le_bytes());
     ctx
 }
@@ -527,6 +601,26 @@ where
         product_claim.push((slot, claim));
         normalized_merges.push(proof);
     }
+    let mut remainder_merges = Vec::new();
+    for (limb, k) in remainder_entries(plan) {
+        let claims = remainder_pending(
+            plan,
+            &statistics_pending,
+            &mean_pending,
+            &range_pending,
+            limb,
+            k,
+        )?;
+        let slot = plan.product.feature.remainders[limb][k];
+        let table = tables
+            .product
+            .get(&slot)
+            .ok_or("reciprocal remainder table")?;
+        let mut ctx = remainder_merge_context(backend, &global, limb, k);
+        let (claim, proof) = crate::claim::merge::prove(&mut ctx, Slot(k), &claims, table)?;
+        product_claim.push((slot, claim));
+        remainder_merges.push(proof);
+    }
     let (product_graph, product_closed) = {
         let _scope = zkie_core::metrics::Scope::new("product");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
@@ -561,6 +655,7 @@ where
             graphs,
             input_merges,
             normalized_merges,
+            remainder_merges,
         },
         input,
     ))
@@ -592,6 +687,7 @@ where
     if proof.graphs.len() != 5
         || proof.input_merges.len() != chunks
         || proof.normalized_merges.len() != chunks
+        || proof.remainder_merges.len() != remainder_entries(plan).len()
     {
         return Err("reciprocal tensor proof shape");
     }
@@ -706,6 +802,20 @@ where
         let claim =
             crate::claim::merge::verify(&mut ctx, Slot(k), &claims, &proof.normalized_merges[k])?;
         product_claim.push((plan.product.feature.normalized[k], claim));
+    }
+    for (i, (limb, k)) in remainder_entries(plan).into_iter().enumerate() {
+        let claims = remainder_pending(
+            plan,
+            &statistics_pending,
+            &mean_pending,
+            &range_pending,
+            limb,
+            k,
+        )?;
+        let mut ctx = remainder_merge_context(backend, &global, limb, k);
+        let claim =
+            crate::claim::merge::verify(&mut ctx, Slot(k), &claims, &proof.remainder_merges[i])?;
+        product_claim.push((plan.product.feature.remainders[limb][k], claim));
     }
     let product_closed = {
         let _scope = zkie_core::metrics::Scope::new("product");

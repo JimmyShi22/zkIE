@@ -62,3 +62,5 @@ pub mod wide_floor;
 pub mod limb_carry;
 
 pub mod weighted_add;
+
+pub mod scaled_difference;

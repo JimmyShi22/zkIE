@@ -12,7 +12,6 @@ use crate::{
     builder::Builder,
     plan::{execution::Slot, runtime::Plan},
 };
-use zkie_core::pcs::whir::Scalar;
 
 pub struct FeatureInputs {
     pub normalized: Vec<Slot>,
@@ -80,6 +79,10 @@ fn feature_inputs(
     };
     let mut remainders = Vec::with_capacity(limbs);
     for limb in 0..limbs {
+        if produces_normalized {
+            remainders.push(Vec::new());
+            continue;
+        }
         if limb == 1 {
             if let (Some(parts), reciprocal_strategy::Strategy::Split(cfg)) =
                 (&middle, instance.strategy())
@@ -99,7 +102,7 @@ fn feature_inputs(
                 continue;
             }
         }
-        remainders.push((0..chunks).map(|_| g.terminal()).collect());
+        remainders.push((0..chunks).map(|_| g.deferred_terminal()).collect());
     }
     Ok(FeatureInputs {
         normalized,
@@ -257,41 +260,36 @@ pub fn build(
     let a = broadcast(&mut g, mean_slot, total, feature_bits..total)?;
     let b = broadcast(&mut g, reciprocal, total, feature_bits..total)?;
     let middle = feature.middle.clone();
-    let zero = if r < 3 {
-        Some(g.public_constant(Scalar::new(0)))
-    } else {
-        None
-    };
     let mut roots = Vec::new();
     for k in 0..chunks {
         let centered = g.sub(input[k], a)?;
-        let rem = [
-            feature.remainders[0][k],
-            if r > 1 {
-                feature.remainders[1][k]
-            } else {
-                zero.ok_or("zero")?
-            },
-            if r > 2 {
-                feature.remainders[2][k]
-            } else {
-                zero.ok_or("zero")?
-            },
-        ];
-        let (normalized, relations) = reciprocal_tensor_product::append_virtual_configured(
+        let (normalized, rem, relations) = reciprocal_tensor_product::append_outputs_configured(
             &mut g,
             instance.strategy(),
             c.limb_bits,
             centered,
             b,
-            rem,
             middle.as_ref().map(|m| [m[0][k], m[1][k]]),
         )?;
+        if rem.len() != r {
+            return Err("reciprocal remainder producer shape");
+        }
         feature.normalized.push(normalized);
+        for (slots, output) in feature.remainders.iter_mut().zip(rem) {
+            if let Some(output) = output {
+                slots.push(output);
+            }
+        }
         roots.extend(relations);
     }
     let mut product_roots = roots.clone();
     product_roots.extend_from_slice(&feature.normalized);
+    for (r, outputs) in feature.remainders.iter().enumerate() {
+        if r == 1 && feature.middle.is_some() {
+            continue;
+        }
+        product_roots.extend_from_slice(outputs);
+    }
     let plan = g
         .finish_multi(product_roots, true)?
         .with_terminal_claim_merging()?;
@@ -360,7 +358,7 @@ impl TensorPlan {
     pub fn frozen_identity(&self, instance: &Frozen) -> Result<[u8; 32], &'static str> {
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
-        h.update(b"reciprocal-tensor-plan-v6");
+        h.update(b"reciprocal-tensor-plan-v7");
         h.update([self.token_bits, self.feature_bits]);
         if usize::from(self.token_bits) < zkie_core::pcs::whir::Backend::minimum_num_variables() {
             h.update(b"constrained-zero-row-pcs-padding-v1");

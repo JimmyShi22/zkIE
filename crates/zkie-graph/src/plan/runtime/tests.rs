@@ -719,6 +719,66 @@ mod shared_virtual_dag_tests {
             .is_err());
     }
     #[test]
+    fn scaled_difference_binds_factor_and_both_sources() {
+        use crate::node::op_node::scaled_difference::ScaledDifference;
+        let backend = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let plan = |factor| {
+            Plan::new(
+                vec![
+                    Box::new(ScaledDifference {
+                        out: Slot(0),
+                        left: Slot(1),
+                        right: Slot(2),
+                        factor,
+                    }),
+                    Box::new(Terminal { slot: Slot(1) }),
+                    Box::new(Terminal { slot: Slot(2) }),
+                ],
+                Slot(0),
+                vec![],
+            )
+            .unwrap()
+        };
+        let a: Vec<_> = (0..256).map(|i| Scalar::new(i * 256 + 7)).collect();
+        let b: Vec<_> = (0..256).map(|_| Scalar::new(7)).collect();
+        let (ar, ad) = backend.commit(&a, &mut backend.context()).unwrap();
+        let (br, bd) = backend.commit(&b, &mut backend.context()).unwrap();
+        let roots = HashMap::from([(Slot(1), ar), (Slot(2), br)]);
+        let tables = plan(256)
+            .compute_from_terminals(&[(Slot(1), &a), (Slot(2), &b)], compute)
+            .unwrap();
+        let output = tables[&Slot(0)].clone();
+        assert_eq!(output[27], Scalar::new(27));
+        let witness = Witness {
+            tables: tables.iter().map(|(s, t)| (*s, t.as_slice())).collect(),
+            openings: HashMap::from([(Slot(1), ad), (Slot(2), bd)]),
+        };
+        let proof = plan(256)
+            .prove(&backend, &roots, witness, &output, drive)
+            .unwrap();
+        plan(256)
+            .verify(&backend, &roots, &output, &proof, drive)
+            .unwrap();
+        assert!(plan(128)
+            .verify(&backend, &roots, &output, &proof, drive)
+            .is_err());
+        let mut wrong = output.clone();
+        wrong[0] += Scalar::new(1);
+        assert!(plan(256)
+            .verify(&backend, &roots, &wrong, &proof, drive)
+            .is_err());
+        assert!(crate::builder::Builder::new()
+            .scaled_difference(Slot(0), Slot(0), 0)
+            .is_err());
+    }
+
+    #[test]
     fn weighted_add_binds_factor_and_both_sources() {
         use crate::node::op_node::weighted_add::WeightedAdd;
         let backend = crate::test_support::backend(Parameters {

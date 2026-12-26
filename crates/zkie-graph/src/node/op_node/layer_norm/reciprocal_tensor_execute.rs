@@ -62,7 +62,7 @@ fn put_feature(
             m.insert(s, pack(&w.normalized, tokens, features, k, width)?);
         }
         for (r, (slots, limb)) in f.remainders.iter().zip(&w.remainder_limbs).enumerate() {
-            if r == 1 && f.middle.is_some() {
+            if produces_normalized || (r == 1 && f.middle.is_some()) {
                 continue;
             }
             let &s = slots.get(k).ok_or("tensor relation chunks")?;

@@ -29,7 +29,10 @@ pub fn prepare(
     let mut roots = HashMap::new();
     let mut data = HashMap::new();
     for source in sources {
-        if matches!(source, Source::Input(_) | Source::Normalized(_)) {
+        if matches!(
+            source,
+            Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+        ) {
             continue;
         }
         let spec = reciprocal_tensor_sources::specification(plan, instance, source)?;
@@ -73,7 +76,12 @@ pub fn ordered_roots(
     let sources: Vec<_> = Layout::new(plan)?
         .all_sources()
         .into_iter()
-        .filter(|s| !matches!(s, Source::Input(_) | Source::Normalized(_)))
+        .filter(|s| {
+            !matches!(
+                s,
+                Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+            )
+        })
         .collect();
     if sources.len() != roots.len() {
         return Err("reciprocal root count");
@@ -90,7 +98,12 @@ pub fn map_roots(
     let sources: Vec<_> = Layout::new(plan)?
         .all_sources()
         .into_iter()
-        .filter(|s| !matches!(s, Source::Input(_) | Source::Normalized(_)))
+        .filter(|s| {
+            !matches!(
+                s,
+                Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+            )
+        })
         .collect();
     if sources.len() != roots.len() {
         return Err("reciprocal root count");

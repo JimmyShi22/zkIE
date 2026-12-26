@@ -140,6 +140,28 @@ impl Builder {
             })),
         )
     }
+    /// Field relation factor * output = left - right; callers enforce integer bounds.
+    pub fn scaled_difference(
+        &mut self,
+        left: Slot,
+        right: Slot,
+        factor: u64,
+    ) -> Result<Slot, &'static str> {
+        if factor == 0 || factor > i64::MAX as u64 {
+            return Err("scaled difference factor");
+        }
+        let left = self.edge(left)?;
+        let right = self.edge(right)?;
+        let out = self.slot();
+        Ok(self.add(Box::new(
+            crate::node::op_node::scaled_difference::ScaledDifference {
+                out,
+                left,
+                right,
+                factor,
+            },
+        )))
+    }
     pub fn sub(&mut self, a: Slot, b: Slot) -> Result<Slot, &'static str> {
         self.binary(1, a, b)
     }

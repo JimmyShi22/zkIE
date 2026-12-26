@@ -71,6 +71,9 @@ fn feature(
         }
     }
     for (r, limb) in f.remainders.iter().enumerate() {
+        if produced {
+            continue;
+        }
         if limb.len() != f.normalized.len() {
             return Err("reciprocal source chunks");
         }
@@ -319,7 +322,7 @@ pub(crate) fn direct_floor_implies_remainder(
             .remainders
             .first()
             .is_some_and(|v| k < v.len())
-        && p.product.roots.len() == p.product.feature.normalized.len() * 3
+        && p.product.roots.is_empty()
 }
 pub fn specification(
     p: &TensorPlan,

@@ -149,6 +149,65 @@ pub fn append_virtual_configured(
         ),
     }
 }
+/// Build quotient and remainder producers. Their consumer and range Claims
+/// must be routed back to these outputs by the enclosing graph.
+pub fn append_outputs_configured(
+    g: &mut Builder,
+    strategy: super::reciprocal_strategy::Strategy,
+    limb_bits: u8,
+    centered: Slot,
+    multiplier: Slot,
+    middle: Option<[Slot; 2]>,
+) -> Result<(Slot, Vec<Option<Slot>>, Vec<Slot>), &'static str> {
+    match strategy {
+        super::reciprocal_strategy::Strategy::Direct(cfg) => {
+            cfg.validate()?;
+            if middle.is_some() || limb_bits == 0 || cfg.shift > limb_bits {
+                return Err("direct reciprocal output shape");
+            }
+            let product = g.mul(centered, multiplier)?;
+            let q = g.floor_div_const(product, cfg)?;
+            let scale = g.public_constant(Scalar::new(1u64 << cfg.shift));
+            let scaled = g.mul(q, scale)?;
+            let remainder = g.sub(product, scaled)?;
+            Ok((q, vec![Some(remainder)], Vec::new()))
+        }
+        super::reciprocal_strategy::Strategy::Split(cfg) => {
+            cfg.validate()?;
+            if limb_bits == 0
+                || limb_bits > 20
+                || cfg.split_bits <= limb_bits
+                || cfg.split_bits >= 2 * limb_bits
+            {
+                return Err("reciprocal remainder split");
+            }
+            let shift = cfg
+                .input_fraction_bits
+                .checked_add(cfg.multiplier_fraction_bits)
+                .and_then(|v| v.checked_sub(cfg.output_fraction_bits))
+                .ok_or("reciprocal remainder precision")?;
+            if shift <= 2 * limb_bits || shift > 3 * limb_bits {
+                return Err("reciprocal remainder width");
+            }
+            let [low, high] = middle.ok_or("split reciprocal fragments")?;
+            let part = reciprocal_product::append(g, centered, multiplier, cfg)?;
+            let zero = g.public_constant(Scalar::new(0));
+            let scaled_low = g.weighted_add(zero, low, 1u64 << limb_bits)?;
+            let r0 = g.sub(part.remainder_low, scaled_low)?;
+
+            let r2 = g.scaled_difference(
+                part.remainder_high,
+                high,
+                1u64 << (2 * limb_bits - cfg.split_bits),
+            )?;
+            Ok((
+                part.quotient,
+                vec![Some(r0), None, Some(r2)],
+                vec![part.multiplier_guard],
+            ))
+        }
+    }
+}
 /// Select the implementation from the already checked instance strategy.
 /// Split-only middle fragments must not be supplied to the direct path.
 pub fn append_configured(
