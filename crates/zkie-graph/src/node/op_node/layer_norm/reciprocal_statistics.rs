@@ -85,6 +85,45 @@ pub fn append_means(
         remainder_sums,
     })
 }
+/// Square statistics in the order required by reciprocal_square_row. The
+/// caller connects the resulting Claims to row-level constraints.
+pub fn append_squares(
+    g: &mut Builder,
+    cfg: Config,
+    z: &[Slot],
+    limbs: &[Vec<Slot>],
+) -> Result<Vec<Slot>, &'static str> {
+    cfg.validate()?;
+    if cfg.limbs != 3
+        || z.len() != cfg.chunks
+        || limbs.len() != 3
+        || limbs.iter().any(|v| v.len() != cfg.chunks)
+    {
+        return Err("reciprocal square statistics shape");
+    }
+    let mut products = Vec::new();
+    for &v in z {
+        products.push(g.mul(v, v)?);
+    }
+    let mut out = vec![reduce(g, &products, cfg.feature_bits)?];
+    for limb in limbs {
+        let mut products = Vec::new();
+        for chunk in 0..cfg.chunks {
+            products.push(g.mul(z[chunk], limb[chunk])?);
+        }
+        out.push(reduce(g, &products, cfg.feature_bits)?);
+    }
+    for left in 0..3 {
+        for right in left..3 {
+            let mut products = Vec::new();
+            for chunk in 0..cfg.chunks {
+                products.push(g.mul(limbs[left][chunk], limbs[right][chunk])?);
+            }
+            out.push(reduce(g, &products, cfg.feature_bits)?);
+        }
+    }
+    Ok(out)
+}
 /// Each limb contains one input Slot per feature chunk. Caller authenticates
 /// those slots against the original range bit witness and proves their ranges.
 pub fn append(
