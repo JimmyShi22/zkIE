@@ -46,3 +46,21 @@ complete Claim closure, model integration, independent proof verification and
 negative controls. The current Range proof keeps its bit roots/data internal;
 the necessary reusable interface is not yet in place. No D proof, no
 measured D PCS counts and no final recommendation are claimed here.
+
+## Reciprocal Compute checkpoint
+
+The experimental Graph row Compute implements exact mean-floor correction,
+rational epsilon, adjacent-square reciprocal floor, signed Euclidean product
+floor and affine output. It is not connected to a proof or the Model.
+Release unit tests passed 2/2, log SHA256
+`a002f08270aa818fc8ea9ca7e9bd36e9f7b3da70ad40b19c02d405668848935f`.
+The separate Rust example compared all 46,080 valid outputs for each of Q7,
+Q12, Q16 and Q19 against the independently produced bigint reference, and
+checked the reference padding is zero. Log SHA256
+`81817f0be8ff8122c146f0059f38e92e99f13250d666b37c6609b8d06edd5c6c`.
+These are numerical checks on saved data, not range proofs or final acceptance.
+
+The independent 20-bit limb witness script checked 60 rows for all four
+precisions, including adjacent reciprocal bounds and row identities. Its log
+SHA256 is `e499f24467fc1241d8456705026302250709f7d6a0596dcc4fa7250bac592189`.
+This does not prove the carry trace or bind it to a Claim.

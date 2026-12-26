@@ -522,3 +522,5 @@ pub mod bounded_mean;
 pub mod fused_relation;
 
 pub mod fused_compute;
+
+pub mod reciprocal_compute;
