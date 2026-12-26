@@ -590,6 +590,15 @@ impl Builder {
             Ok(p)
         }
     }
+    pub fn finish_multi(self, roots: Vec<Slot>, merge: bool) -> Result<c::Plan, &'static str> {
+        let (nodes, links) = self.ordered()?;
+        let p = c::Plan::new_multi(nodes, roots, links)?;
+        if merge {
+            p.with_claim_merging()
+        } else {
+            Ok(p)
+        }
+    }
     pub fn finish_numeric(
         self,
         root: Slot,

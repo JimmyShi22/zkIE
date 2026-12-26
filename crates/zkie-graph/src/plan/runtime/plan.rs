@@ -7,6 +7,7 @@ use super::*;
 pub struct Plan {
     nodes: Vec<Rc<dyn Relation>>,
     root: Slot,
+    roots: Vec<Slot>,
     links: Vec<(Slot, Slot)>,
     numeric_id: Option<crate::numeric::contract::ProofDagId>,
     numeric_spec: Option<crate::numeric::contract::CompiledSpec>,
@@ -246,8 +247,25 @@ impl Plan {
         root: Slot,
         links: Vec<(Slot, Slot)>,
     ) -> Result<Self, &'static str> {
+        Self::new_multi(nodes, vec![root], links)
+    }
+
+    /// Each configured output must have at least one verifier-owned claim.
+    pub fn new_multi(
+        nodes: Vec<Box<dyn Relation>>,
+        roots: Vec<Slot>,
+        links: Vec<(Slot, Slot)>,
+    ) -> Result<Self, &'static str> {
+        if roots.is_empty() {
+            return Err("missing roots");
+        }
+        let root = roots[0];
         let mut available = HashMap::new();
-        available.insert(root, 1usize);
+        for &slot in &roots {
+            if available.insert(slot, 1usize).is_some() {
+                return Err("duplicate root");
+            }
+        }
         let mut seen = HashSet::new();
         for n in &nodes {
             if !seen.insert(n.output()) {
@@ -284,6 +302,7 @@ impl Plan {
         Ok(Self {
             nodes: nodes.into_iter().map(Rc::from).collect(),
             root,
+            roots,
             links,
             numeric_id: None,
             numeric_spec: None,
@@ -720,7 +739,7 @@ impl Plan {
             Phase,
         ) -> Result<(), &'static str>,
     ) -> Result<Proof, &'static str> {
-        let (program, mut s) = self.start(backend, roots, output, Some(witness), None)?;
+        let (program, mut s) = self.start(backend, roots, output, Some(witness), None, None)?;
         drive(&program, &mut s, Phase::Prove)?;
         if s.bad
             || s.cursor != program.order().len()
@@ -745,7 +764,7 @@ impl Plan {
             Phase,
         ) -> Result<(), &'static str>,
     ) -> Result<(), &'static str> {
-        let (program, mut s) = self.start(backend, roots, output, None, None)?;
+        let (program, mut s) = self.start(backend, roots, output, None, None, None)?;
         s.proof = proof.items.clone();
         if s.proof.len() != program.order().len() {
             return Err("proof length");
@@ -777,7 +796,8 @@ impl Plan {
             Phase,
         ) -> Result<(), &'static str>,
     ) -> Result<Proof, &'static str> {
-        let (program, mut state) = self.start(backend, roots, &[], Some(witness), Some(claims))?;
+        let (program, mut state) =
+            self.start(backend, roots, &[], Some(witness), Some(claims), None)?;
         drive(&program, &mut state, Phase::Prove)?;
         if state.bad
             || state.cursor != program.order().len()
@@ -804,7 +824,64 @@ impl Plan {
             Phase,
         ) -> Result<(), &'static str>,
     ) -> Result<(), &'static str> {
-        let (program, mut state) = self.start(backend, roots, &[], None, Some(claims))?;
+        let (program, mut state) = self.start(backend, roots, &[], None, Some(claims), None)?;
+        state.proof = proof.items.clone();
+        if state.proof.len() != program.order().len() {
+            return Err("proof length");
+        }
+        drive(&program, &mut state, Phase::Verify)?;
+        if state.bad
+            || state.cursor != program.order().len()
+            || !state.no_pending_claims()
+            || !state.trace.complete()
+            || state.proof.iter().any(Option::is_some)
+            || state.target.is_some()
+            || state.handoff.is_none()
+        {
+            return Err("incomplete");
+        }
+        Ok(())
+    }
+    /// All configured roots must be present and every leaf is closed.
+    pub fn prove_multi_claims<'a>(
+        self,
+        backend: &'a Backend,
+        roots: &'a HashMap<Slot, Commitment>,
+        witness: Witness<'a>,
+        claims: &[(Slot, Claim<Vec<Scalar>, Scalar>)],
+        drive: impl FnOnce(
+            &Program<State<'a>, &'static str>,
+            &mut State<'a>,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<Proof, &'static str> {
+        let (program, mut state) =
+            self.start(backend, roots, &[], Some(witness), None, Some(claims))?;
+        drive(&program, &mut state, Phase::Prove)?;
+        if state.bad
+            || state.cursor != program.order().len()
+            || !state.no_pending_claims()
+            || !state.trace.complete()
+            || state.target.is_some()
+            || state.handoff.is_none()
+        {
+            return Err("incomplete");
+        }
+        Ok(Proof { items: state.proof })
+    }
+    pub fn verify_multi_claims<'a>(
+        self,
+        backend: &'a Backend,
+        roots: &'a HashMap<Slot, Commitment>,
+        claims: &[(Slot, Claim<Vec<Scalar>, Scalar>)],
+        proof: &Proof,
+        drive: impl FnOnce(
+            &Program<State<'a>, &'static str>,
+            &mut State<'a>,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<(), &'static str> {
+        let (program, mut state) = self.start(backend, roots, &[], None, None, Some(claims))?;
         state.proof = proof.items.clone();
         if state.proof.len() != program.order().len() {
             return Err("proof length");
@@ -829,8 +906,27 @@ impl Plan {
         output: &[Scalar],
         witness: Option<Witness<'a>>,
         external: Option<&[Claim<Vec<Scalar>, Scalar>]>,
+        multi: Option<&[(Slot, Claim<Vec<Scalar>, Scalar>)]>,
     ) -> Result<(Program<State<'a>, &'static str>, State<'a>), &'static str> {
+        if multi.is_none() && self.roots.len() != 1 {
+            return Err("multi-root API required");
+        }
+        if let Some(claims) = multi {
+            if external.is_some()
+                || claims.is_empty()
+                || claims.iter().any(|(s, c)| {
+                    !self.roots.contains(s) || c.point.len() != backend.num_variables()
+                })
+                || self
+                    .roots
+                    .iter()
+                    .any(|s| !claims.iter().any(|(q, _)| q == s))
+            {
+                return Err("multi-root claims");
+            }
+        }
         if external.is_none()
+            && multi.is_none()
             && zkie_core::protocols::shape::Shape::new(backend.num_variables()).map(|s| s.lanes())
                 != Ok(output.len())
         {
@@ -921,7 +1017,24 @@ impl Plan {
                     .map_err(|_| "bind root")?;
             }
         }
-        let claims = if let Some(external) = external {
+        let claims = if let Some(multi) = multi {
+            ctx.append(
+                b"external-multi-root-claims-v1",
+                &(multi.len() as u64).to_le_bytes(),
+            );
+            for (slot, claim) in multi {
+                bind_slot(&mut ctx, b"multi-root-slot", *slot);
+                ctx.append(
+                    b"claim-point-length",
+                    &(claim.point.len() as u64).to_le_bytes(),
+                );
+                for coordinate in &claim.point {
+                    ctx.append(b"claim-point", &F::encode(coordinate));
+                }
+                ctx.append(b"claim-value", &F::encode(&claim.value));
+            }
+            multi.to_vec()
+        } else if let Some(external) = external {
             ctx.append(
                 b"external-output-claims-v1",
                 &(external.len() as u64).to_le_bytes(),
@@ -936,7 +1049,7 @@ impl Plan {
                 }
                 ctx.append(b"claim-value", &F::encode(&claim.value));
             }
-            external.to_vec()
+            external.iter().cloned().map(|c| (self.root, c)).collect()
         } else {
             ctx.append(b"output-length", &(output.len() as u64).to_le_bytes());
             for v in output {
@@ -945,14 +1058,19 @@ impl Plan {
             let point: Vec<_> = (0..backend.num_variables())
                 .map(|_| ctx.challenge(b"output-point"))
                 .collect();
-            vec![C {
-                value: eval(output, &point)?,
-                point,
-            }]
+            vec![(
+                self.root,
+                C {
+                    value: eval(output, &point)?,
+                    point,
+                },
+            )]
         };
-        let trace = super::state::ClaimTrace::roots(self.root, &claims)?;
+        let trace = super::state::ClaimTrace::multi_roots(&claims)?;
         let mut data = super::state::data_states(roots, witness);
-        data.entry(self.root).or_default().claims.extend(claims);
+        for (slot, claim) in claims {
+            data.entry(slot).or_default().claims.push(claim);
+        }
         // All operator relations first, then a fixed sequential PCS-opening tail.
         // Virtual nodes do not touch the transcript.
         let mut schedule: Vec<usize> = (0..self.nodes.len())

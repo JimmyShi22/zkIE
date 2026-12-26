@@ -94,16 +94,13 @@ impl ClaimTrace {
         self.pending.entry(slot).or_default().push(id);
         Ok(id)
     }
-    pub(crate) fn root(slot: Slot, claim: C) -> Result<Self, &'static str> {
+    pub(crate) fn multi_roots(claims: &[(Slot, C)]) -> Result<Self, &'static str> {
+        if claims.is_empty() {
+            return Err("missing root claims");
+        }
         let mut trace = Self::default();
-        trace.push(slot, None, claim)?;
-        Ok(trace)
-    }
-    pub(crate) fn roots(slot: Slot, claims: &[C]) -> Result<Self, &'static str> {
-        let (first, rest) = claims.split_first().ok_or("missing root claims")?;
-        let mut trace = Self::root(slot, first.clone())?;
-        for claim in rest {
-            trace.push(slot, None, claim.clone())?;
+        for (slot, claim) in claims {
+            trace.push(*slot, None, claim.clone())?;
         }
         Ok(trace)
     }
