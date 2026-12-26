@@ -105,3 +105,7 @@ The adjacent-bound component now also expresses positive B using a range-checked
 A shared limb relation expresses the variance numerator and checks the mean-remainder guard. With separate committed input statistics it passed 60 real rows at each Q12 and Q51, including 24 input range proofs and missing/wrong root-claim checks. Changing the mean remainder was checked at Compute, not by a standalone verifier negative proof. Component padding repeats a valid row and does not test the Model mask. S and the mean remainder are still not authenticated against X; the numerator is still not connected to the adjacent-bound component. Component timings and 72 commitments/112 openings per run are not full-model costs.
 
 The first Q51 test returned `value opening`: the test verifier supplied zero as the lower bound for signed carry ranges while the prover used a negative lower bound. The test now supplies the same signed bound, and both failed and passing logs are retained.
+
+### Shared variance-to-bound component
+
+The variance numerator and adjacent-square constraints now use the same variance limb slots in one experimental graph. Its real-row Q51 component test passed 69 root claims and 138 range proofs, with 447 commitments and 823 openings in 3.100 seconds. Missing and altered root claims were rejected. The zero-reciprocal check is a Compute check. Squared-deviation sums and mean remainders remain independently committed inputs, so the result does not establish their connection to the original Block input or constitute a Model proof.
