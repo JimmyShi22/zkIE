@@ -10,3 +10,5 @@ pub mod row_sum;
 pub mod limbs;
 
 pub mod weighted_bits;
+
+pub mod row_product;
