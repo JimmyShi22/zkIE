@@ -2,6 +2,9 @@
 use zkie_engine::execution::resources::ExecutionResources;
 use zkie_graph::node::op_node::causal_softmax::Config;
 
+/// Recommended output precision for this model; callers can select another checked instance.
+pub const DEFAULT_PROBABILITY_BITS: u8 = 15;
+
 #[derive(Clone)]
 pub struct ModelParameters {
     pub gamma: Vec<i64>,

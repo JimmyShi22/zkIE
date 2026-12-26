@@ -1,0 +1,38 @@
+{
+  "input_fraction_bits": 12,
+  "projection_fraction_bits": 51,
+  "input_min": -32768,
+  "input_max": 32767,
+  "exact_scale": 549755813888,
+  "aligned_input_abs": 18014398509481984,
+  "goldilocks_center": 9223372034707292160,
+  "buckets": {
+    "16": {
+      "normalization_tolerance": 20,
+      "context_abs": 4400730865664,
+      "projection_abs": 6579540944465428480,
+      "residual_abs": 6597555342974910464,
+      "field_margin": 2625816691732381696,
+      "host_margin": 2625816693879865343,
+      "field_safe": true
+    },
+    "64": {
+      "normalization_tolerance": 68,
+      "context_abs": 4407173316608,
+      "projection_abs": 6589172112273965056,
+      "residual_abs": 6607186510783447040,
+      "field_margin": 2616185523923845120,
+      "host_margin": 2616185526071328767,
+      "field_safe": true
+    },
+    "512": {
+      "normalization_tolerance": 516,
+      "context_abs": 4467302858752,
+      "projection_abs": 6679063011820306432,
+      "residual_abs": 6697077410329788416,
+      "field_margin": 2526294624377503744,
+      "host_margin": 2526294626524987391,
+      "field_safe": true
+    }
+  }
+}

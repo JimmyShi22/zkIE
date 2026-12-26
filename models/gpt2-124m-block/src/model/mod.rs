@@ -6,6 +6,7 @@ pub(crate) mod layer_norm;
 pub(crate) mod output_projection;
 mod publication;
 pub(crate) mod qkv;
+pub(crate) mod residual;
 
 /// Component interfaces exposed solely for standalone research tests.
 /// They are not Model implementations or stable external entry points.

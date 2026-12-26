@@ -220,3 +220,4 @@ pub mod qkv;
 pub(crate) mod attention_value;
 
 pub(crate) mod output_projection;
+pub(crate) mod residual;

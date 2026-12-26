@@ -66,6 +66,7 @@ pub struct Gpt2Block {
     softmax: soft::CausalSoftmaxComponent,
     attention: AttentionValue,
     projection: projection::Component,
+    residual: super::residual::Residual,
     parameters: ModelParameters,
     approved: Option<BucketCommitment>,
 }
@@ -120,6 +121,7 @@ pub struct Witness {
     probabilities: Vec<i64>,
     values: Vec<i64>,
     context: Vec<i64>,
+    projected: Vec<i64>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
@@ -228,14 +230,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v11-softmax-output-precision".to_vec();
+        let mut bytes = b"zkie-independent-proof-v12-residual-add".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v11-softmax-output-precision")
+            .strip_prefix(b"zkie-independent-proof-v12-residual-add")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -259,17 +261,33 @@ impl Gpt2Block {
             p.output_bias.clone(),
             softmax.score.value_backend(),
         )?;
+        let residual = super::residual::Residual::new(bucket, &projection.op)?;
         Ok(Self {
             bucket,
             softmax,
             attention: AttentionValue::new(p.attention_value_config(bucket)?)?,
             projection,
+            residual,
             parameters: p.clone(),
             approved: None,
         })
     }
     pub fn bucket(&self) -> usize {
         self.bucket
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_residual_contract(&self) -> (u8, u8, u64, i64, i128) {
+        (
+            self.residual.input_fraction,
+            self.residual.output_fraction,
+            self.residual.scale,
+            self.residual.output_abs,
+            self.projection.op.bounds().output_abs,
+        )
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_residual_scale(&mut self) {
+        self.residual.scale ^= 1;
     }
     pub fn initialized_buckets(&self) -> [usize; 1] {
         [self.bucket]
@@ -278,7 +296,9 @@ impl Gpt2Block {
         self.softmax.actual_domains()
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
-        self.softmax.timings()
+        let mut result = self.softmax.timings();
+        result.extend(self.projection.timings());
+        result
     }
     pub fn read_public_commitments(
         &self,
@@ -369,11 +389,13 @@ impl Gpt2Block {
         {
             return Err("projection dag mismatch");
         }
+        let residual = super::residual::Residual::new(c.bucket, &projection.op)?;
         Ok(Self {
             bucket: c.bucket,
             softmax,
             attention: AttentionValue::new(p.attention_value_config(c.bucket)?)?,
             projection,
+            residual,
             parameters: p.clone(),
             approved: Some(expected),
         })
@@ -418,7 +440,7 @@ impl Gpt2Block {
 }
 fn request_binding(input: &Input, output: &Output, c: &Commitments) -> Vec<u8> {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block-output-projection-request-v1");
+    h.update(b"gpt2-block-residual-request-v1");
     h.update(c.identity.0);
     h.update(c.dag.0);
     h.update((input.0.len() as u64).to_le_bytes());
@@ -513,18 +535,22 @@ impl Model for Gpt2Block {
         let projected = self.projection.compute(&result, input.0.len())?;
         self.softmax
             .record("output_projection_inference", projection_start);
+        let residual_start = std::time::Instant::now();
+        let residual_output = self.residual.compute(input, &projected)?;
+        self.softmax.record("residual_inference", residual_start);
         let inner = soft::Witness {
             score_output,
             score,
             softmax,
         };
         Ok((
-            Output(projected),
+            Output(residual_output),
             Witness {
                 inner,
                 probabilities,
                 values,
                 context: result,
+                projected,
             },
         ))
     }
@@ -539,9 +565,16 @@ impl Model for Gpt2Block {
         let bind = request_binding(input, expected, c);
         let backend = self.softmax.score.value_backend();
         let t = std::time::Instant::now();
-        let (projection, context_claim) =
-            self.projection
-                .prove(&c.projection, &w.context, &expected.0, input.0.len(), &bind)?;
+        let (projection, context_claim) = self.projection.prove(
+            &c.projection,
+            &w.context,
+            &w.projected,
+            &self.residual,
+            input,
+            &expected.0,
+            input.0.len(),
+            &bind,
+        )?;
         self.softmax.record("output_projection_prove", t);
         let av_start = std::time::Instant::now();
         let (attention, claims) = self.attention.prove_tensor_virtual_output(
@@ -588,6 +621,8 @@ impl Model for Gpt2Block {
         let t = std::time::Instant::now();
         let context_claim = self.projection.verify(
             &c.projection,
+            &self.residual,
+            &s.input,
             &s.output.0,
             s.input.0.len(),
             &bind,

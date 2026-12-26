@@ -1,0 +1,45 @@
+{
+  "source": {
+    "input_sha256": "b9dc11db40a6273f6a6bbba0f3fed236e823f33828e84d4eff69eab82df84ef1",
+    "projection_sha256": "3efacbfc97ef67bc76b90393466e9c55407a1c0fca2600c5d044c3fe983afaeb",
+    "capture_sha256": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5"
+  },
+  "reference_sha256": "f61def46690eb258c3da7c0ec64590d5309f977ee5f6201107746bc38672f0a6",
+  "input_quantization_vs_native": {
+    "max": 0.0001220703125,
+    "mean": 6.0957900283319254e-05,
+    "p99": 0.00012087821960449219,
+    "p999": 0.00012195110321044922,
+    "sum_abs": 2.808940045055351
+  },
+  "projection_upstream_vs_native": {
+    "max": 0.020628444384783506,
+    "mean": 0.0006738294065880263,
+    "p99": 0.004895722935727157,
+    "p999": 0.011557751017889981,
+    "sum_abs": 31.050059055576252
+  },
+  "end_to_end_residual_vs_native": {
+    "max": 0.020735255908221006,
+    "mean": 0.0006790639890456858,
+    "p99": 0.004908417715904108,
+    "p999": 0.011541219466948905,
+    "sum_abs": 31.2912686152252
+  },
+  "fp32_native_addition_vs_float64_sum": {
+    "max": 9.387731552124023e-07,
+    "mean": 9.543456750786087e-09,
+    "p99": 1.1920928955078125e-07,
+    "p999": 4.2409449815751683e-07,
+    "sum_abs": 0.0004397624870762229
+  },
+  "integer_residual_vs_exact_quantized_sum": {
+    "max": 4.440892098500626e-16,
+    "mean": 7.709882115452476e-20,
+    "p99": 0.0,
+    "p999": 0.0,
+    "sum_abs": 3.552713678800501e-15
+  },
+  "output_valid_elements": 46080,
+  "output_padded_elements": 3072
+}

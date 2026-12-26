@@ -183,7 +183,9 @@ pub(crate) fn compile(
         },
         &yp,
     ));
-    let mut dependencies = vec![(linear, view)];
+    let (residual, residual_config) =
+        super::residual::build(&mut graph, &mut spec, output, &yp, op, av.tokens)?;
+    let mut dependencies = vec![(linear, view), (residual, linear)];
     if let Some(rescale) = rescale {
         dependencies.extend([(view, rescale), (rescale, upstream)]);
     } else {
@@ -242,6 +244,7 @@ pub(crate) fn compile(
             ("tokens".into(), Parameter::Unsigned(av.tokens as u64)),
         ],
     });
+    nodes.push(residual_config);
     nodes.push(NodeConfig {
         instance: linear.0 as u64,
         relation: "linear-direct-claim-static-column-bound-v2".into(),
@@ -285,7 +288,7 @@ pub(crate) fn compile(
         spec.relation_versions.extend(b";context-direct-view-v1");
     }
     spec.relation_versions
-        .extend(b";blocked-head-view-v1;projection-configured-valid-prefix-direct-v3");
+        .extend(b";blocked-head-view-v1;projection-configured-valid-prefix-direct-v3;residual-scaled-shared-input-v1");
     spec.approved_graph = graph.canonical_topology();
     graph
         .freeze_data_shapes(&mut spec)

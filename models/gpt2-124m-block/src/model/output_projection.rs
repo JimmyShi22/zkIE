@@ -17,6 +17,7 @@ pub(crate) struct Component {
     weights: Vec<i64>,
     bias: Vec<i64>,
     floor: Option<floor::Config>,
+    timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
 }
 pub(crate) struct Commitments {
     pub weights: Vec<Commitment>,
@@ -174,6 +175,7 @@ impl Component {
             weights,
             bias,
             floor,
+            timings: std::sync::Mutex::new(Vec::new()),
         })
     }
     pub fn commit(&self) -> Result<Commitments, &'static str> {
@@ -195,6 +197,15 @@ impl Component {
             return Err("output projection static commitment");
         }
         Ok(())
+    }
+    pub fn timings(&self) -> Vec<(&'static str, u128)> {
+        self.timings.lock().expect("projection timings").clone()
+    }
+    fn record(&self, name: &'static str, started: std::time::Instant) {
+        self.timings
+            .lock()
+            .expect("projection timings")
+            .push((name, started.elapsed().as_nanos()));
     }
     fn layout(&self) -> BlockedLayout {
         BlockedLayout {
@@ -271,10 +282,62 @@ impl Component {
         }
         Ok(internal)
     }
+    fn residual_claim(
+        &self,
+        residual: &super::residual::Residual,
+        input: &super::block::Input,
+        output: &[i64],
+        valid: usize,
+        binding: &[u8],
+    ) -> Result<zkie_graph::node::op_node::linear::proof::OutputClaim, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("residual-add");
+        use zkie_core::pcs::whir::GoldilocksSumcheckField as F;
+        use zkie_graph::node::op_node::add::relation::AddNode;
+        residual.check_public(input, output)?;
+        let shift = residual
+            .output_fraction
+            .checked_sub(residual.input_fraction)
+            .ok_or("residual precision")?;
+        if residual.output_fraction != self.op.config().output_fraction_bits
+            || 1u64.checked_shl(u32::from(shift)) != Some(residual.scale)
+        {
+            return Err("residual frozen precision");
+        }
+        if input.0.len() != valid || input.0.iter().any(|row| row.len() != 768) {
+            return Err("residual public input");
+        }
+        // The Linear relation covers padded rows before output masking. Its
+        // padded value is the public bias; the residual input there is zero.
+        let internal = self.internal_output(output, valid)?;
+        let mut claim = self
+            .op
+            .public_output_claim(&self.backend, &internal, binding, 0)?;
+        let mut x = vec![0i64; self.tokens * 768];
+        for (row, values) in input.0.iter().enumerate() {
+            x[row * 768..(row + 1) * 768].copy_from_slice(values);
+        }
+        let table = self.op.output_chunk_table(&self.backend, &x, 0)?;
+        let value = zkie_core::protocols::tensor::public::evaluate(&claim.point, |i| table[i])?;
+        let y = zkie_graph::Claim {
+            point: claim.point.clone(),
+            value: claim.value,
+        };
+        let x = zkie_graph::Claim {
+            point: claim.point.clone(),
+            value,
+        };
+        claim.value = AddNode::reduce_scaled_public::<F>(&y, &x, &Scalar::new(residual.scale))
+            .map_err(|_| "residual claim")?
+            .value;
+        Ok(claim)
+    }
     pub fn prove(
         &self,
         c: &Commitments,
         context: &[i64],
+        projected: &[i64],
+        residual: &super::residual::Residual,
+        input: &super::block::Input,
         output: &[i64],
         valid: usize,
         binding: &[u8],
@@ -289,9 +352,9 @@ impl Component {
             .as_ref()
             .map_or(padded.as_slice(), |w| w.quotient.as_slice());
         let (actual, _acc) = self.compute_view(values)?;
-        let internal = self.internal_output(output, valid)?;
-        if actual != internal {
-            return Err("projection output mismatch");
+        let internal = self.internal_output(projected, valid)?;
+        if actual != internal || residual.compute(input, projected)? != output {
+            return Err("projection or residual output mismatch");
         }
         let floor_state = if let (Some(cfg), Some(w)) = (self.floor, witness.as_ref()) {
             Some(rescaling::prepare_virtual_quotient(
@@ -313,9 +376,9 @@ impl Component {
                 v
             }
         };
-        let output_claim = self
-            .op
-            .public_output_claim(&self.backend, &internal, &downstream, 0)?;
+        let residual_start = std::time::Instant::now();
+        let output_claim = self.residual_claim(residual, input, output, valid, &downstream)?;
+        self.record("residual_claim_prove", residual_start);
         let (direct, returned) = self.op.prove_direct_claim(
             &self.backend,
             c.weight_data.as_ref().ok_or("projection weights")?,
@@ -414,13 +477,14 @@ impl Component {
     pub fn verify(
         &self,
         c: &Commitments,
+        residual: &super::residual::Residual,
+        input: &super::block::Input,
         output: &[i64],
         valid: usize,
         binding: &[u8],
         proof: &Proof,
     ) -> Result<TensorClaim, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("output-projection");
-        let internal = self.internal_output(output, valid)?;
         let downstream = match &proof.source {
             SourceProof::Floor { proof, .. } if self.floor.is_some() => {
                 rescaling::virtual_quotient_binding(binding, &proof.remainder)?
@@ -435,9 +499,9 @@ impl Component {
         if proof.linear.len() != 1 {
             return Err("projection direct proof count");
         }
-        let output_claim = self
-            .op
-            .public_output_claim(&self.backend, &internal, &downstream, 0)?;
+        let residual_start = std::time::Instant::now();
+        let output_claim = self.residual_claim(residual, input, output, valid, &downstream)?;
+        self.record("residual_claim_verify", residual_start);
         let returned = self.op.verify_direct_claim(
             &self.backend,
             &c.weights,

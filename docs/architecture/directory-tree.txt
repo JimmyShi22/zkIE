@@ -312,6 +312,7 @@
 ./models/gpt2-124m-block/src/graph/mod.rs
 ./models/gpt2-124m-block/src/graph/output_projection.rs
 ./models/gpt2-124m-block/src/graph/qkv.rs
+./models/gpt2-124m-block/src/graph/residual.rs
 ./models/gpt2-124m-block/src/lib.rs
 ./models/gpt2-124m-block/src/model/attention_score.rs
 ./models/gpt2-124m-block/src/model/block.rs
@@ -321,6 +322,7 @@
 ./models/gpt2-124m-block/src/model/output_projection.rs
 ./models/gpt2-124m-block/src/model/publication.rs
 ./models/gpt2-124m-block/src/model/qkv.rs
+./models/gpt2-124m-block/src/model/residual.rs
 ./models/gpt2-124m-block/tests/attention_score_model.rs
 ./models/gpt2-124m-block/tests/batch.rs
 ./models/gpt2-124m-block/tests/causal_softmax_inference.rs

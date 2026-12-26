@@ -632,11 +632,11 @@ fn published_fixture() -> (
     let probability_bits: u8 = std::env::var("ZKIE_PROBABILITY_BITS")
         .ok()
         .map(|x| x.parse().unwrap())
-        .unwrap_or(20);
+        .unwrap_or(zkie_gpt2_124m_block::config::parameters::DEFAULT_PROBABILITY_BITS);
     let table_path = std::env::var("ZKIE_SOFTMAX_TABLE").ok();
     let table = match table_path {
         Some(ref path) => read(Path::new(path)),
-        None => read(&Path::new(&dir).join("exp-q14-q20.i64le")),
+        None => read(&Path::new(&dir).join(format!("exp-q14-q{probability_bits}.i64le"))),
     };
     use sha2::{Digest, Sha256};
     let mut table_hash = Sha256::new();
@@ -696,6 +696,8 @@ fn real_60_independent_bucket_model() {
     eprintln!("selected_model_init={:?}", init.elapsed());
     assert_eq!(m.bucket(), 64);
     assert_eq!(m.initialized_buckets(), [64]);
+    #[cfg(feature = "research-test-hooks")]
+    eprintln!("residual_contract_t64={:?}", m.research_residual_contract());
     assert_eq!(m.actual_domains(), (65536, 524288, 524288));
     eprintln!(
         "initialized_buckets={:?} query_table_multiplicity={:?}",
@@ -782,6 +784,60 @@ fn real_60_independent_bucket_model() {
     eprintln!("verify_scopes={:?}", zkie_core::metrics::scoped_snapshot());
     eprintln!("node_timings={:?} dag={:?}", m.timings(), c.dag_id());
     eprintln!("verifier_node_timings={:?}", v.timings());
+    let mut changed_input = input.clone();
+    changed_input.0[0][0] += 1;
+    assert!(v
+        .verify(
+            &Statement {
+                input: changed_input,
+                output: out.clone()
+            },
+            &c.public(),
+            &proof
+        )
+        .is_err());
+    let input_fraction = zkie_gpt2_124m_block::config::q12_config().fx as u8;
+    let scale = 1i64 << (p.output_precision.output_fraction_bits - input_fraction);
+    let mut omitted_input = out.clone();
+    for (i, row) in input.0.iter().enumerate() {
+        for (j, x) in row.iter().enumerate() {
+            omitted_input.0[i * 768 + j] -= x * scale;
+        }
+    }
+    assert!(v
+        .verify(
+            &Statement {
+                input: input.clone(),
+                output: omitted_input
+            },
+            &c.public(),
+            &proof
+        )
+        .is_err());
+    let mut omitted_projection = out.clone();
+    for (i, row) in input.0.iter().enumerate() {
+        for (j, x) in row.iter().enumerate() {
+            omitted_projection.0[i * 768 + j] = x * scale;
+        }
+    }
+    assert!(v
+        .verify(
+            &Statement {
+                input: input.clone(),
+                output: omitted_projection
+            },
+            &c.public(),
+            &proof
+        )
+        .is_err());
+    #[cfg(feature = "research-test-hooks")]
+    {
+        let mut bad_scale =
+            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+        bad_scale.research_wrong_residual_scale();
+        assert!(bad_scale.verify(&statement, &c.public(), &proof).is_err());
+        eprintln!("residual_wrong_input_missing_input_missing_projection_wrong_scale=rejected");
+    }
     let mut shorter_statement = Statement {
         input: shorter,
         output: out.clone(),
@@ -994,6 +1050,11 @@ fn independent_bucket_basic_16_and_512() {
         }
         let model = Gpt2Block::new(&p, length).unwrap();
         assert_eq!(model.initialized_buckets(), [bucket]);
+        #[cfg(feature = "research-test-hooks")]
+        eprintln!(
+            "residual_contract_t{bucket}={:?}",
+            model.research_residual_contract()
+        );
         assert_eq!(model.actual_domains(), domains);
         zkie_core::metrics::reset();
         let c = model.commit().unwrap();

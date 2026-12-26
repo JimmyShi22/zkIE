@@ -74,3 +74,15 @@ The Q44 Context claim is reduced upstream without a Context commitment. A
 committed rescale quotient is a protocol witness, routed through blocked
 tensor views to the general Linear relation. Padded rows are zero in the
 public output and excluded from valid-row evaluation.
+
+### Shared public inputs and consumers
+
+Consumers of the same input reference one DataNode and one frozen numeric
+representation. If a request-bound input is public and the verifier can
+evaluate it in the identical native layout and padding, its claims can be
+closed directly at their respective points. No duplicate PCS commitment,
+opening or artificial merge is needed. Nonpublic multi-consumer claims use
+the existing same-polynomial merge and continue to the producer or bound
+terminal. Distinct sources and repeated input positions remain distinct.
+Exact scale alignment and bounds are frozen and checked independently of
+sample observations.
