@@ -87,10 +87,30 @@ def check_row(row, f):
     pairs = [divmod(x*b, 1 << k) for x in v]
     z, r = zip(*pairs)
     assert b*ra == (1 << k)*sum(z)+sum(r)
+    # Reconstruct this signed mean identity column by column.  Each column
+    # is checked as an integer below the centered field limit; no full-width
+    # value is inserted into a field element.
+    bz = b*ra
+    zsum = sum(z)
+    shift_column, shift_bit = divmod(k, 20)
+    columns = max(shift_column+2, (k+19)//20+1, (bz.bit_length()+19)//20+1)
+    carry = 0
+    max_signed_column = 0
+    for col in range(columns):
+        limb_sum = sum((v >> (20*col)) & (RADIX-1) for v in r)
+        right = (bz >> (20*col)) & (RADIX-1)
+        x = carry + limb_sum - right
+        if col == shift_column:
+            x += zsum*(1 << shift_bit)
+        assert abs(x) < CENTER
+        max_signed_column = max(max_signed_column, abs(x))
+        carry, digit = divmod(x, RADIX)
+        assert digit == 0
+    assert carry == 0
     assert b*b*s == ((1 << (2*k))*sum(q*q for q in z)
                      + (1 << (k+1))*sum(q*t for q, t in pairs)
                      + sum(t*t for t in r))
-    return max(p1,p2,p3,p4), max(i.bit_length(),j.bit_length(),high.bit_length()), dlow, dhigh
+    return max(p1,p2,p3,p4), max(i.bit_length(),j.bit_length(),high.bit_length()), dlow, dhigh, max_signed_column
 
 
 def main():
@@ -106,6 +126,7 @@ def main():
         result[str(f)] = {"rows_checked": len(checks),
                           "max_limb_column": max(t[0] for t in checks),
                           "max_whole_integer_bits": max(t[1] for t in checks),
+                          "max_abs_mean_carry_column": max(t[4] for t in checks),
                           "minimum_upper_gap": str(min(t[3] for t in checks))}
     report = {"status": "offline integer witness checks; no proof or model acceptance",
               "input_sha256": hashlib.sha256(raw).hexdigest(), "limb_bits": 20,
