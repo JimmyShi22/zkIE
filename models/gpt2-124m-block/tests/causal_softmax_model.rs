@@ -64,7 +64,7 @@ fn fixture_for_bucket(
         probability_fraction_bits: 20,
         exp_clip_magnitude: 16,
         normalization_tolerance: Config::recommended_tolerance_for_tokens(f, tokens).unwrap(),
-        probability_error_budget_q20: Config::required_error_budget_for_tokens(
+        probability_error_budget: Config::required_error_budget_for_tokens(
             f,
             Config::recommended_tolerance_for_tokens(f, tokens).unwrap(),
             tokens,
@@ -154,7 +154,7 @@ fn verifier_for_bucket(
         probability_fraction_bits: 20,
         exp_clip_magnitude: 16,
         normalization_tolerance: Config::recommended_tolerance_for_tokens(f, tokens).unwrap(),
-        probability_error_budget_q20: Config::required_error_budget_for_tokens(
+        probability_error_budget: Config::required_error_budget_for_tokens(
             f,
             Config::recommended_tolerance_for_tokens(f, tokens).unwrap(),
             tokens,
@@ -629,6 +629,21 @@ fn published_fixture() -> (
     let mut input = Input(input.chunks_exact(768).map(|r| r.to_vec()).collect());
     input.0.truncate(60);
     let q7 = std::env::var("ZKIE_PROJECTION_Q7").as_deref() == Ok("1");
+    let probability_bits: u8 = std::env::var("ZKIE_PROBABILITY_BITS")
+        .ok()
+        .map(|x| x.parse().unwrap())
+        .unwrap_or(20);
+    let table_path = std::env::var("ZKIE_SOFTMAX_TABLE").ok();
+    let table = match table_path {
+        Some(ref path) => read(Path::new(path)),
+        None => read(&Path::new(&dir).join("exp-q14-q20.i64le")),
+    };
+    use sha2::{Digest, Sha256};
+    let mut table_hash = Sha256::new();
+    for value in &table {
+        table_hash.update(value.to_le_bytes());
+    }
+    let table_digest = table_hash.finalize().into();
     let p = ModelParameters {
         gamma: values("G"),
         beta: values("beta"),
@@ -642,16 +657,26 @@ fn published_fixture() -> (
             }),
         ),
         output_bias: read(
-            &Path::new(&std::env::var("ZKIE_PROJECTION_NUMERIC").unwrap()).join("bias-q51.i64le"),
+            &Path::new(&std::env::var("ZKIE_PROJECTION_NUMERIC").unwrap()).join(
+                if probability_bits == 20 {
+                    "bias-q51.i64le"
+                } else {
+                    "bias.i64le"
+                },
+            ),
         ),
         output_precision: if q7 {
             zkie_gpt2_124m_block::config::precision::output_projection_q51_q7()
-        } else {
+        } else if probability_bits == 20 {
             zkie_gpt2_124m_block::config::precision::output_projection_q51()
+        } else {
+            zkie_gpt2_124m_block::config::precision::output_projection_natural(probability_bits)
+                .unwrap()
         },
         exp_bits: 14,
-        table_digest: digest(14),
-        table: read(&Path::new(&dir).join("exp-q14-q20.i64le")),
+        probability_bits,
+        table_digest,
+        table,
         security: 32,
         pow: 10,
         resources: zkie_gpt2_124m_block::config::execution::ExecutionConfig { pcs_threads: 16 }
@@ -808,6 +833,41 @@ fn real_60_independent_bucket_model() {
             let mut bad = Proof::from_bytes(&bytes).unwrap();
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
+        }
+        let mut bad_table = p.clone();
+        let middle = bad_table.table.len() / 2;
+        bad_table.table[middle] += 1;
+        assert!(Gpt2Block::new(&bad_table, statement.input.0.len()).is_err());
+        assert!(Gpt2Block::verifier(&bad_table, &c.public(), c.identity()).is_err());
+        let mut bad_probability_bits = p.clone();
+        bad_probability_bits.probability_bits = if p.probability_bits == 15 { 14 } else { 15 };
+        assert!(Gpt2Block::verifier(&bad_probability_bits, &c.public(), c.identity()).is_err());
+        if let (Ok(peer_bits), Ok(peer_table), Ok(peer_numeric)) = (
+            std::env::var("ZKIE_CROSS_BITS"),
+            std::env::var("ZKIE_CROSS_TABLE"),
+            std::env::var("ZKIE_CROSS_NUMERIC"),
+        ) {
+            use sha2::{Digest, Sha256};
+            let mut peer = p.clone();
+            peer.probability_bits = peer_bits.parse().unwrap();
+            peer.output_precision =
+                zkie_gpt2_124m_block::config::precision::output_projection_natural(
+                    peer.probability_bits,
+                )
+                .unwrap();
+            peer.output_bias = read(&Path::new(&peer_numeric).join("bias.i64le"));
+            peer.table = read(Path::new(&peer_table));
+            let mut h = Sha256::new();
+            for value in &peer.table {
+                h.update(value.to_le_bytes());
+            }
+            peer.table_digest = h.finalize().into();
+            let peer_model = Gpt2Block::new(&peer, statement.input.0.len()).unwrap();
+            let peer_c = peer_model.commit().unwrap();
+            assert_ne!(peer_c.dag_id(), c.dag_id());
+            let peer_v = Gpt2Block::verifier(&peer, &peer_c.public(), peer_c.identity()).unwrap();
+            assert!(peer_v.verify(&statement, &peer_c.public(), &proof).is_err());
+            eprintln!("cross_probability_config_proof=rejected");
         }
         let mut bad_precision = p.clone();
         bad_precision.output_precision.rescale_shift = 4;
@@ -980,4 +1040,28 @@ fn block_16_component_pipeline_roundtrip() {
     verifier
         .verify(&Statement { input, output }, &commitments.public(), &proof)
         .unwrap();
+}
+
+#[test]
+#[ignore = "requires real table and projection weights at an unsafe natural precision"]
+fn unsafe_natural_precision_is_rejected() {
+    use zkie_gpt2_124m_block::model::block::Gpt2Block;
+    let (p, input) = published_fixture();
+    assert!(p.probability_bits >= 16 && p.probability_bits < 20);
+    match Gpt2Block::new(&p, input.0.len()) {
+        Ok(_) => panic!("unsafe natural projection accepted"),
+        Err(error) => eprintln!("unsafe_natural_precision_rejected={error}"),
+    }
+}
+
+#[test]
+#[ignore = "requires the real Q10 table and captured weights"]
+fn q10_512_bucket_tolerance_is_rejected() {
+    use zkie_gpt2_124m_block::model::block::Gpt2Block;
+    let (p, _) = published_fixture();
+    assert_eq!(p.probability_bits, 10);
+    match Gpt2Block::new(&p, 65) {
+        Ok(_) => panic!("unsafe normalization tolerance accepted"),
+        Err(error) => eprintln!("q10_512_rejected={error}"),
+    }
 }

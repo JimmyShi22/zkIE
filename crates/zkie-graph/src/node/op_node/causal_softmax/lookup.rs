@@ -105,15 +105,41 @@ pub fn prove_lookup_reusing_table(
     table_data: &ProverData,
     binding: &[u8],
 ) -> Result<(Vec<i64>, LookupProof, LookupWitness), &'static str> {
+    prove_lookup_reusing_table_precision(
+        small,
+        wide,
+        bits,
+        PROBABILITY_FRACTION_BITS,
+        delta,
+        table,
+        table_root,
+        table_data,
+        binding,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn prove_lookup_reusing_table_precision(
+    small: &Backend,
+    wide: &Backend,
+    bits: u8,
+    output_bits: u8,
+    delta: &[i64],
+    table: &[i64],
+    table_root: &Commitment,
+    table_data: &ProverData,
+    binding: &[u8],
+) -> Result<(Vec<i64>, LookupProof, LookupWitness), &'static str> {
     let _scope = zkie_core::metrics::Scope::new("exp-lookup");
     let (n, wide_len, cutoff) = checked(bits, small, wide)?;
-    if binding.is_empty()
+    if !(10..=20).contains(&output_bits)
+        || binding.is_empty()
         || delta.len() != n
         || table.len() != cutoff as usize + 1
         || table[0] != 0
         || table
             .iter()
-            .any(|&v| !(0..=(1 << PROBABILITY_FRACTION_BITS)).contains(&v))
+            .any(|&v| !(0..=(1 << output_bits)).contains(&v))
     {
         return Err("softmax lookup input");
     }

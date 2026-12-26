@@ -139,7 +139,7 @@ pub(crate) fn compile(
     let bp = numerics(
         template.clone(),
         vec![768],
-        "projection-bias-q51-v1",
+        "projection-bias-configured-v2",
         64,
         c.output_fraction_bits,
         c.bias.min,
@@ -160,7 +160,7 @@ pub(crate) fn compile(
     let mut yp = numerics(
         template,
         vec![av.tokens as u64, 768],
-        "projection-output-q51-valid-prefix-v1",
+        "projection-output-configured-valid-prefix-v2",
         64,
         c.output_fraction_bits,
         -bound,
@@ -285,7 +285,7 @@ pub(crate) fn compile(
         spec.relation_versions.extend(b";context-direct-view-v1");
     }
     spec.relation_versions
-        .extend(b";blocked-head-view-v1;projection-q51-valid-prefix-direct-v2");
+        .extend(b";blocked-head-view-v1;projection-configured-valid-prefix-direct-v3");
     spec.approved_graph = graph.canonical_topology();
     graph
         .freeze_data_shapes(&mut spec)

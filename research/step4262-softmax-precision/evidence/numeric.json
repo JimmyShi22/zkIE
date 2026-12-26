@@ -1,0 +1,1231 @@
+{
+  "source": {
+    "score": "1f790f72d24afffd96b396b105c5d20138c28cd52b79a05f051f2fde00562503",
+    "qkv": "87afd4259a472eaf6ee2b890c4e19e06a0d01666c32afab3929d3c881a873818",
+    "weights": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+    "capture": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5"
+  },
+  "valid_probability_elements": 21960,
+  "upstream": {
+    "score_q51_vs_native": {
+      "max": 0.03677619779520924,
+      "mean": 0.004025015427082989,
+      "p99": 0.02060706286042096,
+      "p999": 0.02951519990337929,
+      "sum_abs": 88.38933877874243
+    },
+    "probability_q51_vs_native": {
+      "max": 0.0014557196042380705,
+      "mean": 2.2326023655971238e-05,
+      "p99": 0.0002718403632218885,
+      "p999": 0.0007703257284050306,
+      "sum_abs": 0.4902794794851284
+    },
+    "context_q51_p_vq24_vs_native": {
+      "max": 0.0017697811126708984,
+      "mean": 0.0002062130869176893,
+      "p99": 0.0007904193984032096,
+      "p999": 0.00112348624101731,
+      "sum_abs": 9.502299045167124
+    },
+    "projection_q51_p_vq24_original_weights_vs_native": {
+      "max": 0.020583133388720753,
+      "mean": 0.0005675727831183394,
+      "p99": 0.004827886253144588,
+      "p999": 0.011806848111348677,
+      "sum_abs": 26.153753846093082
+    }
+  },
+  "candidates": {
+    "10": {
+      "fraction_bits": 10,
+      "table_sha256": "b97f9900e90cdb962f5d2e58aacc4499ddc30b2efb55e87a02684dac52349e7a",
+      "probability_vs_q51_softmax": {
+        "max": 0.005372680810798003,
+        "mean": 0.0002088446779365732,
+        "p99": 0.0005964901024140525,
+        "p999": 0.002595787682775579,
+        "sum_abs": 4.586229127487147
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.005348801612854004,
+        "mean": 0.00021159892275462525,
+        "p99": 0.0007006935775279997,
+        "p999": 0.002650363922119167,
+        "sum_abs": 4.64671234369157
+      },
+      "context_added_vs_high": {
+        "max": 0.004715430560083944,
+        "mean": 0.0002422493949148612,
+        "p99": 0.0011690413990847143,
+        "p999": 0.0017984132684541083,
+        "sum_abs": 11.162852117676804
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.004174654255621135,
+        "mean": 0.0003327246468931517,
+        "p99": 0.00132769138959702,
+        "p999": 0.0020511730482685414,
+        "sum_abs": 15.33195172883643
+      },
+      "projection_added_vs_high": {
+        "max": 0.019113001267853313,
+        "mean": 0.0008242699291611511,
+        "p99": 0.006546189990077696,
+        "p999": 0.011235487345180277,
+        "sum_abs": 37.98235833574584
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.01963207890892102,
+        "mean": 0.0007355276405631687,
+        "p99": 0.006468484723354743,
+        "p999": 0.011229842768361867,
+        "sum_abs": 33.893113677150815
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.0013179616871482197,
+        "mean": 0.00024409166275949813,
+        "p99": 0.0007864989324414488,
+        "p999": 0.001021718919005724,
+        "sum_abs": 11.247743819957673
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.024589550628959955,
+        "mean": 0.0010349534508252997,
+        "p99": 0.008249961639707662,
+        "p999": 0.015950235529179114,
+        "sum_abs": 47.690655014029815
+      },
+      "normalization_abs_max": 0.0009765625,
+      "normalization_abs_mean": 3.526475694444444e-05,
+      "normalization_deviation_distribution": {
+        "max": 0.0009765625,
+        "mean": 3.526475694444444e-05,
+        "p99": 0.0009765625,
+        "p999": 0.0009765625,
+        "sum_abs": 0.025390625
+      },
+      "max_probability_row_l1": 0.016011988135684937,
+      "zero_count": 6030,
+      "zero_ratio": 0.27459016393442626,
+      "discarded_high_probability_mass": 0.4042875188996138,
+      "discarded_native_probability_mass": 0.40421677007102585,
+      "discarded_tail_weighted_context": {
+        "max": 0.0035112702401115014,
+        "mean": 4.081018417640694e-05,
+        "p99": 0.0005350799891481626,
+        "p999": 0.0014413406252176528,
+        "sum_abs": 1.8805332868488316
+      },
+      "domains": {
+        "16": {
+          "tolerance": 17,
+          "tolerance_valid": true,
+          "context_bound": 139720654848,
+          "projection_bound": 208896287282561024,
+          "margin": 9014475747424731136,
+          "residual_conditional_bound": 209459237235982336,
+          "residual_margin": 9013912797471309824,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "64": {
+          "tolerance": 65,
+          "tolerance_valid": true,
+          "context_bound": 146163105792,
+          "projection_bound": 218527455091097600,
+          "margin": 9004844579616194560,
+          "residual_conditional_bound": 219090405044518912,
+          "residual_margin": 9004281629662773248,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "512": {
+          "tolerance": 513,
+          "tolerance_valid": false,
+          "context_bound": 206292647936,
+          "projection_bound": 308418354637438976,
+          "margin": 8914953680069853184,
+          "residual_conditional_bound": 308981304590860288,
+          "residual_margin": 8914390730116431872,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        }
+      },
+      "projection_fraction_bits": 46,
+      "output_sha256": "1cf32db3979a53faabd21837e57e5a06eed4c70634373ac52bc16c4c9c55e387",
+      "probability_sha256": "29b80631951450e15ba06e134fc4a29259e1cf9303f4225916d575636c6da252"
+    },
+    "11": {
+      "fraction_bits": 11,
+      "table_sha256": "569a6294a0bc97164c7b06ac39e992a62bb118280c3463513d68cf54cbadf1a4",
+      "probability_vs_q51_softmax": {
+        "max": 0.0033722525510002654,
+        "mean": 0.00010846297100807377,
+        "p99": 0.0003174403400620628,
+        "p999": 0.0015588178612525232,
+        "sum_abs": 2.3818468433373
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.00346219539642334,
+        "mean": 0.00011434260804124502,
+        "p99": 0.0004973587393760677,
+        "p999": 0.001583688318729416,
+        "sum_abs": 2.5109636725857407
+      },
+      "context_added_vs_high": {
+        "max": 0.0018852905542181553,
+        "mean": 0.00012602786974981507,
+        "p99": 0.0006089579345847646,
+        "p999": 0.0009875415958247643,
+        "sum_abs": 5.807364238071479
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0023160140262916684,
+        "mean": 0.0002500875165796322,
+        "p99": 0.0009359009072068144,
+        "p999": 0.0013872370462340877,
+        "sum_abs": 11.524032763989453
+      },
+      "projection_added_vs_high": {
+        "max": 0.01056652014532311,
+        "mean": 0.000507957777294164,
+        "p99": 0.0034259438266464174,
+        "p999": 0.005857525462337091,
+        "sum_abs": 23.406694377715077
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.010104529112124365,
+        "mean": 0.00038461872783596195,
+        "p99": 0.0034283807283222055,
+        "p999": 0.005878239874959355,
+        "sum_abs": 17.723230978681126
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.0013161313914571843,
+        "mean": 0.00024403883180082608,
+        "p99": 0.0007864558599033045,
+        "p999": 0.00102128741883378,
+        "sum_abs": 11.245309369382065
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.0007906339695522349,
+        "p99": 0.005805348506861776,
+        "p999": 0.012448343450367638,
+        "sum_abs": 36.432413316966986
+      },
+      "normalization_abs_max": 0.00048828125,
+      "normalization_abs_mean": 1.9666883680555557e-05,
+      "normalization_deviation_distribution": {
+        "max": 0.00048828125,
+        "mean": 1.9666883680555557e-05,
+        "p99": 0.00048828125,
+        "p999": 0.00048828125,
+        "sum_abs": 0.01416015625
+      },
+      "max_probability_row_l1": 0.008791170847994374,
+      "zero_count": 5455,
+      "zero_ratio": 0.24840619307832423,
+      "discarded_high_probability_mass": 0.20499049969722388,
+      "discarded_native_probability_mass": 0.2049624646344007,
+      "discarded_tail_weighted_context": {
+        "max": 0.0019787193750989843,
+        "mean": 2.0899534440521536e-05,
+        "p99": 0.00026703601903763465,
+        "p999": 0.0008537616626762788,
+        "sum_abs": 0.9630505470192323
+      },
+      "domains": {
+        "16": {
+          "tolerance": 17,
+          "tolerance_valid": true,
+          "context_bound": 277159608320,
+          "projection_bound": 414381535966265344,
+          "margin": 8808990498741026816,
+          "residual_conditional_bound": 415507435873107968,
+          "residual_margin": 8807864598834184192,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "64": {
+          "tolerance": 65,
+          "tolerance_valid": true,
+          "context_bound": 283602059264,
+          "projection_bound": 424012703774801920,
+          "margin": 8799359330932490240,
+          "residual_conditional_bound": 425138603681644544,
+          "residual_margin": 8798233431025647616,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "512": {
+          "tolerance": 513,
+          "tolerance_valid": true,
+          "context_bound": 343731601408,
+          "projection_bound": 513903603321143296,
+          "margin": 8709468431386148864,
+          "residual_conditional_bound": 515029503227985920,
+          "residual_margin": 8708342531479306240,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        }
+      },
+      "projection_fraction_bits": 47,
+      "output_sha256": "b9869295178610bb15d5b00a95936b84c090470a2eb902339cf7953fb54cbe24",
+      "probability_sha256": "cf45817dfdac912eed3d342784fe0813beca96a6d25303867c207a09cd2b09e4"
+    },
+    "12": {
+      "fraction_bits": 12,
+      "table_sha256": "6e12ce56d80711149e2fc458d426ac2f15d62795622753fbfbef552a5baeef08",
+      "probability_vs_q51_softmax": {
+        "max": 0.0017105714357980029,
+        "mean": 5.6025614294732317e-05,
+        "p99": 0.0001557930118011434,
+        "p999": 0.0007490742554332233,
+        "sum_abs": 1.2303224899123217
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.001686692237854004,
+        "mean": 6.47064441996725e-05,
+        "p99": 0.00036472670733928676,
+        "p999": 0.0009127599895000529,
+        "sum_abs": 1.420953514624808
+      },
+      "context_added_vs_high": {
+        "max": 0.001205147700692688,
+        "mean": 6.45347392127308e-05,
+        "p99": 0.00031479889317777976,
+        "p999": 0.000524228165097418,
+        "sum_abs": 2.973760782922635
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0017697811126708984,
+        "mean": 0.00021918254949330812,
+        "p99": 0.000822591796459164,
+        "p999": 0.0011913299385924016,
+        "sum_abs": 10.099931880651638
+      },
+      "projection_added_vs_high": {
+        "max": 0.0063886982182319585,
+        "mean": 0.000350087562484445,
+        "p99": 0.0018281434152501443,
+        "p999": 0.0031910974316068045,
+        "sum_abs": 16.132034879283225
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.005947983216196237,
+        "mean": 0.00019368908442467486,
+        "p99": 0.0017354537233760037,
+        "p999": 0.0030928075481898016,
+        "sum_abs": 8.925193010289018
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.0013158167827474893,
+        "mean": 0.00024401105162032767,
+        "p99": 0.0007861108111029426,
+        "p999": 0.001021818260288532,
+        "sum_abs": 11.2440292586647
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.0007069792238865893,
+        "p99": 0.005159232281231745,
+        "p999": 0.012156239120871586,
+        "sum_abs": 32.57760263669404
+      },
+      "normalization_abs_max": 0.00048828125,
+      "normalization_abs_mean": 2.0684136284722223e-05,
+      "normalization_deviation_distribution": {
+        "max": 0.00048828125,
+        "mean": 2.0684136284722223e-05,
+        "p99": 0.00048828125,
+        "p999": 0.00048828125,
+        "sum_abs": 0.014892578125
+      },
+      "max_probability_row_l1": 0.005134070831173782,
+      "zero_count": 4864,
+      "zero_ratio": 0.2214936247723133,
+      "discarded_high_probability_mass": 0.10046572251670081,
+      "discarded_native_probability_mass": 0.1004496416745958,
+      "discarded_tail_weighted_context": {
+        "max": 0.001199885955560675,
+        "mean": 1.0219129006370815e-05,
+        "p99": 0.00012928145773811333,
+        "p999": 0.0004633255178547049,
+        "sum_abs": 0.4708974646135672
+      },
+      "domains": {
+        "16": {
+          "tolerance": 17,
+          "tolerance_valid": true,
+          "context_bound": 552037515264,
+          "projection_bound": 825352033333673984,
+          "margin": 8398020001373618176,
+          "residual_conditional_bound": 827603833147359232,
+          "residual_margin": 8395768201559932928,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "64": {
+          "tolerance": 65,
+          "tolerance_valid": true,
+          "context_bound": 558479966208,
+          "projection_bound": 834983201142210560,
+          "margin": 8388388833565081600,
+          "residual_conditional_bound": 837235000955895808,
+          "residual_margin": 8386137033751396352,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "512": {
+          "tolerance": 513,
+          "tolerance_valid": true,
+          "context_bound": 618609508352,
+          "projection_bound": 924874100688551936,
+          "margin": 8298497934018740224,
+          "residual_conditional_bound": 927125900502237184,
+          "residual_margin": 8296246134205054976,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        }
+      },
+      "projection_fraction_bits": 48,
+      "output_sha256": "612f7b5348c67384f5e318a9436d9714d8ce4581ec6401d5062dd3182c09f7d0",
+      "probability_sha256": "e955e4a92253bc30ba02b7ca8cf91ea82d2be68ac74f8ef883e17f0d627f2b6a"
+    },
+    "13": {
+      "fraction_bits": 13,
+      "table_sha256": "fc722db9a192c4e3fc6795666a89a7e5e277364669f82984cdc1dc54e066d821",
+      "probability_vs_q51_softmax": {
+        "max": 0.0009424714046991634,
+        "mean": 2.8666573890884826e-05,
+        "p99": 7.61119024614044e-05,
+        "p999": 0.00036414726547388506,
+        "sum_abs": 0.6295179626438308
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.0014939308166503906,
+        "mean": 4.046452029575171e-05,
+        "p99": 0.0003065285831689831,
+        "p999": 0.0007853080928325681,
+        "sum_abs": 0.8886008656947076
+      },
+      "context_added_vs_high": {
+        "max": 0.0006623802290677272,
+        "mean": 3.298090647653338e-05,
+        "p99": 0.0001598911250989926,
+        "p999": 0.00027784190915505774,
+        "sum_abs": 1.519760170438658
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0017697811126708984,
+        "mean": 0.0002092298913705943,
+        "p99": 0.0007942021393682806,
+        "p999": 0.0011253701698078886,
+        "sum_abs": 9.641313394356985
+      },
+      "projection_added_vs_high": {
+        "max": 0.00313936368463974,
+        "mean": 0.0002830828334923502,
+        "p99": 0.0010749800749056378,
+        "p999": 0.0017371396088610108,
+        "sum_abs": 13.044456967327498
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.0038961331798856064,
+        "mean": 9.974462098815364e-05,
+        "p99": 0.0008834658392995136,
+        "p999": 0.0015953566642266297,
+        "sum_abs": 4.5962321351341195
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.0013158221676849158,
+        "mean": 0.00024399467037140783,
+        "p99": 0.0007861950565068441,
+        "p999": 0.0010216269156491618,
+        "sum_abs": 11.243274410714474
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.0006804225422104257,
+        "p99": 0.0049605806044981365,
+        "p999": 0.01155428768185629,
+        "sum_abs": 31.35387074505642
+      },
+      "normalization_abs_max": 0.0003662109375,
+      "normalization_abs_mean": 1.9666883680555557e-05,
+      "normalization_deviation_distribution": {
+        "max": 0.0003662109375,
+        "mean": 1.9666883680555557e-05,
+        "p99": 0.000244140625,
+        "p999": 0.0002784423828124938,
+        "sum_abs": 0.01416015625
+      },
+      "max_probability_row_l1": 0.0024697238956477305,
+      "zero_count": 4266,
+      "zero_ratio": 0.1942622950819672,
+      "discarded_high_probability_mass": 0.047487930550952934,
+      "discarded_native_probability_mass": 0.04747460794819814,
+      "discarded_tail_weighted_context": {
+        "max": 0.0004607511578000264,
+        "mean": 4.8423507222006276e-06,
+        "p99": 6.125611991620942e-05,
+        "p999": 0.00023798158434447042,
+        "sum_abs": 0.22313552127900493
+      },
+      "domains": {
+        "16": {
+          "tolerance": 17,
+          "tolerance_valid": true,
+          "context_bound": 1101793329152,
+          "projection_bound": 1647293028068491264,
+          "margin": 7576079006638800896,
+          "residual_conditional_bound": 1651796627695861760,
+          "residual_margin": 7571575407011430400,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "64": {
+          "tolerance": 65,
+          "tolerance_valid": true,
+          "context_bound": 1108235780096,
+          "projection_bound": 1656924195877027840,
+          "margin": 7566447838830264320,
+          "residual_conditional_bound": 1661427795504398336,
+          "residual_margin": 7561944239202893824,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "512": {
+          "tolerance": 513,
+          "tolerance_valid": true,
+          "context_bound": 1168365322240,
+          "projection_bound": 1746815095423369216,
+          "margin": 7476556939283922944,
+          "residual_conditional_bound": 1751318695050739712,
+          "residual_margin": 7472053339656552448,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        }
+      },
+      "projection_fraction_bits": 49,
+      "output_sha256": "c2c0f83dabda7ef68d9292367d27dd3fd0b2513d83b9c24f73303b3b8ff79d4a",
+      "probability_sha256": "f0c1034828b08864d3072fabce61ad64cd5cb9cbf9eaec4d118c087f3fcc4a5b"
+    },
+    "14": {
+      "fraction_bits": 14,
+      "table_sha256": "d942720e6fce6f545b03f0a7b2accd9f7bc07f22895a4410c870024ee402aaec",
+      "probability_vs_q51_softmax": {
+        "max": 0.00039711022736710344,
+        "mean": 1.461027587687159e-05,
+        "p99": 3.790853602376729e-05,
+        "p999": 0.0001897952626443432,
+        "sum_abs": 0.3208416582561001
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.0014939308166503906,
+        "mean": 2.9877632230018354e-05,
+        "p99": 0.00028564929962158147,
+        "p999": 0.0007756948471069336,
+        "sum_abs": 0.6561128037712031
+      },
+      "context_added_vs_high": {
+        "max": 0.00030115821342491245,
+        "mean": 1.6569035850941465e-05,
+        "p99": 7.925594388073975e-05,
+        "p999": 0.00014019154824915816,
+        "sum_abs": 0.7635011720113827
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0017697811126708984,
+        "mean": 0.00020675841175056398,
+        "p99": 0.0007889611456266719,
+        "p999": 0.0011302523944068572,
+        "sum_abs": 9.527427613465989
+      },
+      "projection_added_vs_high": {
+        "max": 0.0020824879106005056,
+        "mean": 0.00025754189657259754,
+        "p99": 0.0008679063617647605,
+        "p999": 0.0011785568258806103,
+        "sum_abs": 11.867530594065295
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.00191248275904466,
+        "mean": 5.230158385165184e-05,
+        "p99": 0.00046624882020743203,
+        "p999": 0.0008337461274202088,
+        "sum_abs": 2.410056983884117
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.0013156888648966636,
+        "mean": 0.00024398571356166226,
+        "p99": 0.0007860793628318088,
+        "p999": 0.0010216541702518325,
+        "sum_abs": 11.242861680921397
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.0006744281388888839,
+        "p99": 0.00488341873816254,
+        "p999": 0.011578711119169216,
+        "sum_abs": 31.077648639999772
+      },
+      "normalization_abs_max": 0.000244140625,
+      "normalization_abs_mean": 1.9582112630208335e-05,
+      "normalization_deviation_distribution": {
+        "max": 0.000244140625,
+        "mean": 1.9582112630208335e-05,
+        "p99": 0.0001220703125,
+        "p999": 0.0002002563476562469,
+        "sum_abs": 0.01409912109375
+      },
+      "max_probability_row_l1": 0.0011363914578275697,
+      "zero_count": 3676,
+      "zero_ratio": 0.1673952641165756,
+      "discarded_high_probability_mass": 0.021661932790394897,
+      "discarded_native_probability_mass": 0.021652433869486017,
+      "discarded_tail_weighted_context": {
+        "max": 0.0002244847640717732,
+        "mean": 2.207785497756419e-06,
+        "p99": 2.938691385581914e-05,
+        "p999": 0.00011469555297104486,
+        "sum_abs": 0.10173475573661579
+      },
+      "domains": {
+        "16": {
+          "tolerance": 18,
+          "tolerance_valid": true,
+          "context_bound": 2201439174656,
+          "projection_bound": 3291375666867470336,
+          "margin": 5931996367839821824,
+          "residual_conditional_bound": 3300382866122211328,
+          "residual_margin": 5922989168585080832,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "64": {
+          "tolerance": 66,
+          "tolerance_valid": true,
+          "context_bound": 2207881625600,
+          "projection_bound": 3301006834676006912,
+          "margin": 5922365200031285248,
+          "residual_conditional_bound": 3310014033930747904,
+          "residual_margin": 5913358000776544256,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "512": {
+          "tolerance": 514,
+          "tolerance_valid": true,
+          "context_bound": 2268011167744,
+          "projection_bound": 3390897734222348288,
+          "margin": 5832474300484943872,
+          "residual_conditional_bound": 3399904933477089280,
+          "residual_margin": 5823467101230202880,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        }
+      },
+      "projection_fraction_bits": 50,
+      "output_sha256": "ab6c6570f051fbbb06e29b68a1e40f88229d9fa6069637d5075dd9397788c6e2",
+      "probability_sha256": "d0d60d9dcc13ac9289f358a047024ba5f82db9d48cf47ea8313b2ebf2b153e62"
+    },
+    "15": {
+      "fraction_bits": 15,
+      "table_sha256": "d407d56440fa7741f5b62d831a9e88cff861ba2ff2350db0f011adb0d5fcca69",
+      "probability_vs_q51_softmax": {
+        "max": 0.00022598351985014808,
+        "mean": 7.4046259531652085e-06,
+        "p99": 2.142824795906536e-05,
+        "p999": 8.312947459361272e-05,
+        "sum_abs": 0.16260558593150798
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.0014634132385253906,
+        "mean": 2.520969084135848e-05,
+        "p99": 0.0002782370895147323,
+        "p999": 0.0007663937807083254,
+        "sum_abs": 0.5536048108762323
+      },
+      "context_added_vs_high": {
+        "max": 0.0001518439137069283,
+        "mean": 8.516284703975125e-06,
+        "p99": 4.0958334613044456e-05,
+        "p999": 7.577840297228398e-05,
+        "sum_abs": 0.39243039915917377
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0017697811126708984,
+        "mean": 0.00020636785111898505,
+        "p99": 0.0007890358440636191,
+        "p999": 0.0011201757715844115,
+        "sum_abs": 9.509430579562832
+      },
+      "projection_added_vs_high": {
+        "max": 0.001417569634512006,
+        "mean": 0.0002492734053709607,
+        "p99": 0.0008138515121584187,
+        "p999": 0.0010893738245771854,
+        "sum_abs": 11.486518519493869
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.0010946975676047008,
+        "mean": 2.8392014541519426e-05,
+        "p99": 0.00026075436761720385,
+        "p999": 0.0005180882944301193,
+        "sum_abs": 1.3083040300732152
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.0013156767430075253,
+        "mean": 0.0002439818322555861,
+        "p99": 0.0007860583966953225,
+        "p999": 0.0010215675634339672,
+        "sum_abs": 11.242682830337408
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.0006738294065880263,
+        "p99": 0.004895722935727157,
+        "p999": 0.011557751017889981,
+        "sum_abs": 31.050059055576252
+      },
+      "normalization_abs_max": 0.00018310546875,
+      "normalization_abs_mean": 2.3015340169270833e-05,
+      "normalization_deviation_distribution": {
+        "max": 0.00018310546875,
+        "mean": 2.3015340169270833e-05,
+        "p99": 0.0001220703125,
+        "p999": 0.00016116333007812345,
+        "sum_abs": 0.016571044921875
+      },
+      "max_probability_row_l1": 0.0006529839400005169,
+      "zero_count": 3114,
+      "zero_ratio": 0.1418032786885246,
+      "discarded_high_probability_mass": 0.00904550434862247,
+      "discarded_native_probability_mass": 0.009042811235440937,
+      "discarded_tail_weighted_context": {
+        "max": 0.00010514415451839647,
+        "mean": 9.36432106103682e-07,
+        "p99": 1.325271469587771e-05,
+        "p999": 5.2892669173101785e-05,
+        "sum_abs": 0.04315079144925767
+      },
+      "domains": {
+        "16": {
+          "tolerance": 20,
+          "tolerance_valid": true,
+          "context_bound": 4400730865664,
+          "projection_bound": 6579540944465428480,
+          "margin": 2643831090241863680,
+          "residual_conditional_bound": 6597555342974910464,
+          "residual_margin": 2625816691732381696,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "64": {
+          "tolerance": 68,
+          "tolerance_valid": true,
+          "context_bound": 4407173316608,
+          "projection_bound": 6589172112273965056,
+          "margin": 2634199922433327104,
+          "residual_conditional_bound": 6607186510783447040,
+          "residual_margin": 2616185523923845120,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        },
+        "512": {
+          "tolerance": 516,
+          "tolerance_valid": true,
+          "context_bound": 4467302858752,
+          "projection_bound": 6679063011820306432,
+          "margin": 2544309022886985728,
+          "residual_conditional_bound": 6697077410329788416,
+          "residual_margin": 2526294624377503744,
+          "natural_field_safe": true,
+          "residual_conditional_safe": true
+        }
+      },
+      "projection_fraction_bits": 51,
+      "output_sha256": "3efacbfc97ef67bc76b90393466e9c55407a1c0fca2600c5d044c3fe983afaeb",
+      "probability_sha256": "1e9609a51fd83f0d5ede6c1cc38fb2ec445c8e04b2d3ee1a40f735d835eed31f"
+    },
+    "16": {
+      "fraction_bits": 16,
+      "table_sha256": "aba04cc8892795ba3ac7856e534e0735e8f75f7531cae8e4da63850dddfbc46e",
+      "probability_vs_q51_softmax": {
+        "max": 0.00011234675486027079,
+        "mean": 3.946315190948866e-06,
+        "p99": 1.5165102735973379e-05,
+        "p999": 4.670117686372436e-05,
+        "sum_abs": 0.0866610815932371
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.0014481544494628906,
+        "mean": 2.3534769857458207e-05,
+        "p99": 0.0002744071185588831,
+        "p999": 0.0007654052376747137,
+        "sum_abs": 0.5168235460697822
+      },
+      "context_added_vs_high": {
+        "max": 0.00011470414789127581,
+        "mean": 5.064875155130986e-06,
+        "p99": 2.591734817717517e-05,
+        "p999": 5.138016910869227e-05,
+        "sum_abs": 0.23338944714843585
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0017697811126708984,
+        "mean": 0.00020620293847090448,
+        "p99": 0.0007897686893920762,
+        "p999": 0.001121825484792687,
+        "sum_abs": 9.501831404739278
+      },
+      "projection_added_vs_high": {
+        "max": 0.0013913074751794596,
+        "mean": 0.00024718022227045037,
+        "p99": 0.0008049994427064368,
+        "p999": 0.0010678234360652135,
+        "sum_abs": 11.390064642222352
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.0010666473269271902,
+        "mean": 1.8589927527515294e-05,
+        "p99": 0.00017007059840857435,
+        "p999": 0.0004895364271543561,
+        "sum_abs": 0.8566238604679047
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.001315572000521445,
+        "mean": 0.00024397883444223924,
+        "p99": 0.0007860576903208425,
+        "p999": 0.0010215680522357548,
+        "sum_abs": 11.242544691098384
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.00067300127829442,
+        "p99": 0.004857860411592253,
+        "p999": 0.0112809293046511,
+        "sum_abs": 31.011898903806873
+      },
+      "normalization_abs_max": 0.0001373291015625,
+      "normalization_abs_mean": 2.5833977593315972e-05,
+      "normalization_deviation_distribution": {
+        "max": 0.0001373291015625,
+        "mean": 2.5833977593315972e-05,
+        "p99": 9.1552734375e-05,
+        "p999": 0.00011538696289062345,
+        "sum_abs": 0.0186004638671875
+      },
+      "max_probability_row_l1": 0.000351024129049933,
+      "zero_count": 2656,
+      "zero_ratio": 0.1209471766848816,
+      "discarded_high_probability_mass": 0.003971908809834537,
+      "discarded_native_probability_mass": 0.003970480250837469,
+      "discarded_tail_weighted_context": {
+        "max": 5.8830467659292474e-05,
+        "mean": 4.149751989877857e-07,
+        "p99": 6.137146693996133e-06,
+        "p999": 2.0840706425194874e-05,
+        "sum_abs": 0.019122057169357165
+      },
+      "domains": {
+        "16": {
+          "tolerance": 24,
+          "tolerance_valid": true,
+          "context_bound": 8799314247680,
+          "projection_bound": 13155871499661344768,
+          "margin": -3932499464954052608,
+          "residual_conditional_bound": 13191900296680308736,
+          "residual_margin": -3968528261973016576,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        },
+        "64": {
+          "tolerance": 72,
+          "tolerance_valid": true,
+          "context_bound": 8805756698624,
+          "projection_bound": 13165502667469881344,
+          "margin": -3942130632762589184,
+          "residual_conditional_bound": 13201531464488845312,
+          "residual_margin": -3978159429781553152,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        },
+        "512": {
+          "tolerance": 520,
+          "tolerance_valid": true,
+          "context_bound": 8865886240768,
+          "projection_bound": 13255393567016222720,
+          "margin": -4032021532308930560,
+          "residual_conditional_bound": 13291422364035186688,
+          "residual_margin": -4068050329327894528,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        }
+      },
+      "projection_fraction_bits": 52,
+      "output_sha256": "7fb98781f4065fe174577f7e71939d56241828a218049af9c1216114c3d1857b",
+      "probability_sha256": "b49ee332058403adbc9be507e00bc95fa9b56657d5d3d4df54253becc7cdb0f0"
+    },
+    "17": {
+      "fraction_bits": 17,
+      "table_sha256": "aefbcbf7f576182858db5b1e8bb19d60f2775cb3e1003fa60355629297840610",
+      "probability_vs_q51_softmax": {
+        "max": 7.000013777491709e-05,
+        "mean": 2.2881648747367783e-06,
+        "p99": 1.2984403589481052e-05,
+        "p999": 5.0877075348192916e-05,
+        "sum_abs": 0.050248100649219654
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.0014557838439941406,
+        "mean": 2.2932066604192786e-05,
+        "p99": 0.0002702592313289642,
+        "p999": 0.0007650831490755084,
+        "sum_abs": 0.5035881826280736
+      },
+      "context_added_vs_high": {
+        "max": 8.863982298068507e-05,
+        "mean": 3.810713759081975e-06,
+        "p99": 2.2708932584423738e-05,
+        "p999": 4.438231697236001e-05,
+        "sum_abs": 0.1755976900184974
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0017697811126708984,
+        "mean": 0.00020617967067816502,
+        "p99": 0.0007889405731339136,
+        "p999": 0.0011227171766895483,
+        "sum_abs": 9.500759224849844
+      },
+      "projection_added_vs_high": {
+        "max": 0.0013269834660452062,
+        "mean": 0.0002468563618462858,
+        "p99": 0.0008024515704280982,
+        "p999": 0.0010377799906530752,
+        "sum_abs": 11.37514115387685
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.0007873968170237659,
+        "mean": 1.5485050696321593e-05,
+        "p99": 0.0001573939321475133,
+        "p999": 0.0004347429954993151,
+        "sum_abs": 0.713551136086499
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.001315577129512066,
+        "mean": 0.00024397748077434526,
+        "p99": 0.0007860401813291603,
+        "p999": 0.001021559154429991,
+        "sum_abs": 11.24248231408183
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.0006730718672435049,
+        "p99": 0.004845466159149559,
+        "p999": 0.011370244611292936,
+        "sum_abs": 31.015151642580705
+      },
+      "normalization_abs_max": 0.0001068115234375,
+      "normalization_abs_mean": 2.7709537082248265e-05,
+      "normalization_deviation_distribution": {
+        "max": 0.0001068115234375,
+        "mean": 2.7709537082248265e-05,
+        "p99": 7.62939453125e-05,
+        "p999": 0.0001068115234375,
+        "sum_abs": 0.01995086669921875
+      },
+      "max_probability_row_l1": 0.00018410067049911768,
+      "zero_count": 2262,
+      "zero_ratio": 0.10300546448087432,
+      "discarded_high_probability_mass": 0.0018029800600816443,
+      "discarded_native_probability_mass": 0.0018022559394473923,
+      "discarded_tail_weighted_context": {
+        "max": 3.092841354855338e-05,
+        "mean": 1.9320021219878366e-07,
+        "p99": 3.052446060937401e-06,
+        "p999": 9.762778886539073e-06,
+        "sum_abs": 0.008902665778119951
+      },
+      "domains": {
+        "16": {
+          "tolerance": 32,
+          "tolerance_valid": true,
+          "context_bound": 17596481011712,
+          "projection_bound": 26308532610053177344,
+          "margin": -17085160575345885184,
+          "residual_conditional_bound": 26380590204091105280,
+          "residual_margin": -17157218169383813120,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        },
+        "64": {
+          "tolerance": 80,
+          "tolerance_valid": true,
+          "context_bound": 17602923462656,
+          "projection_bound": 26318163777861713920,
+          "margin": -17094791743154421760,
+          "residual_conditional_bound": 26390221371899641856,
+          "residual_margin": -17166849337192349696,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        },
+        "512": {
+          "tolerance": 528,
+          "tolerance_valid": true,
+          "context_bound": 17663053004800,
+          "projection_bound": 26408054677408055296,
+          "margin": -17184682642700763136,
+          "residual_conditional_bound": 26480112271445983232,
+          "residual_margin": -17256740236738691072,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        }
+      },
+      "projection_fraction_bits": 53,
+      "output_sha256": "c0ba202d3a205aa8fc51fa5739ccf7ad7df422398dffc7cff77cc4960268b5c8",
+      "probability_sha256": "b65aea5c096172682f4a6cf69287d59924daa898f816b179a055e83516f814f8"
+    },
+    "18": {
+      "fraction_bits": 18,
+      "table_sha256": "f44fe415bd81048d824101db96cba41c9771cbf29ba3bd2cbbbe5d54f0dd8700",
+      "probability_vs_q51_softmax": {
+        "max": 7.156286686860192e-05,
+        "mean": 1.5538792878339473e-06,
+        "p99": 1.4059514044879033e-05,
+        "p999": 5.083306140648617e-05,
+        "sum_abs": 0.034123189160833484
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.0014977455139160156,
+        "mean": 2.2672213878634634e-05,
+        "p99": 0.0002718295156955718,
+        "p999": 0.0007654052376747137,
+        "sum_abs": 0.4978818167748166
+      },
+      "context_added_vs_high": {
+        "max": 7.946385067181261e-05,
+        "mean": 3.4163777344784893e-06,
+        "p99": 2.2269963463444337e-05,
+        "p999": 4.183442399049229e-05,
+        "sum_abs": 0.15742668600476878
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0017697811126708984,
+        "mean": 0.0002061623011491647,
+        "p99": 0.0007889429625242882,
+        "p999": 0.0011228685814208,
+        "sum_abs": 9.49995883695351
+      },
+      "projection_added_vs_high": {
+        "max": 0.001335035638081905,
+        "mean": 0.0002467307451314115,
+        "p99": 0.0008005847173230564,
+        "p999": 0.001028257971090015,
+        "sum_abs": 11.369352735655443
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.0006174274429659544,
+        "mean": 1.430556403525521e-05,
+        "p99": 0.00015199614808707385,
+        "p999": 0.0004608426978968745,
+        "sum_abs": 0.65920039074456
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.0013155956121156387,
+        "mean": 0.00024397699228225658,
+        "p99": 0.0007860379642957544,
+        "p999": 0.0010215498238016019,
+        "sum_abs": 11.242459804366383
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.0006731797749581573,
+        "p99": 0.004868975641935196,
+        "p999": 0.011408981873666686,
+        "sum_abs": 31.02012403007189
+      },
+      "normalization_abs_max": 7.62939453125e-05,
+      "normalization_abs_mean": 2.891752454969618e-05,
+      "normalization_deviation_distribution": {
+        "max": 7.62939453125e-05,
+        "mean": 2.891752454969618e-05,
+        "p99": 6.793975830078104e-05,
+        "p999": 7.355117797851543e-05,
+        "sum_abs": 0.02082061767578125
+      },
+      "max_probability_row_l1": 0.00012225900939984006,
+      "zero_count": 1883,
+      "zero_ratio": 0.08574681238615665,
+      "discarded_high_probability_mass": 0.0007404102524723951,
+      "discarded_native_probability_mass": 0.0007400852934104172,
+      "discarded_tail_weighted_context": {
+        "max": 1.8080219094135436e-05,
+        "mean": 7.995061313356444e-08,
+        "p99": 1.3130289806621014e-06,
+        "p999": 4.562416771130509e-06,
+        "sum_abs": 0.0036841242531946493
+      },
+      "domains": {
+        "16": {
+          "tolerance": 48,
+          "tolerance_valid": true,
+          "context_bound": 35190814539776,
+          "projection_bound": 52613854830836842496,
+          "margin": -43390482796129550336,
+          "residual_conditional_bound": 52757970018912698368,
+          "residual_margin": -43534597984205406208,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        },
+        "64": {
+          "tolerance": 96,
+          "tolerance_valid": true,
+          "context_bound": 35197256990720,
+          "projection_bound": 52623485998645379072,
+          "margin": -43400113963938086912,
+          "residual_conditional_bound": 52767601186721234944,
+          "residual_margin": -43544229152013942784,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        },
+        "512": {
+          "tolerance": 544,
+          "tolerance_valid": true,
+          "context_bound": 35257386532864,
+          "projection_bound": 52713376898191720448,
+          "margin": -43490004863484428288,
+          "residual_conditional_bound": 52857492086267576320,
+          "residual_margin": -43634120051560284160,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        }
+      },
+      "projection_fraction_bits": 54,
+      "output_sha256": "64742c600ccc912f92836ac99f2c3b764d5791a217f8e5c35129b0b40a216ec7",
+      "probability_sha256": "041ff2395fdca94dfee8135b138dc1ed6f57979c86fa46728d04bdefa274c27d"
+    },
+    "20": {
+      "fraction_bits": 20,
+      "table_sha256": "8418ce9061aec687d30340410940565b60dce197c369d262dcba4c2c238d74b2",
+      "probability_vs_q51_softmax": {
+        "max": 6.268172116341564e-05,
+        "mean": 1.090965457954851e-06,
+        "p99": 1.3557183005096216e-05,
+        "p999": 5.103058048414708e-05,
+        "sum_abs": 0.02395760145668853
+      },
+      "probability_end_to_end_vs_native": {
+        "max": 0.0014977455139160156,
+        "mean": 2.2502766773165638e-05,
+        "p99": 0.0002705179154872894,
+        "p999": 0.0007631758004426959,
+        "sum_abs": 0.4941607583387174
+      },
+      "context_added_vs_high": {
+        "max": 6.502754755599582e-05,
+        "mean": 3.232954299896657e-06,
+        "p99": 2.158218880648377e-05,
+        "p999": 4.1430077595104016e-05,
+        "sum_abs": 0.14897453413923795
+      },
+      "context_end_to_end_vs_native": {
+        "max": 0.0017697811126708984,
+        "mean": 0.00020618532257970685,
+        "p99": 0.0007889515609247152,
+        "p999": 0.0011223561454446057,
+        "sum_abs": 9.501019664472892
+      },
+      "projection_added_vs_high": {
+        "max": 0.0013522910215801875,
+        "mean": 0.0002467419467696667,
+        "p99": 0.0008012723289856688,
+        "p999": 0.0010317335744298,
+        "sum_abs": 11.369868907146241
+      },
+      "projection_softmax_effect_same_original_weight": {
+        "max": 0.0005889050810525565,
+        "mean": 1.4017634284106732e-05,
+        "p99": 0.0001566465333555205,
+        "p999": 0.0004532613555617136,
+        "sum_abs": 0.6459325878116382
+      },
+      "projection_weight_q12_vs_same_context": {
+        "max": 0.0013156046338358499,
+        "mean": 0.0002439768825794,
+        "p99": 0.0007860407980924475,
+        "p999": 0.0010215537429154459,
+        "sum_abs": 11.242454749258751
+      },
+      "projection_end_to_end_vs_native": {
+        "max": 0.020628444384783506,
+        "mean": 0.0006732425309772956,
+        "p99": 0.004860287815548852,
+        "p999": 0.011432512502817557,
+        "sum_abs": 31.02301582743378
+      },
+      "normalization_abs_max": 6.4849853515625e-05,
+      "normalization_abs_mean": 2.9120180341932508e-05,
+      "normalization_deviation_distribution": {
+        "max": 6.4849853515625e-05,
+        "mean": 2.9120180341932508e-05,
+        "p99": 6.103515625e-05,
+        "p999": 6.416416168212886e-05,
+        "sum_abs": 0.020966529846191406
+      },
+      "max_probability_row_l1": 7.46167745612991e-05,
+      "zero_count": 1307,
+      "zero_ratio": 0.059517304189435336,
+      "discarded_high_probability_mass": 0.0001315845107612955,
+      "discarded_native_probability_mass": 0.0001315604102621968,
+      "discarded_tail_weighted_context": {
+        "max": 2.9577405290088956e-06,
+        "mean": 1.4765528898054183e-08,
+        "p99": 2.7990715387901884e-07,
+        "p999": 1.0113361722681434e-06,
+        "sum_abs": 0.0006803955716223368
+      },
+      "domains": {
+        "16": {
+          "tolerance": 144,
+          "tolerance_valid": true,
+          "context_bound": 140756815708160,
+          "projection_bound": 210445788155538833408,
+          "margin": -201222416120831541248,
+          "residual_conditional_bound": 211022248907842256896,
+          "residual_margin": -201798876873134964736,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        },
+        "64": {
+          "tolerance": 192,
+          "tolerance_valid": true,
+          "context_bound": 140763258159104,
+          "projection_bound": 210455419323347369984,
+          "margin": -201232047288640077824,
+          "residual_conditional_bound": 211031880075650793472,
+          "residual_margin": -201808508040943501312,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        },
+        "512": {
+          "tolerance": 640,
+          "tolerance_valid": true,
+          "context_bound": 140823387701248,
+          "projection_bound": 210545310222893711360,
+          "margin": -201321938188186419200,
+          "residual_conditional_bound": 211121770975197134848,
+          "residual_margin": -201898398940489842688,
+          "natural_field_safe": false,
+          "residual_conditional_safe": false
+        }
+      },
+      "projection_fraction_bits": 56,
+      "output_sha256": "7e404df767c3bd94e278ae193d7ac36f9ff0848c0ad0ff16a34526cb430b5d3b",
+      "probability_sha256": "baaf8f3eee1069b8f05d226fd486d3e2c920c85342a9b4dbb55a4b4f4261ccdd"
+    }
+  }
+}

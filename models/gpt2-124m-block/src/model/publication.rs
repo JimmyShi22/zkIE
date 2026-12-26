@@ -15,7 +15,7 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     }
     h.update((p.security as u64).to_le_bytes());
     h.update((p.pow as u64).to_le_bytes());
-    h.update([p.exp_bits]);
+    h.update([p.exp_bits, p.probability_bits]);
     h.update(p.table_digest);
     let precision = p.output_precision;
     h.update([
@@ -51,7 +51,7 @@ pub(super) fn identity(
     };
     let output_record = StaticRecord {
         name: "output-projection-static".into(),
-        encoding: b"gpt2-projection-i64-q51-v2".to_vec(),
+        encoding: b"gpt2-projection-i64-configured-v3".to_vec(),
         pcs_parameters: format!("security={};pow={}", p.security, p.pow).into_bytes(),
         commitment: bincode::serialize(&(&projection.weights, &projection.bias))
             .map_err(|_| "projection static encoding")?,

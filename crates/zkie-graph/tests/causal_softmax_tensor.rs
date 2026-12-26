@@ -96,7 +96,7 @@ fn tensor_node_all_precisions() {
             probability_fraction_bits: 20,
             exp_clip_magnitude: 16,
             normalization_tolerance: Config::recommended_tolerance(f).unwrap(),
-            probability_error_budget_q20: Config::required_error_budget(
+            probability_error_budget: Config::required_error_budget(
                 f,
                 Config::recommended_tolerance(f).unwrap(),
             )
@@ -291,4 +291,84 @@ fn tensor_node_all_precisions() {
         )
         .is_err());
     }
+}
+
+#[test]
+#[ignore = "requires the directly generated Q14-to-Q12 table"]
+fn tensor_nonvirtual_q12_roundtrip() {
+    let path = std::env::var("ZKIE_SOFTMAX_TABLE").unwrap();
+    let bytes = std::fs::read(path).unwrap();
+    let output: Vec<i64> = bytes
+        .chunks_exact(8)
+        .map(|c| i64::from_le_bytes(c.try_into().unwrap()))
+        .collect();
+    let rows = b(5);
+    let tensor = b(8);
+    let table_backend = b(19);
+    let scores: Vec<i64> = (0..256)
+        .map(|i| ((i * 13 % 65) as i64 - 32) * (1i64 << 45))
+        .collect();
+    let scalars: Vec<_> = scores.iter().copied().map(signed).collect();
+    let (sr, sd) = tensor.commit(&scalars, &mut tensor.context()).unwrap();
+    let (ot, odata) = table_root(&table_backend, &output);
+    let tolerance = Config::recommended_tolerance_for_precision(14, 12, 8).unwrap();
+    let cfg = Config {
+        heads: 4,
+        tokens: 8,
+        score_fraction_bits: 51,
+        exp_fraction_bits: 14,
+        probability_fraction_bits: 12,
+        exp_clip_magnitude: 16,
+        normalization_tolerance: tolerance,
+        probability_error_budget: Config::required_error_budget_for_precision(14, 12, tolerance, 8)
+            .unwrap(),
+        output_table_sha256: hex(
+            "6e12ce56d80711149e2fc458d426ac2f15d62795622753fbfbef552a5baeef08",
+        ),
+    };
+    let node = CausalSoftmax::new(cfg).unwrap();
+    let (expected, trace) = node.compute(&scores, Tables { output: &output }).unwrap();
+    let (actual, mask, proof, _) = proof::prove(
+        &node,
+        &rows,
+        &tensor,
+        &table_backend,
+        &scores,
+        &expected,
+        &trace,
+        &sr,
+        &sd,
+        &ot,
+        &odata,
+        Tables { output: &output },
+        b"q12-nonvirtual",
+    )
+    .unwrap();
+    assert_eq!(actual, expected.0);
+    proof::verify(
+        cfg,
+        &rows,
+        &tensor,
+        &table_backend,
+        &sr,
+        &mask,
+        &ot,
+        b"q12-nonvirtual",
+        &proof,
+    )
+    .unwrap();
+    let mut wrong = cfg;
+    wrong.probability_fraction_bits = 13;
+    assert!(proof::verify(
+        wrong,
+        &rows,
+        &tensor,
+        &table_backend,
+        &sr,
+        &mask,
+        &ot,
+        b"q12-nonvirtual",
+        &proof
+    )
+    .is_err());
 }

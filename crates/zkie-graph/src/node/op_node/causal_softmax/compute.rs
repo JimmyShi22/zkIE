@@ -16,7 +16,7 @@ pub struct Config {
     pub probability_fraction_bits: u8,
     pub exp_clip_magnitude: u8,
     pub normalization_tolerance: u32,
-    pub probability_error_budget_q20: u32,
+    pub probability_error_budget: u32,
     pub output_table_sha256: [u8; 32],
 }
 impl Config {
@@ -24,30 +24,60 @@ impl Config {
     pub fn recommended_tolerance(bits: u8) -> Option<u32> {
         Self::recommended_tolerance_for_tokens(bits, 64)
     }
-    /// Sufficient Q20 tolerance for one compiled fixed-capacity graph.
+    /// Sufficient tolerance in output-scale integer units.
     pub fn recommended_tolerance_for_tokens(bits: u8, tokens: usize) -> Option<u32> {
-        if !matches!(bits, 10 | 12 | 14) || tokens == 0 || tokens > 1024 {
+        Self::recommended_tolerance_for_precision(bits, PROBABILITY_FRACTION_BITS, tokens)
+    }
+    pub fn recommended_tolerance_for_precision(
+        bits: u8,
+        output_bits: u8,
+        tokens: usize,
+    ) -> Option<u32> {
+        if !matches!(bits, 10 | 12 | 14)
+            || !(10..=20).contains(&output_bits)
+            || tokens == 0
+            || tokens > 1024
+        {
             return None;
         }
-        (1u32 << (PROBABILITY_FRACTION_BITS + 1 - bits)).checked_add(u32::try_from(tokens).ok()?)
+        let numerator = 2u64.checked_mul(1u64.checked_shl(output_bits.into())?)?;
+        let grid = 1u64.checked_shl(bits.into())?;
+        u32::try_from(numerator.div_ceil(grid).checked_add(tokens as u64)?).ok()
     }
-    /// Compatibility helper for the previously published 64-token graph.
+    /// Compatibility helper for the previously published Q20 graph.
     pub fn required_error_budget(bits: u8, tolerance: u32) -> Option<u32> {
         Self::required_error_budget_for_tokens(bits, tolerance, 64)
     }
-    /// Conservative rational per-probability bound, rounded upward in Q20 units.
     pub fn required_error_budget_for_tokens(
         bits: u8,
         tolerance: u32,
         tokens: usize,
     ) -> Option<u32> {
-        if !matches!(bits, 10 | 12 | 14) || tolerance >= (1 << 19) || tokens == 0 || tokens > 1024 {
+        Self::required_error_budget_for_precision(
+            bits,
+            PROBABILITY_FRACTION_BITS,
+            tolerance,
+            tokens,
+        )
+    }
+    /// Conservative per-probability bound in the selected output's units.
+    pub fn required_error_budget_for_precision(
+        bits: u8,
+        output_bits: u8,
+        tolerance: u32,
+        tokens: usize,
+    ) -> Option<u32> {
+        if !matches!(bits, 10 | 12 | 14)
+            || !(10..=20).contains(&output_bits)
+            || tolerance >= (1 << (output_bits - 1))
+            || tokens == 0
+            || tokens > 1024
+        {
             return None;
         }
         let a = (1u64 << (bits + 1)) - 1;
         let round_terms = u64::try_from(tokens).ok()?.div_ceil(2);
-        let numerator = 2 * (1u64 << PROBABILITY_FRACTION_BITS)
-            + (u64::from(tolerance) + round_terms) * (a + 1);
+        let numerator = 2 * (1u64 << output_bits) + (u64::from(tolerance) + round_terms) * (a + 1);
         let denominator = 2 * (a - 1);
         u32::try_from((2 * numerator + (a - 1)).div_ceil(denominator)).ok()
     }
@@ -89,27 +119,31 @@ fn lookup(delta: i128, cfg: Config, table: &[i64]) -> Result<(i64, i64), &'stati
 }
 impl CausalSoftmax {
     pub fn new(config: Config) -> Result<Self, &'static str> {
-        let minimum =
-            Config::recommended_tolerance_for_tokens(config.exp_fraction_bits, config.tokens)
-                .ok_or("softmax exp precision")?;
-        let error_min = Config::required_error_budget_for_tokens(
+        let minimum = Config::recommended_tolerance_for_precision(
             config.exp_fraction_bits,
+            config.probability_fraction_bits,
+            config.tokens,
+        )
+        .ok_or("softmax exp precision")?;
+        let error_min = Config::required_error_budget_for_precision(
+            config.exp_fraction_bits,
+            config.probability_fraction_bits,
             config.normalization_tolerance,
             config.tokens,
         )
         .ok_or("softmax error budget")?;
-        if config.probability_error_budget_q20 < error_min
-            || config.probability_error_budget_q20 > (1 << PROBABILITY_FRACTION_BITS)
+        if config.probability_error_budget < error_min
+            || config.probability_error_budget > (1 << config.probability_fraction_bits)
         {
             return Err("softmax error budget");
         }
         if config.heads == 0
             || !(1..=1024).contains(&config.tokens)
             || config.score_fraction_bits != SCORE_FRACTION_BITS
-            || config.probability_fraction_bits != PROBABILITY_FRACTION_BITS
+            || !(10..=20).contains(&config.probability_fraction_bits)
             || config.exp_clip_magnitude != EXP_CLIP_MAGNITUDE
             || config.normalization_tolerance < minimum
-            || config.normalization_tolerance >= (1 << 19)
+            || config.normalization_tolerance >= (1 << (config.probability_fraction_bits - 1))
         {
             return Err("softmax configuration");
         }
@@ -241,12 +275,12 @@ mod tests {
             probability_fraction_bits: 20,
             exp_clip_magnitude: 16,
             normalization_tolerance: tol,
-            probability_error_budget_q20: budget,
+            probability_error_budget: budget,
             output_table_sha256: [0; 32],
         };
         assert!(CausalSoftmax::new(cfg).is_ok());
         assert!(CausalSoftmax::new(Config {
-            probability_error_budget_q20: budget - 1,
+            probability_error_budget: budget - 1,
             ..cfg
         })
         .is_err());
@@ -273,6 +307,44 @@ mod tests {
         assert!(Config::recommended_tolerance_for_tokens(14, 1025).is_none());
     }
     #[test]
+    fn output_precision_and_bucket_tolerance_are_checked() {
+        for out in 10..=20 {
+            for tokens in [16usize, 64, 512] {
+                let eps = Config::recommended_tolerance_for_precision(14, out, tokens).unwrap();
+                let budget = Config::required_error_budget_for_precision(14, out, eps, tokens);
+                if out == 10 && tokens == 512 {
+                    assert!(budget.is_none());
+                    continue;
+                }
+                let cfg = Config {
+                    heads: 1,
+                    tokens,
+                    score_fraction_bits: 51,
+                    exp_fraction_bits: 14,
+                    probability_fraction_bits: out,
+                    exp_clip_magnitude: 16,
+                    normalization_tolerance: eps,
+                    probability_error_budget: budget.unwrap(),
+                    output_table_sha256: [0; 32],
+                };
+                assert!(CausalSoftmax::new(cfg).is_ok());
+                assert!(CausalSoftmax::new(Config {
+                    normalization_tolerance: eps - 1,
+                    ..cfg
+                })
+                .is_err());
+                assert!(CausalSoftmax::new(Config {
+                    probability_error_budget: budget.unwrap() - 1,
+                    ..cfg
+                })
+                .is_err());
+            }
+        }
+        assert!(Config::recommended_tolerance_for_precision(14, 9, 64).is_none());
+        assert!(Config::recommended_tolerance_for_precision(14, 21, 64).is_none());
+    }
+
+    #[test]
     fn padded_rows_and_future_positions_are_zero_in_integer_compute() {
         let bits = 10u8;
         let t = 16usize;
@@ -296,7 +368,7 @@ mod tests {
             probability_fraction_bits: 20,
             exp_clip_magnitude: 16,
             normalization_tolerance: tol,
-            probability_error_budget_q20: Config::required_error_budget_for_tokens(bits, tol, t)
+            probability_error_budget: Config::required_error_budget_for_tokens(bits, tol, t)
                 .unwrap(),
             output_table_sha256: h.finalize().into(),
         };

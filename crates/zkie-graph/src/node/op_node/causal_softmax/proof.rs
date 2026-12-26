@@ -69,7 +69,7 @@ fn scoped(binding: &[u8], c: Config, valid_length: usize) -> Result<Vec<u8>, &'s
     out.push(c.probability_fraction_bits);
     out.push(c.exp_clip_magnitude);
     out.extend_from_slice(&c.normalization_tolerance.to_le_bytes());
-    out.extend_from_slice(&c.probability_error_budget_q20.to_le_bytes());
+    out.extend_from_slice(&c.probability_error_budget.to_le_bytes());
     out.extend_from_slice(&c.output_table_sha256);
     Ok(out)
 }
@@ -276,10 +276,11 @@ pub fn prove_with_length(
         .collect();
     timings.push(("softmax_c_constraints_prove", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
-    let (raw, lp, lw) = lookup::prove_lookup_reusing_table(
+    let (raw, lp, lw) = lookup::prove_lookup_reusing_table_precision(
         tensor,
         output_wide,
         cfg.exp_fraction_bits,
+        cfg.probability_fraction_bits,
         &deltas,
         tables.output,
         table_root,
@@ -288,13 +289,14 @@ pub fn prove_with_length(
     )?;
     timings.push(("softmax_exp_lookup_prove", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
-    let (out, sums, mr, rp, rw) = rows::prove_rows(
+    let (out, sums, mr, rp, rw) = rows::prove_rows_precision(
         rows_b,
         tensor,
         &raw,
         lp.output_root(),
         &lw.output,
         &mask,
+        cfg.probability_fraction_bits,
         &bind,
     )?;
     if mr != mask_root {
@@ -303,12 +305,13 @@ pub fn prove_with_length(
     if out[..expected.0.len()] != expected.0 {
         return Err("softmax output trace");
     }
-    let np = normalization::prove_with_length(
+    let np = normalization::prove_with_length_precision(
         rows_b,
         cfg.heads,
         cfg.tokens,
         valid_length,
         cfg.normalization_tolerance,
+        cfg.probability_fraction_bits,
         &sums,
         rp.sums_root(),
         &rw.sums,
@@ -417,20 +420,22 @@ pub fn verify_with_length(
     )?;
     timings.push(("softmax_exp_lookup_verify", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
-    rows::verify_rows(
+    rows::verify_rows_precision(
         rows_b,
         tensor,
         p.lookup.output_root(),
         mask_root,
+        cfg.probability_fraction_bits,
         &bind,
         &p.rows,
     )?;
-    normalization::verify_with_length(
+    normalization::verify_with_length_precision(
         rows_b,
         cfg.heads,
         cfg.tokens,
         valid_length,
         cfg.normalization_tolerance,
+        cfg.probability_fraction_bits,
         p.rows.sums_root(),
         p.normalization.as_ref().ok_or("missing normalization")?,
     )?;
@@ -563,10 +568,11 @@ pub fn prove_virtual_with_length(
         .collect();
     timings.push(("softmax_c_constraints_prove", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
-    let (raw, lp, lw) = lookup::prove_lookup_reusing_table(
+    let (raw, lp, lw) = lookup::prove_lookup_reusing_table_precision(
         tensor,
         output_wide,
         cfg.exp_fraction_bits,
+        cfg.probability_fraction_bits,
         &deltas,
         tables.output,
         table_root,
@@ -595,6 +601,7 @@ pub fn prove_virtual_with_length(
         |i| rule.value_at(i),
         active_rule,
         cfg.normalization_tolerance,
+        cfg.probability_fraction_bits,
         &bind,
         consumer,
     )?;
@@ -701,6 +708,7 @@ pub fn verify_virtual_with_length(
             valid_length,
         )?,
         cfg.normalization_tolerance,
+        cfg.probability_fraction_bits,
         &bind,
         consumer,
         &p.rows,

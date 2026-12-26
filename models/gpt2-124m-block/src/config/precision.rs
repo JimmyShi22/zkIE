@@ -123,3 +123,22 @@ pub fn output_projection_q51_q7() -> OutputProjectionPrecision {
         quality_budget_denominator: 64,
     }
 }
+
+/// No dynamic rescale: P[Qf] × V[Q24] × W[Q12] gives Q(f+36).
+pub fn output_projection_natural(
+    probability_bits: u8,
+) -> Result<OutputProjectionPrecision, &'static str> {
+    if !(10..=20).contains(&probability_bits) {
+        return Err("unsupported probability precision");
+    }
+    Ok(OutputProjectionPrecision {
+        context_fraction_bits: probability_bits + 24,
+        rescale_shift: 0,
+        weight_fraction_bits: 12,
+        output_fraction_bits: probability_bits + 36,
+        numerator_bits: probability_bits + 29,
+        quotient_bits: probability_bits + 29,
+        quality_budget_numerator: 1,
+        quality_budget_denominator: 64,
+    })
+}

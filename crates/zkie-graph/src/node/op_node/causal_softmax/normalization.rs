@@ -2,6 +2,7 @@
 use crate::node::data_node::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{arithmetic::affine, range};
+#[cfg(test)]
 const ONE: i64 = 1 << super::PROBABILITY_FRACTION_BITS;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
@@ -13,8 +14,8 @@ pub struct Proof {
 fn signed(x: i64) -> Scalar {
     range::signed(x)
 }
-fn params(eps: u32) -> Result<(i64, u8), &'static str> {
-    if eps == 0 || eps >= (1 << (super::PROBABILITY_FRACTION_BITS - 1)) {
+fn params_precision(eps: u32, bits: u8) -> Result<(i64, u8), &'static str> {
+    if !(10..=20).contains(&bits) || eps == 0 || eps >= (1 << (bits - 1)) {
         return Err("normalization tolerance");
     }
     let eps = i64::from(eps);
@@ -44,10 +45,15 @@ pub(crate) fn active(
         .map_err(|_| "normalization active")?;
     Ok((root, data, v))
 }
-fn statement(delta: &Commitment, sums: &Commitment, active: &Commitment) -> affine::Statement {
+fn statement(
+    delta: &Commitment,
+    sums: &Commitment,
+    active: &Commitment,
+    one: i64,
+) -> affine::Statement {
     affine::Statement {
         roots: vec![delta.clone(), sums.clone(), active.clone()],
-        coefficients: vec![signed(1), signed(-1), signed(ONE)],
+        coefficients: vec![signed(1), signed(-1), signed(one)],
         constant: signed(0),
     }
 }
@@ -74,12 +80,37 @@ pub fn prove_with_length(
     sum_root: &Commitment,
     sum_data: &ProverData,
 ) -> Result<Proof, &'static str> {
-    let (eps, width) = params(tolerance)?;
+    prove_with_length_precision(
+        rows,
+        heads,
+        tokens,
+        valid_length,
+        tolerance,
+        super::PROBABILITY_FRACTION_BITS,
+        sums,
+        sum_root,
+        sum_data,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn prove_with_length_precision(
+    rows: &Backend,
+    heads: usize,
+    tokens: usize,
+    valid_length: usize,
+    tolerance: u32,
+    output_bits: u8,
+    sums: &[i64],
+    sum_root: &Commitment,
+    sum_data: &ProverData,
+) -> Result<Proof, &'static str> {
+    let (eps, width) = params_precision(tolerance, output_bits)?;
+    let one = 1i64 << output_bits;
     let (ar, ad, a) = active(rows, heads, tokens, valid_length)?;
     if sums.len() != a.len() {
         return Err("normalization shape");
     }
-    let d: Vec<i64> = sums.iter().zip(&a).map(|(&s, &x)| s - ONE * x).collect();
+    let d: Vec<i64> = sums.iter().zip(&a).map(|(&s, &x)| s - one * x).collect();
     if d.iter().any(|v| v.abs() > eps) {
         return Err("normalization tolerance");
     }
@@ -91,7 +122,7 @@ pub fn prove_with_length(
         &GraphBoundary,
         affine::Version::Variables(rows.num_variables()),
         rows,
-        &statement(&dr, sum_root, &ar),
+        &statement(&dr, sum_root, &ar, one),
         &[dd.clone(), sum_data.clone(), ad],
     )?;
     let low = range::prove(&GraphBoundary, rows, &dr, dd.clone(), &d, -eps, width)?;
@@ -130,13 +161,35 @@ pub fn verify_with_length(
     sums: &Commitment,
     p: &Proof,
 ) -> Result<(), &'static str> {
-    let (eps, width) = params(tolerance)?;
+    verify_with_length_precision(
+        rows,
+        heads,
+        tokens,
+        valid_length,
+        tolerance,
+        super::PROBABILITY_FRACTION_BITS,
+        sums,
+        p,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn verify_with_length_precision(
+    rows: &Backend,
+    heads: usize,
+    tokens: usize,
+    valid_length: usize,
+    tolerance: u32,
+    output_bits: u8,
+    sums: &Commitment,
+    p: &Proof,
+) -> Result<(), &'static str> {
+    let (eps, width) = params_precision(tolerance, output_bits)?;
     let (ar, _, _) = active(rows, heads, tokens, valid_length)?;
     affine::verify(
         &GraphBoundary,
         affine::Version::Variables(rows.num_variables()),
         rows,
-        &statement(&p.delta, sums, &ar),
+        &statement(&p.delta, sums, &ar, 1i64 << output_bits),
         &p.relation,
     )?;
     range::verify(&GraphBoundary, rows, &p.delta, -eps, width, &p.low)?;
@@ -204,14 +257,16 @@ fn virtual_binding(binding: &[u8], suffix: &[u8]) -> Result<Vec<u8>, &'static st
 fn sum_claim(
     mut delta: zkie_core::protocols::multipoint::Evaluation,
     active: crate::node::data_node::public_tensor::ActiveRows,
+    output_bits: u8,
 ) -> Result<zkie_core::protocols::multipoint::Evaluation, &'static str> {
-    delta.value += signed(ONE) * active.evaluate(&delta.point)?;
+    delta.value += signed(1i64 << output_bits) * active.evaluate(&delta.point)?;
     Ok(delta)
 }
 pub fn prove_virtual(
     rows: &Backend,
     active: crate::node::data_node::public_tensor::ActiveRows,
     tolerance: u32,
+    output_bits: u8,
     sums: &[i64],
     binding: &[u8],
 ) -> Result<
@@ -222,7 +277,7 @@ pub fn prove_virtual(
     &'static str,
 > {
     let _scope = zkie_core::metrics::Scope::new("normalization");
-    let (eps, width) = params(tolerance)?;
+    let (eps, width) = params_precision(tolerance, output_bits)?;
     if sums.len() != (1usize << rows.num_variables()) {
         return Err("normalization shape");
     }
@@ -231,7 +286,7 @@ pub fn prove_virtual(
         .enumerate()
         .map(|(i, &s)| {
             s - if active.value_at(i) == Scalar::new(1) {
-                ONE
+                1i64 << output_bits
             } else {
                 0
             }
@@ -258,18 +313,22 @@ pub fn prove_virtual(
     )?;
     Ok((
         VirtualProof { low, high },
-        [sum_claim(l, active)?, sum_claim(h, active)?],
+        [
+            sum_claim(l, active, output_bits)?,
+            sum_claim(h, active, output_bits)?,
+        ],
     ))
 }
 pub fn verify_virtual(
     rows: &Backend,
     active: crate::node::data_node::public_tensor::ActiveRows,
     tolerance: u32,
+    output_bits: u8,
     binding: &[u8],
     proof: &VirtualProof,
 ) -> Result<[zkie_core::protocols::multipoint::Evaluation; 2], &'static str> {
     let _scope = zkie_core::metrics::Scope::new("normalization");
-    let (eps, width) = params(tolerance)?;
+    let (eps, width) = params_precision(tolerance, output_bits)?;
     let l = range::verify_virtual_bound(
         &GraphBoundary,
         rows,
@@ -286,5 +345,8 @@ pub fn verify_virtual(
         &proof.high,
         &virtual_binding(binding, b"high")?,
     )?;
-    Ok([sum_claim(l, active)?, sum_claim(h, active)?])
+    Ok([
+        sum_claim(l, active, output_bits)?,
+        sum_claim(h, active, output_bits)?,
+    ])
 }

@@ -11,3 +11,9 @@ Historical models supervise generality and detect regressions. They do not justi
 For Step 4.2.1 specifically, the real 2x768 LN1 must pass complete Commit, Inference, Prove and Verify, independent saved-proof verification, integer-relation and Claim-closure checks, directly affected protocol tests, negative controls, and workspace compilation. The actual run and limitations are recorded in `../research/step421-ln1/RESULTS.md`; do not treat unexecuted tests or a compile-only check as runtime passes.
 
 For organization-only verifier changes, also verify the same previously saved proof, record its digest and ProofDAGId, and compile all workspace test targets in both Debug and Release. This compatibility test is distinct from generating a new proof.
+
+Step 4.2.6.2 compares directly generated Softmax tables at multiple frozen
+output scales. Full-model checks use the approved instance and independent
+integer reference; numerical simulation at another scale does not count as a
+proof at that scale. Preserve unsupported configurations and their reason in
+the report, and verify saved proofs in a separate process.

@@ -73,7 +73,7 @@ fn real_score_to_softmax_inference() {
             probability_fraction_bits: 20,
             exp_clip_magnitude: 16,
             normalization_tolerance: Config::recommended_tolerance(bits).unwrap(),
-            probability_error_budget_q20: Config::required_error_budget(
+            probability_error_budget: Config::required_error_budget(
                 bits,
                 Config::recommended_tolerance(bits).unwrap(),
             )

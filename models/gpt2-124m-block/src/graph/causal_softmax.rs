@@ -182,7 +182,7 @@ pub(super) fn build(
     );
     outp.budget.reference = "ideal real softmax; conditional on certified EXP table".into();
     outp.budget.metric = "absolute error".into();
-    outp.budget.numerator = u64::from(cfg.probability_error_budget_q20);
+    outp.budget.numerator = u64::from(cfg.probability_error_budget);
     outp.budget.denominator = 1 << cfg.probability_fraction_bits;
     outp.budget.worst_case = true;
     let writer = link(
@@ -298,8 +298,8 @@ pub(super) fn build(
             Parameter::Unsigned(cfg.normalization_tolerance as u64),
         ),
         (
-            "probability_error_budget_q20".into(),
-            Parameter::Unsigned(cfg.probability_error_budget_q20 as u64),
+            "probability_error_budget".into(),
+            Parameter::Unsigned(cfg.probability_error_budget as u64),
         ),
         ("security_bits".into(), Parameter::Unsigned(security as u64)),
         ("pow_bits".into(), Parameter::Unsigned(pow as u64)),

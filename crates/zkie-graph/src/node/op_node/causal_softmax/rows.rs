@@ -48,15 +48,38 @@ pub fn prove_rows(
     mask: &[i64],
     binding: &[u8],
 ) -> Result<(Vec<i64>, Vec<i64>, Commitment, RowsProof, RowsWitness), &'static str> {
+    prove_rows_precision(
+        rows,
+        tensor,
+        values,
+        value_root,
+        value_data,
+        mask,
+        PROBABILITY_FRACTION_BITS,
+        binding,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn prove_rows_precision(
+    rows: &Backend,
+    tensor: &Backend,
+    values: &[i64],
+    value_root: &Commitment,
+    value_data: &ProverData,
+    mask: &[i64],
+    output_bits: u8,
+    binding: &[u8],
+) -> Result<(Vec<i64>, Vec<i64>, Commitment, RowsProof, RowsWitness), &'static str> {
     let (n, width) = shape(rows, tensor)?;
-    let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
+    let sum_bits = output_bits + width.trailing_zeros() as u8 + 1;
     let sum_max = 1i64 << (sum_bits - 1);
-    if binding.is_empty()
+    if !(10..=20).contains(&output_bits)
+        || binding.is_empty()
         || values.len() != n * width
         || mask.len() != values.len()
         || values
             .iter()
-            .any(|&v| !(0..=(1 << PROBABILITY_FRACTION_BITS)).contains(&v))
+            .any(|&v| !(0..=(1 << output_bits)).contains(&v))
         || mask.iter().any(|&v| v != 0 && v != 1)
     {
         return Err("softmax row input");
@@ -149,8 +172,31 @@ pub fn verify_rows(
     binding: &[u8],
     p: &RowsProof,
 ) -> Result<(), &'static str> {
+    verify_rows_precision(
+        rows,
+        tensor,
+        value_root,
+        mask_root,
+        PROBABILITY_FRACTION_BITS,
+        binding,
+        p,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn verify_rows_precision(
+    rows: &Backend,
+    tensor: &Backend,
+    value_root: &Commitment,
+    mask_root: &Commitment,
+    output_bits: u8,
+    binding: &[u8],
+    p: &RowsProof,
+) -> Result<(), &'static str> {
+    if !(10..=20).contains(&output_bits) {
+        return Err("softmax output bits");
+    }
     let (_, width) = shape(rows, tensor)?;
-    let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
+    let sum_bits = output_bits + width.trailing_zeros() as u8 + 1;
     let sum_max = 1i64 << (sum_bits - 1);
     let roots = product::Roots {
         left: value_root.clone(),
@@ -247,19 +293,20 @@ pub fn prove_rows_virtual(
     public_at: impl Fn(usize) -> Scalar + Copy,
     active: crate::node::data_node::public_tensor::ActiveRows,
     tolerance: u32,
+    output_bits: u8,
     binding: &[u8],
     consumer: &crate::Claim<Vec<Scalar>, Scalar>,
 ) -> Result<(Vec<i64>, VirtualRowsProof), &'static str> {
     let _scope = zkie_core::metrics::Scope::new("row-sum-normalization");
     let (n, width) = shape(rows, tensor)?;
-    let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
+    let sum_bits = output_bits + width.trailing_zeros() as u8 + 1;
     let sum_max = 1i64 << (sum_bits - 1);
     if binding.is_empty()
         || values.len() != n * width
         || mask.len() != values.len()
         || values
             .iter()
-            .any(|&v| !(0..=(1 << PROBABILITY_FRACTION_BITS)).contains(&v))
+            .any(|&v| !(0..=(1 << output_bits)).contains(&v))
         || mask
             .iter()
             .enumerate()
@@ -288,7 +335,7 @@ pub fn prove_rows_virtual(
         &range_binding(binding, b"high")?,
     )?;
     let (normalization, [nl, nh]) =
-        super::normalization::prove_virtual(rows, active, tolerance, &sums, binding)?;
+        super::normalization::prove_virtual(rows, active, tolerance, output_bits, &sums, binding)?;
     let claims = route_claims(rows, tensor, consumer, [l, h, nl, nh])?;
     let mut ctx = virtual_merge_context(tensor, value_root, binding)?;
     let (combined, merge) =
@@ -336,13 +383,14 @@ pub fn verify_rows_virtual(
     public_at: impl Fn(usize) -> Scalar + Copy,
     active: crate::node::data_node::public_tensor::ActiveRows,
     tolerance: u32,
+    output_bits: u8,
     binding: &[u8],
     consumer: &crate::Claim<Vec<Scalar>, Scalar>,
     p: &VirtualRowsProof,
 ) -> Result<(), &'static str> {
     let _scope = zkie_core::metrics::Scope::new("row-sum-normalization");
     let (_, width) = shape(rows, tensor)?;
-    let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
+    let sum_bits = output_bits + width.trailing_zeros() as u8 + 1;
     let sum_max = 1i64 << (sum_bits - 1);
     let l = range::verify_virtual_bound(
         &GraphBoundary,
@@ -364,6 +412,7 @@ pub fn verify_rows_virtual(
         rows,
         active,
         tolerance,
+        output_bits,
         binding,
         p.normalization.as_ref().ok_or("missing normalization")?,
     )?;
@@ -488,6 +537,7 @@ mod virtual_tests {
             |i| rule.value_at(i),
             active,
             64,
+            20,
             b"test-virtual-probability",
             &claim,
         )
@@ -499,6 +549,7 @@ mod virtual_tests {
             |i| rule.value_at(i),
             active,
             64,
+            20,
             b"test-virtual-probability",
             &claim,
             &proof,
@@ -512,6 +563,7 @@ mod virtual_tests {
             |i| wrong.value_at(i),
             active,
             64,
+            20,
             b"test-virtual-probability",
             &claim,
             &proof
@@ -526,6 +578,7 @@ mod virtual_tests {
             |i| rule.value_at(i),
             active,
             64,
+            20,
             b"test-virtual-probability",
             &bad,
             &proof
@@ -545,6 +598,7 @@ mod virtual_tests {
                 |i| rule.value_at(i),
                 active,
                 64,
+                20,
                 b"test-virtual-probability",
                 &claim,
                 &proof
@@ -564,6 +618,7 @@ mod virtual_tests {
             |i| rule.value_at(i),
             active,
             64,
+            20,
             b"test-virtual-probability",
             &claim,
             &proof
@@ -577,6 +632,7 @@ mod virtual_tests {
             |i| rule.value_at(i),
             active,
             64,
+            20,
             b"test-virtual-probability",
             &claim,
             &proof

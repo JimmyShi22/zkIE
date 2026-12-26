@@ -94,17 +94,21 @@ impl Component {
         {
             return Err("output projection shape");
         }
-        let mut a = crate::config::precision::output_projection_q51();
-        let mut b = crate::config::precision::output_projection_q51_q7();
-        // Quality budgets remain instance-specific and do not select arithmetic.
-        a.quality_budget_numerator = precision.quality_budget_numerator;
-        a.quality_budget_denominator = precision.quality_budget_denominator;
-        b.quality_budget_numerator = precision.quality_budget_numerator;
-        b.quality_budget_denominator = precision.quality_budget_denominator;
-        if (precision != a && precision != b)
+        let mut candidates = vec![
+            crate::config::precision::output_projection_q51(),
+            crate::config::precision::output_projection_q51_q7(),
+            crate::config::precision::output_projection_natural(
+                upstream.probability_fraction_bits,
+            )?,
+        ];
+        for c in &mut candidates {
+            c.quality_budget_numerator = precision.quality_budget_numerator;
+            c.quality_budget_denominator = precision.quality_budget_denominator;
+        }
+        if !candidates.contains(&precision)
             || precision.quality_budget_denominator == 0
             || upstream.probability_range.min < 0
-            || upstream.probability_fraction_bits != 20
+            || precision.context_fraction_bits != upstream.probability_fraction_bits + 24
             || upstream.value_fraction_bits != 24
         {
             return Err("unsupported output projection precision");

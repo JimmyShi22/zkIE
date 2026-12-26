@@ -55,3 +55,13 @@ selected candidate and measured tradeoff are in the
 [projection report](../research/step4261-projection/REPORT.md). Sample errors
 are not proof bounds; the integer constraints and authenticated static
 per-column bounds remain mandatory.
+
+### Planning nonlinear output precision backwards
+
+Choose each nonlinear output scale against its downstream products, sums,
+static weights, and later alignment, using bounds guaranteed by the graph.
+Generate lookup values directly at the chosen output scale, bind the table and
+all budgets to the instance and DAG, and reject scales whose proven bounds do
+not fit. The [Softmax experiment](../research/step4262-softmax-precision/DESIGN.md)
+shows one such configuration; its captured-data errors do not establish a
+worst-case quality guarantee.

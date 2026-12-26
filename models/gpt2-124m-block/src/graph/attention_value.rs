@@ -60,8 +60,8 @@ pub(super) fn build(
             cfg.tokens as u64,
             cfg.head_dimension as u64,
         ],
-        "attention-value-q44-v1",
-        58,
+        "attention-value-configured-v2",
+        (129 - (bound as u128).leading_zeros()) as u8,
         cfg.probability_fraction_bits
             .checked_add(cfg.value_fraction_bits)
             .ok_or("precision")?,
@@ -154,7 +154,7 @@ pub(super) fn build(
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "attention value config")?;
     spec.approved_graph = graph.canonical_topology();
-    spec.model.extend(b";attention-value-q44-v1");
+    spec.model.extend(b";attention-value-configured-v2");
     spec.relation_versions.extend(
         b";attention-value-public-output-v2;value-range-virtual-v2;softmax-virtual-rows-public-mask-v4",
     );
