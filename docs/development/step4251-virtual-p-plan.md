@@ -1,6 +1,6 @@
 # Step 4.2.5.1: virtual probability claim
 
-Status: virtual probability routing implemented; final validation pending. Baseline: 67864ca990dddba6ffb7b8f0866db279eafd70f5.
+Status: implementation and requested T64 validation completed; awaiting review. Baseline: 67864ca990dddba6ffb7b8f0866db279eafd70f5.
 
 - Preserve integer computation, normalization, mask, precision, security and transcript binding.
 - Route both Attention×V and row-sum probability claims through the generic multi-claim reduction and the pointwise producer. Do not independently commit or open the intermediate probability tensor in the full model.

@@ -129,6 +129,8 @@
 ./crates/zkie-graph/src/node/op_node/add/node.rs
 ./crates/zkie-graph/src/node/op_node/add/relation.rs
 ./crates/zkie-graph/src/node/op_node/arithmetic_program.rs
+./crates/zkie-graph/src/node/op_node/attention_value/mod.rs
+./crates/zkie-graph/src/node/op_node/attention_value/proof.rs
 ./crates/zkie-graph/src/node/op_node/batched_matmul/mod.rs
 ./crates/zkie-graph/src/node/op_node/batched_matmul/proof.rs
 ./crates/zkie-graph/src/node/op_node/bit_permutation/mod.rs
@@ -220,6 +222,7 @@
 ./crates/zkie-graph/src/plan/runtime/tests.rs
 ./crates/zkie-graph/src/port.rs
 ./crates/zkie-graph/src/test_support.rs
+./crates/zkie-graph/tests/attention_value_tensor.rs
 ./crates/zkie-graph/tests/builder_parameters.rs
 ./crates/zkie-graph/tests/causal_softmax_compute.rs
 ./crates/zkie-graph/tests/causal_softmax_lookup.rs
@@ -271,6 +274,8 @@
 ./docs/development/step4242-cleanup-plan.md
 ./docs/development/step4242-softmax-plan.md
 ./docs/development/step4243-v15-plan.md
+./docs/development/step425-attention-value-plan.md
+./docs/development/step4251-virtual-p-plan.md
 ./docs/logup-batching-2026-10-22.md
 ./docs/model-adaptation.md
 ./docs/node-precision.md
@@ -294,6 +299,7 @@
 ./models/gpt2-124m-block/src/config/parameters.rs
 ./models/gpt2-124m-block/src/config/precision.rs
 ./models/gpt2-124m-block/src/graph/attention_score.rs
+./models/gpt2-124m-block/src/graph/attention_value.rs
 ./models/gpt2-124m-block/src/graph/causal_softmax.rs
 ./models/gpt2-124m-block/src/graph/layer_norm.rs
 ./models/gpt2-124m-block/src/graph/mod.rs
@@ -1086,6 +1092,22 @@
 ./research/step4244-buckets-logup/evidence/single-model-artifacts.sha256
 ./research/step4244-buckets-logup/evidence/single-model-results.txt
 ./research/step4244-buckets-logup/reproduce.sh
+./research/step425-attention-value/DESIGN.md
+./research/step425-attention-value/README.md
+./research/step425-attention-value/REPORT.md
+./research/step425-attention-value/evidence/artifacts.sha256
+./research/step425-attention-value/evidence/results.txt
+./research/step425-attention-value/float64-results.json
+./research/step425-attention-value/fp32-results.json
+./research/step425-attention-value/fp32_quality.py
+./research/step425-attention-value/quality.py
+./research/step425-attention-value/reference.py
+./research/step425-attention-value/reproduce.sh
+./research/step4251-virtual-p/DESIGN.md
+./research/step4251-virtual-p/REPORT.md
+./research/step4251-virtual-p/evidence/artifacts.sha256
+./research/step4251-virtual-p/evidence/inputs.sha256
+./research/step4251-virtual-p/reproduce.sh
 ./research/v13-step3/ARITHMETIC.md
 ./research/v13-step3/FORWARD.md
 ./research/v13-step3/FORWARD_A4.md
