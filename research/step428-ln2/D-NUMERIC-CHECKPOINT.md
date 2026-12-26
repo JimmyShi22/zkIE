@@ -125,3 +125,7 @@ The mean component was also exercised with native 64-row B, RA, RHS and carry co
 ### Shared native B and mean-remainder commitments
 
 A real-row component test now reuses the same native 64-row B-limb and RA commitments in the mean graph and the separate variance/adjacent-bound graph. It rejects replacement of a shared B root. The combined component run recorded 509 commitments, 919 openings and 4.840 seconds, including repeated range checks. Four unused rows repeat a valid row, so this is not a Model Padding test. Q/R and the row statistics remain independently committed and are not connected to X, the original bit witnesses, or Gpt2Block; there is no end-to-end acceptance yet.
+
+### Signed row-statistic limbs
+
+A reusable Graph relation checks three signed limbs against each row statistic. A Q19 component test on 60 saved real rows passed 13 decomposition relations, 39 digit range proofs and missing/incorrect-claim checks. Statistics are still independent inputs, not connected to the feature tensors, bit witnesses, variance columns or Block. This is a component result only.
