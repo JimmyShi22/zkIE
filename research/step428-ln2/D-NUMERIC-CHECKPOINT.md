@@ -79,3 +79,9 @@ The component inputs are separately committed fixtures: the example does
 not establish their provenance, constrain their range, connect adjacent
 carries or prove full LayerNorm. A first component-test compilation failed
 because a verifier plan was consumed; the test was corrected and passed.
+
+### Unified reciprocal LN1: offline comparison (60 valid tokens)
+
+The exact-reciprocal Q12 candidate changes 384 of 46,080 valid LN1 outputs relative to the existing integer calculation, with maximum absolute difference 0.000244140625 and mean 0.0000020345052. The old row auxiliary values were checked against the saved fixture. This is an offline reconstruction, not a full-model run; downstream output and proof changes remain unmeasured. Candidate selection is not yet connected to the LayerNorm OpNode or a frozen model configuration.
+
+Old integer output SHA-256: c61b4b2703f7774c992cb555de49abf2fe2bd7dc3514bba6a483fa9de54beac1; candidate: 7376fb2a899576a6dcc743df5844b6dbbc1d0e6b49cb36282e04018fcbebd1d3. Shared-product fixture SHA-256: 4616e4c351dc46a6c9c8fbaa2c21d85f5e0608836301029dbdb6588521495fea. These samples are not global error bounds.

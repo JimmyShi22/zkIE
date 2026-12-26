@@ -530,3 +530,5 @@ pub mod reciprocal_mean;
 pub mod reciprocal_statistics;
 
 pub mod reciprocal_witness;
+
+pub mod reciprocal_strategy;
