@@ -162,3 +162,72 @@ fn limb_convolution_column_proof_and_negative() {
         })
         .is_err());
 }
+
+fn difference_plan() -> (Plan, [Slot; 5], Slot) {
+    let mut g = Builder::new();
+    let slots = [
+        g.terminal(),
+        g.terminal(),
+        g.terminal(),
+        g.terminal(),
+        g.terminal(),
+    ];
+    let root =
+        limb_carry::append_difference(&mut g, 4, slots[0], slots[1], slots[2], slots[3], slots[4])
+            .unwrap();
+    (g.finish(root, true).unwrap(), slots, root)
+}
+#[test]
+fn limb_borrow_column_proof_and_negative() {
+    let (plan, slots, root) = difference_plan();
+    let backend = support::backend(Parameters {
+        version: 1,
+        num_variables: 8,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    // 0 + 16*1 = 1 + 0 + 15.
+    let input = [0u64, 1, 15, 0, 1];
+    let mut values = HashMap::new();
+    let mut roots = HashMap::new();
+    let mut openings = HashMap::new();
+    for (&slot, &v) in slots.iter().zip(&input) {
+        let table = vec![Scalar::new(v); 256];
+        let (c, d) = backend.commit(&table, &mut backend.context()).unwrap();
+        values.insert(slot, table);
+        roots.insert(slot, c);
+        openings.insert(slot, d);
+    }
+    let args: Vec<_> = values.iter().map(|(&s, v)| (s, v.as_slice())).collect();
+    let tables = plan
+        .compute_from_terminals(&args, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .unwrap();
+    let out = tables[&root].clone();
+    assert!(out.iter().all(|&v| v == Scalar::new(0)));
+    let witness = Witness {
+        tables: tables.iter().map(|(&s, v)| (s, v.as_slice())).collect(),
+        openings,
+    };
+    let proof = plan
+        .prove(&backend, &roots, witness, &out, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .unwrap();
+    let (verify, _, _) = difference_plan();
+    verify
+        .verify(&backend, &roots, &out, &proof, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .unwrap();
+    let mut bad = out.clone();
+    bad[0] = Scalar::new(1);
+    let (verify, _, _) = difference_plan();
+    assert!(verify
+        .verify(&backend, &roots, &bad, &proof, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .is_err());
+}

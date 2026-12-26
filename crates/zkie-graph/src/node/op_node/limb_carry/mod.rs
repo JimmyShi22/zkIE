@@ -122,6 +122,29 @@ pub fn append_product(
     g.sub(total, rhs)
 }
 
+/// Build left + base*borrow_out - right - borrow_in - digit.
+/// The caller must bind source limbs, prove digit ranges and both borrows
+/// boolean, and connect neighboring columns including boundary borrows.
+pub fn append_difference(
+    g: &mut Builder,
+    limb_bits: u8,
+    left: Slot,
+    right: Slot,
+    digit: Slot,
+    borrow_in: Slot,
+    borrow_out: Slot,
+) -> Result<Slot, &'static str> {
+    if limb_bits == 0 || limb_bits > 24 {
+        return Err("limb difference configuration");
+    }
+    let base = g.public_constant(Scalar::new(1u64 << limb_bits));
+    let b = g.mul(borrow_out, base)?;
+    let lhs = g.add_op(left, b)?;
+    let rhs = g.add_op(right, borrow_in)?;
+    let rhs = g.add_op(rhs, digit)?;
+    g.sub(lhs, rhs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
