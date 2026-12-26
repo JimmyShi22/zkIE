@@ -1,3 +1,5 @@
+> Historical component checkpoints: the subsequent whole-model results, revised source bounds and remaining limitations are in [ABD-REPORT.md](ABD-REPORT.md). Each individual entry below retains its original scope and date.
+
 # D reciprocal-multiplier exploration: numerical checkpoint
 
 These are offline calculations on the same 60 captured GPT-2 Block 0 tokens,

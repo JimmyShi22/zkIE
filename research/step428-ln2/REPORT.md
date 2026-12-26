@@ -1,3 +1,5 @@
+> Historical A baseline and earlier B checkpoint. The subsequent same-source A/B/D runs and present status are in [ABD-REPORT.md](ABD-REPORT.md).
+
 # Step 4.2.8: A baseline and B exploration
 
 ## A: independent Rescale followed by LN2

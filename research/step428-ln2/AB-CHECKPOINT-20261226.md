@@ -1,3 +1,5 @@
+> Historical checkpoint: the later same-source A/B/D comparisons and current status are in [ABD-REPORT.md](ABD-REPORT.md); statements below about D not yet being integrated describe the earlier checkpoint.
+
 # Step 4.2.8: A and B checkpoints; C offline only
 
 A remains the default. Its accepted executable source, complete report and

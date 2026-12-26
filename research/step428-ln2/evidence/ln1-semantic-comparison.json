@@ -1,0 +1,31 @@
+{
+  "status": "offline comparison only; not a Model run or proof",
+  "valid_rows": 60,
+  "changed_elements": 384,
+  "compared_elements": 46080,
+  "old_scale_matches_saved_fixture": true,
+  "old_mean_matches_saved_fixture": true,
+  "old_vs_reciprocal": {
+    "max": 0.000244140625,
+    "mean": 2.0345052083333333e-06,
+    "p99": 0.0,
+    "p999": 0.000244140625
+  },
+  "old_vs_fp32": {
+    "max": 0.0009406208992004395,
+    "mean": 0.00012366161123029685,
+    "p99": 0.00039628300815820684,
+    "p999": 0.0005617085099220345
+  },
+  "reciprocal_vs_fp32": {
+    "max": 0.0009406208992004395,
+    "mean": 0.00012373210102030187,
+    "p99": 0.0003969275206327435,
+    "p999": 0.0005656321942806323
+  },
+  "old_sha256": "c61b4b2703f7774c992cb555de49abf2fe2bd7dc3514bba6a483fa9de54beac1",
+  "new_sha256": "7376fb2a899576a6dcc743df5844b6dbbc1d0e6b49cb36282e04018fcbebd1d3",
+  "capture_sha256": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5",
+  "input_sha256": "b9dc11db40a6273f6a6bbba0f3fed236e823f33828e84d4eff69eab82df84ef1",
+  "formula": "old integer sqrt+1 and target division vs exact true-mean epsilon reciprocal floor"
+}

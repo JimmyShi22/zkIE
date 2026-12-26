@@ -1,3 +1,5 @@
+> Historical design checkpoint: later D integration and final-source evidence are in [ABD-REPORT.md](ABD-REPORT.md). The Q51 split-32 equations below are an illustrative decomposition; the current frozen configuration selects split-29. Historical statements that integration had not happened describe the checkpoint date, not the current model. Shared range-bit reuse and virtual intermediate sources remain unimplemented.
+
 # D reciprocal: conditional integer design, not yet a proof
 
 Let the signed Q51 input integers be X, N=768 and epsilon=1/100000.

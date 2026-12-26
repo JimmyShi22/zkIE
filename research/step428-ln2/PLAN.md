@@ -22,13 +22,15 @@ commitments; those roots are shared with the conversion proof. Fully virtual
 LN2 input terminals remain outside this implementation and must not be reported
 as already achieved.
 
-## A/B update
+## A/B/D update
 
-Preserve A (independent floor conversion) at source commit
-`8674f1152abe3207e170ac29ac73014275f62bbc`; its test results and proof
-artifacts are recorded in REPORT.md. B is an exploratory fused arithmetic
-candidate, not an accepted implementation. Its integer constraints,
-non-uniqueness and remaining proof obligations are in FUSED-CHECKPOINT.md;
-the independent offline sample is in fused_reference.py. Do not substitute
-that sample for final proof, correctness or performance evidence. Keep A as
-model path until B has complete constraints and passes the requested tests.
+A remains the default. B and D are separately configured experimental paths;
+their numerical semantics differ from A. D uses the same reciprocal Tensor
+LayerNorm relation for the LN1 and LN2 instances, selecting direct or limb
+implementation from each frozen instance configuration. C remains an offline
+reference and is not a model implementation. Same-source model measurements,
+reference checks, evidence and explicit limitations are in ABD-REPORT.md.
+
+D still commits intermediate sources and does not fully reuse the original
+range bit tensors. Further virtualization and reuse are not represented as
+completed. T512 full proof remains untested.

@@ -1,0 +1,28 @@
+{
+  "note": "sample-only comparisons against float64 LN on quantized residual; native FP32 input/output retained",
+  "upstream_residual_vs_fp32": {
+    "max": 0.020735255908221006,
+    "mean": 0.0006797113412422595,
+    "p99": 0.004937891510375353,
+    "p999": 0.011401876985757255
+  },
+  "ideal_ln_on_quantized_residual_vs_native_fp32": {
+    "max": 0.0019077085587828613,
+    "mean": 0.00024076262698799085,
+    "p99": 0.0008445996920367477,
+    "p999": 0.0010811079029611694
+  },
+  "incremental_integer_ln2_vs_ideal_same_input_real_weights": {
+    "max": 0.001681358589489812,
+    "mean": 0.00023812613916925367,
+    "p99": 0.0005745599463715105,
+    "p999": 0.001225046178297158
+  },
+  "end_to_end_vs_native_fp32": {
+    "max": 0.0022575855255126953,
+    "mean": 0.00032725202969448276,
+    "p99": 0.0011226329207420346,
+    "p999": 0.0014252606630325362
+  },
+  "capture_sha256": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5"
+}

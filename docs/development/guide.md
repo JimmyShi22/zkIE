@@ -70,3 +70,14 @@ output evaluation need not be committed merely to supply that claim.
 A logical tensor view can be passed to Linear compute without constructing a
 second row-major integer tensor. See the
 [projection design](../../research/step4261-projection/DESIGN.md).
+
+## Tensor operator instances and bounded implementations
+
+A mathematical tensor operator should use a shared OpNode implementation. Each
+model instance supplies an independently frozen precision, shape and numeric
+contract. Graph compilation selects an available direct or limb implementation
+from the enforced ranges, and rejects unsupported configurations. Numerical
+semantics that differ between instances or from an older operator must be
+reported and bound to the graph identity; sharing an interface does not imply
+identical output. Core supplies reusable relations, Graph owns the operator and
+claim wiring, Engine owns general execution, and Models compose instances.

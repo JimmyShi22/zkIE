@@ -1,0 +1,176 @@
+{
+  "status": "offline independent integer reference; no proof and no model integration",
+  "valid_tokens": 60,
+  "padded_tokens": 4,
+  "hidden": 768,
+  "epsilon": "1/100000",
+  "mean": "Euclidean floor",
+  "reciprocal": "floor exact inverse square root with true-mean variance",
+  "normalized_output": "Euclidean floor",
+  "capture_sha256": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5",
+  "q7_centered_envelope_edge": "zero reciprocal rejected; example is an abstract range-envelope input, not a claim about an actual GPT-2 request",
+  "q19_centered_envelope_edge_reciprocal": 4095,
+  "range_cost_note": "bit-plane counts are naive remainder widths, not measured proof cost; actual reuse unimplemented",
+  "fractions": {
+    "7": {
+      "reciprocal_min_sample": 86,
+      "reciprocal_max_sample": 109,
+      "reciprocal_min_if_input_in_signed_57_bit_envelope": 1,
+      "reciprocal_min_if_only_centered_value_has_signed_59_bit_envelope": 0,
+      "reciprocal_max_proven_if_input_bounded": 40477,
+      "reciprocal_bound_bits": 16,
+      "remainder_bits": 46,
+      "limb_low_bits": 32,
+      "limb_high_remainder_bits": 14,
+      "low_product_worst_bound": 173847391199715,
+      "signed_high_product_plus_carry_worst_bound": 2716365528605,
+      "centered_field_limit": 9223372034707292160,
+      "max_abs_z_sample": 58602,
+      "max_low_product_sample": 467904232202,
+      "max_signed_high_product_plus_carry_sample": 960151239,
+      "max_remainder_sample": 70366405698900,
+      "output_sha256": "d47d093f7ed3bc7639c40f91c7b93e6a6a82b5c24bdc2f2fcd7cf754ee87546b",
+      "changed_vs_A": 35959,
+      "changed_vs_B": 35479,
+      "output_abs_error_vs_native": {
+        "max": 0.021733999252319336,
+        "mean": 0.0007377211034474702,
+        "p99": 0.003243441432714462,
+        "p999": 0.005872095182538107
+      },
+      "output_abs_difference_vs_A": {
+        "max": 0.019775390625,
+        "mean": 0.000602616204155816,
+        "p99": 0.0029296875,
+        "p999": 0.005615234375
+      },
+      "output_abs_difference_vs_B": {
+        "max": 0.02001953125,
+        "mean": 0.0006061712900797526,
+        "p99": 0.0029296875,
+        "p999": 0.005615234375
+      },
+      "estimated_remainder_bit_planes_before_reuse": 46
+    },
+    "12": {
+      "reciprocal_min_sample": 2775,
+      "reciprocal_max_sample": 3497,
+      "reciprocal_min_if_input_in_signed_57_bit_envelope": 63,
+      "reciprocal_min_if_only_centered_value_has_signed_59_bit_envelope": 31,
+      "reciprocal_max_proven_if_input_bounded": 1295268,
+      "reciprocal_bound_bits": 21,
+      "remainder_bits": 51,
+      "limb_low_bits": 32,
+      "limb_high_remainder_bits": 19,
+      "low_product_worst_bound": 5563133698260060,
+      "signed_high_product_plus_carry_worst_bound": 86923965350820,
+      "centered_field_limit": 9223372034707292160,
+      "max_abs_z_sample": 59108,
+      "max_low_product_sample": 15011569724866,
+      "max_signed_high_product_plus_carry_sample": 30990024303,
+      "max_remainder_sample": 2251732718198092,
+      "output_sha256": "662f3b57ec0efdead1ab2e0e6128e49b3d16367ad19642f5a2cf17616834ec8d",
+      "changed_vs_A": 16116,
+      "changed_vs_B": 3036,
+      "output_abs_error_vs_native": {
+        "max": 0.0022575855255126953,
+        "mean": 0.00032999381983865996,
+        "p99": 0.0011215583980083463,
+        "p999": 0.0014268042910844118
+      },
+      "output_abs_difference_vs_A": {
+        "max": 0.000732421875,
+        "mean": 0.00010219150119357638,
+        "p99": 0.00048828125,
+        "p999": 0.00048828125
+      },
+      "output_abs_difference_vs_B": {
+        "max": 0.00048828125,
+        "mean": 1.7987357245551215e-05,
+        "p99": 0.000244140625,
+        "p999": 0.00048828125
+      },
+      "estimated_remainder_bit_planes_before_reuse": 51
+    },
+    "16": {
+      "reciprocal_min_sample": 44401,
+      "reciprocal_max_sample": 55959,
+      "reciprocal_min_if_input_in_signed_57_bit_envelope": 1023,
+      "reciprocal_min_if_only_centered_value_has_signed_59_bit_envelope": 511,
+      "reciprocal_max_proven_if_input_bounded": 20724302,
+      "reciprocal_bound_bits": 25,
+      "remainder_bits": 55,
+      "limb_low_bits": 32,
+      "limb_high_remainder_bits": 23,
+      "low_product_worst_bound": 89010199301703090,
+      "signed_high_product_plus_carry_worst_bound": 1390784385137230,
+      "centered_field_limit": 9223372034707292160,
+      "max_abs_z_sample": 59108,
+      "max_low_product_sample": 240215164493502,
+      "max_signed_high_product_plus_carry_sample": 495840388855,
+      "max_remainder_sample": 36028752176714604,
+      "output_sha256": "3300ea26f65b921c0b240270ba8b9200ccb91a7fb4e62538808cf8b1a08d234f",
+      "changed_vs_A": 16694,
+      "changed_vs_B": 221,
+      "output_abs_error_vs_native": {
+        "max": 0.0022575855255126953,
+        "mean": 0.0003277703029083392,
+        "p99": 0.0011232447624206542,
+        "p999": 0.0014268042910844118
+      },
+      "output_abs_difference_vs_A": {
+        "max": 0.000732421875,
+        "mean": 0.00010551876491970486,
+        "p99": 0.00048828125,
+        "p999": 0.00048828125
+      },
+      "output_abs_difference_vs_B": {
+        "max": 0.00048828125,
+        "mean": 1.3510386149088542e-06,
+        "p99": 0.0,
+        "p999": 0.000244140625
+      },
+      "estimated_remainder_bit_planes_before_reuse": 55
+    },
+    "19": {
+      "reciprocal_min_sample": 355213,
+      "reciprocal_max_sample": 447678,
+      "reciprocal_min_if_input_in_signed_57_bit_envelope": 8191,
+      "reciprocal_min_if_only_centered_value_has_signed_59_bit_envelope": 4095,
+      "reciprocal_max_proven_if_input_bounded": 165794422,
+      "reciprocal_bound_bits": 28,
+      "remainder_bits": 58,
+      "limb_low_bits": 32,
+      "limb_high_remainder_bits": 26,
+      "low_product_worst_bound": 712081620183428490,
+      "signed_high_product_plus_carry_worst_bound": 11126275483751030,
+      "centered_field_limit": 9223372034707292160,
+      "max_abs_z_sample": 59109,
+      "max_low_product_sample": 1921747072144284,
+      "max_signed_high_product_plus_carry_sample": 3966787120929,
+      "max_remainder_sample": 288227008751483328,
+      "output_sha256": "974fc2fdb72a3aa7a439daaede39f946d2ffa5148fb41dd30e0dff28fd4f13f7",
+      "changed_vs_A": 16755,
+      "changed_vs_B": 24,
+      "output_abs_error_vs_native": {
+        "max": 0.0022575855255126953,
+        "mean": 0.0003276262821991042,
+        "p99": 0.0011229842901229856,
+        "p999": 0.0014252606630325362
+      },
+      "output_abs_difference_vs_A": {
+        "max": 0.000732421875,
+        "mean": 0.00010588434007432725,
+        "p99": 0.00048828125,
+        "p999": 0.00048828125
+      },
+      "output_abs_difference_vs_B": {
+        "max": 0.00048828125,
+        "mean": 1.377529568142361e-07,
+        "p99": 0.0,
+        "p999": 0.0
+      },
+      "estimated_remainder_bit_planes_before_reuse": 58
+    }
+  }
+}

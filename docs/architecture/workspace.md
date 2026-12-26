@@ -86,3 +86,14 @@ the existing same-polynomial merge and continue to the producer or bound
 terminal. Distinct sources and repeated input positions remain distinct.
 Exact scale alignment and bounds are frozen and checked independently of
 sample observations.
+
+## Tensor operator instances and bounded implementations
+
+A mathematical tensor operator should use a shared OpNode implementation. Each
+model instance supplies an independently frozen precision, shape and numeric
+contract. Graph compilation selects an available direct or limb implementation
+from the enforced ranges, and rejects unsupported configurations. Numerical
+semantics that differ between instances or from an older operator must be
+reported and bound to the graph identity; sharing an interface does not imply
+identical output. Core supplies reusable relations, Graph owns the operator and
+claim wiring, Engine owns general execution, and Models compose instances.

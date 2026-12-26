@@ -1,3 +1,5 @@
+> Historical component checkpoint: the later B whole-model measurement and current limitations are in [ABD-REPORT.md](ABD-REPORT.md). Statements below retain their original component scope.
+
 # Candidate B: arithmetic design checkpoint (not an implemented proof)
 
 For each row, X and A use Q51, D is positive Q39, and Z uses Q12. Define the Euclidean mean with sum X = 768 A + rA and 0 <= rA < 768. For each i, v_i=X_i-A and v_i=D z_i+r_i, 0 <= r_i < D. These are signed integer equalities, not merely field equalities. Negative v uses floor division. Require a certified positive bounded D, signed bounds for v and z, bounded remainders, and non-wrapping or explicit limb/carry constraints for all equalities.
