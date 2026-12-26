@@ -92,9 +92,35 @@ fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
         carries: &s[130..137],
         mean_remainder_guard: s[137],
     };
-    let roots =
-        reciprocal_bound::append(&mut g, variance_config, &variance_inputs, &config, &inputs)
-            .unwrap();
+    assert!(reciprocal_bound::append(
+        &mut g,
+        variance_config,
+        &variance_inputs,
+        18,
+        &config,
+        &inputs
+    )
+    .is_err());
+    let mut wrong_target = config.clone();
+    wrong_target.target[0] += 1;
+    assert!(reciprocal_bound::append(
+        &mut g,
+        variance_config,
+        &variance_inputs,
+        19,
+        &wrong_target,
+        &inputs
+    )
+    .is_err());
+    let roots = reciprocal_bound::append(
+        &mut g,
+        variance_config,
+        &variance_inputs,
+        19,
+        &config,
+        &inputs,
+    )
+    .unwrap();
     (g.finish_multi(roots.clone(), true).unwrap(), s, roots)
 }
 fn run() -> Result<(), String> {
