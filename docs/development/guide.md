@@ -34,7 +34,7 @@ The tensor operator is `zkie_graph::node::op_node::causal_softmax::CausalSoftmax
 
 ## Execution resources and tensor relations
 
-Use `config::execution::ExecutionConfig` to select the PCS worker count; the default is 16 and one selects serial PCS execution. Create `ExecutionResources` once, share it across a model's instances with `set_execution_resources`, and do not place the worker count in a numeric contract or ProofDAGId. The pool is used by PCS internals only. Add reusable tensor relations under `zkie-core::protocols::tensor`; operator-specific bound and table selection logic belongs in its Graph node.
+Use `config::execution::ExecutionConfig` to select the PCS worker count; the default is 16 and one selects serial PCS execution. Create `ExecutionResources` once, supply them through `ModelParameters.resources` to the Block and verifier, and do not place the worker count in a numeric contract or ProofDAGId. The pool is used by PCS internals only. Add reusable tensor relations under `zkie-core::protocols::tensor`; operator-specific bound and table selection logic belongs in its Graph node.
 
 ### Softmax execution and evidence (Step 4.2.4.2)
 

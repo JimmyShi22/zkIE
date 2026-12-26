@@ -1,6 +1,6 @@
 # Single Block Model lifecycle
 
-Baseline: 70bffd08f0cba392176ecea269f90d61393c25c5. Preserve mathematics, proof constraints, Transcript, serialization, precision and backend settings.
+Status: scoped final regression completed; see SINGLE-MODEL-REPORT.md. Baseline: 70bffd08f0cba392176ecea269f90d61393c25c5. Preserve mathematics, proof constraints, Transcript, serialization, precision and backend settings.
 
 1. Move public request, result and statement types to the Block entry and remove external dependencies on stage modules.
 2. Replace phase-level Model implementations and nested Model lifecycles with internal graph/compute/proof components. Gpt2Block alone owns the public Model lifecycle and the request-bound witness context; preserve direct Claim routing, cached witness data and approved bucket verification.

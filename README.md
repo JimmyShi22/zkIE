@@ -45,4 +45,4 @@ Step 4.2.4.4 uses independent bucket commitments and native tensor domains: see 
 
 Step 4.2.4.4 structure-only closeout uses the unified real Block entry and retains independent buckets: [plan](research/step4244-buckets-logup/ARCHITECTURE-FINISH-PLAN.md), [reproduction](research/step4244-buckets-logup/REPRODUCE-ARCHITECTURE.md), [results](research/step4244-buckets-logup/ARCHITECTURE-FINISH-REPORT.md).
 
-The real GPT-2 Block has one formal Model lifecycle and request-bound witness context; independent component tests use test adapters. See [single-model plan](research/step4244-buckets-logup/SINGLE-MODEL-PLAN.md).
+The real GPT-2 Block has one formal Model lifecycle and request-bound witness context; independent component tests use test adapters. See [single-model plan](research/step4244-buckets-logup/SINGLE-MODEL-PLAN.md) and [results](research/step4244-buckets-logup/SINGLE-MODEL-REPORT.md).

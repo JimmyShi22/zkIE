@@ -1077,11 +1077,14 @@
 ./research/step4244-buckets-logup/REPRODUCE-ARCHITECTURE.md
 ./research/step4244-buckets-logup/REPRODUCE.md
 ./research/step4244-buckets-logup/SINGLE-MODEL-PLAN.md
+./research/step4244-buckets-logup/SINGLE-MODEL-REPORT.md
 ./research/step4244-buckets-logup/SINGLE-MODEL-REPRODUCE.md
 ./research/step4244-buckets-logup/evidence/architecture-artifacts.sha256
 ./research/step4244-buckets-logup/evidence/architecture-results.txt
 ./research/step4244-buckets-logup/evidence/artifacts.sha256
 ./research/step4244-buckets-logup/evidence/results.txt
+./research/step4244-buckets-logup/evidence/single-model-artifacts.sha256
+./research/step4244-buckets-logup/evidence/single-model-results.txt
 ./research/step4244-buckets-logup/reproduce.sh
 ./research/v13-step3/ARITHMETIC.md
 ./research/v13-step3/FORWARD.md
