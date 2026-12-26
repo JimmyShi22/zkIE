@@ -96,16 +96,23 @@ fn product_plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
     let base = g.public_constant(Scalar::new(1 << 20));
     let high = g.mul(b1, base).unwrap();
     let b = g.add_op(b0, high).unwrap();
-    let config = zkie_graph::node::op_node::rescale::reciprocal_product::Config {
-        input_min: -(1i64 << 58),
-        input_bits: 59,
-        multiplier_max: 165794422,
+    let config = zkie_graph::node::op_node::layer_norm::reciprocal_strategy::Config {
+        centered_bits: 59,
+        reciprocal_max: 165794422,
         input_fraction_bits: 51,
-        multiplier_fraction_bits: 19,
+        reciprocal_fraction_bits: 19,
         output_fraction_bits: 12,
-        split_bits: 32,
         output_bits: 18,
     };
+    let strategy =
+        zkie_graph::node::op_node::layer_norm::reciprocal_strategy::select(config).unwrap();
+    let split = match strategy {
+        zkie_graph::node::op_node::layer_norm::reciprocal_strategy::Strategy::Split(c) => {
+            c.split_bits
+        }
+        _ => panic!("expected split strategy"),
+    };
+    assert!(split > 20 && split < 40);
     let mut roots = Vec::new();
     for chunk in 0..3 {
         let centered = g.sub(s[12 + chunk], a).unwrap();
@@ -120,7 +127,7 @@ fn product_plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
         roots.extend(
             reciprocal_tensor_product::append_configured(
                 &mut g,
-                zkie_graph::node::op_node::layer_norm::reciprocal_strategy::Strategy::Split(config),
+                strategy,
                 20,
                 input.centered,
                 input.multiplier,
@@ -697,6 +704,23 @@ fn run() -> Result<(), String> {
         product_binding.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
         product_binding.extend_from_slice(&bytes);
     }
+    let split = match zkie_graph::node::op_node::layer_norm::reciprocal_strategy::select(
+        zkie_graph::node::op_node::layer_norm::reciprocal_strategy::Config {
+            centered_bits: 59,
+            reciprocal_max: 165794422,
+            input_fraction_bits: 51,
+            reciprocal_fraction_bits: 19,
+            output_fraction_bits: 12,
+            output_bits: 18,
+        },
+    )
+    .map_err(|e| e.to_string())?
+    {
+        zkie_graph::node::op_node::layer_norm::reciprocal_strategy::Strategy::Split(c) => {
+            c.split_bits
+        }
+        _ => return Err("expected split".into()),
+    };
     for (i, &slot) in ps
         .iter()
         .enumerate()
@@ -705,9 +729,9 @@ fn run() -> Result<(), String> {
         let (min, bits) = if i <= 15 {
             (-(1i64 << 57), 58)
         } else if i < 21 {
-            (0, 12)
+            (0, split - 20)
         } else {
-            (0, 8)
+            (0, 40 - split)
         };
         let backend = if i == 15 {
             b.with_num_variables(6)

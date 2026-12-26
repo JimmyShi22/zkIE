@@ -10,10 +10,25 @@ pub struct Config {
     pub ports: PortPrecisions,
     pub normalized_fraction_bits: u8,
     pub normalized_total_bits: u8,
+    pub limb_bits: u8,
     pub epsilon_numerator: u64,
     pub epsilon_denominator: u64,
 }
 
+/// Conservative, configuration-derived native limb sizes. These bounds
+/// select shapes only; the relation must still prove every required range.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Profile {
+    pub product_shift: u8,
+    pub remainder_limbs: usize,
+    pub reciprocal_limbs: usize,
+    pub reciprocal_square_limbs: usize,
+    pub squared_deviation_limbs: usize,
+    pub variance_limbs: usize,
+    pub bound_product_limbs: usize,
+    pub target_limbs: usize,
+    pub row_square_limbs: usize,
+}
 pub struct Frozen {
     config: Config,
     row: reciprocal_compute::Config,
@@ -33,6 +48,8 @@ impl Frozen {
             || config.features > 4096
             || config.epsilon_numerator == 0
             || config.epsilon_denominator == 0
+            || config.limb_bits == 0
+            || config.limb_bits > 20
             || config.normalized_total_bits < 2
             || config.normalized_total_bits > 30
             || config.normalized_fraction_bits >= config.normalized_total_bits
@@ -82,6 +99,51 @@ impl Frozen {
             strategy,
         })
     }
+    /// Select per-row limb domains from the configured integer ranges.
+    /// The same result applies to each row of every supported token bucket.
+    pub fn profile(&self) -> Result<Profile, &'static str> {
+        let limb_bits = self.config.limb_bits;
+        let c = self.config;
+        let p = c.ports;
+        let shift =
+            p.x.fraction_bits
+                .checked_add(p.b.fraction_bits)
+                .and_then(|v| v.checked_sub(c.normalized_fraction_bits))
+                .filter(|&v| v > 0)
+                .ok_or("reciprocal profile precision")?;
+        let n = BigUint::from(c.features as u64);
+        let span = BigUint::from((i128::from(p.x.max) - i128::from(p.x.min)) as u128);
+        let smax = &n * &span * &span;
+        let eps =
+            (&n * &n * BigUint::from(c.epsilon_numerator)) << (2 * usize::from(p.x.fraction_bits));
+        let imax = BigUint::from(c.epsilon_denominator) * &n * &smax + eps;
+        let b_epsilon = ((BigUint::from(c.epsilon_denominator)
+            << (2 * usize::from(p.b.fraction_bits)))
+            / BigUint::from(c.epsilon_numerator))
+        .sqrt();
+        let bmax = b_epsilon.min(BigUint::from(p.b.max as u64));
+        let b2 = &bmax * &bmax;
+        let bound = &b2 * &imax;
+        let square = &b2 * &smax;
+        let target = (&n * &n * BigUint::from(c.epsilon_denominator))
+            << (2 * (usize::from(p.x.fraction_bits) + usize::from(p.b.fraction_bits)));
+        let count = |v: &BigUint| -> Result<usize, &'static str> {
+            usize::try_from(v.bits().max(1))
+                .map_err(|_| "reciprocal limb width")
+                .map(|n| n.div_ceil(usize::from(limb_bits)))
+        };
+        Ok(Profile {
+            product_shift: shift,
+            remainder_limbs: usize::from(shift).div_ceil(usize::from(limb_bits)),
+            reciprocal_limbs: count(&bmax)?,
+            reciprocal_square_limbs: count(&b2)?,
+            squared_deviation_limbs: count(&smax)?,
+            variance_limbs: count(&imax)?,
+            bound_product_limbs: count(&bound)?,
+            target_limbs: count(&target)?,
+            row_square_limbs: count(&square)?,
+        })
+    }
     /// Canonical instance configuration for future graph compilation. The
     /// enclosing graph must explicitly bind these bytes to its DAG identity.
     pub fn canonical_spec(&self) -> Vec<u8> {
@@ -92,6 +154,7 @@ impl Frozen {
         out.extend([
             self.config.normalized_fraction_bits,
             self.config.normalized_total_bits,
+            self.config.limb_bits,
         ]);
         let p = self.config.ports;
         for v in [p.x, p.a, p.b, p.gamma, p.beta, p.y] {
@@ -186,6 +249,7 @@ mod tests {
             },
             normalized_fraction_bits: 12,
             normalized_total_bits: 18,
+            limb_bits: 20,
             epsilon_numerator: 1,
             epsilon_denominator: 100000,
         }
@@ -195,6 +259,16 @@ mod tests {
         let low = Frozen::new(cfg(12, 12, 13, 1295268)).unwrap();
         let high = Frozen::new(cfg(51, 19, 58, 165794422)).unwrap();
         assert_ne!(low.canonical_spec(), high.canonical_spec());
+        let lp = low.profile().unwrap();
+        let hp = high.profile().unwrap();
+        assert_eq!((lp.product_shift, hp.product_shift), (12, 58));
+        assert_eq!((lp.remainder_limbs, hp.remainder_limbs), (1, 3));
+        assert!(lp.squared_deviation_limbs < hp.squared_deviation_limbs);
+        assert!(lp.variance_limbs < hp.variance_limbs);
+        assert!(lp.bound_product_limbs < hp.bound_product_limbs);
+        let mut bad = cfg(51, 19, 58, 165794422);
+        bad.limb_bits = 0;
+        assert!(Frozen::new(bad).is_err());
         let mut changed = cfg(12, 12, 13, 1295268);
         changed.epsilon_numerator = 2;
         assert_ne!(

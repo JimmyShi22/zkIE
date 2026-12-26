@@ -68,6 +68,7 @@ fn run() -> Result<(), String> {
             },
             normalized_fraction_bits: 12,
             normalized_total_bits: 18,
+            limb_bits: 20,
             epsilon_numerator: 1,
             epsilon_denominator: 100000,
         };
@@ -81,12 +82,10 @@ fn run() -> Result<(), String> {
             }
         }
         let method = match node.strategy() {
-            Strategy::Direct(_) => "direct",
-            Strategy::Split(_) => "split",
+            Strategy::Direct(_) => "direct".to_string(),
+            Strategy::Split(c) => format!("split-{}", c.split_bits),
         };
-        println!(
-            "{name}: 46080 real integer values match independent reference; selected {method}"
-        );
+        println!("{name}: 46080 real integer values match independent reference; selected {method}; {:?}",node.profile().map_err(|e|e.to_string())?);
     }
     println!("Integer Compute only; no producer binding, proof or Block acceptance.");
     Ok(())
