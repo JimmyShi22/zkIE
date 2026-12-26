@@ -57,3 +57,71 @@ pub fn append(
         part.multiplier_guard,
     ])
 }
+
+/// Direct-product variant for instances whose certified product fits one field
+/// and whose fixed-point remainder fits one limb. The enclosing graph must
+/// enforce input/multiplier ranges and close all returned zero Claims.
+pub fn append_direct(
+    g: &mut Builder,
+    cfg: zkie_core::protocols::division::constant_floor::Config,
+    limb_bits: u8,
+    centered: Slot,
+    multiplier: Slot,
+    quotient: Slot,
+    remainder: [Slot; 3],
+) -> Result<Vec<Slot>, &'static str> {
+    cfg.validate()?;
+    if limb_bits == 0 || limb_bits > 20 || cfg.shift == 0 || cfg.shift > limb_bits {
+        return Err("direct reciprocal remainder width");
+    }
+    let product = g.mul(centered, multiplier)?;
+    let q = g.floor_div_const(product, cfg)?;
+    let scale = g.public_constant(Scalar::new(1u64 << cfg.shift));
+    let product_q = g.mul(q, scale)?;
+    let r = g.sub(product, product_q)?;
+    let zero = g.public_constant(Scalar::new(0));
+    Ok(vec![
+        g.sub(q, quotient)?,
+        g.sub(r, remainder[0])?,
+        g.sub(remainder[1], zero)?,
+        g.sub(remainder[2], zero)?,
+    ])
+}
+
+/// Select the implementation from the already checked instance strategy.
+/// Split-only middle fragments must not be supplied to the direct path.
+pub fn append_configured(
+    g: &mut Builder,
+    strategy: super::reciprocal_strategy::Strategy,
+    limb_bits: u8,
+    centered: Slot,
+    multiplier: Slot,
+    quotient: Slot,
+    remainder: [Slot; 3],
+    middle: Option<[Slot; 2]>,
+) -> Result<Vec<Slot>, &'static str> {
+    match strategy {
+        super::reciprocal_strategy::Strategy::Direct(cfg) => {
+            if middle.is_some() {
+                return Err("direct reciprocal fragments");
+            }
+            append_direct(g, cfg, limb_bits, centered, multiplier, quotient, remainder)
+        }
+        super::reciprocal_strategy::Strategy::Split(cfg) => {
+            let [middle_low, middle_high] = middle.ok_or("split reciprocal fragments")?;
+            append(
+                g,
+                cfg,
+                limb_bits,
+                Inputs {
+                    centered,
+                    multiplier,
+                    quotient,
+                    remainder,
+                    middle_low,
+                    middle_high,
+                },
+            )
+        }
+    }
+}

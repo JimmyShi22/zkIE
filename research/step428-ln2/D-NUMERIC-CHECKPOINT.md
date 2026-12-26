@@ -147,3 +147,7 @@ A Q19 real-row component run connected all three Q/R chunks to X-A and the share
 ### Component affine output
 
 The Q19 component now shares its Q commitments with an instance-configured affine relation and checks 46,080 valid output elements against the independent integer reference. The verifier rejected a changed output claim. The combined component run includes separate product, mean, square/bound and affine proofs: 965 commitments, 1,741 openings and 15.404 seconds. X/A and static weight roots are independently committed; authenticated Model roots, shared range bits, a unified serialized proof and Gpt2Block execution are not connected. Four unused component rows repeat a real row. These results do not establish A/B/D end-to-end acceptance or final performance.
+
+### Configured direct and split product dispatch
+
+A common product dispatch accepts the instance-selected direct or split strategy. The direct Q12 component and split Q51/Q19 component both passed real-row tests through this dispatch. The Q12 direct test used independent X/A/B/Q/R commitments; the Q19 component linked additional internal relations but still used independent X/A and unauthenticated model static roots. This is not yet one production LayerNorm OpNode, DAG identity binding, or a full model proof.

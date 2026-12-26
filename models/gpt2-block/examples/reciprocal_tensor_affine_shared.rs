@@ -117,7 +117,19 @@ fn product_plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
             middle_low: s[18 + chunk],
             middle_high: s[21 + chunk],
         };
-        roots.extend(reciprocal_tensor_product::append(&mut g, config, 20, input).unwrap());
+        roots.extend(
+            reciprocal_tensor_product::append_configured(
+                &mut g,
+                zkie_graph::node::op_node::layer_norm::reciprocal_strategy::Strategy::Split(config),
+                20,
+                input.centered,
+                input.multiplier,
+                input.quotient,
+                input.remainder,
+                Some([input.middle_low, input.middle_high]),
+            )
+            .unwrap(),
+        );
     }
     (g.finish_multi(roots.clone(), true).unwrap(), s, roots)
 }
