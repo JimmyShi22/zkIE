@@ -82,6 +82,42 @@ impl Frozen {
             strategy,
         })
     }
+    /// Canonical instance configuration for future graph compilation. The
+    /// enclosing graph must explicitly bind these bytes to its DAG identity.
+    pub fn canonical_spec(&self) -> Vec<u8> {
+        let mut out = b"tensor-layer-norm-reciprocal-instance-v1".to_vec();
+        out.extend_from_slice(&(self.config.features as u64).to_le_bytes());
+        out.extend_from_slice(&self.config.epsilon_numerator.to_le_bytes());
+        out.extend_from_slice(&self.config.epsilon_denominator.to_le_bytes());
+        out.extend([
+            self.config.normalized_fraction_bits,
+            self.config.normalized_total_bits,
+        ]);
+        let p = self.config.ports;
+        for v in [p.x, p.a, p.b, p.gamma, p.beta, p.y] {
+            out.extend([v.fraction_bits, v.total_bits]);
+            out.extend_from_slice(&v.min.to_le_bytes());
+            out.extend_from_slice(&v.max.to_le_bytes());
+            out.extend_from_slice(&v.zero_point.to_le_bytes());
+            for name in [
+                v.budget.reference,
+                v.budget.metric,
+                v.budget.aggregation,
+                v.budget.domain,
+            ] {
+                out.extend_from_slice(&(name.len() as u64).to_le_bytes());
+                out.extend_from_slice(name.as_bytes());
+            }
+            out.extend_from_slice(&v.budget.numerator.to_le_bytes());
+            out.extend_from_slice(&v.budget.denominator.to_le_bytes());
+            out.push(u8::from(v.budget.worst_case));
+        }
+        match self.strategy {
+            reciprocal_strategy::Strategy::Direct(c) => out.extend([0, c.shift]),
+            reciprocal_strategy::Strategy::Split(c) => out.extend([1, c.split_bits]),
+        }
+        out
+    }
     pub fn strategy(&self) -> reciprocal_strategy::Strategy {
         self.strategy
     }
@@ -158,6 +194,13 @@ mod tests {
     fn two_instances_share_compute_and_choose_from_certified_bounds() {
         let low = Frozen::new(cfg(12, 12, 13, 1295268)).unwrap();
         let high = Frozen::new(cfg(51, 19, 58, 165794422)).unwrap();
+        assert_ne!(low.canonical_spec(), high.canonical_spec());
+        let mut changed = cfg(12, 12, 13, 1295268);
+        changed.epsilon_numerator = 2;
+        assert_ne!(
+            low.canonical_spec(),
+            Frozen::new(changed).unwrap().canonical_spec()
+        );
         assert!(matches!(
             low.strategy(),
             reciprocal_strategy::Strategy::Direct(_)
