@@ -115,3 +115,12 @@ configuration. This component is not yet wired to the tensor graph, mean and
 epsilon relations, or the model; it is not B acceptance or a performance
 comparison. The caller must authenticate its external input/output roots and
 route all claims.
+
+The wide-floor relation is now also available to Graph through a configured
+node. An isolated 256-lane Graph test passed proof serialization and verification,
+and rejected altered output and denominator cap. Graph proof serialization uses
+a new version only when this node appears. A proof saved from the prior A run
+was verified in a fresh process by the updated verifier. This remains component
+coverage, not fused LN2 or complete B Model verification; the current Graph node
+uses its own input/output openings, so its cost and virtual-claim suitability
+still need evaluation in the integrated B design.
