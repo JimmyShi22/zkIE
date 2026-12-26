@@ -9,7 +9,8 @@ use zkie_core::pcs::whir::Scalar;
 pub struct Config {
     pub limb_bits: u8,
     pub carry_bits: u8,
-    /// Each term is a signed limb digit multiplied by this power of two.
+    /// Each term is a signed limb digit in [-2^limb_bits, 2^limb_bits),
+    /// multiplied by this power of two.
     pub term_shifts: Vec<u8>,
 }
 
@@ -30,7 +31,7 @@ impl Config {
         let mut bound = (base - 1) + carry + base * carry;
         for &shift in &self.term_shifts {
             bound = bound
-                .checked_add((base - 1) << shift)
+                .checked_add(base << shift)
                 .ok_or("limb column capacity")?;
         }
         let center = ((1u128 << 64) - (1u128 << 32)) / 2;

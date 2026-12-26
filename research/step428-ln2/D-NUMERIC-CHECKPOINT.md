@@ -129,3 +129,7 @@ A real-row component test now reuses the same native 64-row B-limb and RA commit
 ### Signed row-statistic limbs
 
 A reusable Graph relation checks three signed limbs against each row statistic. A Q19 component test on 60 saved real rows passed 13 decomposition relations, 39 digit range proofs and missing/incorrect-claim checks. Statistics are still independent inputs, not connected to the feature tensors, bit witnesses, variance columns or Block. This is a component result only.
+
+### Shared row-square expansion
+
+A Q19 real-row component reconstructed ten signed statistics and twelve radix columns, sharing symmetric cross-statistic slots. It passed 53 input range proofs and missing/incorrect root-claim checks. The signed digit capacity calculation was updated to include the negative endpoint of the stated range, and its unit test passed. The statistics and output still use independent commitments; neither their input source nor the output relation to S and B is closed, and no bit commitments were reused in this test. This is not Model acceptance.

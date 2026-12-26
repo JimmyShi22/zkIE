@@ -544,3 +544,5 @@ pub mod reciprocal_bound;
 pub mod reciprocal_mean_row;
 
 pub mod reciprocal_stats_digits;
+
+pub mod reciprocal_square_row;
