@@ -562,3 +562,5 @@ pub mod reciprocal_mean_compact;
 pub mod reciprocal_row_witness;
 
 pub mod reciprocal_tensor_witness;
+
+pub mod reciprocal_tensor_plan;

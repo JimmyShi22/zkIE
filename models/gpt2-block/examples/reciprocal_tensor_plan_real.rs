@@ -1,0 +1,226 @@
+//! Instance-derived tensor relation compute check, without proof or Model binding.
+use std::{collections::HashMap, env, fs, process};
+use zkie_core::pcs::whir::Scalar;
+use zkie_graph::{
+    node::op_node::layer_norm::{
+        reciprocal_instance::{Config, Frozen},
+        reciprocal_tensor_plan, reciprocal_tensor_witness, PortBudget, PortPrecision,
+        PortPrecisions,
+    },
+    plan::{execution::Slot, runtime::Plan},
+};
+fn read(path: &str) -> Result<Vec<i64>, String> {
+    let b = fs::read(path).map_err(|e| e.to_string())?;
+    if b.len() % 8 != 0 {
+        return Err("input format".into());
+    }
+    Ok(b.chunks_exact(8)
+        .map(|v| i64::from_le_bytes(v.try_into().unwrap()))
+        .collect())
+}
+fn field(v: &[i64]) -> Vec<Scalar> {
+    v.iter()
+        .copied()
+        .map(zkie_core::protocols::range::signed)
+        .collect()
+}
+fn pack(v: &[i64], k: usize) -> Vec<i64> {
+    (0..64)
+        .flat_map(|r| {
+            v[r * 768 + k * 256..r * 768 + (k + 1) * 256]
+                .iter()
+                .copied()
+        })
+        .collect()
+}
+fn add_feature(
+    m: &mut HashMap<Slot, Vec<Scalar>>,
+    f: &reciprocal_tensor_plan::FeatureInputs,
+    w: &reciprocal_tensor_witness::TensorWitness,
+) {
+    for k in 0..3 {
+        m.insert(f.normalized[k], field(&pack(&w.normalized, k)));
+        for r in 0..w.remainder_limbs.len() {
+            m.insert(f.remainders[r][k], field(&pack(&w.remainder_limbs[r], k)));
+        }
+    }
+}
+fn run_plan(
+    p: &Plan,
+    m: &HashMap<Slot, Vec<Scalar>>,
+) -> Result<HashMap<Slot, Vec<Scalar>>, String> {
+    let a: Vec<_> = m.iter().map(|(&s, v)| (s, v.as_slice())).collect();
+    p.compute_from_terminals(&a, |p, s, phase| {
+        zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+    })
+    .map_err(|e| e.to_string())
+}
+fn zeros(t: &HashMap<Slot, Vec<Scalar>>, roots: &[Slot]) -> Result<(), String> {
+    if roots
+        .iter()
+        .any(|s| t[s].iter().any(|&v| v != Scalar::new(0)))
+    {
+        return Err("nonzero root".into());
+    }
+    Ok(())
+}
+fn run() -> Result<(), String> {
+    let args: Vec<_> = env::args().collect();
+    if args.len() != 6 {
+        return Err("expected shift, source, gamma, beta, reference".into());
+    }
+    let shift: u8 = args[1].parse().map_err(|_| "shift")?;
+    let (fx, fb, width, bmax) = match shift {
+        12 => (12, 12, 16, 1295268),
+        58 => (51, 19, 58, 165794422),
+        _ => return Err("unsupported test fixture".into()),
+    };
+    let budget = PortBudget {
+        reference: "experimental",
+        metric: "absolute",
+        aggregation: "element",
+        domain: "bounded inputs",
+        numerator: 1,
+        denominator: 1,
+        worst_case: false,
+    };
+    let port = |fraction_bits, total_bits, min, max| PortPrecision {
+        fraction_bits,
+        total_bits,
+        min,
+        max,
+        zero_point: 0,
+        budget,
+    };
+    let limit = 1i64 << (width - 1);
+    let x = port(fx, width, -limit, limit - 1);
+    let affine = port(12, 22, -(1 << 20), (1 << 20) - 1);
+    let cfg = Config {
+        features: 768,
+        ports: PortPrecisions {
+            x,
+            a: x,
+            b: port(fb, 29, 1, bmax),
+            gamma: affine,
+            beta: affine,
+            y: affine,
+        },
+        normalized_fraction_bits: 12,
+        normalized_total_bits: 18,
+        limb_bits: 20,
+        epsilon_numerator: 1,
+        epsilon_denominator: 100000,
+    };
+    let frozen = Frozen::new(cfg).map_err(|e| e.to_string())?;
+    let profile = frozen.profile().map_err(|e| e.to_string())?;
+    if profile.product_shift != shift {
+        return Err("profile shift".into());
+    }
+
+    let source = read(&args[2])?;
+    let gamma = read(&args[3])?;
+    let beta = read(&args[4])?;
+    let expected = read(&args[5])?;
+    let tables = if shift == 12 { 17 } else { 10 };
+    if source.len() != tables * 16384
+        || gamma.len() != 768
+        || beta.len() != 768
+        || expected.len() != 64 * 768
+    {
+        return Err("fixture shape".into());
+    }
+    let mut x = vec![0i64; 64 * 768];
+    for row in 0..60 {
+        for k in 0..3 {
+            let t = if shift == 12 { 12 + k } else { k };
+            x[row * 768 + k * 256..row * 768 + (k + 1) * 256]
+                .copy_from_slice(&source[t * 16384 + row * 256..t * 16384 + (row + 1) * 256]);
+        }
+    }
+    let w = reciprocal_tensor_witness::compute(&frozen, &x, &gamma, &beta, 64, 60)
+        .map_err(|e| e.to_string())?;
+    let plan =
+        reciprocal_tensor_plan::build(&frozen, 6, 8).map_err(|e| format!("build T64: {e}"))?;
+    let id = plan.frozen_identity(&frozen).map_err(|e| e.to_string())?;
+    for bits in [4, 9] {
+        let other = reciprocal_tensor_plan::build(&frozen, bits, 8)
+            .map_err(|e| format!("build bucket {bits}: {e}"))?;
+        if id == other.frozen_identity(&frozen).map_err(|e| e.to_string())? {
+            return Err("identity bucket".into());
+        }
+    }
+    let mut values = HashMap::new();
+    for (i, t) in plan.row.terminals.iter().enumerate() {
+        values.insert(t.slot, field(&w.row_terminals[i]));
+    }
+    zeros(&run_plan(&plan.row.plan, &values)?, &plan.row.roots)?;
+    let mut values = HashMap::new();
+    add_feature(&mut values, &plan.statistics.feature, &w);
+    for (s, src) in plan.statistics.statistics.iter().zip(&plan.row.statistics) {
+        let i = plan
+            .row
+            .terminals
+            .iter()
+            .position(|t| t.slot == *src)
+            .ok_or("statistics slot")?;
+        values.insert(*s, field(&w.row_terminals[i]));
+    }
+    zeros(
+        &run_plan(&plan.statistics.plan, &values)?,
+        &plan.statistics.roots,
+    )?;
+    let mut values = HashMap::new();
+    add_feature(&mut values, &plan.mean.feature, &w);
+    values.insert(plan.mean.reciprocal, field(&w.reciprocal));
+    values.insert(plan.mean.mean_remainder, field(&w.mean_remainder));
+    for (&s, v) in plan.mean.rhs.iter().zip(&w.mean_rhs) {
+        values.insert(s, field(v));
+    }
+    for (&s, v) in plan.mean.carries.iter().zip(&w.mean_carries) {
+        values.insert(s, field(v));
+    }
+    zeros(&run_plan(&plan.mean.plan, &values)?, &plan.mean.roots)?;
+    let mut values = HashMap::new();
+    add_feature(&mut values, &plan.product.feature, &w);
+    for k in 0..3 {
+        values.insert(plan.product.input[k], field(&pack(&x, k)));
+    }
+    values.insert(plan.product.mean, field(&w.mean));
+    values.insert(plan.product.reciprocal, field(&w.reciprocal));
+    match (&plan.product.middle, &w.split_fragments) {
+        (None, None) => {}
+        (Some(s), Some(v)) => {
+            for k in 0..3 {
+                for j in 0..2 {
+                    values.insert(s[j][k], field(&pack(&v[j], k)));
+                }
+            }
+        }
+        _ => return Err("split shape".into()),
+    }
+    zeros(&run_plan(&plan.product.plan, &values)?, &plan.product.roots)?;
+    let mut values = HashMap::new();
+    for k in 0..3 {
+        values.insert(plan.affine.normalized[k], field(&pack(&w.normalized, k)));
+        values.insert(plan.affine.gamma[k], field(&gamma[k * 256..(k + 1) * 256]));
+        values.insert(plan.affine.beta[k], field(&beta[k * 256..(k + 1) * 256]));
+    }
+    let out = run_plan(&plan.affine.plan, &values)?;
+    for k in 0..3 {
+        if out[&plan.affine.output[k]] != field(&pack(&w.unmasked_output, k)) {
+            return Err("affine output".into());
+        }
+    }
+    if w.output[..60 * 768] != expected[..60 * 768] || w.output[60 * 768..].iter().any(|&v| v != 0)
+    {
+        return Err("output mismatch".into());
+    }
+    println!("instance tensor plans T16/T64/T512 constructed; T64 row/statistics/mean/product roots zero and 46080 outputs match; compute only, no proof or model binding");
+    Ok(())
+}
+fn main() {
+    if let Err(e) = run() {
+        eprintln!("{e}");
+        process::exit(1);
+    }
+}
