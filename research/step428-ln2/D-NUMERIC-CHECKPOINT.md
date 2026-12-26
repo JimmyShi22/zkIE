@@ -121,3 +121,7 @@ A shared mean relation now reduces per-feature quotient/remainder tables to four
 The first attempt failed with `missing output` because unused square/cross statistics were included in the graph. A sums-only helper removed those unused nodes. The next attempt reached the negative check but indexed a nonexistent fifth claim; the check was corrected to an existing claim. Both logs are retained.
 
 The mean component was also exercised with native 64-row B, RA, RHS and carry commitments and feature-domain Q/R tables. Both Q12 and Q51/Q19 real-row tests passed. Each remained a standalone component using independent commitments; no input/bit-source or Model closure is established. The first native test failed with `value opening` because the range verifier received the feature backend instead of the row backend. The corrected test passed, and the failure log remains available.
+
+### Shared native B and mean-remainder commitments
+
+A real-row component test now reuses the same native 64-row B-limb and RA commitments in the mean graph and the separate variance/adjacent-bound graph. It rejects replacement of a shared B root. The combined component run recorded 509 commitments, 919 openings and 4.840 seconds, including repeated range checks. Four unused rows repeat a valid row, so this is not a Model Padding test. Q/R and the row statistics remain independently committed and are not connected to X, the original bit witnesses, or Gpt2Block; there is no end-to-end acceptance yet.
