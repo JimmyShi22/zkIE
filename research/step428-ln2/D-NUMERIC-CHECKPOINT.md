@@ -113,3 +113,9 @@ The variance numerator and adjacent-square constraints now use the same variance
 The variance/bound component now uses a common Graph composition function that rejects mismatched variance slots and limb widths. The first refactor compile failed because a local `roots` binding had been removed before its use; the saved compile log records the error. After fixing it, the 60-row component and mismatched-slot check passed. This adds no source or Block binding.
 
 The shared composition now derives and checks the public reciprocal target from the configured input/reciprocal fractional bits, feature count and epsilon denominator; the component test rejects different precision and target constants. The initial caller compile missed the newly required precision argument; its build log and the corrected passing run are retained. This still does not bind the source statistics to the model.
+
+### Shared row mean component
+
+A shared mean relation now reduces per-feature quotient/remainder tables to four row claims and binds the three-digit B*RA value within the component. Real 60-row Q12 and Q51/Q19 fixtures each passed, including 20 range proofs and missing/wrong root-claim checks. The deliberately changed RA was checked against Compute, not as a separate verifier negative. Q/R, B and RA are still independently committed, not connected to the original input or a shared bit witness; the broadcast fixture is temporary and is not a native-shape Model benchmark.
+
+The first attempt failed with `missing output` because unused square/cross statistics were included in the graph. A sums-only helper removed those unused nodes. The next attempt reached the negative check but indexed a nonexistent fifth claim; the check was corrected to an existing claim. Both logs are retained.

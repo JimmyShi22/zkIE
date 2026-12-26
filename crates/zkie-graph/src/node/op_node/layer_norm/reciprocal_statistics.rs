@@ -57,6 +57,34 @@ fn reduce(g: &mut Builder, values: &[Slot], feature_bits: u8) -> Result<Slot, &'
     }
     result.ok_or("reciprocal statistics shape")
 }
+/// The sums needed by the mean relation without generating square/cross terms.
+pub struct MeanStatistics {
+    pub quotient_sum: Slot,
+    pub remainder_sums: Vec<Slot>,
+}
+pub fn append_means(
+    g: &mut Builder,
+    cfg: Config,
+    z: &[Slot],
+    limbs: &[Vec<Slot>],
+) -> Result<MeanStatistics, &'static str> {
+    cfg.validate()?;
+    if z.len() != cfg.chunks
+        || limbs.len() != cfg.limbs
+        || limbs.iter().any(|v| v.len() != cfg.chunks)
+    {
+        return Err("reciprocal statistics shape");
+    }
+    let quotient_sum = reduce(g, z, cfg.feature_bits)?;
+    let remainder_sums = limbs
+        .iter()
+        .map(|v| reduce(g, v, cfg.feature_bits))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(MeanStatistics {
+        quotient_sum,
+        remainder_sums,
+    })
+}
 /// Each limb contains one input Slot per feature chunk. Caller authenticates
 /// those slots against the original range bit witness and proves their ranges.
 pub fn append(

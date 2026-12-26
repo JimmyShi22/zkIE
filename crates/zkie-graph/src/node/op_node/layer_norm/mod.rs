@@ -540,3 +540,5 @@ pub mod reciprocal_instance;
 pub mod reciprocal_variance;
 
 pub mod reciprocal_bound;
+
+pub mod reciprocal_mean_row;
