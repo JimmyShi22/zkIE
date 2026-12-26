@@ -105,6 +105,33 @@ fn fused_zero_row_relation_roundtrip() {
             opens.insert(slot, data);
         }
     }
+    // These openings authenticate the same terminals used by the relation.
+    // They return claims that still need closure against the upstream graph
+    // and the public model output; this is a component-only check.
+    for (position, slot) in [p.inputs[0], p.outputs[0]].into_iter().enumerate() {
+        let (claim, bridge) = zkie_graph::node::data_node::claim_bridge::prove(
+            &b,
+            &roots[&slot],
+            opens[&slot].clone(),
+            b"row-component",
+            position as u64,
+        )
+        .unwrap();
+        let verified = zkie_graph::node::data_node::claim_bridge::verify(
+            &b,
+            &roots[&slot],
+            b"row-component",
+            position as u64,
+            &bridge,
+        )
+        .unwrap();
+        assert_eq!(claim, verified);
+        assert_eq!(
+            claim.value,
+            zkie_core::protocols::tensor::public::evaluate(&claim.point, |i| values[&slot][i],)
+                .unwrap()
+        );
+    }
     let args: Vec<_> = values.iter().map(|(&s, v)| (s, v.as_slice())).collect();
     let computed = p
         .plan
