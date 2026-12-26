@@ -478,6 +478,27 @@ fn fused_integer_row_compute_handles_zero_and_invalid_inputs() {
         zkie_graph::node::op_node::layer_norm::fused_compute::compute(c, &x[..767], &gamma, &beta)
             .is_err()
     );
+    // Near the signed input envelope, the squared sum exceeds u128
+    // after epsilon scaling; computation must not wrap in the host.
+    let alternating: Vec<_> = (0..768)
+        .map(|i| {
+            if i % 2 == 0 {
+                -(1i64 << 57)
+            } else {
+                (1i64 << 57) - 1
+            }
+        })
+        .collect();
+    let edge = zkie_graph::node::op_node::layer_norm::fused_compute::compute(
+        c,
+        &alternating,
+        &gamma,
+        &beta,
+    )
+    .unwrap();
+    assert_eq!(edge.mean, -1);
+    assert!(edge.divisor > (1i64 << 44));
+    assert_eq!(edge.normalized.len(), 768);
     let mut bad_gamma = gamma;
     bad_gamma[0] = 1 << 13;
     assert!(
