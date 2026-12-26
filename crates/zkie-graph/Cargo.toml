@@ -5,7 +5,7 @@ edition = "2021"
 license = "Apache-2.0"
 
 [features]
-research-test-hooks = []
+research-test-hooks = ["zkie-core/research-test-hooks"]
 
 [dependencies]
 zkie-core = { path = "../zkie-core" }

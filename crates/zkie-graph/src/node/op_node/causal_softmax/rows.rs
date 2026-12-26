@@ -484,26 +484,29 @@ mod virtual_tests {
             &proof
         )
         .is_err());
-        proof
-            .merge
-            .as_mut()
-            .unwrap()
-            .research_shift_result(Scalar::new(1));
-        assert!(verify_rows_virtual(
-            &rows,
-            &tensor,
-            &root,
-            &mr,
-            b"test-virtual-probability",
-            &claim,
-            &proof
-        )
-        .is_err());
-        proof
-            .merge
-            .as_mut()
-            .unwrap()
-            .research_shift_result(Scalar::new(0) - Scalar::new(1));
+        #[cfg(feature = "research-test-hooks")]
+        {
+            proof
+                .merge
+                .as_mut()
+                .unwrap()
+                .research_shift_result(Scalar::new(1));
+            assert!(verify_rows_virtual(
+                &rows,
+                &tensor,
+                &root,
+                &mr,
+                b"test-virtual-probability",
+                &claim,
+                &proof
+            )
+            .is_err());
+            proof
+                .merge
+                .as_mut()
+                .unwrap()
+                .research_shift_result(Scalar::new(0) - Scalar::new(1));
+        }
         proof.product = None;
         assert!(verify_rows_virtual(
             &rows,

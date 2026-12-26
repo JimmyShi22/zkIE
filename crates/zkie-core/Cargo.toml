@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 
+[features]
+research-test-hooks = []
+
 [dependencies]
 p3-challenger = "=0.7.0"
 p3-commit = "=0.7.0"

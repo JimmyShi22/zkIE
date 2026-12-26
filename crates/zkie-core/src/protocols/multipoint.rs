@@ -17,6 +17,7 @@ pub struct Proof {
     sumcheck: product_sumcheck::Proof<Scalar>,
     value: Scalar,
 }
+#[cfg(any(test, feature = "research-test-hooks"))]
 impl Proof {
     #[doc(hidden)]
     pub fn research_shift_result(&mut self, delta: Scalar) {
