@@ -19,6 +19,7 @@ pub struct FeatureInputs {
     pub middle: Option<[Vec<Slot>; 2]>,
 }
 pub struct StatisticsPlan {
+    pub virtualized: bool,
     pub plan: Plan,
     pub feature: FeatureInputs,
     pub statistics: Vec<Slot>,
@@ -159,30 +160,45 @@ pub fn build(
         limb_bits: c.limb_bits,
         limbs: r,
     };
-    let row = reciprocal_row_plan::build(instance)?;
+    let virtual_statistics =
+        usize::from(token_bits) >= zkie_core::pcs::whir::Backend::minimum_num_variables();
+    let row = reciprocal_row_plan::build_with_virtual_statistics(instance, virtual_statistics)?;
     let mut g = Builder::new();
     let feature = feature_inputs(&mut g, chunks, r, instance, false)?;
-    let statistics: Vec<_> = (0..row.statistics.len())
-        .map(|_| g.native_terminal(usize::from(token_bits), false))
-        .collect::<Result<_, _>>()?;
+    let statistics: Vec<_> = if virtual_statistics {
+        Vec::new()
+    } else {
+        (0..row.statistics.len())
+            .map(|_| g.native_terminal(usize::from(token_bits), false))
+            .collect::<Result<_, _>>()?
+    };
     let stats = reciprocal_statistics::append_squares(
         &mut g,
         stcfg,
         &feature.normalized,
         &feature.remainders,
     )?;
-    if stats.len() != statistics.len() {
+    if stats.len() != row.statistics.len() {
         return Err("reciprocal tensor statistics");
     }
-    let mut roots = Vec::new();
-    for (&a, &b) in stats.iter().zip(&statistics) {
-        let b = broadcast(&mut g, b, total, feature_bits..total)?;
-        roots.push(g.sub(a, b)?);
-    }
+    let (statistics, roots) = if virtual_statistics {
+        (stats.clone(), stats)
+    } else {
+        if stats.len() != statistics.len() {
+            return Err("reciprocal tensor statistics");
+        }
+        let mut roots = Vec::new();
+        for (&a, &b) in stats.iter().zip(&statistics) {
+            let b = broadcast(&mut g, b, total, feature_bits..total)?;
+            roots.push(g.sub(a, b)?);
+        }
+        (statistics, roots)
+    };
     let plan = g
         .finish_multi(roots.clone(), true)?
         .with_terminal_claim_merging()?;
     let statistics = StatisticsPlan {
+        virtualized: virtual_statistics,
         plan,
         feature,
         statistics,
@@ -358,7 +374,7 @@ impl TensorPlan {
     pub fn frozen_identity(&self, instance: &Frozen) -> Result<[u8; 32], &'static str> {
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
-        h.update(b"reciprocal-tensor-plan-v7");
+        h.update(b"reciprocal-tensor-plan-v8");
         h.update([self.token_bits, self.feature_bits]);
         if usize::from(self.token_bits) < zkie_core::pcs::whir::Backend::minimum_num_variables() {
             h.update(b"constrained-zero-row-pcs-padding-v1");

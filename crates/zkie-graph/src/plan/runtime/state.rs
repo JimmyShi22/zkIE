@@ -274,6 +274,7 @@ pub struct State<'a> {
     pub(crate) cursor: usize,
     pub(crate) bad: bool,
     pub(crate) active: Option<ActivePorts>,
+    pub(crate) terminal_merge: bool,
 }
 impl State<'_> {
     pub fn transcript(&mut self) -> Result<&mut Context, &'static str> {

@@ -238,6 +238,7 @@ mod transcript_handoff_tests {
             cursor: 0,
             bad: false,
             active: None,
+            terminal_merge: false,
         }
     }
     fn adapter(index: usize, next: Option<usize>) -> Adapter {
@@ -718,6 +719,81 @@ mod shared_virtual_dag_tests {
             .verify(&backend, &roots, &output, &reordered, drive)
             .is_err());
     }
+    #[test]
+    fn native_terminal_merges_multiple_projected_claims() {
+        let backend = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let make_plan = || {
+            let mut g = crate::builder::Builder::new();
+            let native = g.native_terminal(5, false).unwrap();
+            let a = g.terminal();
+            let b = g.terminal();
+            let x = g.native_broadcast(native, 8, (3..8).collect()).unwrap();
+            let y = g.native_broadcast(native, 8, (3..8).collect()).unwrap();
+            let p = g.mul(x, a).unwrap();
+            let q = g.mul(y, b).unwrap();
+            let out = g.add_op(p, q).unwrap();
+            (
+                g.finish(out, true)
+                    .unwrap()
+                    .with_terminal_claim_merging()
+                    .unwrap(),
+                native,
+                a,
+                b,
+                out,
+            )
+        };
+        let (plan, native, a, b, out_slot) = make_plan();
+        let nt: Vec<_> = (0..32).map(|i| Scalar::new(i + 3)).collect();
+        let at: Vec<_> = (0..256).map(|i| Scalar::new(i + 5)).collect();
+        let bt: Vec<_> = (0..256).map(|i| Scalar::new(i + 9)).collect();
+        let nb = backend.with_num_variables(5).unwrap();
+        let (nr, nd) = nb.commit(&nt, &mut nb.context()).unwrap();
+        let (ar, ad) = backend.commit(&at, &mut backend.context()).unwrap();
+        let (br, bd) = backend.commit(&bt, &mut backend.context()).unwrap();
+        let roots = HashMap::from([(native, nr), (a, ar), (b, br)]);
+        let tables = plan
+            .compute_from_terminals(&[(native, &nt), (a, &at), (b, &bt)], compute)
+            .unwrap();
+        let out = tables[&out_slot].clone();
+        let witness = Witness {
+            tables: tables.iter().map(|(s, t)| (*s, t.as_slice())).collect(),
+            openings: HashMap::from([(native, nd), (a, ad), (b, bd)]),
+        };
+        let proof = plan.prove(&backend, &roots, witness, &out, drive).unwrap();
+        let merged = proof
+            .items
+            .iter()
+            .flatten()
+            .filter_map(|item| item.downcast_ref::<BatchedProof>())
+            .filter(|batch| {
+                batch
+                    .child
+                    .downcast_ref::<Vec<Opening>>()
+                    .is_some_and(|o| o.len() == 1)
+            })
+            .count();
+        assert_eq!(merged, 1);
+        let bytes = proof.to_bytes().unwrap();
+        let decoded = Proof::from_bytes(&bytes).unwrap();
+        make_plan()
+            .0
+            .verify(&backend, &roots, &out, &decoded, drive)
+            .unwrap();
+        let mut wrong = out.clone();
+        wrong[0] += Scalar::new(1);
+        assert!(make_plan()
+            .0
+            .verify(&backend, &roots, &wrong, &decoded, drive)
+            .is_err());
+    }
+
     #[test]
     fn scaled_difference_binds_factor_and_both_sources() {
         use crate::node::op_node::scaled_difference::ScaledDifference;

@@ -59,6 +59,14 @@ impl RowPlan {
 /// Build from a frozen instance. This is one part of the tensor relation;
 /// caller supplies row witness sources and proves every terminal range.
 pub fn build(instance: &Frozen) -> Result<RowPlan, &'static str> {
+    build_with_virtual_statistics(instance, false)
+}
+/// When the enclosing tensor has an unpadded native row domain, return row
+/// statistic claims to its producer instead of committing those statistics.
+pub fn build_with_virtual_statistics(
+    instance: &Frozen,
+    virtual_statistics: bool,
+) -> Result<RowPlan, &'static str> {
     let c = instance.config();
     let p = instance.profile()?;
     let w = c.limb_bits;
@@ -100,7 +108,11 @@ pub fn build(instance: &Frozen) -> Result<RowPlan, &'static str> {
     let mut take = |count: usize, range: Range| -> Vec<Slot> {
         (0..count)
             .map(|_| {
-                let slot = g.terminal();
+                let slot = if virtual_statistics && matches!(range, Range::ImpliedByDigits) {
+                    g.deferred_terminal()
+                } else {
+                    g.terminal()
+                };
                 terminals.push(Terminal { slot, range });
                 slot
             })

@@ -262,7 +262,7 @@ fn run() -> Result<(), String> {
                 !matches!(
                     s,
                     Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
-                )
+                ) && !(plan.statistics.virtualized && matches!(s, Source::Statistic(_)))
             })
             .count()
         || committed.data.len() != committed.roots.len()

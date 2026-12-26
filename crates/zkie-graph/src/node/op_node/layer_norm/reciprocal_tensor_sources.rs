@@ -23,6 +23,12 @@ pub enum Source {
     Gamma(usize),
     Beta(usize),
 }
+pub(crate) fn is_virtual(p: &TensorPlan, source: Source) -> bool {
+    matches!(
+        source,
+        Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+    ) || (p.statistics.virtualized && matches!(source, Source::Statistic(_)))
+}
 impl Source {
     pub(crate) fn bytes(self) -> [u8; 17] {
         let (tag, a, b) = match self {
@@ -110,8 +116,10 @@ impl Layout {
         }
         let mut statistics = HashMap::new();
         feature(&mut statistics, &p.statistics.feature, false)?;
-        for (i, &s) in p.statistics.statistics.iter().enumerate() {
-            insert(&mut statistics, s, Source::Statistic(i))?;
+        if !p.statistics.virtualized {
+            for (i, &s) in p.statistics.statistics.iter().enumerate() {
+                insert(&mut statistics, s, Source::Statistic(i))?;
+            }
         }
         let mut mean = HashMap::new();
         feature(&mut mean, &p.mean.feature, false)?;

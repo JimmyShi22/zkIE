@@ -168,7 +168,13 @@ where
         width,
         false,
     )?;
-    for (&dst, &src) in plan.statistics.statistics.iter().zip(&plan.row.statistics) {
+    for (&dst, &src) in plan
+        .statistics
+        .statistics
+        .iter()
+        .zip(&plan.row.statistics)
+        .filter(|_| !plan.statistics.virtualized)
+    {
         let i = plan
             .row
             .terminals
@@ -178,7 +184,27 @@ where
         m.insert(dst, field(&w.row_terminals[i]));
     }
     let statistics = run(&plan.statistics.plan, &m, &drive)?;
-    zero(&statistics, &plan.statistics.roots)?;
+    if plan.statistics.virtualized {
+        for (&dst, &src) in plan.statistics.statistics.iter().zip(&plan.row.statistics) {
+            let i = plan
+                .row
+                .terminals
+                .iter()
+                .position(|t| t.slot == src)
+                .ok_or("statistics source")?;
+            let expected = &w.row_terminals[i];
+            let values = statistics.get(&dst).ok_or("statistics output")?;
+            if values.len() != tokens * width
+                || (0..tokens).any(|r| {
+                    (0..width).any(|j| values[r * width + j] != range::signed(expected[r]))
+                })
+            {
+                return Err("statistics output mismatch");
+            }
+        }
+    } else {
+        zero(&statistics, &plan.statistics.roots)?;
+    }
     let mut m = Tables::new();
     put_feature(
         &mut m,

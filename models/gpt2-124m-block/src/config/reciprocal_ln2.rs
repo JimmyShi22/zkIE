@@ -122,6 +122,32 @@ mod tests {
     }
 
     #[test]
+    fn statistics_use_native_row_claims_only_without_pcs_padding() {
+        use zkie_graph::node::op_node::layer_norm::{
+            reciprocal_tensor_plan,
+            reciprocal_tensor_sources::{Layout, Source},
+        };
+        let instance =
+            reciprocal_instance::Frozen::new(candidate_with_fraction(12).unwrap()).unwrap();
+        for (bits, expected) in [(4, false), (6, true), (9, true)] {
+            let plan = reciprocal_tensor_plan::build(&instance, bits, 8).unwrap();
+            assert_eq!(plan.statistics.virtualized, expected);
+            let layout = Layout::new(&plan).unwrap();
+            assert_eq!(
+                layout
+                    .statistics
+                    .values()
+                    .any(|s| matches!(s, Source::Statistic(_))),
+                !expected
+            );
+            assert!(layout
+                .row
+                .values()
+                .any(|s| matches!(s, Source::Statistic(_))));
+        }
+    }
+
+    #[test]
     fn reciprocal_fraction_is_frozen_and_checked() {
         let q12 = candidate_with_fraction(12).unwrap();
         let q19 = candidate_with_fraction(19).unwrap();

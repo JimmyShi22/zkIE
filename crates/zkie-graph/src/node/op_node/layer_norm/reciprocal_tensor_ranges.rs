@@ -91,27 +91,19 @@ pub(crate) fn scope(
     if roots.len()
         != sources
             .iter()
-            .filter(|s| {
-                !matches!(
-                    s,
-                    Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
-                )
-            })
+            .filter(|s| !reciprocal_tensor_sources::is_virtual(plan, **s))
             .count()
     {
         return Err("reciprocal range source count");
     }
     let mut b = Vec::new();
-    b.extend_from_slice(b"reciprocal-tensor-ranges-v7");
+    b.extend_from_slice(b"reciprocal-tensor-ranges-v8");
     b.extend_from_slice(&(binding.len() as u64).to_le_bytes());
     b.extend_from_slice(binding);
     b.extend_from_slice(&plan.frozen_identity(instance)?);
     for &s in &sources {
         b.extend_from_slice(&s.bytes());
-        if matches!(
-            s,
-            Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
-        ) {
+        if reciprocal_tensor_sources::is_virtual(plan, s) {
             b.extend_from_slice(&0u64.to_le_bytes());
         } else {
             let v = bincode::serialize(roots.get(&s).ok_or("reciprocal range root")?)

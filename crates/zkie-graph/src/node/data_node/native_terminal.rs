@@ -1,6 +1,7 @@
 //! Native-dimension terminal for a full broadcast or a zero-padded slice.
 use crate::node::data_node::GraphBoundary;
 use crate::node::support::*;
+use crate::plan::runtime::BatchedProof;
 use p3_field::PrimeField64;
 use zkie_core::protocols::opening::OpeningRole;
 use zkie_core::protocols::tensor::{axis_map::AxisMap, broadcast as tensor_broadcast};
@@ -81,8 +82,8 @@ impl Relation for NativeTerminal {
         Err("missing terminal input")
     }
     fn prove(&self, s: &mut State<'_>) -> Result<Item, &'static str> {
-        let claims = s.take_claims(self.slot)?;
-        if claims.is_empty() {
+        let original = s.take_claims(self.slot)?;
+        if original.is_empty() {
             return Err("empty terminal claims");
         }
         let root = s.root(self.slot).ok_or("root")?.clone();
@@ -96,12 +97,31 @@ impl Relation for NativeTerminal {
             .with_num_variables(n)
             .map_err(|_| "native backend")?;
         let backend_map = AxisMap::new(n, (0..n).collect())?;
-        let mut proofs = Vec::with_capacity(claims.len());
-        for (i, claim) in claims.iter().enumerate() {
+        let merge = s.terminal_merge
+            && original.len() > 1
+            && self.map.source_variables() >= Backend::minimum_num_variables();
+        let mut claims = Vec::with_capacity(original.len());
+        for claim in &original {
             self.validate_claim(claim)?;
-            let binding = Self::bind_opening(s, self.slot, i)?;
             let mut point = self.map.source_point(&claim.point)?;
             point.resize(n, Scalar::new(0));
+            claims.push(C {
+                point,
+                value: claim.value,
+            });
+        }
+        let batch = if merge {
+            let table = s.table(self.slot)?.to_vec();
+            let (claim, proof) =
+                crate::claim::merge::prove(s.transcript()?, self.slot, &claims, &table)?;
+            claims = vec![claim];
+            Some(proof)
+        } else {
+            None
+        };
+        let mut proofs = Vec::with_capacity(claims.len());
+        for (i, claim) in claims.iter().enumerate() {
+            let binding = Self::bind_opening(s, self.slot, i)?;
             let (value, opening) = tensor_broadcast::prove_native(
                 &GraphBoundary,
                 &b,
@@ -109,7 +129,7 @@ impl Relation for NativeTerminal {
                 &root,
                 &data,
                 &backend_map,
-                &point,
+                &claim.point,
                 &binding,
             )?;
             if value != claim.value {
@@ -118,13 +138,17 @@ impl Relation for NativeTerminal {
             Self::absorb(s, &opening)?;
             proofs.push(opening);
         }
-        Ok(Rc::new(proofs))
+        let child: Item = Rc::new(proofs);
+        if let Some(merge) = batch {
+            Ok(Rc::new(BatchedProof { merge, child }))
+        } else {
+            Ok(child)
+        }
     }
     fn verify(&self, s: &mut State<'_>, p: &dyn Any) -> Result<(), &'static str> {
-        let claims = s.take_claims(self.slot)?;
-        let proofs = p.downcast_ref::<Vec<Opening>>().ok_or("opening proofs")?;
-        if claims.is_empty() || claims.len() != proofs.len() {
-            return Err("opening count");
+        let original = s.take_claims(self.slot)?;
+        if original.is_empty() {
+            return Err("empty terminal claims");
         }
         let root = s.root(self.slot).ok_or("root")?.clone();
         let n = self
@@ -136,18 +160,45 @@ impl Relation for NativeTerminal {
             .with_num_variables(n)
             .map_err(|_| "native backend")?;
         let backend_map = AxisMap::new(n, (0..n).collect())?;
-        for (i, (claim, opening)) in claims.iter().zip(proofs).enumerate() {
+        let merge = s.terminal_merge
+            && original.len() > 1
+            && self.map.source_variables() >= Backend::minimum_num_variables();
+        let mut claims = Vec::with_capacity(original.len());
+        for claim in &original {
             self.validate_claim(claim)?;
-            let binding = Self::bind_opening(s, self.slot, i)?;
             let mut point = self.map.source_point(&claim.point)?;
             point.resize(n, Scalar::new(0));
+            claims.push(C {
+                point,
+                value: claim.value,
+            });
+        }
+        let child: &dyn Any = if merge {
+            let batch = p
+                .downcast_ref::<BatchedProof>()
+                .ok_or("native merge proof")?;
+            let claim =
+                crate::claim::merge::verify(s.transcript()?, self.slot, &claims, &batch.merge)?;
+            claims = vec![claim];
+            batch.child.as_ref()
+        } else {
+            p
+        };
+        let proofs = child
+            .downcast_ref::<Vec<Opening>>()
+            .ok_or("opening proofs")?;
+        if claims.len() != proofs.len() {
+            return Err("opening count");
+        }
+        for (i, (claim, opening)) in claims.iter().zip(proofs).enumerate() {
+            let binding = Self::bind_opening(s, self.slot, i)?;
             tensor_broadcast::verify_native(
                 &GraphBoundary,
                 &b,
                 self.role(),
                 &root,
                 &backend_map,
-                &point,
+                &claim.point,
                 claim.value,
                 &binding,
                 opening,

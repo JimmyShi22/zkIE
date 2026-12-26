@@ -1306,6 +1306,7 @@ impl Plan {
                 cursor: 0,
                 bad: false,
                 active: None,
+                terminal_merge: self.terminal_merge,
             },
         ))
     }

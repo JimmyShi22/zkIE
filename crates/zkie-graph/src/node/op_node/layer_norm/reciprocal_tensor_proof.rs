@@ -146,12 +146,7 @@ fn roots_for(
 ) -> Result<HashMap<Slot, Commitment>, &'static str> {
     mapping
         .iter()
-        .filter(|(_, source)| {
-            !matches!(
-                source,
-                Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
-            )
-        })
+        .filter(|(_, source)| roots.contains_key(source))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -202,12 +197,7 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
-        .filter(|(_, source)| {
-            !matches!(
-                source,
-                Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
-            )
-        })
+        .filter(|(_, source)| committed.roots.contains_key(source))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -268,12 +258,7 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
-        .filter(|(_, source)| {
-            !matches!(
-                source,
-                Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
-            )
-        })
+        .filter(|(_, source)| committed.roots.contains_key(source))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -452,6 +437,47 @@ fn remainder_merge_context(
     ctx.append(b"chunk", &(chunk as u64).to_le_bytes());
     ctx
 }
+fn statistics_claims(
+    plan: &TensorPlan,
+    row_pending: &HashMap<Slot, Vec<Evaluation>>,
+    backend: &Backend,
+    global: &[u8],
+) -> Result<Vec<(Slot, Evaluation)>, &'static str> {
+    if !plan.statistics.virtualized {
+        return Ok(zero_claims(
+            backend,
+            global,
+            1,
+            &plan.statistics.roots,
+            backend.num_variables(),
+        ));
+    }
+    if plan.row.statistics.len() != plan.statistics.statistics.len() {
+        return Err("reciprocal statistic claims");
+    }
+    let mut result = Vec::new();
+    for (&row_slot, &producer) in plan.row.statistics.iter().zip(&plan.statistics.statistics) {
+        let claims = row_pending
+            .get(&row_slot)
+            .filter(|v| !v.is_empty())
+            .ok_or("reciprocal statistic claim")?;
+        for claim in claims {
+            if claim.point.len() != usize::from(plan.token_bits) {
+                return Err("reciprocal statistic point");
+            }
+            let mut point = vec![Scalar::new(0); usize::from(plan.feature_bits)];
+            point.extend_from_slice(&claim.point);
+            result.push((
+                producer,
+                Claim {
+                    point,
+                    value: claim.value,
+                },
+            ));
+        }
+    }
+    Ok(result)
+}
 /// Prove all native source ranges and all five relation plans. Output claims
 /// are caller-owned. Returned input claims remain pending and must be closed.
 pub fn prove_grouped<D>(
@@ -497,13 +523,6 @@ where
         &plan.row.roots,
         usize::from(plan.token_bits).max(Backend::minimum_num_variables()),
     );
-    let stat_claim = zero_claims(
-        backend,
-        &global,
-        1,
-        &plan.statistics.roots,
-        backend.num_variables(),
-    );
     let mean_claim = zero_claims(
         backend,
         &global,
@@ -527,19 +546,36 @@ where
         .flat_map(|(slot, group)| group.iter().cloned().map(move |claim| (slot, claim)))
         .collect();
     let mut graphs = Vec::new();
-    graphs.push({
+    let (row_graph, row_pending) = {
         let _scope = zkie_core::metrics::Scope::new("row");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
-        stage_prove(
-            &plan.row.plan,
-            &row_backend,
-            &layout.row,
-            committed,
-            &tables.row,
-            &row_claim,
-            &drive,
-        )?
-    });
+        if plan.statistics.virtualized {
+            product_prove(
+                &plan.row.plan,
+                &row_backend,
+                &layout.row,
+                committed,
+                &tables.row,
+                &row_claim,
+                &drive,
+            )?
+        } else {
+            (
+                stage_prove(
+                    &plan.row.plan,
+                    &row_backend,
+                    &layout.row,
+                    committed,
+                    &tables.row,
+                    &row_claim,
+                    &drive,
+                )?,
+                HashMap::new(),
+            )
+        }
+    };
+    graphs.push(row_graph);
+    let stat_claim = statistics_claims(plan, &row_pending, backend, &global)?;
     let (statistics_graph, statistics_pending) = {
         let _scope = zkie_core::metrics::Scope::new("statistics");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
@@ -708,13 +744,6 @@ where
         &plan.row.roots,
         usize::from(plan.token_bits).max(Backend::minimum_num_variables()),
     );
-    let stat_claim = zero_claims(
-        backend,
-        &global,
-        1,
-        &plan.statistics.roots,
-        backend.num_variables(),
-    );
     let mean_claim = zero_claims(
         backend,
         &global,
@@ -737,19 +766,33 @@ where
         .zip(output.iter())
         .flat_map(|(slot, group)| group.iter().cloned().map(move |claim| (slot, claim)))
         .collect();
-    {
+    let row_pending = {
         let _scope = zkie_core::metrics::Scope::new("row");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
-        stage_verify(
-            &plan.row.plan,
-            &row_backend,
-            &layout.row,
-            roots,
-            &row_claim,
-            &proof.graphs[0],
-            &drive,
-        )?;
-    }
+        if plan.statistics.virtualized {
+            product_verify(
+                &plan.row.plan,
+                &row_backend,
+                &layout.row,
+                roots,
+                &row_claim,
+                &proof.graphs[0],
+                &drive,
+            )?
+        } else {
+            stage_verify(
+                &plan.row.plan,
+                &row_backend,
+                &layout.row,
+                roots,
+                &row_claim,
+                &proof.graphs[0],
+                &drive,
+            )?;
+            HashMap::new()
+        }
+    };
+    let stat_claim = statistics_claims(plan, &row_pending, backend, &global)?;
     let statistics_pending = {
         let _scope = zkie_core::metrics::Scope::new("statistics");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
