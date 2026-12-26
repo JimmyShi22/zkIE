@@ -110,7 +110,35 @@ def check_row(row, f):
     assert b*b*s == ((1 << (2*k))*sum(q*q for q in z)
                      + (1 << (k+1))*sum(q*t for q, t in pairs)
                      + sum(t*t for t in r))
-    return max(p1,p2,p3,p4), max(i.bit_length(),j.bit_length(),high.bit_length()), dlow, dhigh, max_signed_column
+    # Build the exact square identity from per-row aggregates of 20-bit
+    # remainder limbs. Signed aggregates are split into signed digits before
+    # shifting, so even intermediate columns stay below the field center.
+    remainder_limbs = [[(v >> (20*a)) & (RADIX-1) for v in r]
+                       for a in range((k+19)//20)]
+    terms = [(sum(q*q for q in z), 2*k)]
+    for a, limb in enumerate(remainder_limbs):
+        terms.append((sum(q*v for q, v in zip(z, limb)), k+1+20*a))
+        for c, other in enumerate(remainder_limbs):
+            terms.append((sum(u*v for u, v in zip(limb, other)), 20*(a+c)))
+    coefficients = {}
+    for value, shift in terms:
+        sign = -1 if value < 0 else 1
+        col, bit = divmod(shift, 20)
+        for index, d in enumerate(digits(abs(value))):
+            coefficients[col+index] = coefficients.get(col+index, 0) + sign*(d << bit)
+    lhs = digits(b*b*s)
+    columns = max(max(coefficients, default=0)+3, len(lhs)+2)
+    carry = 0
+    max_variance_column = 0
+    for col in range(columns):
+        v = carry + coefficients.get(col, 0) - (lhs[col] if col < len(lhs) else 0)
+        assert abs(v) < CENTER
+        max_variance_column = max(max_variance_column, abs(v))
+        carry, digit = divmod(v, RADIX)
+        assert digit == 0
+    assert carry == 0
+    return (max(p1,p2,p3,p4), max(i.bit_length(),j.bit_length(),high.bit_length()),
+            dlow, dhigh, max_signed_column, max_variance_column)
 
 
 def main():
@@ -127,6 +155,7 @@ def main():
                           "max_limb_column": max(t[0] for t in checks),
                           "max_whole_integer_bits": max(t[1] for t in checks),
                           "max_abs_mean_carry_column": max(t[4] for t in checks),
+                          "max_abs_variance_carry_column": max(t[5] for t in checks),
                           "minimum_upper_gap": str(min(t[3] for t in checks))}
     report = {"status": "offline integer witness checks; no proof or model acceptance",
               "input_sha256": hashlib.sha256(raw).hexdigest(), "limb_bits": 20,
