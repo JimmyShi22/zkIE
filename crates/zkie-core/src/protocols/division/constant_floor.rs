@@ -25,7 +25,7 @@ impl Config {
         Ok(qlo * d >= nlo && qhi * d + d - 1 <= nhi)
     }
     pub fn validate(self) -> Result<(), &'static str> {
-        if self.shift == 0 || self.shift > 30 {
+        if self.shift == 0 || self.shift > 62 {
             return Err("shift");
         }
         range::checked_bounds(self.numerator_min, self.numerator_bits)?;

@@ -22,6 +22,7 @@ fn native_capture_matches_independent_integer_reference() {
             for row in case["rows"].as_array().unwrap() {
                 let c = Config {
                     fx: bits,
+                    input_bits: (bits + 4) as u8,
                     fg: bits,
                     fb: bits,
                     fy: bits,

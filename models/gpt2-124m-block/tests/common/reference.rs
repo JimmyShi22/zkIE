@@ -147,6 +147,7 @@ mod tests {
         let beta = vec![0; FEATURES];
         let c = Config {
             fx: 8,
+            input_bits: 12,
             fg: 8,
             fb: 8,
             fy: 8,
@@ -164,6 +165,7 @@ mod tests {
     fn errors() {
         let c = Config {
             fx: 8,
+            input_bits: 12,
             fg: 8,
             fb: 8,
             fy: 8,

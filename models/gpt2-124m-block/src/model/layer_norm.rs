@@ -212,7 +212,10 @@ impl LayerNormComponent {
         config: Config,
         tokens: usize,
     ) -> Result<Self, &'static str> {
-        if config != q8_config() && config != q12_config() {
+        if config != q8_config()
+            && config != q12_config()
+            && config != crate::config::ln2_q12_config()
+        {
             return Err("unsupported precision");
         }
         let w = 4096i64 << (config.fg - 8);

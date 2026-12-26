@@ -4,6 +4,7 @@ pub const FEATURES: usize = 768;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
     pub fx: u32,
+    pub input_bits: u8,
     pub fg: u32,
     pub fb: u32,
     pub fy: u32,
@@ -15,6 +16,7 @@ pub struct Config {
 pub fn q8_config() -> Config {
     Config {
         fx: 8,
+        input_bits: 12,
         fg: 8,
         fb: 8,
         fy: 8,
@@ -27,6 +29,7 @@ pub fn q8_config() -> Config {
 pub fn q12_config() -> Config {
     Config {
         fx: 12,
+        input_bits: 16,
         fg: 12,
         fb: 12,
         fy: 12,
@@ -36,8 +39,15 @@ pub fn q12_config() -> Config {
         l_min: 64,
     }
 }
+/// Independent LN2 instance: Q12 values with an explicitly constrained 19-bit input.
+pub fn ln2_q12_config() -> Config {
+    Config {
+        input_bits: 19,
+        ..q12_config()
+    }
+}
 pub fn input_width(c: Config) -> u8 {
-    (c.fx + 4) as u8
+    c.input_bits
 }
 pub fn input_min(c: Config) -> i64 {
     -(1i64 << (input_width(c) - 1))

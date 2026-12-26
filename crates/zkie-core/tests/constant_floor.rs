@@ -160,3 +160,65 @@ fn virtual_floor_returns_a_claim_bound_to_its_numerator() {
     let (r, d) = floor::commit_virtual(&b, &bad).unwrap();
     assert!(floor::prove_virtual(&Direct, &b, cfg, &r, &d, &bad, b"request").is_err());
 }
+
+#[test]
+fn q51_to_q12_floor_preserves_signed_remainder_and_boundaries() {
+    let shift = 51 - 12;
+    let divisor = 1i64 << shift;
+    let cfg = Config {
+        shift,
+        numerator_min: -(1i64 << 57),
+        numerator_bits: 58,
+        quotient_min: -(1i64 << 18),
+        quotient_bits: 19,
+    };
+    cfg.validate().unwrap();
+    assert_eq!(cfg.numerator_range_implied(), Ok(true));
+    let mut values = vec![0i64; 256];
+    values[..8].copy_from_slice(&[
+        -divisor - 1,
+        -divisor,
+        -1,
+        0,
+        1,
+        divisor - 1,
+        divisor,
+        (1i64 << 57) - 1,
+    ]);
+    let w = floor::compute(&values, cfg).unwrap();
+    assert_eq!(&w.quotient[..7], &[-2, -1, -1, 0, 0, 0, 1]);
+    assert_eq!(
+        &w.remainder[..7],
+        &[divisor - 1, 0, divisor - 1, 0, 1, divisor - 1, 0]
+    );
+    assert!(floor::compute(&[1i64 << 57], cfg).is_err());
+    assert!(floor::compute(&[-(1i64 << 57) - 1], cfg).is_err());
+    let b = support::backend(Parameters {
+        version: 1,
+        num_variables: 8,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    let (roots, data) = floor::commit_virtual(&b, &w).unwrap();
+    let (proof, claim) =
+        floor::prove_virtual(&Direct, &b, cfg, &roots, &data, &w, b"q51-to-q12").unwrap();
+    let checked = floor::verify_virtual(&Direct, &b, cfg, &roots, &proof, b"q51-to-q12").unwrap();
+    assert_eq!(checked.point, claim.point);
+    assert_eq!(checked.value, claim.value);
+    assert!(floor::verify_virtual(
+        &Direct,
+        &b,
+        Config { shift: 38, ..cfg },
+        &roots,
+        &proof,
+        b"q51-to-q12"
+    )
+    .is_err());
+    let mut bad = floor::compute(&values, cfg).unwrap();
+    bad.remainder[0] = divisor;
+    let (bad_roots, bad_data) = floor::commit_virtual(&b, &bad).unwrap();
+    assert!(
+        floor::prove_virtual(&Direct, &b, cfg, &bad_roots, &bad_data, &bad, b"q51-to-q12").is_err()
+    );
+}
