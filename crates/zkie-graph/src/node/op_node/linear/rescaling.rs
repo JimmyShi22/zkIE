@@ -300,4 +300,43 @@ mod virtual_quotient_tests {
         proof.remainder_value += Scalar::new(1);
         assert!(verify_virtual_quotient_opening(&b, cfg, &proof, &claim, b"floor-test").is_err());
     }
+    #[test]
+    fn virtual_quotient_q51_to_q12_routes_claim_and_checks_remainder() {
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let super::super::super::rescale::Conversion::FloorDown(cfg) =
+            super::super::super::rescale::Conversion::checked_floor_down(51, 12, -(1 << 18), 19)
+                .unwrap()
+        else {
+            panic!("configuration");
+        };
+        let d = 1i64 << cfg.shift;
+        let mut values = vec![0i64; 256];
+        values[..7].copy_from_slice(&[-d - 1, -d, -1, 0, 1, d - 1, d]);
+        let witness = core::compute(&values, cfg).unwrap();
+        let (prepared, range_claim) =
+            prepare_virtual_quotient(&b, cfg, &witness, b"ln2-q51-q12").unwrap();
+        let claim = crate::Claim {
+            point: range_claim.point,
+            value: range_claim.value,
+        };
+        let (mut proof, source) =
+            prove_virtual_quotient_opening(&b, cfg, prepared, &claim, b"ln2-q51-q12").unwrap();
+        let checked_range =
+            verify_virtual_quotient_ranges(&b, cfg, &proof, b"ln2-q51-q12").unwrap();
+        assert_eq!(checked_range.point, claim.point);
+        assert_eq!(checked_range.value, claim.value);
+        let checked =
+            verify_virtual_quotient_opening(&b, cfg, &proof, &claim, b"ln2-q51-q12").unwrap();
+        assert_eq!(checked.value, source.value);
+        assert_eq!(checked.value, eval(&values, &checked.point));
+        assert!(verify_virtual_quotient_ranges(&b, cfg, &proof, b"different-request").is_err());
+        proof.remainder_value += Scalar::new(1);
+        assert!(verify_virtual_quotient_opening(&b, cfg, &proof, &claim, b"ln2-q51-q12").is_err());
+    }
 }

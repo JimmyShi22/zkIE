@@ -64,6 +64,9 @@ pub struct Proof {
     graphs: Vec<Vec<u8>>,
 }
 impl Proof {
+    pub(crate) fn input_root(&self, chunk: usize) -> Option<&Commitment> {
+        self.dynamic.get(&format!("x{chunk}"))
+    }
     pub fn internal_graph_count(&self) -> usize {
         self.graphs.len()
     }
@@ -480,7 +483,7 @@ impl LayerNormComponent {
                 .collect(),
         })
     }
-    fn terminal_backend(&self, name: &str) -> Result<Backend, &'static str> {
+    pub(crate) fn terminal_backend(&self, name: &str) -> Result<Backend, &'static str> {
         let vars = if name == "a" || name == "b" {
             (self.layout.tokens.trailing_zeros() as usize).max(Backend::minimum_num_variables())
         } else if name.starts_with("gamma") || name.starts_with("beta") {
@@ -621,6 +624,41 @@ impl LayerNormComponent {
             if p.dynamic.get(&name) != Some(&r) {
                 return Err("input root");
             }
+        }
+        self.verify_output_claims_linked(
+            c,
+            p,
+            claims,
+            &(0..self.layout.chunks)
+                .map(|i| p.dynamic.get(&format!("x{i}")).cloned().ok_or("input root"))
+                .collect::<Result<Vec<_>, _>>()?,
+        )
+    }
+
+    /// The caller must independently authenticate each supplied input root
+    /// against its producer before accepting this linked verification.
+    pub(crate) fn verify_output_claims_linked(
+        &self,
+        c: &Commitments,
+        p: &Proof,
+        claims: &OutputClaims,
+        linked_roots: &[Commitment],
+    ) -> Result<(), &'static str> {
+        self.check(c)?;
+        let names = self.names();
+        let kinds = self.kinds();
+        if self.approved != Some(c.dag)
+            || p.dag != c.dag.0
+            || p.graphs.len() != kinds.len()
+            || p.ranges.len() != names.len()
+            || p.dynamic.len() != names.len()
+            || linked_roots.len() != self.layout.chunks
+            || linked_roots
+                .iter()
+                .enumerate()
+                .any(|(i, root)| p.dynamic.get(&format!("x{i}")) != Some(root))
+        {
+            return Err("linked ln input roots");
         }
         for (name, range) in names.iter().zip(&p.ranges) {
             let (min, width) = self.range_config(name);

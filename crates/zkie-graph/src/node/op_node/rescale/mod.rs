@@ -17,6 +17,43 @@ pub(crate) struct ExactUpProof {
     value: Scalar,
 }
 
+impl Conversion {
+    /// Construct Euclidean downscaling from port precision and quotient bounds.
+    /// The caller must bind and enforce the resulting numerator range.
+    pub fn checked_floor_down(
+        source_fraction_bits: u8,
+        target_fraction_bits: u8,
+        quotient_min: i64,
+        quotient_bits: u8,
+    ) -> Result<Self, &'static str> {
+        let shift = source_fraction_bits
+            .checked_sub(target_fraction_bits)
+            .ok_or("rescale precision")?;
+        if shift == 0 || shift > 62 {
+            return Err("rescale shift");
+        }
+        let numerator_bits = quotient_bits.checked_add(shift).ok_or("rescale width")?;
+        if numerator_bits > 62 {
+            return Err("rescale width");
+        }
+        let minimum = i128::from(quotient_min)
+            .checked_mul(1i128 << shift)
+            .ok_or("rescale bound")?;
+        let config = FloorConfig {
+            shift,
+            numerator_min: i64::try_from(minimum).map_err(|_| "rescale bound")?,
+            numerator_bits,
+            quotient_min,
+            quotient_bits,
+        };
+        config.validate()?;
+        if !config.numerator_range_implied()? {
+            return Err("rescale bound");
+        }
+        Ok(Self::FloorDown(config))
+    }
+}
+
 pub struct Rescale {
     pub out: Slot,
     pub input: Slot,
@@ -288,6 +325,22 @@ mod tests {
             max,
             rounding: Rounding::Exact,
         }
+    }
+
+    #[test]
+    fn checked_floor_configuration_derives_q51_to_q12_and_rejects_invalid_widths() {
+        let conversion = Conversion::checked_floor_down(51, 12, -(1 << 18), 19).unwrap();
+        let Conversion::FloorDown(c) = conversion else {
+            panic!("wrong conversion");
+        };
+        assert_eq!(c.shift, 39);
+        assert_eq!(c.numerator_min, -(1i64 << 57));
+        assert_eq!(c.numerator_bits, 58);
+        assert_eq!(c.numerator_range_implied(), Ok(true));
+        assert!(Conversion::checked_floor_down(12, 51, -1, 2).is_err());
+        assert!(Conversion::checked_floor_down(51, 51, -1, 2).is_err());
+        assert!(Conversion::checked_floor_down(63, 0, -1, 2).is_err());
+        assert!(Conversion::checked_floor_down(51, 12, -1, 24).is_err());
     }
 
     #[test]

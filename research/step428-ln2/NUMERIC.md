@@ -22,3 +22,11 @@ A Q51-to-Q12 signed-floor test checks negative Euclidean division, endpoints,
 remainder bounds, a virtual numerator proof and incorrect configuration/remainder
 rejection. The floor implementation uses checked bounds and supports the required
 39-bit shift; its prior 30-bit limit was a capability limit.
+
+An intermediate component proof links three LN input commitments to three
+constant-floor relations, verifies their shared quotient roots, and reduces the
+three resulting residual claims to one. It passes a captured 60-token test and
+rejects altered request/output and an omitted floor relation. It is not the
+complete Block proof: the residual claim is not yet passed into the projection,
+the exact graph DataNode identity still needs to be bound, and the existing
+LayerNorm input terminal still uses commitments rather than a virtual input.
