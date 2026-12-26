@@ -987,6 +987,11 @@ fn independent_bucket_basic_16_and_512() {
     ] {
         let mut input = original.clone();
         input.0.resize(length, vec![0; 768]);
+        if bucket == 512 && p.probability_bits == 10 {
+            assert!(matches!(Gpt2Block::new(&p, length), Err("invalid budget")));
+            eprintln!("bucket=512 q10_rejected=invalid budget");
+            continue;
+        }
         let model = Gpt2Block::new(&p, length).unwrap();
         assert_eq!(model.initialized_buckets(), [bucket]);
         assert_eq!(model.actual_domains(), domains);

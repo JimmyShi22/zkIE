@@ -22,12 +22,9 @@ for bits in 10 11 12 13 14 15; do
   taskset -c 0-15 python3 research/step424-causal-softmax/measure.py "$binary" real_60_independent_bucket_model --ignored --exact --nocapture > "$dir/model.log" 2>&1
   taskset -c 0-15 "$binary" independent_bucket_saved_proof_verifier --ignored --exact --nocapture > "$dir/independent.log" 2>&1
   taskset -c 0-15 "$binary" projection_precision_budget_changes_dag --ignored --exact --nocapture > "$dir/dag.log" 2>&1
-  if [ "$bits" != 10 ]; then
-    taskset -c 0-15 "$binary" independent_bucket_basic_16_and_512 --ignored --exact --nocapture > "$dir/buckets.log" 2>&1
-  fi
+  taskset -c 0-15 "$binary" independent_bucket_basic_16_and_512 --ignored --exact --nocapture > "$dir/buckets.log" 2>&1
   sha256sum "$dir/proof.bin" "$dir/commitment.bin" "$dir/identity.bin" > "$dir/artifacts.sha256"
   printf 'completed Q%s\n' "$bits"
 done
-for test in unsafe_natural_precision_is_rejected q10_512_bucket_tolerance_is_rejected; do
- taskset -c 0-15 "$binary" "$test" --ignored --exact --nocapture > "$ZKIE_EVIDENCE/$test.log" 2>&1
-done
+ZKIE_PROBABILITY_BITS=16 ZKIE_SOFTMAX_TABLE="$ZKIE_TABLES/exp-q14-q16.i64le" ZKIE_PROJECTION_NUMERIC="$ZKIE_NUMERIC/q16" taskset -c 0-15 "$binary" unsafe_natural_precision_is_rejected --ignored --exact --nocapture > "$ZKIE_EVIDENCE/unsafe_natural_precision_is_rejected.log" 2>&1
+ZKIE_PROBABILITY_BITS=10 ZKIE_SOFTMAX_TABLE="$ZKIE_TABLES/exp-q14-q10.i64le" ZKIE_PROJECTION_NUMERIC="$ZKIE_NUMERIC/q10" taskset -c 0-15 "$binary" q10_512_bucket_tolerance_is_rejected --ignored --exact --nocapture > "$ZKIE_EVIDENCE/q10_512_bucket_tolerance_is_rejected.log" 2>&1

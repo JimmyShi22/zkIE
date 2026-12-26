@@ -9,7 +9,7 @@ def val(line,key):
  if not m: raise ValueError(('missing time',key))
  return float(m.group(1))*{'ns':1e-9,'us':1e-6,'µs':1e-6,'ms':1e-3,'s':1}[m.group(2)]
 def seq(line,key):
- return ast.literal_eval(line.split(key+'=',1)[1])
+ return ast.literal_eval(line.split(key+'=',1)[1].split(' dag=',1)[0])
 for bits in (10,11,12,13,14,15):
  lines=(root/f'q{bits}'/'model.log').read_text().splitlines()
  def find(s):
