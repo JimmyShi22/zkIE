@@ -122,7 +122,6 @@ pub struct Proof {
     identity: [u8; 32],
     inner: soft::Proof,
     attention: Option<value_proof::Proof>,
-    probability_opening: Option<zkie_core::pcs::whir::Opening>,
 }
 impl Proof {
     #[cfg(feature = "research-test-hooks")]
@@ -136,8 +135,16 @@ impl Proof {
         }
     }
     #[cfg(feature = "research-test-hooks")]
-    pub fn research_omit_probability_opening(&mut self) {
-        self.probability_opening = None;
+    pub fn research_wrong_p_merge(&mut self) {
+        self.inner.research_wrong_merge();
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_omit_p_merge(&mut self) {
+        self.inner.research_omit_merge();
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_omit_p_reduction(&mut self) {
+        self.inner.research_omit_reduction();
     }
     #[cfg(feature = "research-test-hooks")]
     pub fn research_wrong_bucket(&mut self) {
@@ -176,14 +183,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v2".to_vec();
+        let mut bytes = b"zkie-independent-proof-v3-virtual-p".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v2")
+            .strip_prefix(b"zkie-independent-proof-v3-virtual-p")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -429,20 +436,14 @@ impl Model for Gpt2Block {
         )?;
         self.softmax.record("attention_value_prove", av_start);
         let v_claims = [claims.value, claims.value_range];
-        let (inner, probability_data) = self.softmax.prove_relation_with_v(
+        let inner = self.softmax.prove_relation_virtual_with_v(
             input,
             &c.graph,
             &Output(w.probabilities.clone()),
             &w.inner,
             &v_claims,
             &bind,
-        )?;
-        let probability_opening = value_proof::open_probability(
-            self.softmax.score.tensor_backend(),
-            inner.output_root()?,
-            probability_data,
             &claims.probability,
-            &bind,
         )?;
         Ok(Proof {
             bucket: self.bucket,
@@ -450,7 +451,6 @@ impl Model for Gpt2Block {
             identity: c.identity.0,
             inner,
             attention: Some(attention),
-            probability_opening: Some(probability_opening),
         })
     }
     fn verify(&self, s: &Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
@@ -483,17 +483,13 @@ impl Model for Gpt2Block {
         )?;
         self.softmax.record("attention_value_verify", av_start);
         let v_claims = [claims.value, claims.value_range];
-        let probability_root = self
-            .softmax
-            .verify_relation_with_v(&s.input, &c.graph, &p.inner, &v_claims, &bind)?;
-        value_proof::verify_probability(
-            self.softmax.score.tensor_backend(),
-            &probability_root,
-            &claims.probability,
+        self.softmax.verify_relation_virtual_with_v(
+            &s.input,
+            &c.graph,
+            &p.inner,
+            &v_claims,
             &bind,
-            p.probability_opening
-                .as_ref()
-                .ok_or("missing probability opening")?,
+            &claims.probability,
         )
     }
 }

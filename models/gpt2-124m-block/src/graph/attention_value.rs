@@ -156,7 +156,7 @@ pub(crate) fn compile(
     spec.approved_graph = graph.canonical_topology();
     spec.model.extend(b";attention-value-q44-v1");
     spec.relation_versions
-        .extend(b";attention-value-einsum-v1;value-range-v1");
+        .extend(b";attention-value-einsum-v1;value-range-v1;softmax-virtual-p-merge-v1");
     spec.rules
         .extend(b";value-source-fused-qkv-v1;causal-prefix-from-softmax");
     graph

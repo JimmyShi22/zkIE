@@ -17,6 +17,12 @@ pub struct Proof {
     sumcheck: product_sumcheck::Proof<Scalar>,
     value: Scalar,
 }
+impl Proof {
+    #[doc(hidden)]
+    pub fn research_shift_result(&mut self, delta: Scalar) {
+        self.value += delta;
+    }
+}
 fn bind(ctx: &mut Context, slot: u64, claims: &[C]) -> Result<Vec<Scalar>, &'static str> {
     if claims.len() < 2 {
         return Err("merge shape");

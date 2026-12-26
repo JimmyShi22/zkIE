@@ -79,15 +79,9 @@ impl Commitments {
 pub struct Proof {
     score: Option<attention_score::Proof>,
     softmax: Option<op::proof::Proof>,
+    virtual_softmax: Option<op::proof::VirtualProof>,
 }
 impl Proof {
-    pub(crate) fn output_root(&self) -> Result<&Commitment, &'static str> {
-        Ok(self
-            .softmax
-            .as_ref()
-            .ok_or("missing softmax proof")?
-            .output_root())
-    }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         let mut out = b"zkie-gpt2-causal-softmax-v4-heterogeneous-prefix".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "softmax proof encode")?);
@@ -514,9 +508,101 @@ impl CausalSoftmaxComponent {
             Proof {
                 score: Some(score),
                 softmax: Some(softmax),
+                virtual_softmax: None,
             },
             node_witness.output,
         ))
+    }
+    pub(crate) fn prove_relation_virtual_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        output: &Output,
+        w: &Witness,
+        v_claims: &[zkie_graph::node::op_node::batched_matmul::proof::TensorClaim],
+        bind: &[u8],
+        probability_claim: &zkie_graph::node::op_node::batched_matmul::proof::TensorClaim,
+    ) -> Result<Proof, &'static str> {
+        self.check(c)?;
+        let padded = pad_input(input, self.node.config().tokens)?;
+        let t = std::time::Instant::now();
+        let score_pcs = zkie_engine::metrics::timing::pcs_counters();
+        let (score, data) = self.score.prove_for_consumer_with_v(
+            &padded,
+            &c.score,
+            &w.score_output,
+            &w.score,
+            bind,
+            v_claims,
+        )?;
+        self.record("score_prove", t);
+        self.record_pcs_delta(
+            [
+                "score_prove_commit_count",
+                "score_prove_commit_ns",
+                "score_prove_open_count",
+                "score_prove_open_ns",
+                "score_prove_verify_open_count",
+                "score_prove_verify_open_ns",
+            ],
+            score_pcs,
+        );
+        let tensor = self.score.tensor_backend();
+        let root = score.output_root()?;
+        let t = std::time::Instant::now();
+        let soft_pcs = zkie_engine::metrics::timing::pcs_counters();
+        let (actual, mask_root, softmax, node_witness) = op::proof::prove_virtual_with_length(
+            &self.node,
+            &self.rows,
+            tensor,
+            &self.output_wide,
+            &w.score_output.0,
+            &op::Output(output.0.clone()),
+            &w.softmax,
+            root,
+            &data,
+            &c.output_table,
+            c.output_table_data.as_ref().ok_or("missing table data")?,
+            Tables {
+                output: &self.output_table,
+            },
+            &bind,
+            input.0.len(),
+            &zkie_graph::Claim {
+                point: probability_claim.point.clone(),
+                value: probability_claim.value,
+            },
+        )?;
+        self.record("softmax_prove", t);
+        self.record_pcs_delta(
+            [
+                "soft_prove_commit_count",
+                "soft_prove_commit_ns",
+                "soft_prove_open_count",
+                "soft_prove_open_ns",
+                "soft_prove_verify_open_count",
+                "soft_prove_verify_open_ns",
+            ],
+            soft_pcs,
+        );
+        self.timings
+            .lock()
+            .expect("timings")
+            .extend(node_witness.timings);
+        let (expected_mask, _) = tensor
+            .commit(
+                &mask(self.node.config(), input.0.len())?,
+                &mut tensor.context(),
+            )
+            .map_err(|_| "softmax mask commit")?;
+        if actual != output.0 || mask_root != expected_mask {
+            return Err("softmax execution mismatch");
+        }
+        Ok(Proof {
+            score: Some(score),
+            softmax: None,
+            virtual_softmax: Some(softmax),
+        })
     }
 }
 impl CausalSoftmaxComponent {
@@ -622,6 +708,9 @@ impl CausalSoftmaxComponent {
         let cfg = self.node.config();
         let padded = pad_input(input, cfg.tokens)?;
         let score = proof.score.as_ref().ok_or("missing score proof")?;
+        if proof.virtual_softmax.is_some() {
+            return Err("unexpected virtual softmax proof");
+        }
         let s = proof.softmax.as_ref().ok_or("missing softmax proof")?;
         let t = std::time::Instant::now();
         let score_pcs = zkie_engine::metrics::timing::pcs_counters();
@@ -678,10 +767,110 @@ impl CausalSoftmaxComponent {
         self.timings.lock().expect("timings").extend(node_timings);
         Ok(s.output_root().clone())
     }
+    pub(crate) fn verify_relation_virtual_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        proof: &Proof,
+        v_claims: &[zkie_graph::node::op_node::batched_matmul::proof::TensorClaim],
+        bind: &[u8],
+        probability_claim: &zkie_graph::node::op_node::batched_matmul::proof::TensorClaim,
+    ) -> Result<(), &'static str> {
+        self.check(c)?;
+        if self.approved != Some(c.dag) {
+            return Err("unapproved softmax dag");
+        }
+        let cfg = self.node.config();
+        let padded = pad_input(input, cfg.tokens)?;
+        let score = proof.score.as_ref().ok_or("missing score proof")?;
+        if proof.softmax.is_some() {
+            return Err("unexpected committed softmax proof");
+        }
+        let s = proof
+            .virtual_softmax
+            .as_ref()
+            .ok_or("missing softmax proof")?;
+        let t = std::time::Instant::now();
+        let score_pcs = zkie_engine::metrics::timing::pcs_counters();
+        self.score.verify_for_consumer_with_v(
+            &padded,
+            &c.score,
+            bind,
+            score.output_root()?,
+            score,
+            v_claims,
+        )?;
+        self.record("score_verify", t);
+        self.record_pcs_delta(
+            [
+                "score_verify_commit_count",
+                "score_verify_commit_ns",
+                "score_verify_open_count",
+                "score_verify_open_ns",
+                "score_verify_verify_open_count",
+                "score_verify_verify_open_ns",
+            ],
+            score_pcs,
+        );
+        let tensor = self.score.tensor_backend();
+        let t = std::time::Instant::now();
+        let soft_pcs = zkie_engine::metrics::timing::pcs_counters();
+        let (mask_root, _) = tensor
+            .commit(&mask(cfg, input.0.len())?, &mut tensor.context())
+            .map_err(|_| "softmax mask commit")?;
+        let node_timings = op::proof::verify_virtual_with_length(
+            cfg,
+            &self.rows,
+            tensor,
+            &self.output_wide,
+            score.output_root()?,
+            &mask_root,
+            &c.output_table,
+            &bind,
+            s,
+            input.0.len(),
+            &zkie_graph::Claim {
+                point: probability_claim.point.clone(),
+                value: probability_claim.value,
+            },
+        )?;
+        self.record("softmax_verify", t);
+        self.record_pcs_delta(
+            [
+                "soft_verify_commit_count",
+                "soft_verify_commit_ns",
+                "soft_verify_open_count",
+                "soft_verify_open_ns",
+                "soft_verify_verify_open_count",
+                "soft_verify_verify_open_ns",
+            ],
+            soft_pcs,
+        );
+        self.timings.lock().expect("timings").extend(node_timings);
+        Ok(())
+    }
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
+    pub fn research_wrong_merge(&mut self) {
+        if let Some(p) = self.virtual_softmax.as_mut() {
+            p.research_wrong_merge();
+        }
+    }
+    pub fn research_omit_merge(&mut self) {
+        if let Some(p) = self.virtual_softmax.as_mut() {
+            p.research_omit_merge();
+        }
+    }
+    pub fn research_omit_reduction(&mut self) {
+        if let Some(p) = self.virtual_softmax.as_mut() {
+            p.research_omit_reduction();
+        }
+    }
     pub fn research_wrong_mask(&mut self) {
+        if let Some(p) = self.virtual_softmax.as_mut() {
+            p.research_wrong_mask();
+        }
         if let Some(softmax) = &mut self.softmax {
             softmax.research_wrong_mask();
         }
@@ -691,18 +880,28 @@ impl Proof {
     }
     pub fn research_omit_softmax(&mut self) {
         self.softmax = None;
+        self.virtual_softmax = None;
     }
     pub fn research_wrong_c(&mut self) {
+        if let Some(p) = self.virtual_softmax.as_mut() {
+            p.research_wrong_c();
+        }
         if let Some(p) = self.softmax.as_mut() {
             p.research_wrong_c();
         }
     }
     pub fn research_wrong_exp(&mut self) {
+        if let Some(p) = self.virtual_softmax.as_mut() {
+            p.research_wrong_exp();
+        }
         if let Some(p) = self.softmax.as_mut() {
             p.research_wrong_exp();
         }
     }
     pub fn research_omit_normalization_range(&mut self) {
+        if let Some(p) = self.virtual_softmax.as_mut() {
+            p.research_omit_normalization_range();
+        }
         if let Some(p) = self.softmax.as_mut() {
             p.research_omit_normalization_range();
         }
@@ -711,6 +910,9 @@ impl Proof {
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub fn research_wrong_tail(&mut self) {
+        if let Some(p) = self.virtual_softmax.as_mut() {
+            p.research_wrong_tail();
+        }
         if let Some(p) = self.softmax.as_mut() {
             p.research_wrong_tail();
         }

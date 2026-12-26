@@ -249,3 +249,133 @@ impl Version {
         1 << self.variables()
     }
 }
+
+/// Product relation that reduces a caller-supplied output claim to its inputs.
+/// The caller must ensure the output claim is bound to its consumers.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualProof {
+    reduction: mul_reduction::Proof<Scalar>,
+    left_value: Scalar,
+    left_open: Opening,
+    right_value: Scalar,
+    right_open: Opening,
+}
+fn virtual_context(
+    b: &Backend,
+    left_root: &Commitment,
+    right_root: &Commitment,
+    binding: &[u8],
+    claim: &crate::protocols::multipoint::Evaluation,
+) -> Result<Context, &'static str> {
+    if binding.is_empty()
+        || claim.point.len() != b.num_variables()
+        || !(1..=crate::protocols::shape::MAX_VARIABLES).contains(&b.num_variables())
+    {
+        return Err("virtual product shape");
+    }
+    let mut c = b.context();
+    c.append(b"zkie-pointwise-product-virtual-v1", binding);
+    c.append(b"variables", &(b.num_variables() as u64).to_le_bytes());
+    b.bind_commitment(left_root, &mut c)
+        .map_err(|_| "left root")?;
+    b.bind_commitment(right_root, &mut c)
+        .map_err(|_| "right root")?;
+    Ok(c)
+}
+#[allow(clippy::too_many_arguments)]
+pub fn prove_virtual(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    left_root: &Commitment,
+    right_root: &Commitment,
+    left_data: &ProverData,
+    right_data: &ProverData,
+    left: &[Scalar],
+    right: &[Scalar],
+    claim: &crate::protocols::multipoint::Evaluation,
+    binding: &[u8],
+) -> Result<VirtualProof, &'static str> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductProve);
+    if left.len() != (1usize << b.num_variables()) || right.len() != left.len() {
+        return Err("virtual product shape");
+    }
+    let mut ctx = virtual_context(b, left_root, right_root, binding, claim)?;
+    let (value, reduction, end) =
+        mul_reduction::prove::<F, Context>(left, right, &claim.point, &mut ctx)
+            .map_err(|_| "product reduction")?;
+    if value != claim.value {
+        return Err("product claim");
+    }
+    let (left_open, left_value) = boundary
+        .open(
+            b,
+            OpeningRole::Dynamic,
+            left_root,
+            left_data.clone(),
+            &end.claim.point,
+            &mut ctx,
+        )
+        .map_err(|_| "left")?;
+    let (right_open, right_value) = boundary
+        .open(
+            b,
+            OpeningRole::Dynamic,
+            right_root,
+            right_data.clone(),
+            &end.claim.point,
+            &mut ctx,
+        )
+        .map_err(|_| "right")?;
+    if end.left != left_value || end.right != right_value {
+        return Err("product input");
+    }
+    Ok(VirtualProof {
+        reduction,
+        left_value,
+        left_open,
+        right_value,
+        right_open,
+    })
+}
+#[allow(clippy::too_many_arguments)]
+pub fn verify_virtual(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    left_root: &Commitment,
+    right_root: &Commitment,
+    claim: &crate::protocols::multipoint::Evaluation,
+    binding: &[u8],
+    proof: &VirtualProof,
+) -> Result<(), &'static str> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductVerify);
+    let mut ctx = virtual_context(b, left_root, right_root, binding, claim)?;
+    let end =
+        mul_reduction::verify::<F, Context>(&claim.point, &claim.value, &proof.reduction, &mut ctx)
+            .map_err(|_| "product reduction")?;
+    boundary
+        .verify(
+            b,
+            OpeningRole::Dynamic,
+            left_root,
+            &end.point,
+            &proof.left_value,
+            &proof.left_open,
+            &mut ctx,
+        )
+        .map_err(|_| "left")?;
+    boundary
+        .verify(
+            b,
+            OpeningRole::Dynamic,
+            right_root,
+            &end.point,
+            &proof.right_value,
+            &proof.right_open,
+            &mut ctx,
+        )
+        .map_err(|_| "right")?;
+    if end.claim != end.weight * proof.left_value * proof.right_value {
+        return Err("product");
+    }
+    Ok(())
+}

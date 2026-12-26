@@ -53,3 +53,13 @@ Keep model parameters in `config/parameters.rs`, lifecycle and composition in `m
 ## One Block lifecycle
 
 Only `model::block::Gpt2Block` implements Model for the real GPT-2 Block. Block owns the public request, output, statement, commitments, witness and proof types, binds one request context and orchestrates inference. Internal components organize graph relations and carry raw intermediate witness data rather than nested Model contexts. The hidden `component_test_support` namespace and integration-test adapters provide isolated component regression, not additional formal Model entries. Extend the existing Block graph and components for subsequent operators.
+
+### Intermediate claims
+
+For an intermediate produced by another relation, keep its claim virtual by
+default and route it through the producer. Use the generic claim merger for
+multiple consumers, with each evaluation and request bound in the transcript.
+Do not treat a merge as an authenticated terminal. Explain a commitment boundary
+when an existing protocol needs it or when there is a concrete measured reason.
+Compute-time witness storage does not itself require a commitment. Add tests for
+incorrect and missing claims, mergers and producer reductions.

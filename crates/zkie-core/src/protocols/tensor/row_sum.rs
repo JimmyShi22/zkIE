@@ -115,3 +115,98 @@ pub fn verify(
     }
     Ok(())
 }
+
+/// A row-sum proof whose tensor claim must be routed to its producer.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualProof {
+    row_value: Scalar,
+    row_open: Opening,
+}
+fn virtual_context(
+    rows: &Backend,
+    tensor: &Backend,
+    rr: &Commitment,
+    binding: &[u8],
+) -> Result<Context, &'static str> {
+    let bits = tensor
+        .num_variables()
+        .checked_sub(rows.num_variables())
+        .ok_or("row sum dimensions")?;
+    if bits > crate::protocols::shape::MAX_VARIABLES || binding.is_empty() {
+        return Err("row sum statement");
+    }
+    let mut c = rows.context();
+    c.append(b"zkie-tensor-row-sum-virtual-v1", binding);
+    c.append(
+        b"row-variables",
+        &(rows.num_variables() as u64).to_le_bytes(),
+    );
+    c.append(
+        b"tensor-variables",
+        &(tensor.num_variables() as u64).to_le_bytes(),
+    );
+    rows.bind_commitment(rr, &mut c).map_err(|_| "row root")?;
+    Ok(c)
+}
+fn virtual_claim(
+    rows: &Backend,
+    tensor: &Backend,
+    rp: &[Scalar],
+    row_value: Scalar,
+) -> crate::protocols::multipoint::Evaluation {
+    let bits = tensor.num_variables() - rows.num_variables();
+    let mut point = vec![Scalar::new(2).inverse(); bits];
+    point.extend_from_slice(rp);
+    crate::protocols::multipoint::Evaluation {
+        point,
+        value: row_value * Scalar::new(1u64 << bits).inverse(),
+    }
+}
+pub fn prove_virtual(
+    boundary: &impl OpeningBoundary,
+    rows: &Backend,
+    tensor: &Backend,
+    rr: &Commitment,
+    rd: &ProverData,
+    binding: &[u8],
+) -> Result<(VirtualProof, crate::protocols::multipoint::Evaluation), &'static str> {
+    let mut c = virtual_context(rows, tensor, rr, binding)?;
+    let rp: Vec<_> = (0..rows.num_variables())
+        .map(|_| c.challenge(b"row-coordinate"))
+        .collect();
+    let (row_open, row_value) = boundary
+        .open(rows, OpeningRole::Dynamic, rr, rd.clone(), &rp, &mut c)
+        .map_err(|_| "row opening")?;
+    Ok((
+        VirtualProof {
+            row_value,
+            row_open,
+        },
+        virtual_claim(rows, tensor, &rp, row_value),
+    ))
+}
+pub fn verify_virtual(
+    boundary: &impl OpeningBoundary,
+    rows: &Backend,
+    tensor: &Backend,
+    rr: &Commitment,
+    binding: &[u8],
+    proof: &VirtualProof,
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let mut c = virtual_context(rows, tensor, rr, binding)?;
+    let rp: Vec<_> = (0..rows.num_variables())
+        .map(|_| c.challenge(b"row-coordinate"))
+        .collect();
+    boundary
+        .verify(
+            rows,
+            OpeningRole::Dynamic,
+            rr,
+            &rp,
+            &proof.row_value,
+            &proof.row_open,
+            &mut c,
+        )
+        .map_err(|_| "row opening")?;
+    Ok(virtual_claim(rows, tensor, &rp, proof.row_value))
+}

@@ -767,7 +767,9 @@ fn real_60_independent_bucket_model() {
             Proof::research_omit_score_range,
             Proof::research_omit_attention,
             Proof::research_omit_value_range,
-            Proof::research_omit_probability_opening,
+            Proof::research_wrong_p_merge,
+            Proof::research_omit_p_merge,
+            Proof::research_omit_p_reduction,
         ] {
             let mut bad = Proof::from_bytes(&bytes).unwrap();
             mutate(&mut bad);
@@ -777,7 +779,7 @@ fn real_60_independent_bucket_model() {
         bad_c.research_wrong_identity();
         assert!(v.verify(&statement, &bad_c, &proof).is_err());
         eprintln!(
-            "wrong_bucket_publication_c_mask_exp_missing_score_opening_range_attention_value_probability_identity=rejected"
+            "wrong_bucket_publication_c_mask_exp_missing_score_opening_range_attention_value_probability_merge_reduction_identity=rejected"
         );
     }
     eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");

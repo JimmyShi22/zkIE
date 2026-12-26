@@ -34,3 +34,21 @@ The old all-bucket PublishedGraphs/ModelCommitment types were removed after a wo
 ## One Model per GPT-2 Block
 
 The real GPT-2 Block has one production Model implementation, in model/block.rs. Block provides all model-level API types and holds one request-bound engine execution context. LayerNorm, projection, score and Softmax are internal components which compose graph and proof relations without nested Model implementations or nested stage execution contexts. Component-only regression uses the hidden component_test_support namespace and adapters defined under tests/common; these are not public Model entry points. Later operators extend the same Block and graph.
+
+## Continuous claim reduction
+
+Start with the requested output and route claims toward their producers. A
+produced intermediate is virtual by default: one consumer passes its claim;
+multiple consumers use the shared equality-polynomial, transcript-bound
+random-linear merge and sumcheck, then route the merged claim through the
+producer. Merging is not a terminal opening. Compute may retain intermediate
+data for reuse without committing it. A commitment boundary is justified by
+an authenticated terminal, a protocol requirement, absence of a producer, or
+a measured concrete benefit; in every case the graph must close all claims and
+preserve request and transcript binding.
+
+For the GPT-2 Block, Attention×V and the Softmax row sum contribute probability
+claims. The virtual probability claim reduces through the pointwise EXP/mask
+relation; the original EXP lookup, mask and normalization obligations remain.
+The standalone Softmax component test interface retains a committed output for
+its own public output statement; the production Block uses the virtual route.
