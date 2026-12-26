@@ -1187,3 +1187,47 @@ fn q10_512_bucket_tolerance_is_rejected() {
         Err(error) => eprintln!("q10_512_rejected={error}"),
     }
 }
+
+#[cfg(feature = "research-test-hooks")]
+#[test]
+#[ignore = "requires saved reciprocal GPT-2 model proof"]
+fn reciprocal_saved_model_controls() {
+    use zkie_engine::execution::publication::{ApprovedBuckets, BucketCommitment};
+    use zkie_gpt2_124m_block::model::block::{Gpt2Block, Output, Proof, Statement};
+    let (p, input) = published_fixture();
+    assert!(p.reciprocal_ln2.is_some());
+    let raw = std::fs::read(std::env::var("ZKIE_PUBLISHED_COMMITMENT").unwrap()).unwrap();
+    let id: [u8; 32] = std::fs::read(std::env::var("ZKIE_PUBLISHED_ID").unwrap())
+        .unwrap()
+        .try_into()
+        .unwrap();
+    let m = Gpt2Block::new(&p, input.0.len()).unwrap();
+    let c = m
+        .read_public_commitments(&raw, BucketCommitment(id))
+        .unwrap();
+    let registry = ApprovedBuckets::new(
+        zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
+        &[(64, BucketCommitment(id))],
+    )
+    .unwrap();
+    let v = Gpt2Block::verifier_for_request(&p, &c, &registry, 60).unwrap();
+    let statement = Statement {
+        input,
+        output: Output(read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))),
+    };
+    let bytes = std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap();
+    let p = Proof::from_bytes(&bytes).unwrap();
+    v.verify(&statement, &c, &p).unwrap();
+    for f in [
+        Proof::research_reciprocal_omit_relation,
+        Proof::research_reciprocal_omit_input_bridge,
+        Proof::research_reciprocal_wrong_root,
+        Proof::research_reciprocal_wrong_merge,
+        Proof::research_omit_ln2,
+    ] {
+        let mut bad = Proof::from_bytes(&bytes).unwrap();
+        f(&mut bad);
+        assert!(v.verify(&statement, &c, &bad).is_err());
+    }
+    eprintln!("reciprocal missing relation/bridge, wrong root/merge, missing LN2 rejected");
+}

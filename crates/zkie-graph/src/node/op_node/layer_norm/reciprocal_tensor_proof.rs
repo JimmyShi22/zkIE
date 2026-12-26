@@ -30,6 +30,15 @@ pub struct Proof {
     graphs: Vec<Vec<u8>>,
     input_bridges: Vec<claim_bridge::Proof>,
 }
+#[cfg(feature = "research-test-hooks")]
+impl Proof {
+    pub fn research_omit_relation(&mut self) {
+        self.graphs.pop();
+    }
+    pub fn research_omit_input_bridge(&mut self) {
+        self.input_bridges.pop();
+    }
+}
 fn combined(
     binding: &[u8],
     claims: &[Evaluation],

@@ -205,6 +205,30 @@ impl Proof {
         self.reciprocal_ln2 = None;
     }
     #[cfg(feature = "research-test-hooks")]
+    pub fn research_reciprocal_omit_relation(&mut self) {
+        if let Some(p) = &mut self.reciprocal_ln2 {
+            p.research_omit_relation();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_reciprocal_omit_input_bridge(&mut self) {
+        if let Some(p) = &mut self.reciprocal_ln2 {
+            p.research_omit_input_bridge();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_reciprocal_wrong_root(&mut self) {
+        if let Some(p) = &mut self.reciprocal_ln2 {
+            p.research_wrong_root();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_reciprocal_wrong_merge(&mut self) {
+        if let Some(p) = &mut self.reciprocal_ln2 {
+            p.research_wrong_merge();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
     pub fn research_fused_omit_input_bridge(&mut self) {
         if let Some(p) = &mut self.fused_ln2 {
             p.research_omit_input_bridge();

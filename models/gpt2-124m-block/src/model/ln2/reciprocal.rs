@@ -26,6 +26,23 @@ pub(crate) struct ReciprocalProof {
     proof: reciprocal_tensor_proof::Proof,
     merge: zkie_engine::execution::claims::Reduction,
 }
+#[cfg(feature = "research-test-hooks")]
+impl ReciprocalProof {
+    pub(crate) fn research_omit_relation(&mut self) {
+        self.proof.research_omit_relation();
+    }
+    pub(crate) fn research_omit_input_bridge(&mut self) {
+        self.proof.research_omit_input_bridge();
+    }
+    pub(crate) fn research_wrong_root(&mut self) {
+        if self.roots.len() > 1 {
+            self.roots[0] = self.roots[1].clone();
+        }
+    }
+    pub(crate) fn research_wrong_merge(&mut self) {
+        self.merge = zkie_engine::execution::claims::Reduction::Direct;
+    }
+}
 fn compute_drive(
     p: &Program<ComputeState, &'static str>,
     s: &mut ComputeState,
