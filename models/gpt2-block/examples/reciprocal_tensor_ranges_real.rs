@@ -258,7 +258,7 @@ fn run() -> Result<(), String> {
         != layout
             .all_sources()
             .iter()
-            .filter(|s| !matches!(s, Source::Input(_)))
+            .filter(|s| !matches!(s, Source::Input(_) | Source::Normalized(_)))
             .count()
         || committed.data.len() != committed.roots.len()
     {
@@ -302,10 +302,7 @@ fn run() -> Result<(), String> {
         return Err("wrong range binding accepted".into());
     }
     let mut changed = committed.roots.clone();
-    changed.insert(
-        Source::Normalized(0),
-        committed.roots[&Source::Normalized(1)].clone(),
-    );
+    changed.insert(Source::Mean, committed.roots[&Source::Reciprocal].clone());
     if zkie_graph::node::op_node::layer_norm::reciprocal_tensor_ranges::verify(
         &backend, &plan, &frozen, &changed, binding, &proof,
     )

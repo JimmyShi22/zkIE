@@ -31,6 +31,9 @@ impl ReciprocalProof {
     pub(crate) fn research_omit_relation(&mut self) {
         self.proof.research_omit_relation();
     }
+    pub(crate) fn research_omit_normalized_merge(&mut self) {
+        self.proof.research_omit_normalized_merge();
+    }
     pub(crate) fn research_omit_input_merge(&mut self) {
         self.proof.research_omit_input_merge();
     }

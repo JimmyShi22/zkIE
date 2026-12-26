@@ -28,11 +28,15 @@ pub struct Proof {
     ranges: reciprocal_tensor_ranges::Proof,
     graphs: Vec<Vec<u8>>,
     input_merges: Vec<crate::claim::merge::Proof>,
+    normalized_merges: Vec<crate::claim::merge::Proof>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub fn research_omit_relation(&mut self) {
         self.graphs.pop();
+    }
+    pub fn research_omit_normalized_merge(&mut self) {
+        self.normalized_merges.pop();
     }
     pub fn research_omit_input_merge(&mut self) {
         self.input_merges.pop();
@@ -138,7 +142,7 @@ fn roots_for(
 ) -> Result<HashMap<Slot, Commitment>, &'static str> {
     mapping
         .iter()
-        .filter(|(_, source)| !matches!(source, Source::Input(_)))
+        .filter(|(_, source)| !matches!(source, Source::Input(_) | Source::Normalized(_)))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -189,7 +193,7 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
-        .filter(|(_, source)| !matches!(source, Source::Input(_)))
+        .filter(|(_, source)| !matches!(source, Source::Input(_) | Source::Normalized(_)))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -250,7 +254,7 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
-        .filter(|(_, source)| !matches!(source, Source::Input(_)))
+        .filter(|(_, source)| !matches!(source, Source::Input(_) | Source::Normalized(_)))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -334,6 +338,46 @@ fn input_pending(
     });
     Ok(claims)
 }
+fn normalized_pending(
+    plan: &TensorPlan,
+    statistics: &HashMap<Slot, Vec<Evaluation>>,
+    mean: &HashMap<Slot, Vec<Evaluation>>,
+    affine: &HashMap<Slot, Vec<Evaluation>>,
+    ranges: &HashMap<Source, zkie_core::protocols::multipoint::Evaluation>,
+    chunk: usize,
+) -> Result<Vec<Evaluation>, &'static str> {
+    let mut claims = Vec::new();
+    for (map, slots) in [
+        (statistics, &plan.statistics.feature.normalized),
+        (mean, &plan.mean.feature.normalized),
+        (affine, &plan.affine.normalized),
+    ] {
+        let slot = slots.get(chunk).ok_or("reciprocal normalized slot")?;
+        let group = map
+            .get(slot)
+            .filter(|v| !v.is_empty())
+            .ok_or("reciprocal normalized claim")?;
+        claims.extend(group.iter().cloned());
+    }
+    let range = ranges
+        .get(&Source::Normalized(chunk))
+        .ok_or("reciprocal normalized range")?;
+    claims.push(Claim {
+        point: range.point.clone(),
+        value: range.value,
+    });
+    Ok(claims)
+}
+fn normalized_merge_context(
+    backend: &Backend,
+    global: &[u8],
+    chunk: usize,
+) -> zkie_core::pcs::whir::Context {
+    let mut ctx = backend.context();
+    ctx.append(b"reciprocal-normalized-virtual-merge-v1", global);
+    ctx.append(b"chunk", &(chunk as u64).to_le_bytes());
+    ctx
+}
 /// Prove all native source ranges and all five relation plans. Output claims
 /// are caller-owned. Returned input claims remain pending and must be closed.
 pub fn prove_grouped<D>(
@@ -393,7 +437,7 @@ where
         &plan.mean.roots,
         backend.num_variables(),
     );
-    let product_claim = zero_claims(
+    let mut product_claim = zero_claims(
         backend,
         &global,
         3,
@@ -422,10 +466,10 @@ where
             &drive,
         )?
     });
-    graphs.push({
+    let (statistics_graph, statistics_pending) = {
         let _scope = zkie_core::metrics::Scope::new("statistics");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
-        stage_prove(
+        product_prove(
             &plan.statistics.plan,
             backend,
             &layout.statistics,
@@ -434,11 +478,12 @@ where
             &stat_claim,
             &drive,
         )?
-    });
-    graphs.push({
+    };
+    graphs.push(statistics_graph);
+    let (mean_graph, mean_pending) = {
         let _scope = zkie_core::metrics::Scope::new("mean");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
-        stage_prove(
+        product_prove(
             &plan.mean.plan,
             backend,
             &layout.mean,
@@ -447,7 +492,41 @@ where
             &mean_claim,
             &drive,
         )?
-    });
+    };
+    graphs.push(mean_graph);
+    let (affine_graph, affine_pending) = {
+        let _scope = zkie_core::metrics::Scope::new("affine");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
+        product_prove(
+            &plan.affine.plan,
+            backend,
+            &layout.affine,
+            committed,
+            &tables.affine,
+            &affine_claim,
+            &drive,
+        )?
+    };
+    let mut normalized_merges = Vec::with_capacity(chunks);
+    for k in 0..chunks {
+        let claims = normalized_pending(
+            plan,
+            &statistics_pending,
+            &mean_pending,
+            &affine_pending,
+            &range_pending,
+            k,
+        )?;
+        let slot = plan.product.feature.normalized[k];
+        let table = tables
+            .product
+            .get(&slot)
+            .ok_or("reciprocal normalized table")?;
+        let mut ctx = normalized_merge_context(backend, &global, k);
+        let (claim, proof) = crate::claim::merge::prove(&mut ctx, Slot(k), &claims, table)?;
+        product_claim.push((slot, claim));
+        normalized_merges.push(proof);
+    }
     let (product_graph, product_closed) = {
         let _scope = zkie_core::metrics::Scope::new("product");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
@@ -462,19 +541,7 @@ where
         )?
     };
     graphs.push(product_graph);
-    graphs.push({
-        let _scope = zkie_core::metrics::Scope::new("affine");
-        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
-        stage_prove(
-            &plan.affine.plan,
-            backend,
-            &layout.affine,
-            committed,
-            &tables.affine,
-            &affine_claim,
-            &drive,
-        )?
-    });
+    graphs.push(affine_graph);
     let mut input = Vec::with_capacity(chunks);
     let mut input_merges = Vec::with_capacity(chunks);
     for k in 0..chunks {
@@ -493,6 +560,7 @@ where
             ranges,
             graphs,
             input_merges,
+            normalized_merges,
         },
         input,
     ))
@@ -521,7 +589,10 @@ where
     let layout = Layout::new(plan)?;
     expected_static(&layout, roots, static_roots)?;
     let chunks = plan.affine.output.len();
-    if proof.graphs.len() != 5 || proof.input_merges.len() != chunks {
+    if proof.graphs.len() != 5
+        || proof.input_merges.len() != chunks
+        || proof.normalized_merges.len() != chunks
+    {
         return Err("reciprocal tensor proof shape");
     }
     let bound = combined_groups(binding, output, chunks, backend.num_variables())?;
@@ -555,7 +626,7 @@ where
         &plan.mean.roots,
         backend.num_variables(),
     );
-    let product_claim = zero_claims(
+    let mut product_claim = zero_claims(
         backend,
         &global,
         3,
@@ -583,10 +654,10 @@ where
             &drive,
         )?;
     }
-    {
+    let statistics_pending = {
         let _scope = zkie_core::metrics::Scope::new("statistics");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
-        stage_verify(
+        product_verify(
             &plan.statistics.plan,
             backend,
             &layout.statistics,
@@ -594,12 +665,12 @@ where
             &stat_claim,
             &proof.graphs[1],
             &drive,
-        )?;
-    }
-    {
+        )?
+    };
+    let mean_pending = {
         let _scope = zkie_core::metrics::Scope::new("mean");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
-        stage_verify(
+        product_verify(
             &plan.mean.plan,
             backend,
             &layout.mean,
@@ -607,7 +678,34 @@ where
             &mean_claim,
             &proof.graphs[2],
             &drive,
+        )?
+    };
+    let affine_pending = {
+        let _scope = zkie_core::metrics::Scope::new("affine");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
+        product_verify(
+            &plan.affine.plan,
+            backend,
+            &layout.affine,
+            roots,
+            &affine_claim,
+            &proof.graphs[4],
+            &drive,
+        )?
+    };
+    for k in 0..chunks {
+        let claims = normalized_pending(
+            plan,
+            &statistics_pending,
+            &mean_pending,
+            &affine_pending,
+            &range_pending,
+            k,
         )?;
+        let mut ctx = normalized_merge_context(backend, &global, k);
+        let claim =
+            crate::claim::merge::verify(&mut ctx, Slot(k), &claims, &proof.normalized_merges[k])?;
+        product_claim.push((plan.product.feature.normalized[k], claim));
     }
     let product_closed = {
         let _scope = zkie_core::metrics::Scope::new("product");
@@ -622,19 +720,6 @@ where
             &drive,
         )?
     };
-    {
-        let _scope = zkie_core::metrics::Scope::new("affine");
-        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
-        stage_verify(
-            &plan.affine.plan,
-            backend,
-            &layout.affine,
-            roots,
-            &affine_claim,
-            &proof.graphs[4],
-            &drive,
-        )?;
-    }
     let mut input = Vec::with_capacity(chunks);
     for k in 0..chunks {
         let claims = input_pending(plan, &product_closed, &range_pending, k)?;

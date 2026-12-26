@@ -15,12 +15,15 @@ pub struct Inputs {
 /// For two-limb-crossing splits, represent R = r0 + 2^w*r1 + 2^(2w)*r2.
 /// The caller checks r0/r1/r2 and the middle fragments' exact ranges and
 /// authenticates centered input, multiplier, and quotient/remainder Claims.
-pub fn append(
+fn append_split_relation(
     g: &mut Builder,
     cfg: reciprocal_product::Config,
     limb_bits: u8,
-    i: Inputs,
-) -> Result<Vec<Slot>, &'static str> {
+    centered: Slot,
+    multiplier: Slot,
+    remainder: [Slot; 3],
+    middle: [Slot; 2],
+) -> Result<(Slot, Vec<Slot>), &'static str> {
     cfg.validate()?;
     if limb_bits == 0
         || limb_bits > 20
@@ -37,30 +40,72 @@ pub fn append(
     if k <= 2 * limb_bits || k > 3 * limb_bits {
         return Err("reciprocal remainder width");
     }
-    let part = reciprocal_product::append(g, i.centered, i.multiplier, cfg)?;
+    let part = reciprocal_product::append(g, centered, multiplier, cfg)?;
     let base = g.public_constant(Scalar::new(1u64 << limb_bits));
-    let a = g.mul(i.middle_low, base)?;
-    let low = g.add_op(i.remainder[0], a)?;
-    let upper_shift = 2 * limb_bits - cfg.split_bits;
-    let high_base = g.public_constant(Scalar::new(1u64 << upper_shift));
-    let a = g.mul(i.remainder[2], high_base)?;
-    let high = g.add_op(i.middle_high, a)?;
-    let low_bits = cfg.split_bits - limb_bits;
-    let middle_base = g.public_constant(Scalar::new(1u64 << low_bits));
-    let a = g.mul(i.middle_high, middle_base)?;
-    let middle = g.add_op(i.middle_low, a)?;
-    Ok(vec![
-        g.sub(part.quotient, i.quotient)?,
-        g.sub(part.remainder_low, low)?,
-        g.sub(part.remainder_high, high)?,
-        g.sub(i.remainder[1], middle)?,
-        part.multiplier_guard,
-    ])
+    let a = g.mul(middle[0], base)?;
+    let low = g.add_op(remainder[0], a)?;
+    let high_base = g.public_constant(Scalar::new(1u64 << (2 * limb_bits - cfg.split_bits)));
+    let a = g.mul(remainder[2], high_base)?;
+    let high = g.add_op(middle[1], a)?;
+    let middle_base = g.public_constant(Scalar::new(1u64 << (cfg.split_bits - limb_bits)));
+    let a = g.mul(middle[1], middle_base)?;
+    let middle_value = g.add_op(middle[0], a)?;
+    Ok((
+        part.quotient,
+        vec![
+            g.sub(part.remainder_low, low)?,
+            g.sub(part.remainder_high, high)?,
+            g.sub(remainder[1], middle_value)?,
+            part.multiplier_guard,
+        ],
+    ))
+}
+pub fn append(
+    g: &mut Builder,
+    cfg: reciprocal_product::Config,
+    limb_bits: u8,
+    i: Inputs,
+) -> Result<Vec<Slot>, &'static str> {
+    let (quotient, mut roots) = append_split_relation(
+        g,
+        cfg,
+        limb_bits,
+        i.centered,
+        i.multiplier,
+        i.remainder,
+        [i.middle_low, i.middle_high],
+    )?;
+    roots.insert(0, g.sub(quotient, i.quotient)?);
+    Ok(roots)
 }
 
-/// Direct-product variant for instances whose certified product fits one field
-/// and whose fixed-point remainder fits one limb. The enclosing graph must
-/// enforce input/multiplier ranges and close all returned zero Claims.
+fn append_direct_relation(
+    g: &mut Builder,
+    cfg: zkie_core::protocols::division::constant_floor::Config,
+    limb_bits: u8,
+    centered: Slot,
+    multiplier: Slot,
+    remainder: [Slot; 3],
+) -> Result<(Slot, Vec<Slot>), &'static str> {
+    cfg.validate()?;
+    if limb_bits == 0 || limb_bits > 20 || cfg.shift == 0 || cfg.shift > limb_bits {
+        return Err("direct reciprocal remainder width");
+    }
+    let product = g.mul(centered, multiplier)?;
+    let quotient = g.floor_div_const(product, cfg)?;
+    let scale = g.public_constant(Scalar::new(1u64 << cfg.shift));
+    let product_q = g.mul(quotient, scale)?;
+    let r = g.sub(product, product_q)?;
+    let zero = g.public_constant(Scalar::new(0));
+    Ok((
+        quotient,
+        vec![
+            g.sub(r, remainder[0])?,
+            g.sub(remainder[1], zero)?,
+            g.sub(remainder[2], zero)?,
+        ],
+    ))
+}
 pub fn append_direct(
     g: &mut Builder,
     cfg: zkie_core::protocols::division::constant_floor::Config,
@@ -70,24 +115,40 @@ pub fn append_direct(
     quotient: Slot,
     remainder: [Slot; 3],
 ) -> Result<Vec<Slot>, &'static str> {
-    cfg.validate()?;
-    if limb_bits == 0 || limb_bits > 20 || cfg.shift == 0 || cfg.shift > limb_bits {
-        return Err("direct reciprocal remainder width");
-    }
-    let product = g.mul(centered, multiplier)?;
-    let q = g.floor_div_const(product, cfg)?;
-    let scale = g.public_constant(Scalar::new(1u64 << cfg.shift));
-    let product_q = g.mul(q, scale)?;
-    let r = g.sub(product, product_q)?;
-    let zero = g.public_constant(Scalar::new(0));
-    Ok(vec![
-        g.sub(q, quotient)?,
-        g.sub(r, remainder[0])?,
-        g.sub(remainder[1], zero)?,
-        g.sub(remainder[2], zero)?,
-    ])
+    let (produced, mut roots) =
+        append_direct_relation(g, cfg, limb_bits, centered, multiplier, remainder)?;
+    roots.insert(0, g.sub(produced, quotient)?);
+    Ok(roots)
 }
 
+/// Return the actual quotient producer; callers must route all consumer claims to it.
+pub fn append_virtual_configured(
+    g: &mut Builder,
+    strategy: super::reciprocal_strategy::Strategy,
+    limb_bits: u8,
+    centered: Slot,
+    multiplier: Slot,
+    remainder: [Slot; 3],
+    middle: Option<[Slot; 2]>,
+) -> Result<(Slot, Vec<Slot>), &'static str> {
+    match strategy {
+        super::reciprocal_strategy::Strategy::Direct(cfg) => {
+            if middle.is_some() {
+                return Err("direct reciprocal fragments");
+            }
+            append_direct_relation(g, cfg, limb_bits, centered, multiplier, remainder)
+        }
+        super::reciprocal_strategy::Strategy::Split(cfg) => append_split_relation(
+            g,
+            cfg,
+            limb_bits,
+            centered,
+            multiplier,
+            remainder,
+            middle.ok_or("split reciprocal fragments")?,
+        ),
+    }
+}
 /// Select the implementation from the already checked instance strategy.
 /// Split-only middle fragments must not be supplied to the direct path.
 pub fn append_configured(

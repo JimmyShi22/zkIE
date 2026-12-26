@@ -52,12 +52,15 @@ fn put_feature(
     tokens: usize,
     features: usize,
     width: usize,
+    produces_normalized: bool,
 ) -> Result<(), &'static str> {
     if f.remainders.len() != w.remainder_limbs.len() {
         return Err("tensor relation limbs");
     }
     for (k, &s) in f.normalized.iter().enumerate() {
-        m.insert(s, pack(&w.normalized, tokens, features, k, width)?);
+        if !produces_normalized {
+            m.insert(s, pack(&w.normalized, tokens, features, k, width)?);
+        }
         for (r, (slots, limb)) in f.remainders.iter().zip(&w.remainder_limbs).enumerate() {
             if r == 1 && f.middle.is_some() {
                 continue;
@@ -156,7 +159,15 @@ where
     let row = run(&plan.row.plan, &m, &drive)?;
     zero(&row, &plan.row.roots)?;
     let mut m = Tables::new();
-    put_feature(&mut m, &plan.statistics.feature, w, tokens, features, width)?;
+    put_feature(
+        &mut m,
+        &plan.statistics.feature,
+        w,
+        tokens,
+        features,
+        width,
+        false,
+    )?;
     for (&dst, &src) in plan.statistics.statistics.iter().zip(&plan.row.statistics) {
         let i = plan
             .row
@@ -169,7 +180,15 @@ where
     let statistics = run(&plan.statistics.plan, &m, &drive)?;
     zero(&statistics, &plan.statistics.roots)?;
     let mut m = Tables::new();
-    put_feature(&mut m, &plan.mean.feature, w, tokens, features, width)?;
+    put_feature(
+        &mut m,
+        &plan.mean.feature,
+        w,
+        tokens,
+        features,
+        width,
+        false,
+    )?;
     m.insert(plan.mean.reciprocal, field(&w.reciprocal));
     m.insert(plan.mean.mean_remainder, field(&w.mean_remainder));
     if plan.mean.rhs.len() != w.mean_rhs.len() || plan.mean.carries.len() != w.mean_carries.len() {
@@ -184,7 +203,15 @@ where
     let mean = run(&plan.mean.plan, &m, &drive)?;
     zero(&mean, &plan.mean.roots)?;
     let mut m = Tables::new();
-    put_feature(&mut m, &plan.product.feature, w, tokens, features, width)?;
+    put_feature(
+        &mut m,
+        &plan.product.feature,
+        w,
+        tokens,
+        features,
+        width,
+        true,
+    )?;
     for (k, &s) in plan.product.input.iter().enumerate() {
         m.insert(s, pack(x, tokens, features, k, width)?);
     }

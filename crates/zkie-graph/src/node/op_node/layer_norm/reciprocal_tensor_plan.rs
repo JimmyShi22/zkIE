@@ -64,8 +64,13 @@ fn feature_inputs(
     chunks: usize,
     limbs: usize,
     instance: &Frozen,
+    produces_normalized: bool,
 ) -> Result<FeatureInputs, &'static str> {
-    let normalized = (0..chunks).map(|_| g.terminal()).collect();
+    let normalized = if produces_normalized {
+        Vec::new()
+    } else {
+        (0..chunks).map(|_| g.deferred_terminal()).collect()
+    };
     let middle = match instance.strategy() {
         reciprocal_strategy::Strategy::Direct(_) => None,
         reciprocal_strategy::Strategy::Split(_) => Some([
@@ -153,7 +158,7 @@ pub fn build(
     };
     let row = reciprocal_row_plan::build(instance)?;
     let mut g = Builder::new();
-    let feature = feature_inputs(&mut g, chunks, r, instance)?;
+    let feature = feature_inputs(&mut g, chunks, r, instance, false)?;
     let statistics: Vec<_> = (0..row.statistics.len())
         .map(|_| g.native_terminal(usize::from(token_bits), false))
         .collect::<Result<_, _>>()?;
@@ -181,7 +186,7 @@ pub fn build(
         roots,
     };
     let mut g = Builder::new();
-    let feature = feature_inputs(&mut g, chunks, r, instance)?;
+    let feature = feature_inputs(&mut g, chunks, r, instance, false)?;
     let reciprocal = g.native_terminal(usize::from(token_bits), false)?;
     let mean_remainder = g.native_terminal(usize::from(token_bits), false)?;
     let mean_bits = (usize::BITS - (c.features - 1).leading_zeros()) as usize;
@@ -243,7 +248,7 @@ pub fn build(
         roots,
     };
     let mut g = Builder::new();
-    let feature = feature_inputs(&mut g, chunks, r, instance)?;
+    let mut feature = feature_inputs(&mut g, chunks, r, instance, true)?;
     let input = (0..chunks)
         .map(|_| g.deferred_terminal())
         .collect::<Vec<_>>();
@@ -273,19 +278,22 @@ pub fn build(
                 zero.ok_or("zero")?
             },
         ];
-        roots.extend(reciprocal_tensor_product::append_configured(
+        let (normalized, relations) = reciprocal_tensor_product::append_virtual_configured(
             &mut g,
             instance.strategy(),
             c.limb_bits,
             centered,
             b,
-            feature.normalized[k],
             rem,
             middle.as_ref().map(|m| [m[0][k], m[1][k]]),
-        )?);
+        )?;
+        feature.normalized.push(normalized);
+        roots.extend(relations);
     }
+    let mut product_roots = roots.clone();
+    product_roots.extend_from_slice(&feature.normalized);
     let plan = g
-        .finish_multi(roots.clone(), true)?
+        .finish_multi(product_roots, true)?
         .with_terminal_claim_merging()?;
     let product = ProductPlan {
         plan,
@@ -297,7 +305,9 @@ pub fn build(
         roots,
     };
     let mut g = Builder::new();
-    let normalized = (0..chunks).map(|_| g.terminal()).collect::<Vec<_>>();
+    let normalized = (0..chunks)
+        .map(|_| g.deferred_terminal())
+        .collect::<Vec<_>>();
     let gamma: Vec<_> = (0..chunks)
         .map(|_| g.native_terminal(usize::from(feature_bits), true))
         .collect::<Result<_, _>>()?;
@@ -350,7 +360,7 @@ impl TensorPlan {
     pub fn frozen_identity(&self, instance: &Frozen) -> Result<[u8; 32], &'static str> {
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
-        h.update(b"reciprocal-tensor-plan-v5");
+        h.update(b"reciprocal-tensor-plan-v6");
         h.update([self.token_bits, self.feature_bits]);
         if usize::from(self.token_bits) < zkie_core::pcs::whir::Backend::minimum_num_variables() {
             h.update(b"constrained-zero-row-pcs-padding-v1");

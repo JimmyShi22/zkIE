@@ -60,9 +60,15 @@ fn insert(m: &mut HashMap<Slot, Source>, s: Slot, v: Source) -> Result<(), &'sta
     }
     Ok(())
 }
-fn feature(m: &mut HashMap<Slot, Source>, f: &FeatureInputs) -> Result<(), &'static str> {
-    for (k, &s) in f.normalized.iter().enumerate() {
-        insert(m, s, Source::Normalized(k))?;
+fn feature(
+    m: &mut HashMap<Slot, Source>,
+    f: &FeatureInputs,
+    produced: bool,
+) -> Result<(), &'static str> {
+    if !produced {
+        for (k, &s) in f.normalized.iter().enumerate() {
+            insert(m, s, Source::Normalized(k))?;
+        }
     }
     for (r, limb) in f.remainders.iter().enumerate() {
         if limb.len() != f.normalized.len() {
@@ -100,12 +106,12 @@ impl Layout {
             insert(&mut row, t.slot, src)?;
         }
         let mut statistics = HashMap::new();
-        feature(&mut statistics, &p.statistics.feature)?;
+        feature(&mut statistics, &p.statistics.feature, false)?;
         for (i, &s) in p.statistics.statistics.iter().enumerate() {
             insert(&mut statistics, s, Source::Statistic(i))?;
         }
         let mut mean = HashMap::new();
-        feature(&mut mean, &p.mean.feature)?;
+        feature(&mut mean, &p.mean.feature, false)?;
         insert(&mut mean, p.mean.reciprocal, Source::Reciprocal)?;
         insert(&mut mean, p.mean.mean_remainder, Source::MeanRemainder)?;
         for (i, &s) in p.mean.rhs.iter().enumerate() {
@@ -115,7 +121,7 @@ impl Layout {
             insert(&mut mean, s, Source::MeanCarry(i))?;
         }
         let mut product = HashMap::new();
-        feature(&mut product, &p.product.feature)?;
+        feature(&mut product, &p.product.feature, true)?;
         for (i, &s) in p.product.input.iter().enumerate() {
             insert(&mut product, s, Source::Input(i))?;
         }
@@ -313,7 +319,7 @@ pub(crate) fn direct_floor_implies_remainder(
             .remainders
             .first()
             .is_some_and(|v| k < v.len())
-        && p.product.roots.len() == p.product.feature.normalized.len() * 4
+        && p.product.roots.len() == p.product.feature.normalized.len() * 3
 }
 pub fn specification(
     p: &TensorPlan,

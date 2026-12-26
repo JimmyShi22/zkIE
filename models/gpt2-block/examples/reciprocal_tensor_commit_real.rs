@@ -258,7 +258,7 @@ fn run() -> Result<(), String> {
         != layout
             .all_sources()
             .iter()
-            .filter(|s| !matches!(s, Source::Input(_)))
+            .filter(|s| !matches!(s, Source::Input(_) | Source::Normalized(_)))
             .count()
         || committed.data.len() != committed.roots.len()
     {

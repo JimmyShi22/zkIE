@@ -91,19 +91,19 @@ pub(crate) fn scope(
     if roots.len()
         != sources
             .iter()
-            .filter(|s| !matches!(s, Source::Input(_)))
+            .filter(|s| !matches!(s, Source::Input(_) | Source::Normalized(_)))
             .count()
     {
         return Err("reciprocal range source count");
     }
     let mut b = Vec::new();
-    b.extend_from_slice(b"reciprocal-tensor-ranges-v5");
+    b.extend_from_slice(b"reciprocal-tensor-ranges-v6");
     b.extend_from_slice(&(binding.len() as u64).to_le_bytes());
     b.extend_from_slice(binding);
     b.extend_from_slice(&plan.frozen_identity(instance)?);
     for &s in &sources {
         b.extend_from_slice(&s.bytes());
-        if matches!(s, Source::Input(_)) {
+        if matches!(s, Source::Input(_) | Source::Normalized(_)) {
             b.extend_from_slice(&0u64.to_le_bytes());
         } else {
             let v = bincode::serialize(roots.get(&s).ok_or("reciprocal range root")?)
@@ -177,7 +177,7 @@ pub fn prove(
         }
         let mut local = global.clone();
         local.extend_from_slice(&(i as u64).to_le_bytes());
-        if matches!(source, Source::Input(_)) {
+        if matches!(source, Source::Input(_) | Source::Normalized(_)) {
             let (proof, claim) =
                 range::prove_virtual_bound(&Boundary, &b, &values, min, bits, &local)?;
             pending.insert(source, claim);
@@ -226,7 +226,9 @@ pub fn verify(
                     || reciprocal_tensor_sources::direct_floor_implies_remainder(
                         plan, instance, source,
                     ) => {}
-            (Some((min, bits)), Item::Virtual(p)) if matches!(source, Source::Input(_)) => {
+            (Some((min, bits)), Item::Virtual(p))
+                if matches!(source, Source::Input(_) | Source::Normalized(_)) =>
+            {
                 let vars = spec.variables.max(Backend::minimum_num_variables());
                 let b = backend
                     .with_num_variables(vars)
@@ -236,7 +238,9 @@ pub fn verify(
                 let claim = range::verify_virtual_bound(&Boundary, &b, min, bits, p, &local)?;
                 pending.insert(source, claim);
             }
-            (Some((min, bits)), Item::Bound(p)) if !matches!(source, Source::Input(_)) => {
+            (Some((min, bits)), Item::Bound(p))
+                if !matches!(source, Source::Input(_) | Source::Normalized(_)) =>
+            {
                 let vars = spec.variables.max(Backend::minimum_num_variables());
                 let b = backend
                     .with_num_variables(vars)
