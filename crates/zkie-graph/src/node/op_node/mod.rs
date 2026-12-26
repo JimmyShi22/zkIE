@@ -58,3 +58,5 @@ pub mod broadcast;
 pub mod attention_value;
 
 pub mod wide_floor;
+
+pub mod limb_carry;
