@@ -215,3 +215,160 @@ fn weighted_slice_routes_to_same_range_bit_roots() {
         0
     );
 }
+
+#[test]
+fn range_merges_weighted_slice_claims_without_extra_bit_openings() {
+    use zkie_core::protocols::{multipoint::Evaluation, tensor::weighted_bits};
+    let b = support::backend(Parameters {
+        version: 1,
+        num_variables: 8,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    let values: Vec<i64> = (0..256).map(|i| (i * 1019) % ((1 << 19) - 1)).collect();
+    let row_point: Vec<_> = (0..8).map(|i| Scalar::new((i * 7 + 3) as u64)).collect();
+    zkie_core::metrics::enable(true);
+    zkie_core::metrics::reset();
+    let prepared = range::prepare_shared_bits(&b, &values, 0, 19).unwrap();
+    let count = prepared.chunks.len();
+    let mut claims = vec![Vec::new(); count];
+    let mut proofs = Vec::new();
+    let mut total = Scalar::new(0);
+    for (idx, chunk) in prepared.chunks.iter().enumerate() {
+        if chunk.start >= 17 || chunk.start + chunk.width <= 3 {
+            continue;
+        }
+        let spec = weighted_bits::Slice {
+            row_variables: 8,
+            chunk_start: chunk.start,
+            chunk_width: chunk.width,
+            limb_start: 3,
+            limb_width: 14,
+        };
+        let mut contribution = vec![Scalar::new(0); 256];
+        for j in 0..chunk.width {
+            let bit = chunk.start + j;
+            if (3..17).contains(&bit) {
+                for (r, v) in contribution.iter_mut().enumerate() {
+                    *v += chunk.table[j * 256 + r] * Scalar::new(1 << (bit - 3));
+                }
+            }
+        }
+        let value = zkie_core::protocols::tensor::public::evaluate(&row_point, |i| contribution[i])
+            .unwrap();
+        total += value;
+        let limb_claim = Evaluation {
+            point: row_point.clone(),
+            value,
+        };
+        let cb = b
+            .with_num_variables(8 + chunk.width.trailing_zeros() as usize)
+            .unwrap();
+        let (proof, pending) = weighted_bits::prove(
+            &cb,
+            &chunk.root,
+            spec,
+            &limb_claim,
+            b"limb request",
+            &chunk.table,
+        )
+        .unwrap();
+        claims[idx].push(pending);
+        proofs.push((idx, spec, limb_claim, proof));
+    }
+    let expected = zkie_core::protocols::tensor::public::evaluate(&row_point, |i| {
+        Scalar::new(((values[i] as u64) >> 3) & ((1 << 14) - 1))
+    })
+    .unwrap();
+    assert_eq!(total, expected);
+    let (proof, input) = range::prove_virtual_prepared_bound(
+        &Boundary,
+        &b,
+        &values,
+        0,
+        19,
+        b"range request",
+        prepared,
+        &claims,
+    )
+    .unwrap();
+    let metrics = zkie_core::metrics::snapshot();
+    assert_eq!(
+        metrics.iter().find(|v| v.0 == "pcs_commit").unwrap().1,
+        count as u64
+    );
+    assert_eq!(
+        metrics.iter().find(|v| v.0 == "pcs_open").unwrap().1,
+        count as u64
+    );
+    let mut verified = vec![Vec::new(); count];
+    let layout = range::bit_chunk_layout(19, 8).unwrap();
+    for (i, spec, limb_claim, p) in &proofs {
+        let cb = b
+            .with_num_variables(8 + layout[*i].1.trailing_zeros() as usize)
+            .unwrap();
+        verified[*i].push(
+            weighted_bits::verify(
+                &cb,
+                &proof.bit_roots()[*i],
+                *spec,
+                limb_claim,
+                b"limb request",
+                p,
+            )
+            .unwrap(),
+        );
+    }
+    assert_eq!(
+        input,
+        range::verify_virtual_prepared_bound(
+            &Boundary,
+            &b,
+            0,
+            19,
+            &proof,
+            b"range request",
+            &verified
+        )
+        .unwrap()
+    );
+    let eval =
+        zkie_core::protocols::tensor::public::evaluate(&input.point, |i| range::signed(values[i]))
+            .unwrap();
+    assert_eq!(input.value, eval);
+    let mut missing = verified.clone();
+    missing[0].clear();
+    assert!(range::verify_virtual_prepared_bound(
+        &Boundary,
+        &b,
+        0,
+        19,
+        &proof,
+        b"range request",
+        &missing
+    )
+    .is_err());
+    let mut altered = verified.clone();
+    altered[0][0].value += Scalar::new(1);
+    assert!(range::verify_virtual_prepared_bound(
+        &Boundary,
+        &b,
+        0,
+        19,
+        &proof,
+        b"range request",
+        &altered
+    )
+    .is_err());
+    assert!(range::verify_virtual_prepared_bound(
+        &Boundary,
+        &b,
+        0,
+        19,
+        &proof,
+        b"wrong request",
+        &verified
+    )
+    .is_err());
+}

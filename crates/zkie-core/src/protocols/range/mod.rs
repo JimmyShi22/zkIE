@@ -294,6 +294,8 @@ fn prove_with_tensors(
         width,
         external,
         override_bits,
+        None,
+        None,
     )?;
     Ok(Proof {
         roots: p.roots,
@@ -356,6 +358,103 @@ impl VirtualProof {
 pub fn bit_chunk_layout(width: u8, variables: usize) -> Result<Vec<(usize, usize)>, &'static str> {
     chunks(width, variables)
 }
+/// Commit a range's bit tensors once, before downstream claims are generated.
+pub fn prepare_shared_bits(
+    b: &Backend,
+    values: &[i64],
+    min: i64,
+    width: u8,
+) -> Result<SharedBitWitness, &'static str> {
+    checked_bounds(min, width)?;
+    let shape = Shape::new(b.num_variables())?;
+    if values.len() != shape.lanes() {
+        return Err("shape");
+    }
+    for &x in values {
+        let d = i128::from(x) - i128::from(min);
+        if d < 0 || d >= (1i128 << width) {
+            return Err("out of range");
+        }
+    }
+    let mut out = Vec::new();
+    for (start, size) in chunks(width, b.num_variables())? {
+        let table = tensor(values, min, start, size);
+        let cb = b
+            .with_num_variables(b.num_variables() + size.trailing_zeros() as usize)
+            .map_err(|_| "tensor backend")?;
+        let (root, data) = cb
+            .commit(&table, &mut cb.context())
+            .map_err(|_| "bit tensor commit")?;
+        out.push(SharedBitChunk {
+            start,
+            width: size,
+            root,
+            table,
+            data,
+        });
+    }
+    Ok(SharedBitWitness { chunks: out })
+}
+/// Include caller-supplied pending bit claims in the same per-chunk merge and
+/// opening as the Range relation. Every claim must refer to the prepared root.
+pub fn prove_virtual_prepared_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    binding: &[u8],
+    prepared: SharedBitWitness,
+    bit_claims: &[Vec<multipoint::Evaluation>],
+) -> Result<(VirtualProof, multipoint::Evaluation), &'static str> {
+    let p = prove_parts(
+        boundary,
+        b,
+        None,
+        None,
+        values,
+        min,
+        width,
+        Some(binding),
+        None,
+        Some(prepared),
+        Some(bit_claims),
+    )?;
+    let proof = VirtualProof {
+        roots: p.roots,
+        value: p.value,
+        chunks: p.chunks,
+    };
+    let claim = virtual_claim_with_extras(b, min, width, &proof, binding, Some(bit_claims))?;
+    Ok((proof, claim))
+}
+/// The verifier must supply the exact claims reduced from downstream; the
+/// returned input claim still needs closure at its producer.
+pub fn verify_virtual_prepared_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    min: i64,
+    width: u8,
+    proof: &VirtualProof,
+    binding: &[u8],
+    bit_claims: &[Vec<multipoint::Evaluation>],
+) -> Result<multipoint::Evaluation, &'static str> {
+    verify_parts(
+        boundary,
+        b,
+        None,
+        min,
+        width,
+        &proof.roots,
+        proof.value,
+        None,
+        &proof.chunks,
+        Some(binding),
+        Some(bit_claims),
+    )?;
+    virtual_claim_with_extras(b, min, width, proof, binding, Some(bit_claims))
+}
+
 /// Range proof and reusable handles to the exact same committed bit tensors.
 /// External consumers must bind their claims to these roots; those claims
 /// remain separate obligations and are not closed by this function.
@@ -378,6 +477,8 @@ pub fn prove_shared_bound(
         min,
         width,
         Some(binding),
+        None,
+        None,
         None,
     )?;
     let shared = shared_witness(&p, width, b.num_variables())?;
@@ -410,6 +511,8 @@ pub fn prove_virtual_shared_bound(
         width,
         Some(binding),
         None,
+        None,
+        None,
     )?;
     let shared = shared_witness(&p, width, b.num_variables())?;
     let proof = VirtualProof {
@@ -441,6 +544,8 @@ pub fn prove_virtual_bound(
         width,
         Some(binding),
         None,
+        None,
+        None,
     )?;
     let proof = VirtualProof {
         roots: p.roots,
@@ -449,6 +554,57 @@ pub fn prove_virtual_bound(
     };
     let claim = virtual_claim(b, min, width, &proof, binding)?;
     Ok((proof, claim))
+}
+fn bind_extra_claims(
+    ctx: &mut Context,
+    claims: Option<&[Vec<multipoint::Evaluation>]>,
+    layout: &[(usize, usize)],
+    variables: usize,
+) -> Result<(), &'static str> {
+    let Some(claims) = claims else {
+        return Ok(());
+    };
+    if claims.len() != layout.len() {
+        return Err("external bit claim shape");
+    }
+    ctx.append(
+        b"range-external-bit-claims-v1",
+        &(claims.len() as u64).to_le_bytes(),
+    );
+    for (i, (entries, &(_, size))) in claims.iter().zip(layout).enumerate() {
+        ctx.append(b"bit-chunk", &(i as u64).to_le_bytes());
+        ctx.append(b"bit-claim-count", &(entries.len() as u64).to_le_bytes());
+        for claim in entries {
+            if claim.point.len() != variables + size.trailing_zeros() as usize {
+                return Err("external bit claim dimension");
+            }
+            for r in &claim.point {
+                ctx.append(b"bit-claim-point", &F::encode(r));
+            }
+            ctx.append(b"bit-claim-value", &F::encode(&claim.value));
+        }
+    }
+    Ok(())
+}
+fn virtual_claim_with_extras(
+    b: &Backend,
+    min: i64,
+    width: u8,
+    p: &VirtualProof,
+    binding: &[u8],
+    extras: Option<&[Vec<multipoint::Evaluation>]>,
+) -> Result<multipoint::Evaluation, &'static str> {
+    let mut ctx = bind(b, None, &p.roots, min, width, Some(binding))?;
+    bind_extra_claims(
+        &mut ctx,
+        extras,
+        &chunks(width, b.num_variables())?,
+        b.num_variables(),
+    )?;
+    Ok(multipoint::Evaluation {
+        point: point(&mut ctx, b"recomposition-point", b.num_variables()),
+        value: p.value,
+    })
 }
 fn virtual_claim(
     b: &Backend,
@@ -473,6 +629,8 @@ fn prove_parts(
     width: u8,
     external: Option<&[u8]>,
     override_bits: Option<Vec<Vec<Scalar>>>,
+    prepared: Option<SharedBitWitness>,
+    external_claims: Option<&[Vec<multipoint::Evaluation>]>,
 ) -> Result<RangeParts, &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeProve);
     let trace_start = std::env::var_os("ZKIE_RANGE_TRACE").map(|_| std::time::Instant::now());
@@ -495,28 +653,52 @@ fn prove_parts(
             shape.lanes() * width as usize
         );
     }
+    if external_claims.is_some_and(|c| c.len() != layout.len()) {
+        return Err("external bit claim shape");
+    }
+    if prepared.is_some() && override_bits.is_some() {
+        return Err("bit witness conflict");
+    }
     let mut tables = Vec::new();
     let mut roots = Vec::new();
     let mut datas = Vec::new();
-    for (index, &(start, size)) in layout.iter().enumerate() {
-        let bit = match &override_bits {
-            Some(v) => v.get(index).cloned().ok_or("override shape")?,
-            None => tensor(values, min, start, size),
-        };
-        if bit.len() != values.len() * size {
-            return Err("override shape");
+    if let Some(prepared) = prepared {
+        if prepared.chunks.len() != layout.len() {
+            return Err("prepared bit shape");
         }
-        let cb = b
-            .with_num_variables(n + size.trailing_zeros() as usize)
-            .map_err(|_| "tensor backend")?;
-        let (root, d) = cb
-            .commit(&bit, &mut cb.context())
-            .map_err(|_| "bit tensor commit")?;
-        tables.push(bit);
-        roots.push(root);
-        datas.push(d);
+        for (chunk, &(start, size)) in prepared.chunks.into_iter().zip(&layout) {
+            if chunk.start != start
+                || chunk.width != size
+                || chunk.table.len() != values.len() * size
+            {
+                return Err("prepared bit shape");
+            }
+            tables.push(chunk.table);
+            roots.push(chunk.root);
+            datas.push(chunk.data);
+        }
+    } else {
+        for (index, &(start, size)) in layout.iter().enumerate() {
+            let bit = match &override_bits {
+                Some(v) => v.get(index).cloned().ok_or("override shape")?,
+                None => tensor(values, min, start, size),
+            };
+            if bit.len() != values.len() * size {
+                return Err("override shape");
+            }
+            let cb = b
+                .with_num_variables(n + size.trailing_zeros() as usize)
+                .map_err(|_| "tensor backend")?;
+            let (root, data) = cb
+                .commit(&bit, &mut cb.context())
+                .map_err(|_| "bit tensor commit")?;
+            tables.push(bit);
+            roots.push(root);
+            datas.push(data);
+        }
     }
     let mut parent = bind(b, expected, &roots, min, width, external)?;
+    bind_extra_claims(&mut parent, external_claims, &layout, n)?;
     let r = point(&mut parent, b"recomposition-point", n);
     // The virtual input evaluation is a pending claim: its caller must route it.
     let base = basis(&r);
@@ -582,7 +764,7 @@ fn prove_parts(
         if zero != Scalar::new(0) || bend.right != bend.left - Scalar::new(1) {
             return Err("not boolean");
         }
-        let claims = [
+        let mut claims = vec![
             multipoint::Evaluation {
                 point: end.claim.point,
                 value: end.left,
@@ -592,6 +774,9 @@ fn prove_parts(
                 value: bend.left,
             },
         ];
+        if let Some(external) = external_claims {
+            claims.extend_from_slice(&external[i]);
+        }
         let (merged, merge) = {
             let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeBitMergeProve);
             multipoint::prove(&mut ctx, 0, &claims, table)?
@@ -689,6 +874,7 @@ fn verify_impl(
         Some(&p.value_opening),
         &p.chunks,
         external,
+        None,
     )
 }
 /// Verify range internals and return a pending input claim for the producer.
@@ -711,6 +897,7 @@ pub fn verify_virtual_bound(
         None,
         &p.chunks,
         Some(binding),
+        None,
     )?;
     virtual_claim(b, min, width, p, binding)
 }
@@ -725,14 +912,18 @@ fn verify_parts(
     value_opening: Option<&Opening>,
     proof_chunks: &[Chunk],
     external: Option<&[u8]>,
+    external_claims: Option<&[Vec<multipoint::Evaluation>]>,
 ) -> Result<(), &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeVerify);
     let n = b.num_variables();
     let layout = chunks(width, n)?;
-    if proof_chunks.len() != layout.len() {
+    if proof_chunks.len() != layout.len()
+        || external_claims.is_some_and(|c| c.len() != layout.len())
+    {
         return Err("chunk count");
     }
     let mut parent = bind(b, expected, roots, min, width, external)?;
+    bind_extra_claims(&mut parent, external_claims, &layout, n)?;
     let r = point(&mut parent, b"recomposition-point", n);
     match (expected, value_opening) {
         (Some(root), Some(opening)) => boundary
@@ -779,7 +970,7 @@ fn verify_parts(
         if bend.claim != bend.weight * c.boolean_value * (c.boolean_value - Scalar::new(1)) {
             return Err("boolean terminal");
         }
-        let claims = [
+        let mut claims = vec![
             multipoint::Evaluation {
                 point: end.point,
                 value: c.reconstruction_value,
@@ -789,6 +980,9 @@ fn verify_parts(
                 value: c.boolean_value,
             },
         ];
+        if let Some(external) = external_claims {
+            claims.extend_from_slice(&external[i]);
+        }
         let merged = {
             let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeBitMergeVerify);
             multipoint::verify(&mut ctx, 0, &claims, &c.merge)?
