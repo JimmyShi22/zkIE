@@ -347,8 +347,14 @@ impl AttentionScoreComponent {
             self.qkv.output_chunk_table(&w.qkv_output, 1)?,
             self.qkv.output_chunk_table(&w.qkv_output, 2)?,
         ];
-        let (views, merges, claims) =
-            prove_views(&self.backend, self.tokens, &bind, &[q, k, rq, rk], &tables)?;
+        let (views, merges, claims) = prove_views(
+            &self.backend,
+            self.tokens,
+            &bind,
+            &[q, k, rq, rk],
+            &[],
+            &tables,
+        )?;
         self.record("view_claim_merge_prove", t);
         let t = std::time::Instant::now();
         let qkv = self
@@ -405,6 +411,7 @@ impl AttentionScoreComponent {
             self.tokens,
             &bind,
             &[q, k, rq, rk],
+            &[],
             &proof.views,
             &proof.merges,
         )?;
@@ -417,7 +424,27 @@ impl AttentionScoreComponent {
     }
 }
 
+impl Witness {
+    pub(crate) fn value_native(&self, tokens: usize) -> Result<Vec<i64>, &'static str> {
+        if self.qkv_output.0.len() != tokens * 2304 {
+            return Err("qkv output shape");
+        }
+        let mut v = vec![0; HEADS * tokens * FEATURES];
+        for t in 0..tokens {
+            for h in 0..HEADS {
+                for f in 0..FEATURES {
+                    v[(h * tokens + t) * FEATURES + f] =
+                        self.qkv_output.0[t * 2304 + 1536 + h * FEATURES + f];
+                }
+            }
+        }
+        Ok(v)
+    }
+}
 impl AttentionScoreComponent {
+    pub(crate) fn value_backend(&self) -> &Backend {
+        &self.backend
+    }
     pub(crate) fn tensor_backend(&self) -> &Backend {
         &self.output_backend
     }
@@ -439,14 +466,15 @@ impl AttentionScoreComponent {
         )
     }
     /// Produce the score relation for a downstream commitment, then route
-    /// its Q/K obligations to the existing fused-QKV and LN proofs.
-    pub(crate) fn prove_for_consumer(
+    /// its Q/K and optional V obligations to the fused-QKV and LN proofs.
+    pub(crate) fn prove_for_consumer_with_v(
         &self,
         input: &Input,
         c: &Commitments,
         output: &Output,
         w: &Witness,
         binding: &[u8],
+        v_claims: &[matproof::TensorClaim],
     ) -> Result<(Proof, zkie_core::pcs::whir::ProverData), &'static str> {
         self.check(c)?;
         if binding.is_empty() {
@@ -477,6 +505,7 @@ impl AttentionScoreComponent {
             self.tokens,
             binding,
             &[q, k, rq, rk],
+            v_claims,
             &tables,
         )?;
         self.record("view_claim_merge_prove", t);
@@ -496,13 +525,14 @@ impl AttentionScoreComponent {
             output_data,
         ))
     }
-    pub(crate) fn verify_for_consumer(
+    pub(crate) fn verify_for_consumer_with_v(
         &self,
         input: &Input,
         c: &Commitments,
         binding: &[u8],
         score_root: &Commitment,
         proof: &Proof,
+        v_claims: &[matproof::TensorClaim],
     ) -> Result<(), &'static str> {
         self.check(c)?;
         if self.approved != Some(c.dag) || binding.is_empty() {
@@ -530,6 +560,7 @@ impl AttentionScoreComponent {
             self.tokens,
             binding,
             &[q, k, rq, rk],
+            v_claims,
             &proof.views,
             &proof.merges,
         )?;
@@ -566,6 +597,11 @@ impl Proof {
     }
     pub fn omit_view(&mut self) {
         self.views.pop();
+    }
+    pub fn swap_value_views(&mut self) {
+        if self.views.len() >= 6 {
+            self.views.swap(4, 5);
+        }
     }
     pub fn swap_openings(&mut self) {
         self.qkv.swap_bias_openings();
@@ -638,6 +674,7 @@ fn prove_views(
     tokens: usize,
     binding: &[u8],
     input: &[matproof::TensorClaim],
+    extra: &[matproof::TensorClaim],
     tables: &[Vec<Scalar>],
 ) -> Result<
     (
@@ -649,14 +686,15 @@ fn prove_views(
 > {
     use zkie_engine::execution::claims as ec;
     use zkie_graph::node::data_node::tensor_view as tv;
-    if input.len() != 4 || tables.len() != 3 {
+    if input.len() != 4 || !(extra.is_empty() || extra.len() == 2) || tables.len() != 3 {
         return Err("view claim count");
     }
     let source = crate::graph::qkv_topology()?.output;
     let mut pending = Vec::new();
     let mut proofs = Vec::new();
-    for (i, c) in input.iter().enumerate() {
-        let (p, cs) = tv::prove(view_layout(tokens, i % 2), &as_claim(c), tables)?;
+    for (i, c) in input.iter().chain(extra).enumerate() {
+        let side = if i < 4 { i % 2 } else { 2 };
+        let (p, cs) = tv::prove(view_layout(tokens, side), &as_claim(c), tables)?;
         pending.extend(cs.into_iter().map(|x| {
             (
                 ec::PolynomialKey {
@@ -668,7 +706,7 @@ fn prove_views(
         }));
         proofs.push(p);
     }
-    let sources: Vec<_> = (0..2)
+    let sources: Vec<_> = (0..if extra.is_empty() { 2 } else { 3 })
         .map(|chunk| {
             (
                 ec::PolynomialKey {
@@ -696,18 +734,24 @@ fn verify_views(
     tokens: usize,
     binding: &[u8],
     input: &[matproof::TensorClaim],
+    extra: &[matproof::TensorClaim],
     proofs: &[zkie_graph::node::data_node::tensor_view::Proof],
     merges: &[zkie_engine::execution::claims::Reduction],
 ) -> Result<Vec<OutputClaim>, &'static str> {
     use zkie_engine::execution::claims as ec;
     use zkie_graph::node::data_node::tensor_view as tv;
-    if input.len() != 4 || proofs.len() != 4 || merges.len() != 2 {
+    if input.len() != 4
+        || !(extra.is_empty() || extra.len() == 2)
+        || proofs.len() != 4 + extra.len()
+        || merges.len() != if extra.is_empty() { 2 } else { 3 }
+    {
         return Err("view proof count");
     }
     let source = crate::graph::qkv_topology()?.output;
     let mut pending = Vec::new();
-    for (i, (c, p)) in input.iter().zip(proofs).enumerate() {
-        let cs = tv::verify(view_layout(tokens, i % 2), &as_claim(c), p)?;
+    for (i, (c, p)) in input.iter().chain(extra).zip(proofs).enumerate() {
+        let side = if i < 4 { i % 2 } else { 2 };
+        let cs = tv::verify(view_layout(tokens, side), &as_claim(c), p)?;
         pending.extend(cs.into_iter().map(|x| {
             (
                 ec::PolynomialKey {
@@ -718,7 +762,7 @@ fn verify_views(
             )
         }));
     }
-    let sources: Vec<_> = (0..2)
+    let sources: Vec<_> = (0..if extra.is_empty() { 2 } else { 3 })
         .map(|chunk| ec::PolynomialKey {
             node: source,
             chunk,

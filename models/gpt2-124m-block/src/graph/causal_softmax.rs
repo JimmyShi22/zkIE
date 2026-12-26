@@ -20,7 +20,7 @@ fn port(
         })
         .map_err(|_| "softmax graph port")
 }
-fn link(
+pub(super) fn link(
     graph: &mut Graph,
     spec: &mut CompiledSpec,
     data: NodeId,
@@ -64,7 +64,7 @@ fn link(
     spec.ports.push(template);
     Ok(opport.0 as u64)
 }
-fn numerics(
+pub(super) fn numerics(
     mut p: NumericPort,
     shape: Vec<u64>,
     name: &str,
@@ -93,7 +93,7 @@ fn numerics(
     p.evidence = "integer relation and explicit range obligations".into();
     p
 }
-fn dataspec(node: NodeId, source: DataSource, p: &NumericPort) -> DataSpec {
+pub(super) fn dataspec(node: NodeId, source: DataSource, p: &NumericPort) -> DataSpec {
     DataSpec {
         node: node.0 as u64,
         source,
@@ -110,6 +110,19 @@ fn dataspec(node: NodeId, source: DataSource, p: &NumericPort) -> DataSpec {
 }
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn compile(
+    graph: Graph,
+    spec: CompiledSpec,
+    score: NodeId,
+    cfg: Config,
+    output: &Commitment,
+    security: usize,
+    pow: usize,
+) -> Result<ProofDagId, &'static str> {
+    let (_, spec, _) = build(graph, spec, score, cfg, output, security, pow)?;
+    spec.id().map_err(|_| "softmax dag")
+}
+#[allow(clippy::too_many_arguments)]
+pub(super) fn build(
     mut graph: Graph,
     mut spec: CompiledSpec,
     score: NodeId,
@@ -117,7 +130,7 @@ pub(crate) fn compile(
     output: &Commitment,
     security: usize,
     pow: usize,
-) -> Result<ProofDagId, &'static str> {
+) -> Result<(Graph, CompiledSpec, NodeId), &'static str> {
     let template = spec
         .ports
         .iter()
@@ -316,5 +329,5 @@ pub(crate) fn compile(
     graph
         .freeze_data_shapes(&mut spec)
         .map_err(|_| "softmax numeric ports")?;
-    spec.id().map_err(|_| "softmax dag")
+    Ok((graph, spec, output_node))
 }

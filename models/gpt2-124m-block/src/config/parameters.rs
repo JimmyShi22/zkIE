@@ -16,6 +16,28 @@ pub struct ModelParameters {
     pub resources: ExecutionResources,
 }
 impl ModelParameters {
+    pub(crate) fn attention_value_config(
+        &self,
+        tokens: usize,
+    ) -> Result<zkie_graph::node::op_node::attention_value::Config, &'static str> {
+        use zkie_graph::node::op_node::{attention_value::Config as ValueConfig, linear::Range};
+        let soft = self.config(tokens)?;
+        Ok(ValueConfig {
+            heads: soft.heads,
+            tokens,
+            head_dimension: 64,
+            probability_fraction_bits: soft.probability_fraction_bits,
+            value_fraction_bits: 24,
+            probability_range: Range {
+                min: 0,
+                max: 1 << soft.probability_fraction_bits,
+            },
+            value_range: Range {
+                min: -(1 << 27),
+                max: (1 << 27) - 1,
+            },
+        })
+    }
     pub(crate) fn config(&self, tokens: usize) -> Result<Config, &'static str> {
         let tolerance = Config::recommended_tolerance_for_tokens(self.exp_bits, tokens)
             .ok_or("invalid precision")?;

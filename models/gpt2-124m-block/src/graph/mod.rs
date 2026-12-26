@@ -216,3 +216,5 @@ pub(crate) mod causal_softmax;
 pub mod attention_score;
 pub mod layer_norm;
 pub mod qkv;
+
+pub(crate) mod attention_value;

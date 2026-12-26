@@ -8,7 +8,7 @@ use zkie_engine::execution::publication::{
 
 pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block0-prefix-independent-buckets-v1");
+    h.update(b"gpt2-block0-attention-value-independent-buckets-v2");
     h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
@@ -23,6 +23,7 @@ pub(super) fn identity(
     p: &ModelParameters,
     bucket: usize,
     c: &soft::Commitments,
+    dag: zkie_graph::numeric::contract::ProofDagId,
 ) -> Result<BucketCommitment, &'static str> {
     let record = StaticRecord {
         name: "bucket-static-commitments".into(),
@@ -33,7 +34,7 @@ pub(super) fn identity(
     BucketCommitment::derive(
         definition(p),
         bucket,
-        c.dag_id(),
+        dag,
         StaticSetId::from_records(&[record])?,
     )
 }

@@ -54,3 +54,5 @@ pub mod batched_matmul;
 pub mod causal_softmax;
 
 pub mod broadcast;
+
+pub mod attention_value;

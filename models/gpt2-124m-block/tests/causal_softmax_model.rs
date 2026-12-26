@@ -763,7 +763,11 @@ fn real_60_independent_bucket_model() {
             Proof::research_wrong_exp,
             Proof::research_omit_score,
             Proof::research_wrong_score_opening,
+            Proof::research_wrong_value_view,
             Proof::research_omit_score_range,
+            Proof::research_omit_attention,
+            Proof::research_omit_value_range,
+            Proof::research_omit_probability_opening,
         ] {
             let mut bad = Proof::from_bytes(&bytes).unwrap();
             mutate(&mut bad);
@@ -773,10 +777,10 @@ fn real_60_independent_bucket_model() {
         bad_c.research_wrong_identity();
         assert!(v.verify(&statement, &bad_c, &proof).is_err());
         eprintln!(
-            "wrong_bucket_publication_c_mask_exp_missing_score_opening_range_identity=rejected"
+            "wrong_bucket_publication_c_mask_exp_missing_score_opening_range_attention_value_probability_identity=rejected"
         );
     }
-    eprintln!("reference_equal=49152 wrong_length_future_padding_cross_context=rejected");
+    eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");
 }
 
 #[test]
@@ -851,12 +855,12 @@ fn independent_bucket_basic_16_and_512() {
              .0;
         for h in 0..12 {
             for i in 0..bucket {
-                for j in 0..bucket {
-                    let v = output[(h * bucket + i) * bucket + j];
-                    if i < length.min(60) && j < length.min(60) {
-                        assert_eq!(v, reference[(h * 64 + i) * 64 + j]);
+                for d in 0..64 {
+                    let v = output[(h * bucket + i) * 64 + d];
+                    if i < length.min(60) {
+                        assert_eq!(v, reference[(h * 64 + i) * 64 + d]);
                     }
-                    if i >= length || j >= length || j > i {
+                    if i >= length {
                         assert_eq!(v, 0);
                     }
                 }
