@@ -276,22 +276,61 @@ fn run() -> Result<(), String> {
     ) -> Result<(), &'static str> {
         zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
     }
-    let mut output = Vec::new();
-    for k in 0..3 {
-        let point: Vec<_> = (0..14).map(|i| Scalar::new((i + 3 + k) as u64)).collect();
-        let value = zkie_core::protocols::tensor::public::evaluate(&point, |i| {
-            zkie_core::protocols::range::signed(
-                w.unmasked_output[(i / 256) * 768 + k * 256 + i % 256],
-            )
-        })
+    let binding = b"reciprocal-unified-tensor-component-test-v1";
+    let output =
+        zkie_graph::node::op_node::layer_norm::reciprocal_tensor_proof::public_output_claims(
+            &backend,
+            &plan,
+            &frozen,
+            &committed.roots,
+            binding,
+            &w.output,
+            &beta,
+            60,
+        )
         .map_err(|e| e.to_string())?;
-        output.push(zkie_graph::Claim { point, value });
+    let order = zkie_graph::node::op_node::layer_norm::reciprocal_tensor_commit::ordered_roots(
+        &plan,
+        &committed.roots,
+    )
+    .map_err(|e| e.to_string())?;
+    let wire = bincode::serialize(&order).map_err(|e| e.to_string())?;
+    let order: Vec<zkie_core::pcs::whir::Commitment> =
+        bincode::deserialize(&wire).map_err(|e| e.to_string())?;
+    let mapped =
+        zkie_graph::node::op_node::layer_norm::reciprocal_tensor_commit::map_roots(&plan, &order)
+            .map_err(|e| e.to_string())?;
+    if bincode::serialize(
+        &zkie_graph::node::op_node::layer_norm::reciprocal_tensor_commit::ordered_roots(
+            &plan, &mapped,
+        )
+        .map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?
+        != wire
+    {
+        return Err("root ordering".into());
+    }
+    let mut wrong_padding = w.output.clone();
+    wrong_padding[60 * 768] = 1;
+    if zkie_graph::node::op_node::layer_norm::reciprocal_tensor_proof::public_output_claims(
+        &backend,
+        &plan,
+        &frozen,
+        &mapped,
+        binding,
+        &wrong_padding,
+        &beta,
+        60,
+    )
+    .is_ok()
+    {
+        return Err("public padding accepted".into());
     }
     let static_roots: HashMap<_, _> = static_data
         .iter()
         .map(|(&s, (r, _))| (s, r.clone()))
         .collect();
-    let binding = b"reciprocal-unified-tensor-component-test-v1";
     let start = std::time::Instant::now();
     let (proof, input) = zkie_graph::node::op_node::layer_norm::reciprocal_tensor_proof::prove(
         &backend,
@@ -383,7 +422,7 @@ fn run() -> Result<(), String> {
     {
         return Err("wrong tensor binding accepted".into());
     }
-    println!("composed tensor proof serialized; standalone input evaluation closed; output/static/binding changes rejected; {} bytes, {:.3}s",bytes.len(),start.elapsed().as_secs_f64());
+    println!("composed tensor proof serialized; public output and root ordering checked; standalone input evaluation closed; output/static/binding changes rejected; {} bytes, {:.3}s",bytes.len(),start.elapsed().as_secs_f64());
     w.normalized[0] += 1;
     if zkie_graph::node::op_node::layer_norm::reciprocal_tensor_execute::compute(
         &plan, &w, &x, &gamma, &beta, drive,

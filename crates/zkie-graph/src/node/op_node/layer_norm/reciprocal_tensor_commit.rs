@@ -61,3 +61,27 @@ pub fn prepare(
     }
     Ok(SourceCommitments { roots, data })
 }
+/// Portable root order is defined by the verifier-owned semantic source layout.
+pub fn ordered_roots(
+    plan: &TensorPlan,
+    roots: &HashMap<Source, Commitment>,
+) -> Result<Vec<Commitment>, &'static str> {
+    let sources = Layout::new(plan)?.all_sources();
+    if sources.len() != roots.len() {
+        return Err("reciprocal root count");
+    }
+    sources
+        .iter()
+        .map(|s| roots.get(s).cloned().ok_or("reciprocal source root"))
+        .collect()
+}
+pub fn map_roots(
+    plan: &TensorPlan,
+    roots: &[Commitment],
+) -> Result<HashMap<Source, Commitment>, &'static str> {
+    let sources = Layout::new(plan)?.all_sources();
+    if sources.len() != roots.len() {
+        return Err("reciprocal root count");
+    }
+    Ok(sources.into_iter().zip(roots.iter().cloned()).collect())
+}

@@ -455,3 +455,52 @@ where
     }
     Ok(input)
 }
+/// Verifier-owned affine output claims for a public valid-prefix tensor. The
+/// caller must bind `output`, `valid`, beta and the model identity to the request.
+/// Padding has zero public output while the internal affine value is beta.
+pub fn public_output_claims(
+    backend: &Backend,
+    plan: &TensorPlan,
+    instance: &Frozen,
+    roots: &HashMap<Source, Commitment>,
+    binding: &[u8],
+    output: &[i64],
+    beta: &[i64],
+    valid: usize,
+) -> Result<Vec<Evaluation>, &'static str> {
+    validate(plan, backend)?;
+    let tokens = 1usize << plan.token_bits;
+    let width = 1usize << plan.feature_bits;
+    let chunks = plan.affine.output.len();
+    let features = chunks.checked_mul(width).ok_or("reciprocal public shape")?;
+    if valid == 0
+        || valid > tokens
+        || beta.len() != features
+        || output.len() != tokens * features
+        || output[valid * features..].iter().any(|&x| x != 0)
+    {
+        return Err("reciprocal public shape");
+    }
+    let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, roots, binding)?;
+    let mut ctx = backend.context();
+    ctx.append(b"reciprocal-public-output-v1", &global);
+    ctx.append(b"valid", &(valid as u64).to_le_bytes());
+    let mut claims = Vec::new();
+    for k in 0..chunks {
+        ctx.append(b"chunk", &(k as u64).to_le_bytes());
+        let point: Vec<_> = (0..backend.num_variables())
+            .map(|_| ctx.challenge(b"output-point"))
+            .collect();
+        let value = zkie_core::protocols::tensor::public::evaluate(&point, |i| {
+            let row = i / width;
+            let col = k * width + i % width;
+            zkie_core::protocols::range::signed(if row < valid {
+                output[row * features + col]
+            } else {
+                beta[col]
+            })
+        })?;
+        claims.push(Claim { point, value });
+    }
+    Ok(claims)
+}
