@@ -254,6 +254,8 @@ fn prove_impl(
 }
 struct RangeParts {
     roots: Vec<Commitment>,
+    bit_tables: Vec<Vec<Scalar>>,
+    bit_data: Vec<ProverData>,
     value: Scalar,
     value_opening: Option<Opening>,
     chunks: Vec<Chunk>,
@@ -300,6 +302,125 @@ fn prove_with_tensors(
         chunks: p.chunks,
     })
 }
+/// Prover-only access to a previously committed bit tensor. Its root is
+/// authenticated only after the corresponding range proof is verified.
+pub struct SharedBitChunk {
+    pub start: usize,
+    pub width: usize,
+    pub root: Commitment,
+    pub table: Vec<Scalar>,
+    pub data: ProverData,
+}
+pub struct SharedBitWitness {
+    pub chunks: Vec<SharedBitChunk>,
+}
+fn shared_witness(
+    p: &RangeParts,
+    width: u8,
+    variables: usize,
+) -> Result<SharedBitWitness, &'static str> {
+    let layout = chunks(width, variables)?;
+    if layout.len() != p.roots.len()
+        || layout.len() != p.bit_tables.len()
+        || layout.len() != p.bit_data.len()
+    {
+        return Err("shared bit shape");
+    }
+    Ok(SharedBitWitness {
+        chunks: layout
+            .into_iter()
+            .enumerate()
+            .map(|(i, (start, width))| SharedBitChunk {
+                start,
+                width,
+                root: p.roots[i].clone(),
+                table: p.bit_tables[i].clone(),
+                data: p.bit_data[i].clone(),
+            })
+            .collect(),
+    })
+}
+impl Proof {
+    /// These roots are trusted only after this proof has been verified.
+    pub fn bit_roots(&self) -> &[Commitment] {
+        &self.roots
+    }
+}
+impl VirtualProof {
+    /// These roots are trusted only after this proof has been verified and
+    /// the returned virtual input claim is closed against its producer.
+    pub fn bit_roots(&self) -> &[Commitment] {
+        &self.roots
+    }
+}
+pub fn bit_chunk_layout(width: u8, variables: usize) -> Result<Vec<(usize, usize)>, &'static str> {
+    chunks(width, variables)
+}
+/// Range proof and reusable handles to the exact same committed bit tensors.
+/// External consumers must bind their claims to these roots; those claims
+/// remain separate obligations and are not closed by this function.
+pub fn prove_shared_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    expected: &Commitment,
+    data: ProverData,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    binding: &[u8],
+) -> Result<(Proof, SharedBitWitness), &'static str> {
+    let p = prove_parts(
+        boundary,
+        b,
+        Some(expected),
+        Some(data),
+        values,
+        min,
+        width,
+        Some(binding),
+        None,
+    )?;
+    let shared = shared_witness(&p, width, b.num_variables())?;
+    Ok((
+        Proof {
+            roots: p.roots,
+            value: p.value,
+            value_opening: p.value_opening.ok_or("range opening")?,
+            chunks: p.chunks,
+        },
+        shared,
+    ))
+}
+/// The input evaluation and every external bit-tensor claim remain pending.
+pub fn prove_virtual_shared_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    binding: &[u8],
+) -> Result<(VirtualProof, multipoint::Evaluation, SharedBitWitness), &'static str> {
+    let p = prove_parts(
+        boundary,
+        b,
+        None,
+        None,
+        values,
+        min,
+        width,
+        Some(binding),
+        None,
+    )?;
+    let shared = shared_witness(&p, width, b.num_variables())?;
+    let proof = VirtualProof {
+        roots: p.roots,
+        value: p.value,
+        chunks: p.chunks,
+    };
+    let claim = virtual_claim(b, min, width, &proof, binding)?;
+    Ok((proof, claim, shared))
+}
+
 /// Proves the range and returns a pending input claim. The caller must route it
 /// through the input tensor producer or otherwise authenticate it.
 pub fn prove_virtual_bound(
@@ -506,6 +627,8 @@ fn prove_parts(
     }
     Ok(RangeParts {
         roots,
+        bit_tables: tables,
+        bit_data: datas,
         value,
         value_opening,
         chunks: proofs,

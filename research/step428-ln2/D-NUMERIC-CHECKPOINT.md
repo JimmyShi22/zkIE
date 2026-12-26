@@ -22,7 +22,7 @@ The reference also checks the product split and wrong quotient/remainder
 predicates with unbounded host integers. It does not authenticate witnesses,
 prove ranges, or establish any property of a proof implementation.
 
-For Q19, using the certified centered-input candidate range
+For Q19, using the candidate centered-input range
 -2^58 <= X-A < 2^58 and epsilon, the reciprocal is at most 165,794,422,
 which needs 28 total bits, not 19. With a 32-bit low limb,
 L*B <= 712081620183428490 and
