@@ -16,10 +16,14 @@ use zkie_engine::{
     execution::{context::RequestKey, publication::BucketCommitment},
     Model, ProvingInput,
 };
+use zkie_graph::node::op_node::causal_softmax::Tables;
 
 impl ModelParameters {
-    pub(crate) fn prover(&self, tokens: usize) -> Result<soft::Gpt2CausalSoftmax, &'static str> {
-        soft::Gpt2CausalSoftmax::new(
+    pub(crate) fn build_component(
+        &self,
+        tokens: usize,
+    ) -> Result<soft::CausalSoftmaxComponent, &'static str> {
+        soft::CausalSoftmaxComponent::new(
             self.gamma.clone(),
             self.beta.clone(),
             self.weights.clone(),
@@ -32,12 +36,12 @@ impl ModelParameters {
             &self.resources,
         )
     }
-    pub(crate) fn verifier(
+    pub(crate) fn verifier_component(
         &self,
         tokens: usize,
         c: &soft::Commitments,
-    ) -> Result<soft::Gpt2CausalSoftmax, &'static str> {
-        soft::Gpt2CausalSoftmax::verifier(
+    ) -> Result<soft::CausalSoftmaxComponent, &'static str> {
+        soft::CausalSoftmaxComponent::verifier(
             self.gamma.clone(),
             self.beta.clone(),
             self.weights.clone(),
@@ -57,7 +61,7 @@ impl ModelParameters {
 
 pub struct Gpt2Block {
     bucket: usize,
-    model: soft::Gpt2CausalSoftmax,
+    softmax: soft::CausalSoftmaxComponent,
     parameters: ModelParameters,
     approved: Option<BucketCommitment>,
 }
@@ -163,7 +167,7 @@ impl Gpt2Block {
         let bucket = bucket_set()?.select(length)?;
         Ok(Self {
             bucket,
-            model: p.prover(bucket)?,
+            softmax: p.build_component(bucket)?,
             parameters: p.clone(),
             approved: None,
         })
@@ -175,10 +179,10 @@ impl Gpt2Block {
         [self.bucket]
     }
     pub fn actual_domains(&self) -> (usize, usize, usize) {
-        self.model.actual_domains()
+        self.softmax.actual_domains()
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
-        self.model.timings()
+        self.softmax.timings()
     }
     pub fn read_public_commitments(
         &self,
@@ -198,7 +202,7 @@ impl Gpt2Block {
         if bucket != self.bucket || id != expected.0 {
             return Err("bucket publication mismatch");
         }
-        let graph = self.model.decode_public(&encoded)?;
+        let graph = self.softmax.decode_public(&encoded)?;
         if identity(&self.parameters, bucket, &graph)? != expected
             || graph.publication() != Some(id)
         {
@@ -222,11 +226,11 @@ impl Gpt2Block {
         {
             return Err("unapproved bucket publication");
         }
-        let model = p.verifier(c.bucket, &c.graph)?;
-        model.check(&c.graph)?;
+        let softmax = p.verifier_component(c.bucket, &c.graph)?;
+        softmax.check(&c.graph)?;
         Ok(Self {
             bucket: c.bucket,
-            model,
+            softmax,
             parameters: p.clone(),
             approved: Some(expected),
         })
@@ -264,7 +268,10 @@ impl Model for Gpt2Block {
     type Proof = Proof;
     type Error = &'static str;
     fn commit(&self) -> Result<Commitments, Self::Error> {
-        let mut graph = self.model.commit()?;
+        let t = std::time::Instant::now();
+        let table = self.softmax.prepare_exp_table()?;
+        let mut graph = self.softmax.commit_reusing_exp_table(&table)?;
+        self.softmax.record("commit_with_table", t);
         let id = identity(&self.parameters, self.bucket, &graph)?;
         graph.set_publication(id.0);
         Ok(Commitments {
@@ -275,7 +282,16 @@ impl Model for Gpt2Block {
     }
     fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
         self.check_request(input, c)?;
-        let mut key = self.model.request_key(input, &c.graph)?;
+        self.softmax.check(&c.graph)?;
+        let padded = soft::pad_input(input, self.softmax.node.config().tokens)?;
+        let mut key = self.softmax.score.request_fields(&padded, &c.graph.score)?;
+        key.dag = c.graph.dag;
+        if let Some(publication) = c.graph.publication {
+            key.parameters.extend_from_slice(b"publication-v1");
+            key.parameters.extend_from_slice(&publication);
+        }
+        key.parameters
+            .extend_from_slice(&(input.0.len() as u64).to_le_bytes());
         key.parameters
             .extend_from_slice(&(self.bucket as u64).to_le_bytes());
         Ok(key)
@@ -285,8 +301,27 @@ impl Model for Gpt2Block {
     }
     fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
         self.check_request(input, c)?;
-        let (output, inner) = self.model.compute(input, &c.graph)?;
-        Ok((output, Witness { inner }))
+        self.softmax.check(&c.graph)?;
+        let start = std::time::Instant::now();
+        let padded = soft::pad_input(input, self.softmax.node.config().tokens)?;
+        let (score_output, score) = self
+            .softmax
+            .score
+            .compute_component(&padded, &c.graph.score)?;
+        let (output, softmax) = self.softmax.node.compute_with_length(
+            &score_output.0,
+            Tables {
+                output: &self.softmax.output_table,
+            },
+            input.0.len(),
+        )?;
+        self.softmax.record("inference", start);
+        let inner = soft::Witness {
+            score_output,
+            score,
+            softmax,
+        };
+        Ok((Output(output.0), Witness { inner }))
     }
     fn prove_witness(
         &self,
@@ -297,7 +332,7 @@ impl Model for Gpt2Block {
         self.check_request(input, c)?;
         let (expected, w) = execution.values();
         let inner = self
-            .model
+            .softmax
             .prove_relation(input, &c.graph, expected, &w.inner)?;
         Ok(Proof {
             bucket: self.bucket,
@@ -315,6 +350,6 @@ impl Model for Gpt2Block {
         {
             return Err("unapproved bucket proof");
         }
-        self.model.verify(s, &c.graph, &p.inner)
+        self.softmax.verify_relation(s, &c.graph, &p.inner)
     }
 }

@@ -2,10 +2,7 @@
 use super::{block::Input, qkv};
 use sha2::{Digest, Sha256};
 use zkie_core::pcs::whir::{Backend, Commitment, Parameters, Scalar};
-use zkie_engine::{
-    execution::context::{Context, RequestKey},
-    Model, ProvingInput,
-};
+use zkie_engine::{execution::context::RequestKey, ProvingInput};
 use zkie_graph::node::op_node::{
     batched_matmul::{proof as matproof, BatchedMatMul, Config as MatConfig},
     linear::{proof::OutputClaim, Range},
@@ -76,8 +73,8 @@ impl Proof {
             .map_err(|_| "score proof decode")
     }
 }
-pub struct Gpt2AttentionScore {
-    qkv: qkv::Gpt2LnQkv,
+pub struct AttentionScoreComponent {
+    qkv: qkv::ProjectionComponent,
     mat: BatchedMatMul,
     backend: Backend,
     output_backend: Backend,
@@ -158,7 +155,7 @@ fn binding(
     }
     Ok(h.finalize().to_vec())
 }
-impl Gpt2AttentionScore {
+impl AttentionScoreComponent {
     pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
         let qkv = self.qkv.decode_public(bytes)?;
         let dag = self.dag(&qkv)?;
@@ -186,8 +183,9 @@ impl Gpt2AttentionScore {
         if !tokens.is_power_of_two() || !(2..=1024).contains(&tokens) {
             return Err("score tokens");
         }
-        let qkv =
-            qkv::Gpt2LnQkv::new_with_output_fraction(g, b, w, bias, tokens, security, pow, 24)?;
+        let qkv = qkv::ProjectionComponent::new_with_output_fraction(
+            g, b, w, bias, tokens, security, pow, 24,
+        )?;
         let range = Range {
             min: -B,
             max: B - 1,
@@ -251,7 +249,7 @@ impl Gpt2AttentionScore {
             security,
             pow,
         )?;
-        m.qkv = qkv::Gpt2LnQkv::verifier_with_output_fraction(
+        m.qkv = qkv::ProjectionComponent::verifier_with_output_fraction(
             g, b, w, bias, tokens, security, pow, qkv_dag, 24,
         )?;
         m.approved = Some(dag);
@@ -278,31 +276,32 @@ impl Gpt2AttentionScore {
         Ok(())
     }
 }
-impl Model for Gpt2AttentionScore {
-    type Input = Input;
-    type Statement = Statement;
-    type Output = Output;
-    type Witness = Witness;
-    type Commitments = Commitments;
-    type Proof = Proof;
-    type Error = &'static str;
-    fn commit(&self) -> Result<Commitments, Self::Error> {
+impl AttentionScoreComponent {
+    pub fn commit_static(&self) -> Result<Commitments, &'static str> {
         let t = std::time::Instant::now();
-        let qkv = self.qkv.commit()?;
+        let qkv = self.qkv.commit_static()?;
         self.record("qkv_commit", t);
         let dag = self.dag(&qkv)?;
         Ok(Commitments { qkv, dag })
     }
-    fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
+    pub fn request_fields(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<RequestKey, &'static str> {
         self.check(c)?;
-        let mut key = self.qkv.request_key(input, &c.qkv)?;
+        let mut key = self.qkv.request_fields(input, &c.qkv)?;
         key.dag = c.dag;
         Ok(key)
     }
-    fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
+    pub fn compute_component(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<(Output, Witness), &'static str> {
         self.check(c)?;
         let t = std::time::Instant::now();
-        let (qkv_output, qkv_witness) = self.qkv.compute(input, &c.qkv)?;
+        let (qkv_output, qkv_witness) = self.qkv.compute_component(input, &c.qkv)?;
         self.record("qkv_inference", t);
         let t = std::time::Instant::now();
         let (q, k) = slices(&qkv_output, self.tokens)?;
@@ -318,12 +317,13 @@ impl Model for Gpt2AttentionScore {
             },
         ))
     }
-    fn prove_witness(
+    #[doc(hidden)]
+    pub fn prove_witness_for_test(
         &self,
         input: &Input,
         c: &Commitments,
         execution: ProvingInput<'_, Output, Witness>,
-    ) -> Result<Proof, Self::Error> {
+    ) -> Result<Proof, &'static str> {
         self.check(c)?;
         let (output, w) = execution.values();
         let bind = binding(c.dag, input, &[], output)?;
@@ -363,12 +363,13 @@ impl Model for Gpt2AttentionScore {
             merges,
         })
     }
-    fn verify(
+    #[doc(hidden)]
+    pub fn verify_for_test(
         &self,
         statement: &Statement,
         c: &Commitments,
         proof: &Proof,
-    ) -> Result<(), Self::Error> {
+    ) -> Result<(), &'static str> {
         self.check(c)?;
         if self.approved != Some(c.dag) {
             return Err("unapproved score dag");
@@ -416,7 +417,7 @@ impl Model for Gpt2AttentionScore {
     }
 }
 
-impl Gpt2AttentionScore {
+impl AttentionScoreComponent {
     pub(crate) fn tensor_backend(&self) -> &Backend {
         &self.output_backend
     }

@@ -1,10 +1,12 @@
 //! Real-weight LN + QKV Model entry points and independent-process verifier.
+mod common;
+use common::stage_model::Gpt2LnQkv;
 use std::path::Path;
 use std::time::Instant;
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::model::{
     block::Input,
-    qkv::{Gpt2LnQkv, Output, Proof, Statement},
+    component_test_support::qkv::{Output, Proof, Statement},
 };
 fn read_i64(path: &Path) -> Vec<i64> {
     let data = std::fs::read(path).expect("fixture");

@@ -1,7 +1,9 @@
 //! End-to-end model tests require the captured real GPT-2 fixtures.
+mod common;
+use common::stage_model::Gpt2CausalSoftmax;
 use std::path::Path;
 use zkie_engine::Model;
-use zkie_gpt2_124m_block::model::{block::Input, causal_softmax::Gpt2CausalSoftmax};
+use zkie_gpt2_124m_block::model::block::Input;
 use zkie_graph::node::op_node::causal_softmax::Config;
 fn read(path: &Path) -> Vec<i64> {
     std::fs::read(path)
@@ -116,14 +118,14 @@ fn real_model_commit_and_inference_three_configs() {
 }
 fn verifier(
     f: u8,
-    c: &zkie_gpt2_124m_block::model::causal_softmax::Commitments,
+    c: &zkie_gpt2_124m_block::model::component_test_support::causal_softmax::Commitments,
     resources: &zkie_engine::execution::resources::ExecutionResources,
 ) -> Gpt2CausalSoftmax {
     verifier_for_bucket(f, c, resources, 64)
 }
 fn verifier_for_bucket(
     f: u8,
-    c: &zkie_gpt2_124m_block::model::causal_softmax::Commitments,
+    c: &zkie_gpt2_124m_block::model::component_test_support::causal_softmax::Commitments,
     resources: &zkie_engine::execution::resources::ExecutionResources,
     tokens: usize,
 ) -> Gpt2CausalSoftmax {
@@ -184,7 +186,9 @@ fn selected_bits() -> u8 {
 #[ignore = "requires real fixtures and substantial serial resources"]
 fn real_model_commit_inference_prove_verify() {
     use std::time::Instant;
-    use zkie_gpt2_124m_block::model::{block::Statement, causal_softmax::Proof};
+    use zkie_gpt2_124m_block::model::{
+        block::Statement, component_test_support::causal_softmax::Proof,
+    };
     zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
     let f = selected_bits();
@@ -291,7 +295,7 @@ fn real_model_commit_inference_prove_verify() {
 fn independent_saved_softmax_verify() {
     use zkie_gpt2_124m_block::model::{
         block::{Output, Statement},
-        causal_softmax::Proof,
+        component_test_support::causal_softmax::Proof,
     };
     let f = selected_bits();
     let (m, input, expected) = fixture(f);
@@ -342,7 +346,12 @@ fn execution_configuration_preserves_model_identity_and_output() {
 #[ignore = "requires an earlier serialized proof"]
 fn previous_proof_format_is_explicitly_rejected() {
     let bytes = std::fs::read(std::env::var("ZKIE_OLD_SOFTMAX_PROOF").unwrap()).unwrap();
-    assert!(zkie_gpt2_124m_block::model::causal_softmax::Proof::from_bytes(&bytes).is_err());
+    assert!(
+        zkie_gpt2_124m_block::model::component_test_support::causal_softmax::Proof::from_bytes(
+            &bytes
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -350,7 +359,7 @@ fn previous_proof_format_is_explicitly_rejected() {
 fn rejects_output_beyond_declared_probability_budget() {
     use zkie_gpt2_124m_block::model::{
         block::{Output, Statement},
-        causal_softmax::Proof,
+        component_test_support::causal_softmax::Proof,
     };
     let f = selected_bits();
     let (m, input, mut expected) = fixture(f);
@@ -386,7 +395,7 @@ fn real_60_token_prefix_model() {
     use std::time::Instant;
     use zkie_gpt2_124m_block::model::{
         block::{Output, Statement},
-        causal_softmax::Proof,
+        component_test_support::causal_softmax::Proof,
     };
     zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
@@ -519,7 +528,7 @@ fn real_60_token_prefix_model() {
 fn independent_saved_60_token_verify() {
     use zkie_gpt2_124m_block::model::{
         block::{Output, Statement},
-        causal_softmax::Proof,
+        component_test_support::causal_softmax::Proof,
     };
     let (m, mut input, _) = fixture(14);
     input.0.truncate(60);
@@ -855,4 +864,32 @@ fn independent_bucket_basic_16_and_512() {
         }
         eprintln!("bucket={bucket} length={length} domains={domains:?} initialized={:?} commit_and_inference=ok 512_proof_not_run", model.initialized_buckets());
     }
+}
+
+#[test]
+#[ignore = "requires captured GPT-2 fixture"]
+fn block_16_component_pipeline_roundtrip() {
+    use zkie_engine::execution::publication::ApprovedBuckets;
+    use zkie_gpt2_124m_block::model::block::{Gpt2Block, Statement};
+    let (parameters, mut input) = published_fixture();
+    input.0.truncate(16);
+    let model = Gpt2Block::new(&parameters, 16).unwrap();
+    let commitments = model.commit().unwrap();
+    let execution = model.inference(&input, &commitments).unwrap();
+    let (output, proof) = model.prove(&input, &commitments, Some(&execution)).unwrap();
+    let registry = ApprovedBuckets::new(
+        zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
+        &[(16, commitments.identity())],
+    )
+    .unwrap();
+    let verifier = Gpt2Block::verifier_for_request(
+        &parameters,
+        &commitments.public(),
+        &registry,
+        input.0.len(),
+    )
+    .unwrap();
+    verifier
+        .verify(&Statement { input, output }, &commitments.public(), &proof)
+        .unwrap();
 }

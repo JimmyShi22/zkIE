@@ -1,7 +1,7 @@
 //! GPT-2 Block 0: LN1 followed by fused QKV, with virtual hidden-state claims.
 use super::block::Input;
 use super::layer_norm::{
-    Commitments as LnCommitments, Gpt2LayerNorm, Output as LnOutput, Proof as LnProof,
+    Commitments as LnCommitments, LayerNormComponent, Output as LnOutput, Proof as LnProof,
     Witness as LnWitness,
 };
 use crate::{config, graph};
@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use zkie_core::pcs::whir::{Backend, Commitment, Parameters, Scalar};
 use zkie_engine::{
     execution::context::{Context, RequestKey},
-    Model, ProvingInput,
+    ProvingInput,
 };
 use zkie_graph::node::op_node::linear::proof::{
     CommittedBias, CommittedWeights, NaturalVirtualProof, VirtualProof,
@@ -138,8 +138,8 @@ impl Proof {
         }
     }
 }
-pub struct Gpt2LnQkv {
-    ln: Gpt2LayerNorm,
+pub struct ProjectionComponent {
+    ln: LayerNormComponent,
     gamma: Vec<i64>,
     beta: Vec<i64>,
     weights: Vec<i64>,
@@ -195,7 +195,7 @@ fn values_hash(weights: &[i64], bias: &[i64]) -> [u8; 32] {
     }
     h.finalize().into()
 }
-impl Gpt2LnQkv {
+impl ProjectionComponent {
     pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
         use bincode::Options;
         let (ln, weights, bias): (Vec<u8>, Vec<Commitment>, Vec<Commitment>) =
@@ -237,7 +237,7 @@ impl Gpt2LnQkv {
             return Err("incompatible shared QKV weights");
         }
         let t = std::time::Instant::now();
-        let ln = self.ln.commit()?;
+        let ln = self.ln.commit_static()?;
         self.record("ln_commit", t);
         let t = std::time::Instant::now();
         let weights = w.data.roots.clone();
@@ -315,7 +315,7 @@ impl Gpt2LnQkv {
             security_bits,
             pow_bits,
         };
-        let ln = Gpt2LayerNorm::new(
+        let ln = LayerNormComponent::new(
             gamma.clone(),
             beta.clone(),
             ln_params,
@@ -486,19 +486,16 @@ impl Gpt2LnQkv {
         h.finalize().to_vec()
     }
 }
-impl Model for Gpt2LnQkv {
-    type Input = Input;
-    type Statement = Statement;
-    type Output = Output;
-    type Witness = Witness;
-    type Commitments = Commitments;
-    type Proof = Proof;
-    type Error = &'static str;
-    fn commit(&self) -> Result<Commitments, Self::Error> {
+impl ProjectionComponent {
+    pub fn commit_static(&self) -> Result<Commitments, &'static str> {
         let weights = self.prepare_weights()?;
         self.commit_reusing_weights(&weights)
     }
-    fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
+    pub fn request_fields(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<RequestKey, &'static str> {
         self.check(c)?;
         if input.0.len() != self.tokens || input.0.iter().any(|x| x.len() != 768) {
             return Err("qkv input shape");
@@ -519,10 +516,14 @@ impl Model for Gpt2LnQkv {
             segment_state: Vec::new(),
         })
     }
-    fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
+    pub fn compute_component(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<(Output, Witness), &'static str> {
         self.check(c)?;
         let t = std::time::Instant::now();
-        let (ln_output, ln_witness) = self.ln.compute(input, &c.ln)?;
+        let (ln_output, ln_witness) = self.ln.compute_component(input, &c.ln)?;
         self.record("ln_inference", t);
         let flat: Vec<_> = ln_output.0.iter().flatten().copied().collect();
         let t = std::time::Instant::now();
@@ -539,12 +540,13 @@ impl Model for Gpt2LnQkv {
             },
         ))
     }
-    fn prove_witness(
+    #[doc(hidden)]
+    pub fn prove_witness_for_test(
         &self,
         input: &Input,
         c: &Commitments,
         execution: ProvingInput<'_, Output, Witness>,
-    ) -> Result<Proof, Self::Error> {
+    ) -> Result<Proof, &'static str> {
         self.check(c)?;
         let (output, witness) = execution.values();
         let h = &witness.ln_output;
@@ -599,12 +601,13 @@ impl Model for Gpt2LnQkv {
         self.record("ln_prove", t);
         Ok(Proof { ln, linear })
     }
-    fn verify(
+    #[doc(hidden)]
+    pub fn verify_for_test(
         &self,
         statement: &Statement,
         c: &Commitments,
         proof: &Proof,
-    ) -> Result<(), Self::Error> {
+    ) -> Result<(), &'static str> {
         self.check(c)?;
         if self.approved != Some(c.dag) {
             return Err("unapproved qkv dag");
@@ -642,7 +645,7 @@ impl Model for Gpt2LnQkv {
             security_bits: self.security_bits,
             pow_bits: self.pow_bits,
         };
-        let mut verifier = Gpt2LayerNorm::verifier(
+        let mut verifier = LayerNormComponent::verifier(
             self.gamma.clone(),
             self.beta.clone(),
             ln_params,
@@ -658,7 +661,7 @@ impl Model for Gpt2LnQkv {
     }
 }
 
-impl Gpt2LnQkv {
+impl ProjectionComponent {
     /// Open downstream claims at the exact fused-projection output points.
     /// The ordinary QKV proof must also be verified to authenticate the roots.
     pub fn prove_output_claims(
@@ -698,7 +701,7 @@ impl Proof {
         }
     }
 }
-impl Gpt2LnQkv {
+impl ProjectionComponent {
     fn private_binding(
         &self,
         c: &Commitments,
@@ -731,7 +734,7 @@ impl Gpt2LnQkv {
             return Err("private qkv precision");
         }
         let (output, witness) = ctx
-            .for_request(&self.request_key(input, c)?)
+            .for_request(&self.request_fields(input, c)?)
             .ok_or("qkv context")?;
         let roots = self.linear.natural_output_roots(&self.backend, &output.0)?;
         let binding = self.private_binding(c, input, &roots)?;
@@ -795,7 +798,7 @@ impl Gpt2LnQkv {
             security_bits: self.security_bits,
             pow_bits: self.pow_bits,
         };
-        let mut verifier = Gpt2LayerNorm::verifier(
+        let mut verifier = LayerNormComponent::verifier(
             self.gamma.clone(),
             self.beta.clone(),
             params,
@@ -814,7 +817,7 @@ pub struct DirectProof {
     ln: LnProof,
     linear: Vec<zkie_graph::node::op_node::linear::proof::DirectClaimProof>,
 }
-impl Gpt2LnQkv {
+impl ProjectionComponent {
     pub(crate) fn output_chunk_table(
         &self,
         output: &Output,
@@ -948,7 +951,7 @@ impl Gpt2LnQkv {
             security_bits: self.security_bits,
             pow_bits: self.pow_bits,
         };
-        let mut verifier = Gpt2LayerNorm::verifier(
+        let mut verifier = LayerNormComponent::verifier(
             self.gamma.clone(),
             self.beta.clone(),
             params,

@@ -15,7 +15,7 @@ The complete tracked workspace file inventory for this revision is in [directory
 
 ## Rust module ownership
 
-The module tree follows the files: Core owns its polynomial, transcript, PCS and grouped protocols; Node declares its own DataNode and OpNode modules; Plan calls their interfaces and does not load their source files by path. `node/op_node/layer_norm` exports `LayerNorm`; the GPT-2 model exports `model::layer_norm::Gpt2LayerNorm`. Node, Port, Edge and terminal Claim definitions live in their respective modules. The four bounded integer witness computations reside in Core; graph-specific commitment, opening and Claim adapters remain in Graph.
+The module tree follows the files: Core owns its polynomial, transcript, PCS and grouped protocols; Node declares its own DataNode and OpNode modules; Plan calls their interfaces and does not load their source files by path. `node/op_node/layer_norm` exports `LayerNorm`; the GPT-2 Block exports `model::block::Gpt2Block`. Node, Port, Edge and terminal Claim definitions live in their respective modules. The four bounded integer witness computations reside in Core; graph-specific commitment, opening and Claim adapters remain in Graph.
 
 The existing versioned proof serialization in `claim::serialization` still enumerates the proof variants, and the current planner still identifies committed-terminal kinds. Those existing coupling points are retained to preserve the wire format and execution behavior; removing them needs a separately designed interface change. Graph adapter proofs that rely on `GraphBoundary` also remain in Graph; only their graph-independent integer witness computations moved to Core. These limitations are not claims of a completed protocol redesign.
 
@@ -30,3 +30,7 @@ See [fixed tensor shapes and publication](tensor-shape.md) for the v1.5 shape au
 Native-dimension broadcasting and independently dimensioned lookup belong to Core tensor and lookup protocols. Graph binds native data, axes, public constants, masks and operator semantics; Engine holds verifier-owned bucket registration and execution resources. See tensor-shape.md for current publication rules.
 
 The old all-bucket PublishedGraphs/ModelCommitment types were removed after a workspace reference audit; Engine retains StaticSetId and the verifier-owned ApprovedBuckets registry. Core tensor/axis_map.rs owns reusable axis mapping; tensor/broadcast.rs owns the broadcast protocol. Graph data_node/native_terminal.rs owns native terminal binding and op_node/broadcast owns the mapped broadcast operator. Separate bit-broadcast, broadcast-sum and repeated-prefix relations retain their distinct semantics and protocol labels.
+
+## One Model per GPT-2 Block
+
+The real GPT-2 Block has one production Model implementation, in model/block.rs. Block provides all model-level API types and holds one request-bound engine execution context. LayerNorm, projection, score and Softmax are internal components which compose graph and proof relations without nested Model implementations or nested stage execution contexts. Component-only regression uses the hidden component_test_support namespace and adapters defined under tests/common; these are not public Model entry points. Later operators extend the same Block and graph.

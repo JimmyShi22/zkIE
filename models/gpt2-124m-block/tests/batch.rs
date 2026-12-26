@@ -1,3 +1,5 @@
+mod common;
+use common::stage_model::Gpt2LayerNorm;
 #[path = "common/reference.rs"]
 mod reference;
 use serde_json::Value;
@@ -7,7 +9,7 @@ use zkie_gpt2_124m_block::{
     config::q12_config,
     model::{
         block::Input,
-        layer_norm::{Gpt2LayerNorm, Output, Proof, Statement},
+        component_test_support::layer_norm::{Output, Proof, Statement},
     },
 };
 fn arr(v: &Value) -> Vec<i64> {

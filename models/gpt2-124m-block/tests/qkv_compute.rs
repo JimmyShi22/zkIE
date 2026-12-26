@@ -1,10 +1,12 @@
 //! The real-data forward comparison is opt-in because it needs external weights.
+mod common;
+use common::stage_model::Gpt2LayerNorm;
 use std::path::Path;
 use zkie_core::pcs::whir::Parameters;
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::{
     config::{output_limit, q12_config},
-    model::{block::Input, layer_norm::Gpt2LayerNorm},
+    model::block::Input,
 };
 use zkie_graph::node::op_node::linear::{Config, Linear, Range};
 

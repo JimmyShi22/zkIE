@@ -9,7 +9,7 @@ use std::{
     sync::Mutex,
 };
 use zkie_core::pcs::whir::{Backend, Commitment, Parameters, ProverData, Scalar};
-use zkie_engine::{execution::context::RequestKey, Model, ProvingInput};
+use zkie_engine::{execution::context::RequestKey, ProvingInput};
 use zkie_graph::numeric::contract::{CompiledSpec, ProofDagId};
 use zkie_graph::{plan::execution::Slot, plan::runtime as comp};
 fn scalar(x: i64) -> Scalar {
@@ -174,7 +174,7 @@ where
         Ok(())
     }
 }
-pub struct Gpt2LayerNorm {
+pub struct LayerNormComponent {
     backend: Backend,
     params: Parameters,
     gamma: Vec<i64>,
@@ -184,7 +184,7 @@ pub struct Gpt2LayerNorm {
     approved: Option<ProofDagId>,
     timings: Mutex<Vec<Timing>>,
 }
-impl Gpt2LayerNorm {
+impl LayerNormComponent {
     pub(crate) fn inherit_execution_resources(&mut self, other: &Self) {
         self.backend.inherit_execution_pool(&other.backend);
     }
@@ -484,7 +484,7 @@ impl Gpt2LayerNorm {
 }
 
 type OutputClaims = Vec<Vec<zkie_graph::Claim<Vec<Scalar>, Scalar>>>;
-impl Gpt2LayerNorm {
+impl LayerNormComponent {
     /// Prove claims from a downstream operator using the matching LN inference context.
     pub fn prove_output_claims(
         &self,
@@ -494,7 +494,7 @@ impl Gpt2LayerNorm {
         claims: &OutputClaims,
     ) -> Result<Proof, &'static str> {
         let (_, witness) = execution
-            .for_request(&self.request_key(input, c)?)
+            .for_request(&self.request_key_for_test(input, c)?)
             .ok_or("request context")?;
         self.prove_output_witness(input, c, witness, claims)
     }
@@ -615,15 +615,8 @@ impl Gpt2LayerNorm {
         })
     }
 }
-impl Model for Gpt2LayerNorm {
-    type Input = Input;
-    type Statement = Statement;
-    type Output = Output;
-    type Witness = Witness;
-    type Commitments = Commitments;
-    type Proof = Proof;
-    type Error = &'static str;
-    fn commit(&self) -> Result<Commitments, Self::Error> {
+impl LayerNormComponent {
+    pub fn commit_static(&self) -> Result<Commitments, &'static str> {
         let mut roots = BTreeMap::new();
         let mut data = BTreeMap::new();
         let values = self.static_values();
@@ -660,7 +653,12 @@ impl Model for Gpt2LayerNorm {
             dag,
         })
     }
-    fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
+    #[doc(hidden)]
+    pub fn request_key_for_test(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<RequestKey, &'static str> {
         self.input_ok(input)?;
         self.check(c)?;
         let mut bytes = Vec::new();
@@ -678,7 +676,11 @@ impl Model for Gpt2LayerNorm {
             segment_state: Vec::new(),
         })
     }
-    fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
+    pub fn compute_component(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<(Output, Witness), &'static str> {
         self.input_ok(input)?;
         self.check(c)?;
         let op = graph::op(self.layout, self.config)?;
@@ -704,12 +706,13 @@ impl Model for Gpt2LayerNorm {
         self.packed_output(&out, Kind::Output(0))?;
         Ok((out, w))
     }
-    fn prove_witness(
+    #[doc(hidden)]
+    pub fn prove_witness_for_test(
         &self,
         input: &Input,
         c: &Commitments,
         execution: ProvingInput<'_, Output, Witness>,
-    ) -> Result<Proof, Self::Error> {
+    ) -> Result<Proof, &'static str> {
         self.check(c)?;
         let (output, witness) = execution.values();
         if witness.a.len() != self.layout.tokens
@@ -775,7 +778,13 @@ impl Model for Gpt2LayerNorm {
             graphs: proofs,
         })
     }
-    fn verify(&self, statement: &Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
+    #[doc(hidden)]
+    pub fn verify_for_test(
+        &self,
+        statement: &Statement,
+        c: &Commitments,
+        p: &Proof,
+    ) -> Result<(), &'static str> {
         self.input_ok(&statement.input)?;
         self.check(c)?;
         let names = self.names();

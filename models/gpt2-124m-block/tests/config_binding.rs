@@ -1,11 +1,10 @@
+mod common;
+use common::stage_model::Gpt2LayerNorm;
 use zkie_core::pcs::whir::Parameters;
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::{
     config::{q12_config, q8_config},
-    model::{
-        block::Input,
-        layer_norm::{Gpt2LayerNorm, Statement},
-    },
+    model::{block::Input, component_test_support::layer_norm::Statement},
 };
 #[test]
 fn q8_and_q12_instances_reject_cross_configuration_proof() {

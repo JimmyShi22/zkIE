@@ -12,11 +12,11 @@ The earlier organization and compatibility report is in [the structure research 
 
 Declare child modules in their owning `mod.rs` or same-name module file; use normal `use` paths rather than loading another layer’s files with `#[path]` or `include!`. Node implementations and their relation modules belong to the relevant Node. Plan consumes the Node interface; it does not declare Node implementation files. Keep Node, Port, Edge and Claim definitions in their respective modules. Document any exception or work that needs an execution-interface or proof-encoding redesign.
 
-The formal real-input Model entry is `zkie_gpt2_124m_block::model::block::Gpt2Block`; the independently tested LayerNorm component is `zkie_gpt2_124m_block::model::layer_norm::Gpt2LayerNorm`; the graph operator is `zkie_graph::node::op_node::layer_norm::LayerNorm`. Configuration stays per instance. The module ownership and compatibility record is [here](../../research/step421-modules/RESULTS.md).
+The formal real-input Model entry is `zkie_gpt2_124m_block::model::block::Gpt2Block`; the independently tested LayerNorm component is `zkie_gpt2_124m_block::model::component_test_support::layer_norm::LayerNormComponent`; the graph operator is `zkie_graph::node::op_node::layer_norm::LayerNorm`. Configuration stays per instance. The module ownership and compatibility record is [here](../../research/step421-modules/RESULTS.md).
 
 ## LN and fused projection
 
-The independently tested projection component is `zkie_gpt2_124m_block::model::qkv::Gpt2LnQkv`; new composed execution extends `model::block::Gpt2Block`. The reusable projection instance is `zkie_graph::node::op_node::linear::Linear`; matrix protocol components belong to Core and their graph adapters belong to Graph. The model supplies tensor shapes, Q12 ranges and the quality target, binds the resulting graph and configuration, and forwards the virtual hidden-state claims to the LayerNorm producer. The [QKV study](../../research/step422-qkv/README.md) contains fixture requirements and reproduction commands.
+The independently tested projection component is `zkie_gpt2_124m_block::model::component_test_support::qkv::ProjectionComponent`; new composed execution extends `model::block::Gpt2Block`. The reusable projection instance is `zkie_graph::node::op_node::linear::Linear`; matrix protocol components belong to Core and their graph adapters belong to Graph. The model supplies tensor shapes, Q12 ranges and the quality target, binds the resulting graph and configuration, and forwards the virtual hidden-state claims to the LayerNorm producer. The [QKV study](../../research/step422-qkv/README.md) contains fixture requirements and reproduction commands.
 
 ## Delayed requantization
 
@@ -30,7 +30,7 @@ integer-domain and validation requirements.
 
 ## Causal Softmax
 
-The tensor operator is `zkie_graph::node::op_node::causal_softmax::CausalSoftmax`; the internal real-input component is `zkie_gpt2_124m_block::model::causal_softmax::Gpt2CausalSoftmax`; the formal entry remains `model::block::Gpt2Block`. Its static tables, mask, Q51 score, Q14 selection rule and chosen output index precision belong to the frozen node instance. The model connects the Softmax input to the committed score relation and the existing QKV/LN claims. Reproduce the real-input test and independent saved-proof verification using the environment variables and commands in the Step 4.2.4 report. A table digest authenticates approved constants and does not itself prove the transcendental values.
+The tensor operator is `zkie_graph::node::op_node::causal_softmax::CausalSoftmax`; the internal real-input component is `zkie_gpt2_124m_block::model::component_test_support::causal_softmax::CausalSoftmaxComponent`; the formal entry remains `model::block::Gpt2Block`. Its static tables, mask, Q51 score, Q14 selection rule and chosen output index precision belong to the frozen node instance. The model connects the Softmax input to the committed score relation and the existing QKV/LN claims. Reproduce the real-input test and independent saved-proof verification using the environment variables and commands in the Step 4.2.4 report. A table digest authenticates approved constants and does not itself prove the transcendental values.
 
 ## Execution resources and tensor relations
 
@@ -49,3 +49,7 @@ Models declare an ordered capacity list. Freeze each DataNode's native shape and
 ## Real model entry and tensor axes
 
 Keep model parameters in `config/parameters.rs`, lifecycle and composition in `model/block.rs`, and GPT-2-specific publication binding in `model/publication.rs`. Engine owns the approved-bucket registry and generic resources. Reuse `zkie_core::protocols::tensor::axis_map::AxisMap` for axis mapping, and keep Node-specific claim wiring in Graph. Distinct broadcast-bit, broadcast-sum and repeated-prefix relations retain their own semantics and encodings.
+
+## One Block lifecycle
+
+Only `model::block::Gpt2Block` implements Model for the real GPT-2 Block. Block owns the public request, output, statement, commitments, witness and proof types, binds one request context and orchestrates inference. Internal components organize graph relations and carry raw intermediate witness data rather than nested Model contexts. The hidden `component_test_support` namespace and integration-test adapters provide isolated component regression, not additional formal Model entries. Extend the existing Block graph and components for subsequent operators.

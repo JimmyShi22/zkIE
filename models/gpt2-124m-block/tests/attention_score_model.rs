@@ -1,9 +1,11 @@
 //! Real captured-input model and independent-process verification.
+mod common;
+use common::stage_model::Gpt2AttentionScore;
 use std::{path::Path, time::Instant};
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::model::{
-    attention_score::{Gpt2AttentionScore, Output, Proof, Statement},
     block::Input,
+    component_test_support::attention_score::{Output, Proof, Statement},
 };
 fn read(path: &Path) -> Vec<i64> {
     let data = std::fs::read(path).expect("fixture");

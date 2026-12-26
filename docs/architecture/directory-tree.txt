@@ -311,7 +311,9 @@
 ./models/gpt2-124m-block/tests/causal_softmax_inference.rs
 ./models/gpt2-124m-block/tests/causal_softmax_model.rs
 ./models/gpt2-124m-block/tests/common/legacy_graph.rs
+./models/gpt2-124m-block/tests/common/mod.rs
 ./models/gpt2-124m-block/tests/common/reference.rs
+./models/gpt2-124m-block/tests/common/stage_model.rs
 ./models/gpt2-124m-block/tests/config_binding.rs
 ./models/gpt2-124m-block/tests/fixtures/batch64-q12.json
 ./models/gpt2-124m-block/tests/fixtures/calibration.json
@@ -1074,6 +1076,8 @@
 ./research/step4244-buckets-logup/REPORT.md
 ./research/step4244-buckets-logup/REPRODUCE-ARCHITECTURE.md
 ./research/step4244-buckets-logup/REPRODUCE.md
+./research/step4244-buckets-logup/SINGLE-MODEL-PLAN.md
+./research/step4244-buckets-logup/SINGLE-MODEL-REPRODUCE.md
 ./research/step4244-buckets-logup/evidence/architecture-artifacts.sha256
 ./research/step4244-buckets-logup/evidence/architecture-results.txt
 ./research/step4244-buckets-logup/evidence/artifacts.sha256
