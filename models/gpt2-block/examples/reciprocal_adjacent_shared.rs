@@ -48,7 +48,7 @@ impl OpeningBoundary for Boundary {
 }
 fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
     let mut g = Builder::new();
-    let s: Vec<_> = (0..119).map(|_| g.terminal()).collect();
+    let s: Vec<_> = (0..122).map(|_| g.terminal()).collect();
     let config = Config {
         limb_bits: 20,
         carry_bits: 23,
@@ -57,6 +57,8 @@ fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
     let inputs = Inputs {
         reciprocal: &s[0..2],
         successor: &s[2..4],
+        predecessor: &s[119..121],
+        predecessor_carry: &s[121..122],
         variance: &s[4..12],
         square: &s[12..16],
         successor_square: &s[16..20],
@@ -78,7 +80,7 @@ fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
 fn run() -> Result<(), String> {
     let path = env::args().nth(1).ok_or("expected fixture")?;
     let raw = fs::read(path).map_err(|e| e.to_string())?;
-    if raw.len() != 119 * 256 * 8 {
+    if raw.len() != 122 * 256 * 8 {
         return Err("fixture shape".into());
     }
     let data: Vec<i64> = raw
@@ -125,7 +127,7 @@ fn run() -> Result<(), String> {
     for (i, &slot) in slots.iter().enumerate() {
         let mut scope = binding.clone();
         scope.extend_from_slice(&(i as u64).to_le_bytes());
-        let bits = if i < 44 || (72..96).contains(&i) {
+        let bits = if i < 44 || (72..96).contains(&i) || (119..121).contains(&i) {
             20
         } else if i < 72 {
             23
@@ -158,6 +160,20 @@ fn run() -> Result<(), String> {
         .any(|o| tables[o].iter().any(|&v| v != Scalar::new(0)))
     {
         return Err("nonzero product column".into());
+    }
+    // Setting B=0 cannot satisfy a range-checked predecessor B-1.
+    let mut zero_b = values.clone();
+    for index in [0usize, 1, 119, 120, 121] {
+        zero_b.get_mut(&slots[index]).unwrap()[0] = Scalar::new(0);
+    }
+    let bad_input: Vec<_> = zero_b.iter().map(|(&s, v)| (s, v.as_slice())).collect();
+    let bad_tables = p
+        .compute_from_terminals(&bad_input, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    if outs.iter().all(|o| bad_tables[o][0] == Scalar::new(0)) {
+        return Err("zero reciprocal accepted".into());
     }
     let mut ctx = b.context();
     ctx.append(b"shared-product-fixture", &binding);
@@ -205,8 +221,8 @@ fn run() -> Result<(), String> {
     }
     let m = zkie_core::metrics::snapshot();
     let count = |n: &str| m.iter().find(|v| v.0 == n).map(|v| v.1).unwrap_or(0);
-    println!("58 adjacent-bound columns and 119 input ranges verified, 60 real rows; missing and incorrect column rejected; C={} O={} elapsed={:.3}s",count("pcs_commit"),count("pcs_open"),t.elapsed().as_secs_f64());
-    println!("Operands are independently committed; no linkage to input-derived variance, positivity, or Model. This is a component test only.");
+    println!("60 adjacent-bound columns and 122 input ranges verified, 60 real rows; missing and incorrect column and zero reciprocal rejected; C={} O={} elapsed={:.3}s",count("pcs_commit"),count("pcs_open"),t.elapsed().as_secs_f64());
+    println!("Operands are independently committed; no linkage to input-derived variance or Model. This is a component test only.");
     Ok(())
 }
 fn main() {

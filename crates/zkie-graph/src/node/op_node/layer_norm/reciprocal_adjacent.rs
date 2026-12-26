@@ -15,6 +15,9 @@ use zkie_core::pcs::whir::Scalar;
 pub struct Inputs<'a> {
     pub reciprocal: &'a [Slot],
     pub successor: &'a [Slot],
+    /// Reciprocal minus one, used to enforce strict positivity.
+    pub predecessor: &'a [Slot],
+    pub predecessor_carry: &'a [Slot],
     pub variance: &'a [Slot],
     pub square: &'a [Slot],
     pub successor_square: &'a [Slot],
@@ -107,6 +110,8 @@ pub fn append(g: &mut Builder, cfg: &Config, i: &Inputs<'_>) -> Result<Vec<Slot>
         || i.reciprocal.is_empty()
         || i.reciprocal.len() != i.successor.len()
         || i.increment_carry.len() + 1 != i.reciprocal.len()
+        || i.predecessor.len() != i.reciprocal.len()
+        || i.predecessor_carry.len() + 1 != i.reciprocal.len()
     {
         return Err("reciprocal adjacent configuration");
     }
@@ -155,6 +160,23 @@ pub fn append(g: &mut Builder, cfg: &Config, i: &Inputs<'_>) -> Result<Vec<Slot>
         let left = g.add_op(i.reciprocal[column], ci)?;
         let factor = g.mul(co, radix)?;
         let right = g.add_op(i.successor[column], factor)?;
+        roots.push(g.sub(left, right)?);
+    }
+    // Range-checked predecessor plus one equals B, so B is strictly positive.
+    for column in 0..i.predecessor.len() {
+        let ci = if column == 0 {
+            one
+        } else {
+            i.predecessor_carry[column - 1]
+        };
+        let co = if column + 1 == i.predecessor.len() {
+            zero
+        } else {
+            i.predecessor_carry[column]
+        };
+        let left = g.add_op(i.predecessor[column], ci)?;
+        let factor = g.mul(co, radix)?;
+        let right = g.add_op(i.reciprocal[column], factor)?;
         roots.push(g.sub(left, right)?);
     }
     product(
@@ -253,10 +275,12 @@ mod tests {
     #[test]
     fn config_shapes_and_target_overflow_are_checked() {
         let mut g = Builder::new();
-        let s: Vec<_> = (0..119).map(|_| g.terminal()).collect();
+        let s: Vec<_> = (0..122).map(|_| g.terminal()).collect();
         let inputs = Inputs {
             reciprocal: &s[0..2],
             successor: &s[2..4],
+            predecessor: &s[119..121],
+            predecessor_carry: &s[121..122],
             variance: &s[4..12],
             square: &s[12..16],
             successor_square: &s[16..20],
@@ -277,7 +301,7 @@ mod tests {
             carry_bits: 23,
             target: vec![0; 12],
         };
-        assert_eq!(append(&mut g, &cfg, &inputs).unwrap().len(), 58);
+        assert_eq!(append(&mut g, &cfg, &inputs).unwrap().len(), 60);
         cfg.target.pop();
         assert!(append(&mut g, &cfg, &inputs).is_err());
         cfg.target = vec![(1 << 20) - 1; 12];

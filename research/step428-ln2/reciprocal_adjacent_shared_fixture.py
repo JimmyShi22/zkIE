@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 p=argparse.ArgumentParser();p.add_argument('--residual',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
 rows=np.fromfile(a.residual,dtype='<i8').reshape(64,768);base=1<<20
-tables=np.zeros((119,256),dtype='<i8')
+tables=np.zeros((122,256),dtype='<i8')
 def digits(x,n):
  assert 0<=x<base**n
  return [(x>>(20*k))&(base-1) for k in range(n)]
@@ -30,7 +30,7 @@ for row,raw in enumerate(rows[:60]):
  bd=digits(b,2);bp=digits(b+1,2);iv=digits(i,8);b2,c1=mul(bd,bd);bp2,c2=mul(bp,bp)
  low,c3=mul(b2,iv);high,c4=mul(bp2,iv);g1,q1=subtract(digits(j,12),low);g2,q2=subtract(high,digits(j+1,12))
  increment=(bd[0]+1)//base
- all_values=bd+bp+iv+b2+bp2+low+high+c1+c2+c3+c4+g1+g2+q1+q2+[increment]
- assert len(all_values)==119
+ all_values=bd+bp+iv+b2+bp2+low+high+c1+c2+c3+c4+g1+g2+q1+q2+[increment]+digits(b-1,2)+[int((b-1)%base==base-1)]
+ assert len(all_values)==122
  tables[:,row]=all_values
-tables[:,60:]=tables[:,0,None];a.out.write_bytes(tables.tobytes());print('60 real rows; adjacent-square shared fixture, 119 tables; no source binding')
+tables[:,60:]=tables[:,0,None];a.out.write_bytes(tables.tobytes());print('60 real rows; adjacent-square shared fixture, 122 tables; no source binding')
