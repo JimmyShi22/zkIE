@@ -69,3 +69,15 @@ bound. The floored Q51 mean differs from the real mean of the quantized input
 by less than 2^-51; comparing the centered variance to the exact-mean variance
 requires that additional distinction. No implementation of these obligations
 or approval of the illustrative tolerance is claimed.
+
+A complete implementation also needs to prove H*D+rH=c without field
+wrap. With the same 24-bit D limbs, the component products fit below 2^51;
+a separately constrained combined high limb below 2^32 yields a recomposed
+product below 2^56. The claimed remainder difference must itself have a
+nonnegative bounded representation. For ZD, the reconstructed product and
+X-A-R both have absolute values below 2^60 after the declared checks; their
+difference is below 2^61, well inside half of the Goldilocks modulus. Mean
+limb equations, bounded row sums, H^2 and normalization likewise need the
+ranges above explicitly attached to the same committed or virtual data and
+verified through the actual proof graph. These comparisons are a candidate
+range argument; no completed graph or protocol proof follows from this note.
