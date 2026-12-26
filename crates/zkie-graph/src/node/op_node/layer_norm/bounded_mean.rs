@@ -25,6 +25,13 @@ pub fn build(chunks: usize, feature_bits: u8) -> Result<BoundedMeanPlan, &'stati
     if features < 2 || features >= (1 << 20) {
         return Err("mean features");
     }
+    // The relation assumes the documented input bounds. Without this
+    // check the row product and remainder sum could wrap the field.
+    let centered = ((1u128 << 64) - (1u128 << 32)) / 2;
+    let n = features as u128;
+    if 2 * n * (3u128 << 44) + n >= centered || n * (1u128 << 17) >= centered {
+        return Err("mean field capacity");
+    }
     // The interval [0, features] fits within this power-of-two range.
     let bits = (usize::BITS - features.leading_zeros()) as u8;
     let gate = |divisor: u32| constant_divisor::Config {
