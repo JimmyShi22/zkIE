@@ -13,7 +13,7 @@ use zkie_core::{
     protocols::division::{constant_divisor, constant_floor, wide_floor},
 };
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub chunks: usize,
     pub feature_bits: u8,
@@ -30,6 +30,7 @@ pub struct Config {
     pub normalization_tolerance: u64,
 }
 pub struct FusedPlan {
+    pub config: Config,
     pub plan: Plan,
     pub inputs: Vec<Slot>,
     pub outputs: Vec<Slot>,
@@ -39,6 +40,23 @@ pub struct FusedPlan {
     pub divisor: Slot,
     pub correction: Slot,
     pub root: Slot,
+}
+impl FusedPlan {
+    /// Canonical verifier-owned identity; the enclosing Model must bind this.
+    pub fn frozen_identity(&self) -> Result<[u8; 32], &'static str> {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        h.update(b"zkie-fused-ln2-instance-v1");
+        let configuration =
+            bincode::serialize(&self.config).map_err(|_| "fused config encoding")?;
+        let topology = self.plan.topology_bytes()?;
+        let relations = self.plan.relation_versions()?;
+        for bytes in [&configuration, &topology, &relations] {
+            h.update((bytes.len() as u64).to_le_bytes());
+            h.update(bytes);
+        }
+        Ok(h.finalize().into())
+    }
 }
 fn magnitude(min: i64, bits: u8) -> Result<u128, &'static str> {
     if bits == 0 || bits > 62 {
@@ -260,6 +278,7 @@ pub fn build(cfg: Config) -> Result<FusedPlan, &'static str> {
     }
     let plan = g.finish(root, true)?;
     Ok(FusedPlan {
+        config: cfg,
         plan,
         inputs,
         outputs,

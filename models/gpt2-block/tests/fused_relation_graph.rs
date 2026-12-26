@@ -540,3 +540,46 @@ fn fused_integer_compute_matches_independent_real_reference() {
         assert_eq!(row.output, &y[i * 768..(i + 1) * 768]);
     }
 }
+
+#[test]
+fn fused_instance_identity_binds_numerical_configuration_and_shape() {
+    let original = cfg();
+    let a = fused_relation::build(original)
+        .unwrap()
+        .frozen_identity()
+        .unwrap();
+    assert_eq!(
+        a,
+        fused_relation::build(original)
+            .unwrap()
+            .frozen_identity()
+            .unwrap()
+    );
+    let mut changed = original;
+    changed.normalization_tolerance += 1;
+    assert_ne!(
+        a,
+        fused_relation::build(changed)
+            .unwrap()
+            .frozen_identity()
+            .unwrap()
+    );
+    changed = original;
+    changed.division.denominator_min += 1;
+    assert_ne!(
+        a,
+        fused_relation::build(changed)
+            .unwrap()
+            .frozen_identity()
+            .unwrap()
+    );
+    changed = original;
+    changed.token_bits = 4;
+    assert_ne!(
+        a,
+        fused_relation::build(changed)
+            .unwrap()
+            .frozen_identity()
+            .unwrap()
+    );
+}

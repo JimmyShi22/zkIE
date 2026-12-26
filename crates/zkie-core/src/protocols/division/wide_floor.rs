@@ -1,7 +1,7 @@
 //! Checked wide Euclidean-division witness arithmetic; this is not a proof.
 use crate::protocols::range;
 const CENTER: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub numerator_min: i64,
     pub numerator_bits: u8,

@@ -4,7 +4,7 @@ use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use crate::protocols::{arithmetic::affine, opening::OpeningBoundary, range, shape::Shape};
 
 const CENTER: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub shift: u8,
     pub numerator_min: i64,

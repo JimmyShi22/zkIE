@@ -10,7 +10,7 @@ pub struct Terms {
     pub epsilon: Slot,
     pub guards: Vec<Slot>,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub features: usize,
     pub epsilon_numerator: u64,
