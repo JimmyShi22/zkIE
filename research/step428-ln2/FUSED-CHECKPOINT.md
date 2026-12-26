@@ -155,3 +155,13 @@ combined test root is not a standalone soundness claim. Full composition must
 prove the epsilon guards separately, bind all shared row values, incorporate
 the epsilon output into normalization, and close every upstream claim. These
 isolated tests do not demonstrate those composition obligations.
+
+For a saved real T64 first feature chunk (16,384 quotient lanes), the current
+standalone wide-floor component measured Commit 0.011909 s, Prove 1.938242 s,
+Verify 0.063852 s and serialized component proof 1,092,378 bytes, at PCS 16
+threads and 32/10 research parameters. The process peak was 97,496 KiB. This
+measurement does not include its surrounding graph, mean, epsilon or output
+relations. The A measurement for all three standalone rescale chunks including
+merge was 1.108054 s Prove. These scopes differ, so this is a cost warning for
+the present implementation, not a complete B-versus-A benchmark or an
+impossibility result. Fixture and log hashes are retained in the task evidence.

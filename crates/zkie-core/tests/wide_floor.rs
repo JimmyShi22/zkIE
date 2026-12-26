@@ -86,3 +86,45 @@ fn wide_relation_roundtrip_and_binding() {
         }
     }
 }
+
+#[test]
+#[ignore = "real-input component measurement; requires saved fixture"]
+fn wide_real_t64_chunk_measurement() {
+    use std::{path::PathBuf, sync::Arc, time::Instant};
+    fn read(path: PathBuf) -> Vec<i64> {
+        std::fs::read(path)
+            .unwrap()
+            .chunks_exact(8)
+            .map(|x| i64::from_le_bytes(x.try_into().unwrap()))
+            .collect()
+    }
+    let dir = PathBuf::from(std::env::var("ZKIE_WIDE_FIXTURE").unwrap());
+    let n = read(dir.join("numerator.i64le"));
+    let d = read(dir.join("denominator.i64le"));
+    assert_eq!(n.len(), 16384);
+    let mut b = support::backend(Parameters {
+        version: 1,
+        num_variables: 14,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(Arc::new(
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(16)
+            .build()
+            .unwrap(),
+    ));
+    let w = wide::compute(&n, &d, cfg()).unwrap();
+    let t = Instant::now();
+    let (roots, data) = wide::commit(&b, &w).unwrap();
+    eprintln!("wide_chunk_commit={:?}", t.elapsed());
+    let t = Instant::now();
+    let proof = wide::prove(&Direct, &b, cfg(), &roots, &data, &w).unwrap();
+    eprintln!("wide_chunk_prove={:?}", t.elapsed());
+    let bytes = bincode::serialize(&proof).unwrap();
+    eprintln!("wide_chunk_proof_bytes={}", bytes.len());
+    let t = Instant::now();
+    wide::verify(&Direct, &b, cfg(), &roots, &proof).unwrap();
+    eprintln!("wide_chunk_verify={:?}", t.elapsed());
+}
