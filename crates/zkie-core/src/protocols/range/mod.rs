@@ -107,7 +107,7 @@ fn chunks(width: u8, n: usize) -> Result<Vec<(usize, usize)>, &'static str> {
 }
 fn bind(
     b: &Backend,
-    root: &Commitment,
+    root: Option<&Commitment>,
     bits: &[Commitment],
     min: i64,
     width: u8,
@@ -120,7 +120,15 @@ fn bind(
         return Err("chunk count");
     }
     let mut c = b.context();
-    c.append(b"zkie-range-tensor-v1", &(n as u64).to_le_bytes());
+    match root {
+        Some(_) => c.append(b"zkie-range-tensor-v1", &(n as u64).to_le_bytes()),
+        None => {
+            if external.is_none() {
+                return Err("virtual range binding");
+            }
+            c.append(b"zkie-range-tensor-virtual-v1", &(n as u64).to_le_bytes());
+        }
+    }
     c.append(b"minimum", &min.to_le_bytes());
     c.append(b"width", &[width]);
     if let Some(x) = external {
@@ -129,7 +137,9 @@ fn bind(
         }
         c.append(b"range-external-binding-v1", x);
     }
-    b.bind_commitment(root, &mut c).map_err(|_| "range root")?;
+    if let Some(root) = root {
+        b.bind_commitment(root, &mut c).map_err(|_| "range root")?;
+    }
     for (root, (start, size)) in bits.iter().zip(layout) {
         c.append(b"chunk-start", &(start as u64).to_le_bytes());
         c.append(b"chunk-width", &(size as u64).to_le_bytes());
@@ -242,6 +252,18 @@ fn prove_impl(
         boundary, b, expected, data, values, min, width, external, None,
     )
 }
+struct RangeParts {
+    roots: Vec<Commitment>,
+    value: Scalar,
+    value_opening: Option<Opening>,
+    chunks: Vec<Chunk>,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualProof {
+    roots: Vec<Commitment>,
+    value: Scalar,
+    chunks: Vec<Chunk>,
+}
 fn prove_with_tensors(
     boundary: &impl OpeningBoundary,
     b: &Backend,
@@ -253,6 +275,77 @@ fn prove_with_tensors(
     external: Option<&[u8]>,
     override_bits: Option<Vec<Vec<Scalar>>>,
 ) -> Result<Proof, &'static str> {
+    let p = prove_parts(
+        boundary,
+        b,
+        Some(expected),
+        Some(data),
+        values,
+        min,
+        width,
+        external,
+        override_bits,
+    )?;
+    Ok(Proof {
+        roots: p.roots,
+        value: p.value,
+        value_opening: p.value_opening.ok_or("range opening")?,
+        chunks: p.chunks,
+    })
+}
+/// Proves the range and returns a pending input claim. The caller must route it
+/// through the input tensor producer or otherwise authenticate it.
+pub fn prove_virtual_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    binding: &[u8],
+) -> Result<(VirtualProof, multipoint::Evaluation), &'static str> {
+    let p = prove_parts(
+        boundary,
+        b,
+        None,
+        None,
+        values,
+        min,
+        width,
+        Some(binding),
+        None,
+    )?;
+    let proof = VirtualProof {
+        roots: p.roots,
+        value: p.value,
+        chunks: p.chunks,
+    };
+    let claim = virtual_claim(b, min, width, &proof, binding)?;
+    Ok((proof, claim))
+}
+fn virtual_claim(
+    b: &Backend,
+    min: i64,
+    width: u8,
+    p: &VirtualProof,
+    binding: &[u8],
+) -> Result<multipoint::Evaluation, &'static str> {
+    let mut ctx = bind(b, None, &p.roots, min, width, Some(binding))?;
+    Ok(multipoint::Evaluation {
+        point: point(&mut ctx, b"recomposition-point", b.num_variables()),
+        value: p.value,
+    })
+}
+fn prove_parts(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    expected: Option<&Commitment>,
+    data: Option<ProverData>,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    external: Option<&[u8]>,
+    override_bits: Option<Vec<Vec<Scalar>>>,
+) -> Result<RangeParts, &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeProve);
     let trace_start = std::env::var_os("ZKIE_RANGE_TRACE").map(|_| std::time::Instant::now());
     checked_bounds(min, width)?;
@@ -297,12 +390,25 @@ fn prove_with_tensors(
     }
     let mut parent = bind(b, expected, &roots, min, width, external)?;
     let r = point(&mut parent, b"recomposition-point", n);
-    let (value_opening, value) = boundary
-        .open(b, OpeningRole::Dynamic, expected, data, &r, &mut parent)
-        .map_err(|_| "open value")?;
-    // The same row basis serves every chunk. Compute the parent sums without
-    // allocating a temporary weighted tensor, preserving bit-major order.
+    // The virtual input evaluation is a pending claim: its caller must route it.
     let base = basis(&r);
+    let (value_opening, value) = match (expected, data) {
+        (Some(root), Some(data)) => {
+            let (opening, value) = boundary
+                .open(b, OpeningRole::Dynamic, root, data, &r, &mut parent)
+                .map_err(|_| "open value")?;
+            (Some(opening), value)
+        }
+        (None, None) => (
+            None,
+            values
+                .iter()
+                .zip(&base)
+                .fold(Scalar::new(0), |acc, (&v, &w)| acc + signed(v) * w),
+        ),
+        _ => return Err("range input binding"),
+    };
+    // The same row basis serves every chunk without a temporary weighted tensor.
     let mut sums = Vec::new();
     for (table, &(start, _size)) in tables.iter().zip(&layout) {
         let mut sum = Scalar::new(0);
@@ -391,7 +497,7 @@ fn prove_with_tensors(
             started.elapsed().as_nanos()
         );
     }
-    Ok(Proof {
+    Ok(RangeParts {
         roots,
         value,
         value_opening,
@@ -427,7 +533,7 @@ pub fn bound_claim(
     p: &Proof,
     binding: &[u8],
 ) -> Result<(Vec<Scalar>, Scalar), &'static str> {
-    let mut ctx = bind(b, expected, &p.roots, min, width, Some(binding))?;
+    let mut ctx = bind(b, Some(expected), &p.roots, min, width, Some(binding))?;
     Ok((
         point(&mut ctx, b"recomposition-point", b.num_variables()),
         p.value,
@@ -442,29 +548,81 @@ fn verify_impl(
     p: &Proof,
     external: Option<&[u8]>,
 ) -> Result<(), &'static str> {
+    verify_parts(
+        boundary,
+        b,
+        Some(expected),
+        min,
+        width,
+        &p.roots,
+        p.value,
+        Some(&p.value_opening),
+        &p.chunks,
+        external,
+    )
+}
+/// Verify range internals and return a pending input claim for the producer.
+pub fn verify_virtual_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    min: i64,
+    width: u8,
+    p: &VirtualProof,
+    binding: &[u8],
+) -> Result<multipoint::Evaluation, &'static str> {
+    verify_parts(
+        boundary,
+        b,
+        None,
+        min,
+        width,
+        &p.roots,
+        p.value,
+        None,
+        &p.chunks,
+        Some(binding),
+    )?;
+    virtual_claim(b, min, width, p, binding)
+}
+fn verify_parts(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    expected: Option<&Commitment>,
+    min: i64,
+    width: u8,
+    roots: &[Commitment],
+    value: Scalar,
+    value_opening: Option<&Opening>,
+    proof_chunks: &[Chunk],
+    external: Option<&[u8]>,
+) -> Result<(), &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::RangeVerify);
     let n = b.num_variables();
     let layout = chunks(width, n)?;
-    if p.chunks.len() != layout.len() {
+    if proof_chunks.len() != layout.len() {
         return Err("chunk count");
     }
-    let mut parent = bind(b, expected, &p.roots, min, width, external)?;
+    let mut parent = bind(b, expected, roots, min, width, external)?;
     let r = point(&mut parent, b"recomposition-point", n);
-    boundary
-        .verify(
-            b,
-            OpeningRole::Dynamic,
-            expected,
-            &r,
-            &p.value,
-            &p.value_opening,
-            &mut parent,
-        )
-        .map_err(|_| "value opening")?;
-    if p.chunks.iter().fold(signed(min), |a, c| a + c.sum) != p.value {
+    match (expected, value_opening) {
+        (Some(root), Some(opening)) => boundary
+            .verify(
+                b,
+                OpeningRole::Dynamic,
+                root,
+                &r,
+                &value,
+                opening,
+                &mut parent,
+            )
+            .map_err(|_| "value opening")?,
+        (None, None) => (),
+        _ => return Err("range input binding"),
+    }
+    if proof_chunks.iter().fold(signed(min), |a, c| a + c.sum) != value {
         return Err("recomposition");
     }
-    for c in &p.chunks {
+    for c in proof_chunks {
         parent.append(b"chunk-sum", &F::encode(&c.sum));
     }
     for (i, &(start, size)) in layout.iter().enumerate() {
@@ -472,8 +630,8 @@ fn verify_impl(
             .with_num_variables(n + size.trailing_zeros() as usize)
             .map_err(|_| "tensor backend")?;
         let seed = parent.challenge(b"chunk-seed");
-        let mut ctx = child(&cb, &p.roots[i], seed, start, size)?;
-        let c = &p.chunks[i];
+        let mut ctx = child(&cb, &roots[i], seed, start, size)?;
+        let c = &proof_chunks[i];
         let end = product_sumcheck::verify::<F, _>(
             cb.num_variables(),
             &c.sum,
@@ -509,7 +667,7 @@ fn verify_impl(
             .verify(
                 &cb,
                 OpeningRole::Dynamic,
-                &p.roots[i],
+                &roots[i],
                 &merged.point,
                 &merged.value,
                 &c.opening,
@@ -595,6 +753,36 @@ mod tests {
         assert!(
             prove_with_tensors(&Direct, &b, &root, data, &values, -49, 7, None, Some(bad)).is_err()
         );
+    }
+    #[test]
+    fn virtual_input_returns_bound_claim_and_rejects_tampering() {
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let values: Vec<i64> = (0..256).map(|i| i % 128 - 49).collect();
+        let (mut proof, claim) =
+            prove_virtual_bound(&Direct, &b, &values, -49, 7, b"request-a").unwrap();
+        let verified = verify_virtual_bound(&Direct, &b, -49, 7, &proof, b"request-a").unwrap();
+        assert_eq!(claim, verified);
+        let expected = values
+            .iter()
+            .zip(basis(&claim.point))
+            .fold(Scalar::new(0), |a, (&v, w)| a + signed(v) * w);
+        assert_eq!(claim.value, expected);
+        assert!(verify_virtual_bound(&Direct, &b, -49, 7, &proof, b"request-b").is_err());
+        proof.value += Scalar::new(1);
+        assert!(verify_virtual_bound(&Direct, &b, -49, 7, &proof, b"request-a").is_err());
+        proof.value -= Scalar::new(1);
+        proof.chunks.pop();
+        assert!(verify_virtual_bound(&Direct, &b, -49, 7, &proof, b"request-a").is_err());
+        let mut bad = values;
+        bad[0] = 79;
+        assert!(prove_virtual_bound(&Direct, &b, &bad, -49, 7, b"request-a").is_err());
+        assert!(prove_virtual_bound(&Direct, &b, &bad, -49, 7, b"").is_err());
     }
     #[test]
     fn supported_widths_and_endpoints() {

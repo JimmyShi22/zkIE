@@ -366,13 +366,22 @@ pub struct TensorProof {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct TensorRangeProof {
-    roots: Vec<Commitment>,
-    proofs: Vec<zkie_core::protocols::range::Proof>,
+    proofs: Vec<zkie_core::protocols::range::VirtualProof>,
 }
 impl TensorProof {
     /// Output commitment is an upstream claim for downstream consumers.
     pub fn output_root(&self) -> &Commitment {
         &self.root
+    }
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualTensorProof {
+    relation: zkie_core::protocols::arithmetic::einsum::VirtualProof,
+}
+#[cfg(feature = "research-test-hooks")]
+impl VirtualTensorProof {
+    pub fn research_wrong_left(&mut self) {
+        self.relation.research_wrong_left();
     }
 }
 pub type TensorClaim = zkie_core::protocols::arithmetic::einsum::InputClaim;
@@ -487,6 +496,50 @@ impl BatchedMatMul {
         };
         einsum::verify(&GraphBoundary, b, &s, &p.relation)
     }
+    /// Reduce a consumer output evaluation to the two input tensor claims.
+    pub fn prove_tensor_virtual(
+        &self,
+        b: &Backend,
+        left: &[i64],
+        right: &[i64],
+        output: &TensorClaim,
+        binding: &[u8],
+    ) -> Result<(VirtualTensorProof, TensorClaim, TensorClaim), &'static str> {
+        let c = self.config();
+        let sh = self.tensor_shape()?;
+        if left.len() != c.batches * c.rows * c.inner
+            || right.len() != c.batches * c.columns * c.inner
+        {
+            return Err("tensor input shape");
+        }
+        let mut l = vec![Scalar::new(0); sh.padded_batches * c.rows * c.inner];
+        let mut r = vec![Scalar::new(0); sh.padded_batches * c.columns * c.inner];
+        for (v, x) in l.iter_mut().zip(left) {
+            *v = signed(*x);
+        }
+        for (v, x) in r.iter_mut().zip(right) {
+            *v = signed(*x);
+        }
+        let (relation, a, d) = zkie_core::protocols::arithmetic::einsum::prove_virtual(
+            b, sh, binding, output, &l, &r,
+        )?;
+        Ok((VirtualTensorProof { relation }, a, d))
+    }
+    pub fn verify_tensor_virtual(
+        &self,
+        b: &Backend,
+        output: &TensorClaim,
+        binding: &[u8],
+        proof: &VirtualTensorProof,
+    ) -> Result<(TensorClaim, TensorClaim), &'static str> {
+        zkie_core::protocols::arithmetic::einsum::verify_virtual(
+            b,
+            self.tensor_shape()?,
+            binding,
+            output,
+            &proof.relation,
+        )
+    }
     pub fn prove_tensor_ranges(
         &self,
         b: &Backend,
@@ -505,35 +558,28 @@ impl BatchedMatMul {
         {
             return Err("tensor range shape");
         }
-        let mut roots = Vec::new();
         let mut proofs = Vec::new();
         let mut claims = Vec::new();
         for (i, source) in [left, right].into_iter().enumerate() {
             let mut values = vec![0i64; 1usize << b.num_variables()];
             values[..source.len()].copy_from_slice(source);
-            let table: Vec<_> = values.iter().copied().map(signed).collect();
-            let (root, data) = b
-                .commit(&table, &mut b.context())
-                .map_err(|_| "tensor range commit")?;
             let bind = range_binding(base, i)?;
-            let proof = zkie_core::protocols::range::prove_bound(
+            let (proof, claim) = zkie_core::protocols::range::prove_virtual_bound(
                 &GraphBoundary,
                 b,
-                &root,
-                data,
                 &values,
                 min,
                 width,
                 &bind,
             )?;
-            let (point, value) =
-                zkie_core::protocols::range::bound_claim(b, &root, min, width, &proof, &bind)?;
-            roots.push(root);
             proofs.push(proof);
-            claims.push(TensorClaim { point, value });
+            claims.push(TensorClaim {
+                point: claim.point,
+                value: claim.value,
+            });
         }
         Ok((
-            TensorRangeProof { roots, proofs },
+            TensorRangeProof { proofs },
             claims.remove(0),
             claims.remove(0),
         ))
@@ -566,30 +612,24 @@ impl BatchedMatMul {
         p: &TensorRangeProof,
     ) -> Result<(TensorClaim, TensorClaim), &'static str> {
         let min = self.range_params(width)?;
-        if p.roots.len() != 2 || p.proofs.len() != 2 {
+        if p.proofs.len() != 2 {
             return Err("tensor range count");
         }
         let mut claims = Vec::new();
         for i in 0..2 {
             let bind = range_binding(base, i)?;
-            zkie_core::protocols::range::verify_bound(
+            let claim = zkie_core::protocols::range::verify_virtual_bound(
                 &GraphBoundary,
                 b,
-                &p.roots[i],
                 min,
                 width,
                 &p.proofs[i],
                 &bind,
             )?;
-            let (point, value) = zkie_core::protocols::range::bound_claim(
-                b,
-                &p.roots[i],
-                min,
-                width,
-                &p.proofs[i],
-                &bind,
-            )?;
-            claims.push(TensorClaim { point, value });
+            claims.push(TensorClaim {
+                point: claim.point,
+                value: claim.value,
+            });
         }
         Ok((claims.remove(0), claims.remove(0)))
     }

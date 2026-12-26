@@ -165,3 +165,262 @@ pub fn verify(
         &p.unshift,
     )
 }
+
+/// Virtual masked score: (score + B) * public mask - B.
+/// Returns a pending score claim which the caller must route to its producer.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualProof {
+    product: Option<product::PublicRightProof>,
+}
+pub fn prove_virtual(
+    tensor: &Backend,
+    scores: &[i64],
+    rule: crate::node::data_node::public_tensor::CausalMask,
+    masked: &zkie_core::protocols::multipoint::Evaluation,
+    binding: &[u8],
+) -> Result<(VirtualProof, zkie_core::protocols::multipoint::Evaluation), &'static str> {
+    if scores.len() != (1usize << tensor.num_variables())
+        || scores.iter().any(|&x| !(-B..=B).contains(&x))
+    {
+        return Err("virtual mask score shape or range");
+    }
+    let shifted: Vec<_> = scores.iter().map(|&x| signed(x + B)).collect();
+    let target = zkie_core::protocols::multipoint::Evaluation {
+        point: masked.point.clone(),
+        value: masked.value + signed(B),
+    };
+    let (product, mut score) =
+        product::prove_public_right(tensor, &shifted, |i| rule.value_at(i), &target, binding)?;
+    score.value -= signed(B);
+    Ok((
+        VirtualProof {
+            product: Some(product),
+        },
+        score,
+    ))
+}
+pub fn verify_virtual(
+    tensor: &Backend,
+    rule: crate::node::data_node::public_tensor::CausalMask,
+    masked: &zkie_core::protocols::multipoint::Evaluation,
+    binding: &[u8],
+    proof: &VirtualProof,
+) -> Result<zkie_core::protocols::multipoint::Evaluation, &'static str> {
+    let target = zkie_core::protocols::multipoint::Evaluation {
+        point: masked.point.clone(),
+        value: masked.value + signed(B),
+    };
+    let mut score = product::verify_public_right(
+        tensor,
+        |i| rule.value_at(i),
+        &target,
+        binding,
+        proof.product.as_ref().ok_or("missing mask reduction")?,
+    )?;
+    score.value -= signed(B);
+    Ok(score)
+}
+#[cfg(feature = "research-test-hooks")]
+impl VirtualProof {
+    pub fn research_wrong_mask(&mut self) {
+        if let Some(p) = self.product.as_mut() {
+            p.research_wrong_left();
+        }
+    }
+}
+
+#[cfg(test)]
+mod virtual_tests {
+    use super::*;
+    use zkie_core::pcs::whir::Parameters;
+    fn eval(v: &[Scalar], p: &[Scalar]) -> Scalar {
+        v.iter().enumerate().fold(Scalar::new(0), |a, (i, x)| {
+            let w = p.iter().enumerate().fold(Scalar::new(1), |w, (j, r)| {
+                w * if (i >> j) & 1 == 0 {
+                    Scalar::new(1) - *r
+                } else {
+                    *r
+                }
+            });
+            a + *x * w
+        })
+    }
+    #[test]
+    fn causal_mask_reduces_claim_to_score() {
+        let backend = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let rule = crate::node::data_node::public_tensor::CausalMask::new(3, 8, 6).unwrap();
+        let scores: Vec<i64> = (0..256).map(|i| i as i64 - 100).collect();
+        let masked: Vec<_> = scores
+            .iter()
+            .enumerate()
+            .map(|(i, &x)| {
+                if rule.value_at(i) == Scalar::new(1) {
+                    signed(x)
+                } else {
+                    signed(-B)
+                }
+            })
+            .collect();
+        let point = vec![Scalar::new(3); 8];
+        let claim = zkie_core::protocols::multipoint::Evaluation {
+            value: eval(&masked, &point),
+            point,
+        };
+        let (proof, score_claim) =
+            prove_virtual(&backend, &scores, rule, &claim, b"mask-request").unwrap();
+        assert_eq!(
+            score_claim,
+            verify_virtual(&backend, rule, &claim, b"mask-request", &proof).unwrap()
+        );
+        assert_eq!(
+            score_claim.value,
+            eval(
+                &scores.iter().map(|&x| signed(x)).collect::<Vec<_>>(),
+                &score_claim.point
+            )
+        );
+        let wrong = crate::node::data_node::public_tensor::CausalMask::new(3, 8, 5).unwrap();
+        assert!(verify_virtual(&backend, wrong, &claim, b"mask-request", &proof).is_err());
+        let mut bad = claim;
+        bad.value += Scalar::new(1);
+        assert!(verify_virtual(&backend, rule, &bad, b"mask-request", &proof).is_err());
+    }
+    #[test]
+    fn public_active_padding_binds_inactive_rows() {
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 5,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let active = crate::node::data_node::public_tensor::ActiveRows::new(3, 8, 6).unwrap();
+        let values: Vec<i64> = (0..32)
+            .map(|i| {
+                if active.value_at(i) == Scalar::new(1) {
+                    i as i64
+                } else {
+                    -B
+                }
+            })
+            .collect();
+        let table: Vec<_> = values.iter().map(|&v| signed(v)).collect();
+        let (root, data) = b.commit(&table, &mut b.context()).unwrap();
+        let proof = prove_active_padding(&b, &values, &root, &data, active, b"padding").unwrap();
+        verify_active_padding(&b, &root, active, b"padding", &proof).unwrap();
+        let wrong = crate::node::data_node::public_tensor::ActiveRows::new(3, 8, 5).unwrap();
+        assert!(verify_active_padding(&b, &root, wrong, b"padding", &proof).is_err());
+        let mut bad = values;
+        bad[6] += 1;
+        assert!(prove_active_padding(&b, &bad, &root, &data, active, b"padding").is_err());
+    }
+}
+
+/// Enforce C=-B on inactive public rows while retaining the C commitment.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ActivePaddingProof {
+    product: product::PublicRightProof,
+    opening: zkie_core::pcs::whir::Opening,
+}
+fn active_claim(
+    rows: &Backend,
+    root: &Commitment,
+    binding: &[u8],
+) -> Result<zkie_core::protocols::multipoint::Evaluation, &'static str> {
+    use zkie_core::Transcript;
+    if binding.is_empty() {
+        return Err("active padding binding");
+    }
+    let mut ctx = rows.context();
+    ctx.append(b"zkie-public-active-padding-v1", binding);
+    rows.bind_commitment(root, &mut ctx)
+        .map_err(|_| "active padding root")?;
+    let point = (0..rows.num_variables())
+        .map(|_| ctx.challenge(b"active-padding-point"))
+        .collect();
+    Ok(zkie_core::protocols::multipoint::Evaluation {
+        point,
+        value: Scalar::new(0),
+    })
+}
+pub fn prove_active_padding(
+    rows: &Backend,
+    values: &[i64],
+    root: &Commitment,
+    data: &ProverData,
+    active: crate::node::data_node::public_tensor::ActiveRows,
+    binding: &[u8],
+) -> Result<ActivePaddingProof, &'static str> {
+    if values.len() != (1usize << rows.num_variables())
+        || values
+            .iter()
+            .enumerate()
+            .any(|(i, &v)| active.value_at(i) == Scalar::new(0) && v != -B)
+    {
+        return Err("active padding values");
+    }
+    let shifted: Vec<_> = values.iter().map(|&v| signed(v) + signed(B)).collect();
+    let claim = active_claim(rows, root, binding)?;
+    let (product, terminal) = product::prove_public_right(
+        rows,
+        &shifted,
+        |i| Scalar::new(1) - active.value_at(i),
+        &claim,
+        binding,
+    )?;
+    let map = zkie_core::protocols::tensor::axis_map::AxisMap::new(
+        rows.num_variables(),
+        (0..rows.num_variables()).collect(),
+    )?;
+    let (value, opening) = zkie_core::protocols::tensor::broadcast::prove_native(
+        &GraphBoundary,
+        rows,
+        zkie_core::protocols::opening::OpeningRole::Dynamic,
+        root,
+        data,
+        &map,
+        &terminal.point,
+        binding,
+    )?;
+    if value + signed(B) != terminal.value {
+        return Err("active padding claim");
+    }
+    Ok(ActivePaddingProof { product, opening })
+}
+pub fn verify_active_padding(
+    rows: &Backend,
+    root: &Commitment,
+    active: crate::node::data_node::public_tensor::ActiveRows,
+    binding: &[u8],
+    proof: &ActivePaddingProof,
+) -> Result<(), &'static str> {
+    let claim = active_claim(rows, root, binding)?;
+    let terminal = product::verify_public_right(
+        rows,
+        |i| Scalar::new(1) - active.value_at(i),
+        &claim,
+        binding,
+        &proof.product,
+    )?;
+    let map = zkie_core::protocols::tensor::axis_map::AxisMap::new(
+        rows.num_variables(),
+        (0..rows.num_variables()).collect(),
+    )?;
+    zkie_core::protocols::tensor::broadcast::verify_native(
+        &GraphBoundary,
+        rows,
+        zkie_core::protocols::opening::OpeningRole::Dynamic,
+        root,
+        &map,
+        &terminal.point,
+        terminal.value - signed(B),
+        binding,
+        &proof.opening,
+    )
+}

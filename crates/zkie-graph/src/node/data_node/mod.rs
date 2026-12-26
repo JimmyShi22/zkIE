@@ -247,3 +247,5 @@ pub use virtual_data::Virtual;
 pub mod tensor_view;
 
 pub mod shape;
+
+pub mod public_tensor;

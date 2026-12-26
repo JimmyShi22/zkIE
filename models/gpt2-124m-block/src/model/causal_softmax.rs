@@ -525,33 +525,10 @@ impl CausalSoftmaxComponent {
     ) -> Result<Proof, &'static str> {
         self.check(c)?;
         let padded = pad_input(input, self.node.config().tokens)?;
-        let t = std::time::Instant::now();
-        let score_pcs = zkie_engine::metrics::timing::pcs_counters();
-        let (score, data) = self.score.prove_for_consumer_with_v(
-            &padded,
-            &c.score,
-            &w.score_output,
-            &w.score,
-            bind,
-            v_claims,
-        )?;
-        self.record("score_prove", t);
-        self.record_pcs_delta(
-            [
-                "score_prove_commit_count",
-                "score_prove_commit_ns",
-                "score_prove_open_count",
-                "score_prove_open_ns",
-                "score_prove_verify_open_count",
-                "score_prove_verify_open_ns",
-            ],
-            score_pcs,
-        );
         let tensor = self.score.tensor_backend();
-        let root = score.output_root()?;
         let t = std::time::Instant::now();
-        let soft_pcs = zkie_engine::metrics::timing::pcs_counters();
-        let (actual, mask_root, softmax, node_witness) = op::proof::prove_virtual_with_length(
+        let pcs = zkie_engine::metrics::timing::pcs_counters();
+        let (actual, softmax, node_witness, score_claim) = op::proof::prove_virtual_with_length(
             &self.node,
             &self.rows,
             tensor,
@@ -559,14 +536,12 @@ impl CausalSoftmaxComponent {
             &w.score_output.0,
             &op::Output(output.0.clone()),
             &w.softmax,
-            root,
-            &data,
             &c.output_table,
             c.output_table_data.as_ref().ok_or("missing table data")?,
             Tables {
                 output: &self.output_table,
             },
-            &bind,
+            bind,
             input.0.len(),
             &zkie_graph::Claim {
                 point: probability_claim.point.clone(),
@@ -583,21 +558,41 @@ impl CausalSoftmaxComponent {
                 "soft_prove_verify_open_count",
                 "soft_prove_verify_open_ns",
             ],
-            soft_pcs,
+            pcs,
         );
         self.timings
             .lock()
             .expect("timings")
             .extend(node_witness.timings);
-        let (expected_mask, _) = tensor
-            .commit(
-                &mask(self.node.config(), input.0.len())?,
-                &mut tensor.context(),
-            )
-            .map_err(|_| "softmax mask commit")?;
-        if actual != output.0 || mask_root != expected_mask {
+        if actual != output.0 {
             return Err("softmax execution mismatch");
         }
+        let score_claim = zkie_graph::node::op_node::batched_matmul::proof::TensorClaim {
+            point: score_claim.point,
+            value: score_claim.value,
+        };
+        let t = std::time::Instant::now();
+        let pcs = zkie_engine::metrics::timing::pcs_counters();
+        let score = self.score.prove_virtual_for_consumer_with_v(
+            &padded,
+            &c.score,
+            &w.score,
+            bind,
+            v_claims,
+            &score_claim,
+        )?;
+        self.record("score_prove", t);
+        self.record_pcs_delta(
+            [
+                "score_prove_commit_count",
+                "score_prove_commit_ns",
+                "score_prove_open_count",
+                "score_prove_open_ns",
+                "score_prove_verify_open_count",
+                "score_prove_verify_open_ns",
+            ],
+            pcs,
+        );
         Ok(Proof {
             score: Some(score),
             softmax: None,
@@ -780,54 +775,27 @@ impl CausalSoftmaxComponent {
         if self.approved != Some(c.dag) {
             return Err("unapproved softmax dag");
         }
-        let cfg = self.node.config();
-        let padded = pad_input(input, cfg.tokens)?;
-        let score = proof.score.as_ref().ok_or("missing score proof")?;
         if proof.softmax.is_some() {
             return Err("unexpected committed softmax proof");
         }
-        let s = proof
+        let cfg = self.node.config();
+        let padded = pad_input(input, cfg.tokens)?;
+        let score = proof.score.as_ref().ok_or("missing score proof")?;
+        let softmax = proof
             .virtual_softmax
             .as_ref()
             .ok_or("missing softmax proof")?;
-        let t = std::time::Instant::now();
-        let score_pcs = zkie_engine::metrics::timing::pcs_counters();
-        self.score.verify_for_consumer_with_v(
-            &padded,
-            &c.score,
-            bind,
-            score.output_root()?,
-            score,
-            v_claims,
-        )?;
-        self.record("score_verify", t);
-        self.record_pcs_delta(
-            [
-                "score_verify_commit_count",
-                "score_verify_commit_ns",
-                "score_verify_open_count",
-                "score_verify_open_ns",
-                "score_verify_verify_open_count",
-                "score_verify_verify_open_ns",
-            ],
-            score_pcs,
-        );
         let tensor = self.score.tensor_backend();
         let t = std::time::Instant::now();
-        let soft_pcs = zkie_engine::metrics::timing::pcs_counters();
-        let (mask_root, _) = tensor
-            .commit(&mask(cfg, input.0.len())?, &mut tensor.context())
-            .map_err(|_| "softmax mask commit")?;
-        let node_timings = op::proof::verify_virtual_with_length(
+        let pcs = zkie_engine::metrics::timing::pcs_counters();
+        let (node_timings, score_claim) = op::proof::verify_virtual_with_length(
             cfg,
             &self.rows,
             tensor,
             &self.output_wide,
-            score.output_root()?,
-            &mask_root,
             &c.output_table,
-            &bind,
-            s,
+            bind,
+            softmax,
             input.0.len(),
             &zkie_graph::Claim {
                 point: probability_claim.point.clone(),
@@ -844,9 +812,35 @@ impl CausalSoftmaxComponent {
                 "soft_verify_verify_open_count",
                 "soft_verify_verify_open_ns",
             ],
-            soft_pcs,
+            pcs,
         );
         self.timings.lock().expect("timings").extend(node_timings);
+        let score_claim = zkie_graph::node::op_node::batched_matmul::proof::TensorClaim {
+            point: score_claim.point,
+            value: score_claim.value,
+        };
+        let t = std::time::Instant::now();
+        let pcs = zkie_engine::metrics::timing::pcs_counters();
+        self.score.verify_virtual_for_consumer_with_v(
+            &padded,
+            &c.score,
+            bind,
+            &score_claim,
+            score,
+            v_claims,
+        )?;
+        self.record("score_verify", t);
+        self.record_pcs_delta(
+            [
+                "score_verify_commit_count",
+                "score_verify_commit_ns",
+                "score_verify_open_count",
+                "score_verify_open_ns",
+                "score_verify_verify_open_count",
+                "score_verify_verify_open_ns",
+            ],
+            pcs,
+        );
         Ok(())
     }
 }

@@ -315,6 +315,32 @@ mod tests {
         assert_eq!((l.clone(), r.clone()), (vl, vr));
         assert_eq!(l.value, eval(&left, &l.point));
         assert_eq!(r.value, eval(&right, &r.point));
+        let output_claim = InputClaim {
+            point: vec![Scalar::new(3); 6],
+            value: eval(&out, &vec![Scalar::new(3); 6]),
+        };
+        let (virtual_proof, vl, vr) =
+            prove_virtual(&b, shape, b"virtual-instance", &output_claim, &left, &right).unwrap();
+        assert_eq!(
+            (vl.clone(), vr.clone()),
+            verify_virtual(
+                &b,
+                shape,
+                b"virtual-instance",
+                &output_claim,
+                &virtual_proof
+            )
+            .unwrap()
+        );
+        assert_eq!(vl.value, eval(&left, &vl.point));
+        assert_eq!(vr.value, eval(&right, &vr.point));
+        let mut wrong = output_claim.clone();
+        wrong.value += Scalar::new(1);
+        assert!(verify_virtual(&b, shape, b"virtual-instance", &wrong, &virtual_proof).is_err());
+        assert!(
+            verify_virtual(&b, shape, b"wrong-instance", &output_claim, &virtual_proof).is_err()
+        );
+
         let bad = Statement {
             shape,
             binding: b"different".to_vec(),
@@ -331,5 +357,138 @@ mod tests {
         };
         assert!(verify(&Boundary, &b, &bad, &p).is_err());
         assert!(prove(&Boundary, &b, &bad, data, &left, &right).is_err());
+    }
+}
+
+/// A contraction proof whose output is a pending consumer evaluation.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualProof {
+    reduction: mul_reduction::Proof<Scalar>,
+    left: Scalar,
+    right: Scalar,
+}
+fn virtual_context(
+    b: &Backend,
+    shape: Shape,
+    binding: &[u8],
+    output: &InputClaim,
+) -> Result<(Context, usize, usize, usize, usize), &'static str> {
+    use crate::protocols::sumcheck::sumcheck::Field;
+    let (h, r, k, c) = shape.bits(b)?;
+    if binding.is_empty() || output.point.len() != h + r + c {
+        return Err("virtual einsum statement");
+    }
+    let mut ctx = b.context();
+    ctx.append(b"zkie-einsum-virtual-output-v1", binding);
+    for n in [
+        shape.batches,
+        shape.padded_batches,
+        shape.rows,
+        shape.inner,
+        shape.columns,
+    ] {
+        ctx.append(b"dimension", &(n as u64).to_le_bytes());
+    }
+    for x in &output.point {
+        ctx.append(b"output-point", &F::encode(x));
+    }
+    ctx.append(b"output-value", &F::encode(&output.value));
+    Ok((ctx, h, r, k, c))
+}
+pub fn prove_virtual(
+    b: &Backend,
+    shape: Shape,
+    binding: &[u8],
+    output: &InputClaim,
+    left: &[Scalar],
+    right: &[Scalar],
+) -> Result<(VirtualProof, InputClaim, InputClaim), &'static str> {
+    let (mut transcript, h, r, k, c) = virtual_context(b, shape, binding, output)?;
+    if left.len() != shape.padded_batches * shape.rows * shape.inner
+        || right.len() != shape.padded_batches * shape.columns * shape.inner
+    {
+        return Err("einsum input shape");
+    }
+    let col = &output.point[..c];
+    let row = &output.point[c..c + r];
+    let head = &output.point[c + r..c + r + h];
+    let rb = basis(row);
+    let cb = basis(col);
+    let mut a = vec![Scalar::new(0); shape.padded_batches * shape.inner];
+    let mut d = a.clone();
+    for batch in 0..shape.padded_batches {
+        for x in 0..shape.inner {
+            for (i, &w) in rb.iter().enumerate() {
+                a[x + shape.inner * batch] += left[x + shape.inner * (i + shape.rows * batch)] * w;
+            }
+            for (i, &w) in cb.iter().enumerate() {
+                d[x + shape.inner * batch] +=
+                    right[x + shape.inner * (i + shape.columns * batch)] * w;
+            }
+        }
+    }
+    let mut weight = vec![Scalar::new(2).inverse(); k];
+    weight.extend_from_slice(head);
+    let (sum, reduction, end) = mul_reduction::prove::<F, _>(&a, &d, &weight, &mut transcript)
+        .map_err(|_| "einsum reduction")?;
+    if sum != output.value * scale(k) {
+        return Err("einsum output relation");
+    }
+    let (lp, rp) = input_points(k, &end.claim.point, row, col);
+    Ok((
+        VirtualProof {
+            reduction,
+            left: end.left,
+            right: end.right,
+        },
+        InputClaim {
+            point: lp,
+            value: end.left,
+        },
+        InputClaim {
+            point: rp,
+            value: end.right,
+        },
+    ))
+}
+pub fn verify_virtual(
+    b: &Backend,
+    shape: Shape,
+    binding: &[u8],
+    output: &InputClaim,
+    p: &VirtualProof,
+) -> Result<(InputClaim, InputClaim), &'static str> {
+    let (mut transcript, h, r, k, c) = virtual_context(b, shape, binding, output)?;
+    let col = &output.point[..c];
+    let row = &output.point[c..c + r];
+    let head = &output.point[c + r..c + r + h];
+    let mut weight = vec![Scalar::new(2).inverse(); k];
+    weight.extend_from_slice(head);
+    let end = mul_reduction::verify::<F, _>(
+        &weight,
+        &(output.value * scale(k)),
+        &p.reduction,
+        &mut transcript,
+    )
+    .map_err(|_| "einsum reduction")?;
+    if end.claim != end.weight * p.left * p.right {
+        return Err("einsum terminal");
+    }
+    let (lp, rp) = input_points(k, &end.point, row, col);
+    Ok((
+        InputClaim {
+            point: lp,
+            value: p.left,
+        },
+        InputClaim {
+            point: rp,
+            value: p.right,
+        },
+    ))
+}
+#[cfg(feature = "research-test-hooks")]
+impl VirtualProof {
+    pub fn research_wrong_left(&mut self) {
+        self.left += Scalar::new(1);
     }
 }

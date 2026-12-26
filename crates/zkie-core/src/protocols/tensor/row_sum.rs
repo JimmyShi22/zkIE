@@ -210,3 +210,20 @@ pub fn verify_virtual(
         .map_err(|_| "row opening")?;
     Ok(virtual_claim(rows, tensor, &rp, proof.row_value))
 }
+
+/// A row-sum evaluation becomes a pending tensor evaluation at half along
+/// each reduced axis. The caller must route the returned tensor claim.
+pub fn route_virtual_row_claim(
+    rows: &Backend,
+    tensor: &Backend,
+    claim: &crate::protocols::multipoint::Evaluation,
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let bits = tensor
+        .num_variables()
+        .checked_sub(rows.num_variables())
+        .ok_or("row sum dimensions")?;
+    if bits > crate::protocols::shape::MAX_VARIABLES || claim.point.len() != rows.num_variables() {
+        return Err("row sum shape");
+    }
+    Ok(virtual_claim(rows, tensor, &claim.point, claim.value))
+}

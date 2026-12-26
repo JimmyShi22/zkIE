@@ -50,20 +50,21 @@ impl Commitments {
 pub struct Proof {
     qkv: qkv::DirectProof,
     score: Option<matproof::TensorProof>,
+    virtual_score: Option<matproof::VirtualTensorProof>,
     ranges: Option<matproof::TensorRangeProof>,
     views: Vec<zkie_graph::node::data_node::tensor_view::Proof>,
     merges: Vec<zkie_engine::execution::claims::Reduction>,
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-attention-score-tensor-v3-range".to_vec();
+        let mut out = b"zkie-attention-score-tensor-v5-virtual-score".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "score proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-attention-score-tensor-v3-range")
+            .strip_prefix(b"zkie-attention-score-tensor-v5-virtual-score")
             .ok_or("score proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -364,6 +365,7 @@ impl AttentionScoreComponent {
         Ok(Proof {
             qkv,
             score: Some(score),
+            virtual_score: None,
             ranges: Some(ranges),
             views,
             merges,
@@ -518,12 +520,69 @@ impl AttentionScoreComponent {
             Proof {
                 qkv,
                 score: Some(score),
+                virtual_score: None,
                 ranges: Some(ranges),
                 views,
                 merges,
             },
             output_data,
         ))
+    }
+    pub(crate) fn prove_virtual_for_consumer_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        w: &Witness,
+        binding: &[u8],
+        v_claims: &[matproof::TensorClaim],
+        score_claim: &matproof::TensorClaim,
+    ) -> Result<Proof, &'static str> {
+        self.check(c)?;
+        if binding.is_empty() {
+            return Err("score consumer binding");
+        }
+        let t = std::time::Instant::now();
+        let (score, q, k) = self.mat.prove_tensor_virtual(
+            &self.output_backend,
+            &w.q,
+            &w.k,
+            score_claim,
+            binding,
+        )?;
+        self.record("score_tensor_prove", t);
+        let t = std::time::Instant::now();
+        let (ranges, rq, rk) =
+            self.mat
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, WIDTH)?;
+        self.record("operand_tensor_ranges_prove", t);
+        let t = std::time::Instant::now();
+        let tables = vec![
+            self.qkv.output_chunk_table(&w.qkv_output, 0)?,
+            self.qkv.output_chunk_table(&w.qkv_output, 1)?,
+            self.qkv.output_chunk_table(&w.qkv_output, 2)?,
+        ];
+        let (views, merges, claims) = prove_views(
+            &self.backend,
+            self.tokens,
+            binding,
+            &[q, k, rq, rk],
+            v_claims,
+            &tables,
+        )?;
+        self.record("view_claim_merge_prove", t);
+        let t = std::time::Instant::now();
+        let qkv = self
+            .qkv
+            .prove_direct(input, &c.qkv, &w.qkv, binding, &claims)?;
+        self.record("qkv_direct_prove", t);
+        Ok(Proof {
+            qkv,
+            score: None,
+            virtual_score: Some(score),
+            ranges: Some(ranges),
+            views,
+            merges,
+        })
     }
     pub(crate) fn verify_for_consumer_with_v(
         &self,
@@ -539,11 +598,66 @@ impl AttentionScoreComponent {
             return Err("unapproved score consumer");
         }
         let t = std::time::Instant::now();
+        if proof.virtual_score.is_some() {
+            return Err("unexpected virtual score proof");
+        }
         let (q, k) = self.mat.verify_tensor_committed(
             &self.output_backend,
             score_root,
             binding,
             proof.score.as_ref().ok_or("missing tensor score")?,
+        )?;
+        self.record("score_tensor_verify", t);
+        let t = std::time::Instant::now();
+        let (rq, rk) = self.mat.verify_tensor_ranges(
+            &self.backend,
+            binding,
+            WIDTH,
+            proof.ranges.as_ref().ok_or("missing tensor ranges")?,
+        )?;
+        self.record("operand_tensor_ranges_verify", t);
+        let t = std::time::Instant::now();
+        let claims = verify_views(
+            &self.backend,
+            self.tokens,
+            binding,
+            &[q, k, rq, rk],
+            v_claims,
+            &proof.views,
+            &proof.merges,
+        )?;
+        self.record("view_claim_merge_verify", t);
+        let t = std::time::Instant::now();
+        self.qkv
+            .verify_direct(input, &c.qkv, binding, &claims, &proof.qkv)?;
+        self.record("qkv_direct_verify", t);
+        Ok(())
+    }
+    pub(crate) fn verify_virtual_for_consumer_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        binding: &[u8],
+        score_claim: &matproof::TensorClaim,
+        proof: &Proof,
+        v_claims: &[matproof::TensorClaim],
+    ) -> Result<(), &'static str> {
+        self.check(c)?;
+        if self.approved != Some(c.dag) || binding.is_empty() {
+            return Err("unapproved score consumer");
+        }
+        let t = std::time::Instant::now();
+        if proof.score.is_some() {
+            return Err("unexpected committed score proof");
+        }
+        let (q, k) = self.mat.verify_tensor_virtual(
+            &self.output_backend,
+            score_claim,
+            binding,
+            proof
+                .virtual_score
+                .as_ref()
+                .ok_or("missing virtual tensor score")?,
         )?;
         self.record("score_tensor_verify", t);
         let t = std::time::Instant::now();
@@ -586,6 +700,7 @@ impl Proof {
 impl Proof {
     pub fn omit_score(&mut self) {
         self.score = None;
+        self.virtual_score = None;
     }
     pub fn swap_operands(&mut self) {
         if self.views.len() >= 2 {

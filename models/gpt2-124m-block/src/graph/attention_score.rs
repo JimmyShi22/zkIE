@@ -202,8 +202,9 @@ pub(crate) fn score_graph(
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "score config")?;
     spec.approved_graph = graph.canonical_topology();
     spec.model.extend(b";attention-score-tensor-v2");
-    spec.relation_versions
-        .extend(b";tensor-einsum-v1;batch-range-v1;direct-linear-v1;claim-merge-v1");
+    spec.relation_versions.extend(
+        b";tensor-einsum-virtual-score-v2;batch-range-virtual-v2;direct-linear-v1;claim-merge-v1",
+    );
     spec.rules
         .extend(b";qk-tensor-view;score-q48-scale-q51;direct-qkv");
     graph

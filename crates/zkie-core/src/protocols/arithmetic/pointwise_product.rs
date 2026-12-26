@@ -379,3 +379,87 @@ pub fn verify_virtual(
     }
     Ok(())
 }
+
+/// Reduction of an output product claim when the right tensor is public.
+/// The returned left claim is pending and must be routed or authenticated.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct PublicRightProof {
+    reduction: mul_reduction::Proof<Scalar>,
+    left: Scalar,
+}
+fn public_right_context(
+    b: &Backend,
+    claim: &crate::protocols::multipoint::Evaluation,
+    binding: &[u8],
+) -> Result<Context, &'static str> {
+    if binding.is_empty()
+        || claim.point.len() != b.num_variables()
+        || crate::protocols::shape::Shape::new(b.num_variables()).is_err()
+    {
+        return Err("public product shape");
+    }
+    let mut ctx = b.context();
+    ctx.append(b"zkie-public-right-virtual-product-v1", binding);
+    ctx.append(b"variables", &(b.num_variables() as u64).to_le_bytes());
+    Ok(ctx)
+}
+/// `public_at` must be the same verifier-owned, statement-bound tensor on both sides.
+pub fn prove_public_right(
+    b: &Backend,
+    left: &[Scalar],
+    public_at: impl Fn(usize) -> Scalar + Copy,
+    claim: &crate::protocols::multipoint::Evaluation,
+    binding: &[u8],
+) -> Result<(PublicRightProof, crate::protocols::multipoint::Evaluation), &'static str> {
+    let shape = crate::protocols::shape::Shape::new(b.num_variables())?;
+    if left.len() != shape.lanes() {
+        return Err("public product shape");
+    }
+    let mut ctx = public_right_context(b, claim, binding)?;
+    let right: Vec<_> = (0..shape.lanes()).map(public_at).collect();
+    let (sum, reduction, end) =
+        mul_reduction::prove::<F, Context>(left, &right, &claim.point, &mut ctx)
+            .map_err(|_| "public product reduction")?;
+    if sum != claim.value
+        || end.right != crate::protocols::tensor::public::evaluate(&end.claim.point, public_at)?
+    {
+        return Err("public product claim");
+    }
+    Ok((
+        PublicRightProof {
+            reduction,
+            left: end.left,
+        },
+        crate::protocols::multipoint::Evaluation {
+            point: end.claim.point,
+            value: end.left,
+        },
+    ))
+}
+pub fn verify_public_right(
+    b: &Backend,
+    public_at: impl Fn(usize) -> Scalar,
+    claim: &crate::protocols::multipoint::Evaluation,
+    binding: &[u8],
+    proof: &PublicRightProof,
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let mut ctx = public_right_context(b, claim, binding)?;
+    let end =
+        mul_reduction::verify::<F, Context>(&claim.point, &claim.value, &proof.reduction, &mut ctx)
+            .map_err(|_| "public product reduction")?;
+    let right = crate::protocols::tensor::public::evaluate(&end.point, public_at)?;
+    if end.claim != end.weight * proof.left * right {
+        return Err("public product claim");
+    }
+    Ok(crate::protocols::multipoint::Evaluation {
+        point: end.point,
+        value: proof.left,
+    })
+}
+
+#[cfg(feature = "research-test-hooks")]
+impl PublicRightProof {
+    pub fn research_wrong_left(&mut self) {
+        self.left += Scalar::new(1);
+    }
+}

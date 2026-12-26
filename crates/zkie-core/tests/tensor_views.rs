@@ -77,3 +77,61 @@ fn bit_slice_is_repeated_and_bound() {
 }
 
 mod support;
+
+#[test]
+fn virtual_affine_column_routes_to_its_producer() {
+    use zkie_core::protocols::{arithmetic::affine_broadcast as affine, tensor::axis_map::AxisMap};
+    let full = b(8);
+    let rows = b(5);
+    let x: Vec<_> = (0..256).map(|i| Scalar::new((i % 17) as u64)).collect();
+    let r: Vec<_> = (0..32).map(|i| Scalar::new((i % 11) as u64)).collect();
+    let (xr, xd) = full.commit(&x, &mut full.context()).unwrap();
+    let (rr, rd) = rows.commit(&r, &mut rows.context()).unwrap();
+    let stmt = affine::Statement {
+        columns: vec![
+            affine::Column {
+                backend: &full,
+                root: &xr,
+                coefficient: Scalar::new(1),
+                role: OpeningRole::Dynamic,
+                map: AxisMap::new(8, (0..8).collect()).unwrap(),
+                zero_axes: vec![],
+            },
+            affine::Column {
+                backend: &rows,
+                root: &rr,
+                coefficient: Scalar::new(1),
+                role: OpeningRole::Dynamic,
+                map: AxisMap::new(8, (3..8).collect()).unwrap(),
+                zero_axes: vec![],
+            },
+        ],
+        constant: Scalar::new(0),
+    };
+    let coeff = Scalar::new(0) - Scalar::new(1);
+    let (proof, claim) =
+        affine::prove_virtual_column(&Direct, &full, &stmt, &[xd, rd], b"virtual-affine", coeff)
+            .unwrap();
+    assert_eq!(
+        claim,
+        affine::verify_virtual_column(&Direct, &full, &stmt, &proof, b"virtual-affine", coeff)
+            .unwrap()
+    );
+    let mut expected = Scalar::new(0);
+    for i in 0..256 {
+        let weight = claim
+            .point
+            .iter()
+            .enumerate()
+            .fold(Scalar::new(1), |w, (j, p)| {
+                w * if (i >> j) & 1 == 0 {
+                    Scalar::new(1) - *p
+                } else {
+                    *p
+                }
+            });
+        expected += weight * (x[i] + r[i / 8]);
+    }
+    assert_eq!(claim.value, expected);
+    assert!(affine::verify_virtual_column(&Direct, &full, &stmt, &proof, b"wrong", coeff).is_err());
+}

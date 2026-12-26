@@ -183,6 +183,7 @@ pub struct LayerNormComponent {
     layout: Layout,
     approved: Option<ProofDagId>,
     timings: Mutex<Vec<Timing>>,
+    static_roots: Mutex<Option<BTreeMap<String, Commitment>>>,
 }
 impl LayerNormComponent {
     pub(crate) fn inherit_execution_resources(&mut self, other: &Self) {
@@ -228,6 +229,7 @@ impl LayerNormComponent {
             layout,
             approved: None,
             timings: Mutex::new(Vec::new()),
+            static_roots: Mutex::new(None),
         })
     }
     pub fn verifier(
@@ -411,17 +413,28 @@ impl LayerNormComponent {
             return Err("identity");
         }
         let values = self.static_values();
-        let mut roots = BTreeMap::new();
-        for (name, v) in &values {
-            if zkie_graph::node::op_node::layer_norm::is_public_constant(name) {
-                continue;
+        let cached = self
+            .static_roots
+            .lock()
+            .map_err(|_| "static cache")?
+            .clone();
+        let roots = if let Some(roots) = cached {
+            roots
+        } else {
+            let mut roots = BTreeMap::new();
+            for (name, v) in &values {
+                if zkie_graph::node::op_node::layer_norm::is_public_constant(name) {
+                    continue;
+                }
+                let b = self.terminal_backend(name)?;
+                let (r, _) = b
+                    .commit(&vals(&self.padded_terminal(name, v)?), &mut b.context())
+                    .map_err(|_| "static root")?;
+                roots.insert(name.clone(), r);
             }
-            let b = self.terminal_backend(name)?;
-            let (r, _) = b
-                .commit(&vals(&self.padded_terminal(name, v)?), &mut b.context())
-                .map_err(|_| "static root")?;
-            roots.insert(name.clone(), r);
-        }
+            *self.static_roots.lock().map_err(|_| "static cache")? = Some(roots.clone());
+            roots
+        };
         if roots != c.roots {
             return Err("static roots");
         }
@@ -646,6 +659,7 @@ impl LayerNormComponent {
                 .plan
                 .prepare_compute()?;
         }
+        *self.static_roots.lock().map_err(|_| "static cache")? = Some(roots.clone());
         Ok(Commitments {
             roots,
             data: Some(data),

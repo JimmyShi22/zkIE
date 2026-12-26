@@ -174,3 +174,106 @@ pub fn verify(
     }
     Ok(())
 }
+
+/// Reduce one uncommitted full-domain affine column to authenticated columns.
+/// The returned claim must be routed to that column's producer.
+fn virtual_binding(binding: &[u8], coefficient: Scalar) -> Result<Vec<u8>, &'static str> {
+    if binding.is_empty() || coefficient == Scalar::new(0) {
+        return Err("virtual affine binding");
+    }
+    let mut b = binding.to_vec();
+    b.extend_from_slice(b"zkie-affine-virtual-column-v1");
+    b.extend_from_slice(&F::encode(&coefficient));
+    Ok(b)
+}
+fn virtual_total(statement: &Statement<'_>, values: &[Scalar], point: &[Scalar]) -> Scalar {
+    values
+        .iter()
+        .zip(&statement.columns)
+        .fold(statement.constant, |acc, (v, col)| {
+            let indicator = col
+                .zero_axes
+                .iter()
+                .fold(Scalar::new(1), |x, &i| x * (Scalar::new(1) - point[i]));
+            acc + *v * col.coefficient * indicator
+        })
+}
+pub fn prove_virtual_column(
+    boundary: &impl OpeningBoundary,
+    tensor_backend: &Backend,
+    statement: &Statement<'_>,
+    data: &[ProverData],
+    binding: &[u8],
+    coefficient: Scalar,
+) -> Result<(Proof, crate::protocols::multipoint::Evaluation), &'static str> {
+    use p3_field::Field;
+    if data.len() != statement.columns.len() {
+        return Err("affine data");
+    }
+    let scope = virtual_binding(binding, coefficient)?;
+    let (_, point, token) = start(tensor_backend, statement, &scope)?;
+    let mut values = Vec::new();
+    let mut openings = Vec::new();
+    for (i, (column, data)) in statement.columns.iter().zip(data).enumerate() {
+        let mut label = token.clone();
+        label.extend_from_slice(&(i as u64).to_le_bytes());
+        let (value, opening) = tensor_broadcast::prove_native(
+            boundary,
+            column.backend,
+            column.role,
+            column.root,
+            data,
+            &column.map,
+            &point,
+            &label,
+        )?;
+        values.push(value);
+        openings.push(opening);
+    }
+    let value = Scalar::new(0) - virtual_total(statement, &values, &point) * coefficient.inverse();
+    Ok((
+        Proof { values, openings },
+        crate::protocols::multipoint::Evaluation { point, value },
+    ))
+}
+pub fn verify_virtual_column(
+    boundary: &impl OpeningBoundary,
+    tensor_backend: &Backend,
+    statement: &Statement<'_>,
+    proof: &Proof,
+    binding: &[u8],
+    coefficient: Scalar,
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    use p3_field::Field;
+    if proof.values.len() != statement.columns.len()
+        || proof.openings.len() != statement.columns.len()
+    {
+        return Err("affine proof shape");
+    }
+    let scope = virtual_binding(binding, coefficient)?;
+    let (_, point, token) = start(tensor_backend, statement, &scope)?;
+    for (i, ((column, value), opening)) in statement
+        .columns
+        .iter()
+        .zip(&proof.values)
+        .zip(&proof.openings)
+        .enumerate()
+    {
+        let mut label = token.clone();
+        label.extend_from_slice(&(i as u64).to_le_bytes());
+        tensor_broadcast::verify_native(
+            boundary,
+            column.backend,
+            column.role,
+            column.root,
+            &column.map,
+            &point,
+            *value,
+            &label,
+            opening,
+        )?;
+    }
+    let value =
+        Scalar::new(0) - virtual_total(statement, &proof.values, &point) * coefficient.inverse();
+    Ok(crate::protocols::multipoint::Evaluation { point, value })
+}

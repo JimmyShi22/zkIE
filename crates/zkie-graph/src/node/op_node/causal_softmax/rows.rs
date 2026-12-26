@@ -184,30 +184,20 @@ pub fn verify_rows(
     )
 }
 
-/// Probability is an uncommitted intermediate: both consumers' claims are
-/// merged and routed through the pointwise producer before they can close.
+/// The row-sum and normalization-delta inputs stay virtual. Their four range
+/// claims and the downstream consumer claim are merged and reduced to E/mask.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct VirtualRowsProof {
-    sums: Commitment,
-    sum: row_sum::VirtualProof,
+    low: range::VirtualProof,
+    high: range::VirtualProof,
+    normalization: Option<super::normalization::VirtualProof>,
     merge: Option<crate::claim::merge::Proof>,
-    product: Option<product::VirtualProof>,
-    low: range::Proof,
-    high: range::Proof,
-}
-impl VirtualRowsProof {
-    pub fn sums_root(&self) -> &Commitment {
-        &self.sums
-    }
-}
-pub struct VirtualRowsWitness {
-    pub sums: ProverData,
+    product: Option<product::PublicRightProof>,
+    exp_opening: zkie_core::pcs::whir::Opening,
 }
 fn virtual_merge_context(
     tensor: &Backend,
     value_root: &Commitment,
-    mask_root: &Commitment,
-    sums_root: &Commitment,
     binding: &[u8],
 ) -> Result<zkie_core::pcs::whir::Context, &'static str> {
     use zkie_core::Transcript;
@@ -215,13 +205,36 @@ fn virtual_merge_context(
         return Err("softmax probability binding");
     }
     let mut c = tensor.context();
-    c.append(b"zkie-softmax-probability-merge-v1", binding);
-    for r in [value_root, mask_root, sums_root] {
-        tensor
-            .bind_commitment(r, &mut c)
-            .map_err(|_| "softmax probability root")?;
-    }
+    c.append(b"zkie-softmax-all-row-claims-v3", binding);
+    tensor
+        .bind_commitment(value_root, &mut c)
+        .map_err(|_| "softmax exp root")?;
     Ok(c)
+}
+fn range_binding(binding: &[u8], suffix: &[u8]) -> Result<Vec<u8>, &'static str> {
+    if binding.is_empty() {
+        return Err("softmax row binding");
+    }
+    let mut v = binding.to_vec();
+    v.extend_from_slice(b"softmax-sum-range-virtual-v1");
+    v.extend_from_slice(suffix);
+    Ok(v)
+}
+fn route_claims(
+    rows: &Backend,
+    tensor: &Backend,
+    consumer: &crate::Claim<Vec<Scalar>, Scalar>,
+    sums: [zkie_core::protocols::multipoint::Evaluation; 4],
+) -> Result<Vec<crate::Claim<Vec<Scalar>, Scalar>>, &'static str> {
+    let mut claims = vec![consumer.clone()];
+    for sum in sums {
+        let p = row_sum::route_virtual_row_claim(rows, tensor, &sum)?;
+        claims.push(crate::Claim {
+            point: p.point,
+            value: p.value,
+        });
+    }
+    Ok(claims)
 }
 #[allow(clippy::too_many_arguments)]
 pub fn prove_rows_virtual(
@@ -231,18 +244,12 @@ pub fn prove_rows_virtual(
     value_root: &Commitment,
     value_data: &ProverData,
     mask: &[i64],
+    public_at: impl Fn(usize) -> Scalar + Copy,
+    active: crate::node::data_node::public_tensor::ActiveRows,
+    tolerance: u32,
     binding: &[u8],
     consumer: &crate::Claim<Vec<Scalar>, Scalar>,
-) -> Result<
-    (
-        Vec<i64>,
-        Vec<i64>,
-        Commitment,
-        VirtualRowsProof,
-        VirtualRowsWitness,
-    ),
-    &'static str,
-> {
+) -> Result<(Vec<i64>, VirtualRowsProof), &'static str> {
     let (n, width) = shape(rows, tensor)?;
     let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
     let sum_max = 1i64 << (sum_bits - 1);
@@ -252,94 +259,82 @@ pub fn prove_rows_virtual(
         || values
             .iter()
             .any(|&v| !(0..=(1 << PROBABILITY_FRACTION_BITS)).contains(&v))
-        || mask.iter().any(|&v| v != 0 && v != 1)
+        || mask
+            .iter()
+            .enumerate()
+            .any(|(i, &v)| (v != 0 && v != 1) || public_at(i) != Scalar::new(v as u64))
     {
         return Err("softmax row input");
     }
     let masked: Vec<i64> = values.iter().zip(mask).map(|(&v, &m)| v * m).collect();
     let sums: Vec<i64> = masked.chunks_exact(width).map(|x| x.iter().sum()).collect();
-    let ms: Vec<_> = mask.iter().map(|&v| Scalar::new(v as u64)).collect();
     let vs: Vec<_> = values.iter().map(|&v| Scalar::new(v as u64)).collect();
     let ps: Vec<_> = masked.iter().map(|&v| Scalar::new(v as u64)).collect();
-    let ss: Vec<_> = sums.iter().map(|&v| Scalar::new(v as u64)).collect();
-    let (mask_root, mask_data) = tensor
-        .commit(&ms, &mut tensor.context())
-        .map_err(|_| "mask commit")?;
-    let (sums_root, sums_data) = rows
-        .commit(&ss, &mut rows.context())
-        .map_err(|_| "sums commit")?;
-    let (sum, row_claim) = row_sum::prove_virtual(
+    let (low, l) = range::prove_virtual_bound(
         &GraphBoundary,
         rows,
-        tensor,
-        &sums_root,
-        &sums_data,
-        binding,
+        &sums,
+        0,
+        sum_bits,
+        &range_binding(binding, b"low")?,
     )?;
-    let claims = [
-        consumer.clone(),
-        crate::Claim {
-            point: row_claim.point,
-            value: row_claim.value,
-        },
-    ];
-    let mut ctx = virtual_merge_context(tensor, value_root, &mask_root, &sums_root, binding)?;
+    let (high, h) = range::prove_virtual_bound(
+        &GraphBoundary,
+        rows,
+        &sums,
+        -(sum_max - 1),
+        sum_bits,
+        &range_binding(binding, b"high")?,
+    )?;
+    let (normalization, [nl, nh]) =
+        super::normalization::prove_virtual(rows, active, tolerance, &sums, binding)?;
+    let claims = route_claims(rows, tensor, consumer, [l, h, nl, nh])?;
+    let mut ctx = virtual_merge_context(tensor, value_root, binding)?;
     let (combined, merge) =
         crate::claim::merge::prove(&mut ctx, crate::plan::execution::Slot(0), &claims, &ps)?;
     let result = zkie_core::protocols::multipoint::Evaluation {
         point: combined.point,
         value: combined.value,
     };
-    let product = product::prove_virtual(
+    let (product, exp_claim) =
+        product::prove_public_right(tensor, &vs, public_at, &result, binding)?;
+    let map = zkie_core::protocols::tensor::axis_map::AxisMap::new(
+        tensor.num_variables(),
+        (0..tensor.num_variables()).collect(),
+    )?;
+    let (opened, exp_opening) = zkie_core::protocols::tensor::broadcast::prove_native(
         &GraphBoundary,
         tensor,
+        zkie_core::protocols::opening::OpeningRole::Dynamic,
         value_root,
-        &mask_root,
         value_data,
-        &mask_data,
-        &vs,
-        &ms,
-        &result,
+        &map,
+        &exp_claim.point,
         binding,
     )?;
-    let low = range::prove(
-        &GraphBoundary,
-        rows,
-        &sums_root,
-        sums_data.clone(),
-        &sums,
-        0,
-        sum_bits,
-    )?;
-    let high = range::prove(
-        &GraphBoundary,
-        rows,
-        &sums_root,
-        sums_data.clone(),
-        &sums,
-        -(sum_max - 1),
-        sum_bits,
-    )?;
+    if opened != exp_claim.value {
+        return Err("softmax exp claim");
+    }
     Ok((
         masked,
-        sums,
-        mask_root,
         VirtualRowsProof {
-            sums: sums_root,
-            sum,
-            merge: Some(merge),
-            product: Some(product),
             low,
             high,
+            normalization: Some(normalization),
+            merge: Some(merge),
+            product: Some(product),
+            exp_opening,
         },
-        VirtualRowsWitness { sums: sums_data },
     ))
 }
+#[allow(clippy::too_many_arguments)]
 pub fn verify_rows_virtual(
     rows: &Backend,
     tensor: &Backend,
     value_root: &Commitment,
-    mask_root: &Commitment,
+    public_at: impl Fn(usize) -> Scalar + Copy,
+    active: crate::node::data_node::public_tensor::ActiveRows,
+    tolerance: u32,
     binding: &[u8],
     consumer: &crate::Claim<Vec<Scalar>, Scalar>,
     p: &VirtualRowsProof,
@@ -347,16 +342,31 @@ pub fn verify_rows_virtual(
     let (_, width) = shape(rows, tensor)?;
     let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
     let sum_max = 1i64 << (sum_bits - 1);
-    let row_claim =
-        row_sum::verify_virtual(&GraphBoundary, rows, tensor, &p.sums, binding, &p.sum)?;
-    let claims = [
-        consumer.clone(),
-        crate::Claim {
-            point: row_claim.point,
-            value: row_claim.value,
-        },
-    ];
-    let mut ctx = virtual_merge_context(tensor, value_root, mask_root, &p.sums, binding)?;
+    let l = range::verify_virtual_bound(
+        &GraphBoundary,
+        rows,
+        0,
+        sum_bits,
+        &p.low,
+        &range_binding(binding, b"low")?,
+    )?;
+    let h = range::verify_virtual_bound(
+        &GraphBoundary,
+        rows,
+        -(sum_max - 1),
+        sum_bits,
+        &p.high,
+        &range_binding(binding, b"high")?,
+    )?;
+    let [nl, nh] = super::normalization::verify_virtual(
+        rows,
+        active,
+        tolerance,
+        binding,
+        p.normalization.as_ref().ok_or("missing normalization")?,
+    )?;
+    let claims = route_claims(rows, tensor, consumer, [l, h, nl, nh])?;
+    let mut ctx = virtual_merge_context(tensor, value_root, binding)?;
     let combined = crate::claim::merge::verify(
         &mut ctx,
         crate::plan::execution::Slot(0),
@@ -367,26 +377,29 @@ pub fn verify_rows_virtual(
         point: combined.point,
         value: combined.value,
     };
-    product::verify_virtual(
-        &GraphBoundary,
+    let exp_claim = product::verify_public_right(
         tensor,
-        value_root,
-        mask_root,
+        public_at,
         &result,
         binding,
         p.product.as_ref().ok_or("missing probability reduction")?,
     )?;
-    range::verify(&GraphBoundary, rows, &p.sums, 0, sum_bits, &p.low)?;
-    range::verify(
+    let map = zkie_core::protocols::tensor::axis_map::AxisMap::new(
+        tensor.num_variables(),
+        (0..tensor.num_variables()).collect(),
+    )?;
+    zkie_core::protocols::tensor::broadcast::verify_native(
         &GraphBoundary,
-        rows,
-        &p.sums,
-        -(sum_max - 1),
-        sum_bits,
-        &p.high,
+        tensor,
+        zkie_core::protocols::opening::OpeningRole::Dynamic,
+        value_root,
+        &map,
+        &exp_claim.point,
+        exp_claim.value,
+        binding,
+        &p.exp_opening,
     )
 }
-
 #[cfg(feature = "research-test-hooks")]
 impl VirtualRowsProof {
     pub fn research_wrong_merge(&mut self) {
@@ -399,6 +412,9 @@ impl VirtualRowsProof {
     }
     pub fn research_omit_reduction(&mut self) {
         self.product = None;
+    }
+    pub fn research_omit_normalization(&mut self) {
+        self.normalization = None;
     }
 }
 
@@ -435,10 +451,19 @@ mod virtual_tests {
             })
             .unwrap()
         };
-        let rows = backend(8);
+        let rows = backend(6);
         let tensor = backend(10);
-        let values: Vec<i64> = (0..1024).map(|i| (i % 23 + 1) as i64).collect();
-        let mask: Vec<i64> = (0..1024).map(|i| i64::from(i % 4 != 0)).collect();
+        let rule = crate::node::data_node::public_tensor::CausalMask::new(3, 16, 12).unwrap();
+        let active = crate::node::data_node::public_tensor::ActiveRows::new(3, 16, 12).unwrap();
+        let values: Vec<i64> = (0..1024)
+            .map(|i| {
+                let q = (i / 16) % 16;
+                (1i64 << PROBABILITY_FRACTION_BITS) / (q as i64 + 1)
+            })
+            .collect();
+        let mask: Vec<i64> = (0..1024)
+            .map(|i| i64::from(rule.value_at(i) == Scalar::new(1)))
+            .collect();
         let fields: Vec<_> = values.iter().map(|&v| Scalar::new(v as u64)).collect();
         let (root, data) = tensor.commit(&fields, &mut tensor.context()).unwrap();
         let masked: Vec<_> = values
@@ -451,13 +476,16 @@ mod virtual_tests {
             value: evaluate(&masked, &point),
             point,
         };
-        let (_, _, mr, mut proof, _) = prove_rows_virtual(
+        let (_, mut proof) = prove_rows_virtual(
             &rows,
             &tensor,
             &values,
             &root,
             &data,
             &mask,
+            |i| rule.value_at(i),
+            active,
+            64,
             b"test-virtual-probability",
             &claim,
         )
@@ -466,21 +494,38 @@ mod virtual_tests {
             &rows,
             &tensor,
             &root,
-            &mr,
+            |i| rule.value_at(i),
+            active,
+            64,
             b"test-virtual-probability",
             &claim,
             &proof,
         )
         .unwrap();
-        let mut bad_claim = claim.clone();
-        bad_claim.value += Scalar::new(1);
+        let wrong = crate::node::data_node::public_tensor::CausalMask::new(3, 16, 11).unwrap();
         assert!(verify_rows_virtual(
             &rows,
             &tensor,
             &root,
-            &mr,
+            |i| wrong.value_at(i),
+            active,
+            64,
             b"test-virtual-probability",
-            &bad_claim,
+            &claim,
+            &proof
+        )
+        .is_err());
+        let mut bad = claim.clone();
+        bad.value += Scalar::new(1);
+        assert!(verify_rows_virtual(
+            &rows,
+            &tensor,
+            &root,
+            |i| rule.value_at(i),
+            active,
+            64,
+            b"test-virtual-probability",
+            &bad,
             &proof
         )
         .is_err());
@@ -495,7 +540,9 @@ mod virtual_tests {
                 &rows,
                 &tensor,
                 &root,
-                &mr,
+                |i| rule.value_at(i),
+                active,
+                64,
                 b"test-virtual-probability",
                 &claim,
                 &proof
@@ -507,12 +554,14 @@ mod virtual_tests {
                 .unwrap()
                 .research_shift_result(Scalar::new(0) - Scalar::new(1));
         }
-        proof.product = None;
+        proof.normalization = None;
         assert!(verify_rows_virtual(
             &rows,
             &tensor,
             &root,
-            &mr,
+            |i| rule.value_at(i),
+            active,
+            64,
             b"test-virtual-probability",
             &claim,
             &proof
@@ -523,7 +572,9 @@ mod virtual_tests {
             &rows,
             &tensor,
             &root,
-            &mr,
+            |i| rule.value_at(i),
+            active,
+            64,
             b"test-virtual-probability",
             &claim,
             &proof

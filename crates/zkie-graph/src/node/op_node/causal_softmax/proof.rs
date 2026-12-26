@@ -120,6 +120,44 @@ fn delta_statement<'a>(
         constant: signed(0),
     })
 }
+fn delta_virtual_statement<'a>(
+    tensor: &'a Backend,
+    rows: &'a Backend,
+    c: &'a Commitment,
+    d: &'a Commitment,
+    tokens: usize,
+) -> Result<affine::Statement<'a>, &'static str> {
+    let full = AxisMap::new(
+        tensor.num_variables(),
+        (0..tensor.num_variables()).collect(),
+    )?;
+    let key_bits = tokens.trailing_zeros() as usize;
+    let row = AxisMap::new(
+        tensor.num_variables(),
+        (key_bits..key_bits + rows.num_variables()).collect(),
+    )?;
+    Ok(affine::Statement {
+        columns: vec![
+            affine::Column {
+                backend: tensor,
+                root: d,
+                coefficient: signed(1),
+                role: OpeningRole::Dynamic,
+                map: full,
+                zero_axes: Vec::new(),
+            },
+            affine::Column {
+                backend: rows,
+                root: c,
+                coefficient: signed(1),
+                role: OpeningRole::Dynamic,
+                map: row,
+                zero_axes: Vec::new(),
+            },
+        ],
+        constant: signed(0),
+    })
+}
 #[allow(clippy::too_many_arguments)]
 pub fn prove(
     node: &CausalSoftmax,
@@ -425,14 +463,13 @@ impl Proof {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct VirtualProof {
-    mask: mask::Proof,
+    mask: mask::VirtualProof,
     c: Commitment,
     c_low: range::Proof,
     c_high: range::Proof,
-    c_padding: mask::Proof,
+    c_padding: mask::ActivePaddingProof,
     lookup: lookup::LookupProof,
     rows: rows::VirtualRowsProof,
-    normalization: Option<normalization::Proof>,
     delta: affine::Proof,
 }
 pub struct VirtualWitness {
@@ -447,15 +484,21 @@ pub fn prove_virtual_with_length(
     scores: &[i64],
     expected: &super::Output,
     trace: &super::Witness,
-    score_root: &Commitment,
-    score_data: &ProverData,
     table_root: &Commitment,
     table_data: &ProverData,
     tables: Tables<'_>,
     binding: &[u8],
     valid_length: usize,
     consumer: &crate::Claim<Vec<Scalar>, Scalar>,
-) -> Result<(Vec<i64>, Commitment, VirtualProof, VirtualWitness), &'static str> {
+) -> Result<
+    (
+        Vec<i64>,
+        VirtualProof,
+        VirtualWitness,
+        zkie_core::protocols::multipoint::Evaluation,
+    ),
+    &'static str,
+> {
     let mut timings = Vec::new();
     let cfg = node.config();
     let (nr, n) = shape(cfg, rows_b, tensor)?;
@@ -477,10 +520,6 @@ pub fn prove_virtual_with_length(
             i64::from(h < cfg.heads && q < valid_length && k < valid_length && k <= q)
         })
         .collect();
-    let t = std::time::Instant::now();
-    let (mask_root, mask_proof, mask_w) =
-        mask::prove(tensor, &padded, score_root, score_data, &mask)?;
-    timings.push(("softmax_mask_prove", t.elapsed().as_nanos()));
     let mut cs = trace.c.clone();
     cs.resize(nr, -B);
     if cs.iter().any(|&v| !(-B..=C_MAX).contains(&v)) {
@@ -505,13 +544,12 @@ pub fn prove_virtual_with_length(
         C_MAX - ((1i64 << 62) - 1),
         62,
     )?;
-    let (active_root, _, active) =
-        normalization::active(rows_b, cfg.heads, cfg.tokens, valid_length)?;
-    let (checked_active_root, c_padding, _) =
-        mask::prove_bounded(rows_b, &cs, &c, &cd, &active, C_MAX)?;
-    if checked_active_root != active_root || c_padding.masked_root() != &c {
-        return Err("softmax padded C");
-    }
+    let active_rule = crate::node::data_node::public_tensor::ActiveRows::new(
+        cfg.heads,
+        cfg.tokens,
+        valid_length,
+    )?;
+    let c_padding = mask::prove_active_padding(rows_b, &cs, &c, &cd, active_rule, &bind)?;
     let masked_scores: Vec<i64> = padded
         .iter()
         .zip(&mask)
@@ -536,47 +574,51 @@ pub fn prove_virtual_with_length(
     )?;
     timings.push(("softmax_exp_lookup_prove", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
-    let (out, sums, mr, rp, rw) = rows::prove_rows_virtual(
+    let rule = crate::node::data_node::public_tensor::CausalMask::new(
+        cfg.heads,
+        cfg.tokens,
+        valid_length,
+    )?;
+    let active_rule = crate::node::data_node::public_tensor::ActiveRows::new(
+        cfg.heads,
+        cfg.tokens,
+        valid_length,
+    )?;
+    let (out, rp) = rows::prove_rows_virtual(
         rows_b,
         tensor,
         &raw,
         lp.output_root(),
         &lw.output,
         &mask,
+        |i| rule.value_at(i),
+        active_rule,
+        cfg.normalization_tolerance,
         &bind,
         consumer,
     )?;
-    if mr != mask_root {
-        return Err("softmax mask root");
-    }
     if out[..expected.0.len()] != expected.0 {
         return Err("softmax output trace");
     }
-    let np = normalization::prove_with_length(
-        rows_b,
-        cfg.heads,
-        cfg.tokens,
-        valid_length,
-        cfg.normalization_tolerance,
-        &sums,
-        rp.sums_root(),
-        &rw.sums,
-    )?;
     timings.push(("softmax_normalization_prove", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
     let d = lp.input_root().ok_or("softmax delta root")?;
-    let statement = delta_statement(tensor, rows_b, mask_proof.masked_root(), &c, d, cfg.tokens)?;
-    let dp = affine::prove(
+    let statement = delta_virtual_statement(tensor, rows_b, &c, d, cfg.tokens)?;
+    let (dp, masked_claim) = affine::prove_virtual_column(
         &GraphBoundary,
         tensor,
         &statement,
-        &[lw.input, mask_w.masked, cd],
+        &[lw.input, cd],
         &bind,
+        signed(-1),
     )?;
     timings.push(("softmax_binding_prove", t.elapsed().as_nanos()));
+    let t = std::time::Instant::now();
+    let (mask_proof, score_claim) =
+        mask::prove_virtual(tensor, &padded, rule, &masked_claim, &bind)?;
+    timings.push(("softmax_mask_prove", t.elapsed().as_nanos()));
     Ok((
         out[..expected.0.len()].to_vec(),
-        mask_root,
         VirtualProof {
             mask: mask_proof,
             c,
@@ -585,10 +627,10 @@ pub fn prove_virtual_with_length(
             c_padding,
             lookup: lp,
             rows: rp,
-            normalization: Some(np),
             delta: dp,
         },
         VirtualWitness { timings },
+        score_claim,
     ))
 }
 #[allow(clippy::too_many_arguments)]
@@ -597,21 +639,22 @@ pub fn verify_virtual_with_length(
     rows_b: &Backend,
     tensor: &Backend,
     output_wide: &Backend,
-    score_root: &Commitment,
-    mask_root: &Commitment,
     output_table: &Commitment,
     binding: &[u8],
     p: &VirtualProof,
     valid_length: usize,
     consumer: &crate::Claim<Vec<Scalar>, Scalar>,
-) -> Result<Vec<(&'static str, u128)>, &'static str> {
+) -> Result<
+    (
+        Vec<(&'static str, u128)>,
+        zkie_core::protocols::multipoint::Evaluation,
+    ),
+    &'static str,
+> {
     let mut timings = Vec::new();
     CausalSoftmax::new(cfg)?;
     shape(cfg, rows_b, tensor)?;
     let bind = scoped(binding, cfg, valid_length)?;
-    let t = std::time::Instant::now();
-    mask::verify(tensor, score_root, mask_root, &p.mask)?;
-    timings.push(("softmax_mask_verify", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
     range::verify(&GraphBoundary, rows_b, &p.c, -B, 62, &p.c_low)?;
     range::verify(
@@ -622,11 +665,12 @@ pub fn verify_virtual_with_length(
         62,
         &p.c_high,
     )?;
-    let (active_root, _, _) = normalization::active(rows_b, cfg.heads, cfg.tokens, valid_length)?;
-    mask::verify(rows_b, &p.c, &active_root, &p.c_padding)?;
-    if p.c_padding.masked_root() != &p.c {
-        return Err("softmax padded C");
-    }
+    let active_rule = crate::node::data_node::public_tensor::ActiveRows::new(
+        cfg.heads,
+        cfg.tokens,
+        valid_length,
+    )?;
+    mask::verify_active_padding(rows_b, &p.c, active_rule, &bind, &p.c_padding)?;
     timings.push(("softmax_c_constraints_verify", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
     lookup::verify_lookup(
@@ -639,31 +683,43 @@ pub fn verify_virtual_with_length(
     )?;
     timings.push(("softmax_exp_lookup_verify", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
+    let rule = crate::node::data_node::public_tensor::CausalMask::new(
+        cfg.heads,
+        cfg.tokens,
+        valid_length,
+    )?;
     rows::verify_rows_virtual(
         rows_b,
         tensor,
         p.lookup.output_root(),
-        mask_root,
+        |i| rule.value_at(i),
+        crate::node::data_node::public_tensor::ActiveRows::new(
+            cfg.heads,
+            cfg.tokens,
+            valid_length,
+        )?,
+        cfg.normalization_tolerance,
         &bind,
         consumer,
         &p.rows,
     )?;
-    normalization::verify_with_length(
-        rows_b,
-        cfg.heads,
-        cfg.tokens,
-        valid_length,
-        cfg.normalization_tolerance,
-        p.rows.sums_root(),
-        p.normalization.as_ref().ok_or("missing normalization")?,
-    )?;
     timings.push(("softmax_normalization_verify", t.elapsed().as_nanos()));
     let t = std::time::Instant::now();
     let d = p.lookup.input_root().ok_or("softmax delta root")?;
-    let statement = delta_statement(tensor, rows_b, p.mask.masked_root(), &p.c, d, cfg.tokens)?;
-    affine::verify(&GraphBoundary, tensor, &statement, &p.delta, &bind)?;
+    let statement = delta_virtual_statement(tensor, rows_b, &p.c, d, cfg.tokens)?;
+    let masked_claim = affine::verify_virtual_column(
+        &GraphBoundary,
+        tensor,
+        &statement,
+        &p.delta,
+        &bind,
+        signed(-1),
+    )?;
     timings.push(("softmax_binding_verify", t.elapsed().as_nanos()));
-    Ok(timings)
+    let t = std::time::Instant::now();
+    let score_claim = mask::verify_virtual(tensor, rule, &masked_claim, &bind, &p.mask)?;
+    timings.push(("softmax_mask_verify", t.elapsed().as_nanos()));
+    Ok((timings, score_claim))
 }
 
 #[cfg(feature = "research-test-hooks")]
@@ -678,13 +734,13 @@ impl VirtualProof {
         self.rows.research_omit_reduction();
     }
     pub fn research_wrong_mask(&mut self) {
-        std::mem::swap(&mut self.mask, &mut self.c_padding);
+        self.mask.research_wrong_mask();
     }
     pub fn research_wrong_c(&mut self) {
-        self.c = self.mask.masked_root().clone();
+        self.c = self.lookup.output_root().clone();
     }
     pub fn research_omit_normalization_range(&mut self) {
-        self.normalization = None;
+        self.rows.research_omit_normalization();
     }
     pub fn research_wrong_exp(&mut self) {
         self.lookup.research_wrong_lookup_value();

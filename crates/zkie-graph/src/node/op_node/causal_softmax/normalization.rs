@@ -184,3 +184,105 @@ mod tests {
         assert!(verify(&b, 1, 2, 2112, &bad, &p).is_err());
     }
 }
+
+/// Range proofs of the uncommitted normalization delta. Both returned row-sum
+/// claims must be routed to the row-sum producer by the caller.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualProof {
+    low: range::VirtualProof,
+    high: range::VirtualProof,
+}
+fn virtual_binding(binding: &[u8], suffix: &[u8]) -> Result<Vec<u8>, &'static str> {
+    if binding.is_empty() {
+        return Err("normalization binding");
+    }
+    let mut out = binding.to_vec();
+    out.extend_from_slice(b"normalization-virtual-v1");
+    out.extend_from_slice(suffix);
+    Ok(out)
+}
+fn sum_claim(
+    mut delta: zkie_core::protocols::multipoint::Evaluation,
+    active: crate::node::data_node::public_tensor::ActiveRows,
+) -> Result<zkie_core::protocols::multipoint::Evaluation, &'static str> {
+    delta.value += signed(ONE) * active.evaluate(&delta.point)?;
+    Ok(delta)
+}
+pub fn prove_virtual(
+    rows: &Backend,
+    active: crate::node::data_node::public_tensor::ActiveRows,
+    tolerance: u32,
+    sums: &[i64],
+    binding: &[u8],
+) -> Result<
+    (
+        VirtualProof,
+        [zkie_core::protocols::multipoint::Evaluation; 2],
+    ),
+    &'static str,
+> {
+    let (eps, width) = params(tolerance)?;
+    if sums.len() != (1usize << rows.num_variables()) {
+        return Err("normalization shape");
+    }
+    let d: Vec<i64> = sums
+        .iter()
+        .enumerate()
+        .map(|(i, &s)| {
+            s - if active.value_at(i) == Scalar::new(1) {
+                ONE
+            } else {
+                0
+            }
+        })
+        .collect();
+    if d.iter().any(|v| v.abs() > eps) {
+        return Err("normalization tolerance");
+    }
+    let (low, l) = range::prove_virtual_bound(
+        &GraphBoundary,
+        rows,
+        &d,
+        -eps,
+        width,
+        &virtual_binding(binding, b"low")?,
+    )?;
+    let (high, h) = range::prove_virtual_bound(
+        &GraphBoundary,
+        rows,
+        &d,
+        eps - ((1i64 << width) - 1),
+        width,
+        &virtual_binding(binding, b"high")?,
+    )?;
+    Ok((
+        VirtualProof { low, high },
+        [sum_claim(l, active)?, sum_claim(h, active)?],
+    ))
+}
+pub fn verify_virtual(
+    rows: &Backend,
+    active: crate::node::data_node::public_tensor::ActiveRows,
+    tolerance: u32,
+    binding: &[u8],
+    proof: &VirtualProof,
+) -> Result<[zkie_core::protocols::multipoint::Evaluation; 2], &'static str> {
+    let (eps, width) = params(tolerance)?;
+    let l = range::verify_virtual_bound(
+        &GraphBoundary,
+        rows,
+        -eps,
+        width,
+        &proof.low,
+        &virtual_binding(binding, b"low")?,
+    )?;
+    let h = range::verify_virtual_bound(
+        &GraphBoundary,
+        rows,
+        eps - ((1i64 << width) - 1),
+        width,
+        &proof.high,
+        &virtual_binding(binding, b"high")?,
+    )?;
+    Ok([sum_claim(l, active)?, sum_claim(h, active)?])
+}

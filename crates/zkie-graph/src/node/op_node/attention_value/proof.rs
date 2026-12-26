@@ -9,8 +9,7 @@ use zkie_core::protocols::range;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
     product: TensorProof,
-    value_root: Commitment,
-    value_range: Option<range::Proof>,
+    value_range: Option<range::VirtualProof>,
 }
 pub struct Claims {
     pub probability: TensorClaim,
@@ -81,40 +80,28 @@ impl AttentionValue {
         }
         let mut padded = values.to_vec();
         padded.resize(lanes, 0);
-        let table: Vec<_> = padded.iter().copied().map(range::signed).collect();
-        let (root, data) = value_backend
-            .commit(&table, &mut value_backend.context())
-            .map_err(|_| "attention value range commit")?;
         let bind = scope(binding)?;
         let bits = width(self)?;
-        let proof = range::prove_bound(
+        let (proof, range_claim) = range::prove_virtual_bound(
             &GraphBoundary,
             value_backend,
-            &root,
-            data,
             &padded,
             cfg.value_range.min,
             bits,
             &bind,
         )?;
-        let (point, val) = range::bound_claim(
-            value_backend,
-            &root,
-            cfg.value_range.min,
-            bits,
-            &proof,
-            &bind,
-        )?;
         Ok((
             Proof {
                 product,
-                value_root: root,
                 value_range: Some(proof),
             },
             Claims {
                 probability,
                 value: native_value_claim(self, value)?,
-                value_range: TensorClaim { point, value: val },
+                value_range: TensorClaim {
+                    point: range_claim.point,
+                    value: range_claim.value,
+                },
             },
         ))
     }
@@ -136,18 +123,9 @@ impl AttentionValue {
             .value_range
             .as_ref()
             .ok_or("missing attention value range")?;
-        range::verify_bound(
+        let range_claim = range::verify_virtual_bound(
             &GraphBoundary,
             value_backend,
-            &proof.value_root,
-            cfg.value_range.min,
-            bits,
-            range_proof,
-            &bind,
-        )?;
-        let (point, val) = range::bound_claim(
-            value_backend,
-            &proof.value_root,
             cfg.value_range.min,
             bits,
             range_proof,
@@ -156,7 +134,10 @@ impl AttentionValue {
         Ok(Claims {
             probability,
             value: native_value_claim(self, value)?,
-            value_range: TensorClaim { point, value: val },
+            value_range: TensorClaim {
+                point: range_claim.point,
+                value: range_claim.value,
+            },
         })
     }
 }

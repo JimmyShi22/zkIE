@@ -3,5 +3,6 @@ pub mod axis_map;
 pub mod bit_view;
 pub mod broadcast;
 pub mod projection;
+pub mod public;
 pub mod repeated_prefix;
 pub mod row_sum;
