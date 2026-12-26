@@ -99,3 +99,9 @@ The same frozen numeric configuration and Compute code ran two independent 768-f
 The first unit run failed with `reciprocal input shape or range` because its positive sample equaled the exclusive configured limit; the sample was corrected and the test passed. Both logs are retained in the evidence directory.
 
 The adjacent-bound component now also expresses positive B using a range-checked predecessor and shared carry. The 60-row example verified 60 relation roots and 122 range proofs; it rejected missing and incorrect root claims. A separate Compute check showed that setting B and its predecessor to zero violates a root; this particular zero-B check was not an independent Verifier negative proof. The example still uses independently committed variance and B inputs and does not connect those values to the complete Model. Its component-only 398 commitments/734 openings are not an end-to-end cost.
+
+### Variance numerator component
+
+A shared limb relation expresses the variance numerator and checks the mean-remainder guard. With separate committed input statistics it passed 60 real rows at each Q12 and Q51, including 24 input range proofs and missing/wrong root-claim checks. Changing the mean remainder was checked at Compute, not by a standalone verifier negative proof. Component padding repeats a valid row and does not test the Model mask. S and the mean remainder are still not authenticated against X; the numerator is still not connected to the adjacent-bound component. Component timings and 72 commitments/112 openings per run are not full-model costs.
+
+The first Q51 test returned `value opening`: the test verifier supplied zero as the lower bound for signed carry ranges while the prover used a negative lower bound. The test now supplies the same signed bound, and both failed and passing logs are retained.

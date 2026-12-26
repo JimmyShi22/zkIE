@@ -536,3 +536,5 @@ pub mod reciprocal_strategy;
 pub mod reciprocal_adjacent;
 
 pub mod reciprocal_instance;
+
+pub mod reciprocal_variance;
