@@ -12,7 +12,9 @@ use zkie_graph::{
     builder::Builder,
     node::{
         data_node::{whir_open, whir_verify},
-        op_node::layer_norm::{reciprocal_row_plan, reciprocal_statistics},
+        op_node::layer_norm::{
+            reciprocal_mean_compact, reciprocal_row_plan, reciprocal_statistics,
+        },
     },
     plan::{execution::Slot, runtime::Witness},
     Claim, DataKind,
@@ -117,6 +119,8 @@ fn run() -> Result<(), String> {
         return Err("instance identity did not change".into());
     }
     let stat_slots = row_plan.statistics.clone();
+    let reciprocal_slot = row_plan.reciprocal;
+    let mean_remainder_slot = row_plan.mean_remainder;
     let terminals = row_plan.terminals.clone();
     let outs = row_plan.roots.clone();
     let p = row_plan.plan;
@@ -356,7 +360,7 @@ fn run() -> Result<(), String> {
         .collect();
     let fw = Witness {
         tables: ft.iter().map(|(&s, v)| (s, v.as_slice())).collect(),
-        openings: fo,
+        openings: fo.clone(),
     };
     let fproof = fp
         .clone()
@@ -388,13 +392,187 @@ fn run() -> Result<(), String> {
         "{} feature statistics share native commitments with row plan; altered root rejected",
         stats.len()
     );
+    // Reuse feature sources and the very same native B / mean-remainder roots.
+    let cols = (usize::from(profile.reciprocal_bits) + 10)
+        .div_ceil(20)
+        .max(limbs)
+        .max(usize::from(shift / 20) + 1);
+    let expected = nf + 2 + cols + cols - 1;
+    if feature.len() != expected * 16384 {
+        return Err("mean feature fixture shape".into());
+    }
+    let mut mg = Builder::new();
+    let mut ms: Vec<_> = (0..nf).map(|_| mg.terminal()).collect();
+    for _ in nf..expected {
+        ms.push(mg.native_terminal(6, false).map_err(|e| e.to_string())?);
+    }
+    let row: Vec<_> = ms[nf..]
+        .iter()
+        .map(|&s| mg.native_broadcast(s, 14, (8..14).collect()).unwrap())
+        .collect();
+    let rem: Vec<Vec<Slot>> = (0..limbs)
+        .map(|k| ms[3 + 3 * k..6 + 3 * k].to_vec())
+        .collect();
+    let sums = reciprocal_statistics::append_means(
+        &mut mg,
+        reciprocal_statistics::Config {
+            chunks: 3,
+            feature_bits: 8,
+            quotient_bits: 18,
+            limb_bits: 20,
+            limbs,
+        },
+        &ms[..3],
+        &rem,
+    )
+    .map_err(|e| e.to_string())?;
+    let mr = reciprocal_mean_compact::append(
+        &mut mg,
+        reciprocal_mean_compact::Config {
+            features: 768,
+            limb_bits: 20,
+            quotient_bits: 18,
+            reciprocal_bits: profile.reciprocal_bits,
+            carry_bits: 30,
+            shift,
+        },
+        &reciprocal_mean_compact::Inputs {
+            quotient_sum: sums.quotient_sum,
+            remainder_sums: &sums.remainder_sums,
+            reciprocal: row[0],
+            mean_remainder: row[1],
+            rhs: &row[2..2 + cols],
+            carries: &row[2 + cols..],
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let mp = mg
+        .finish_multi(mr.clone(), true)
+        .map_err(|e| e.to_string())?;
+    let mut mv = HashMap::new();
+    let mut mc = HashMap::new();
+    let mut mo = HashMap::new();
+    for i in 0..nf {
+        mv.insert(ms[i], fv[&fs[i]].clone());
+        mc.insert(ms[i], fc[&fs[i]].clone());
+        mo.insert(ms[i], fo[&fs[i]].clone());
+    }
+    for i in nf..expected {
+        let raw: Vec<i64> = (0..64).map(|r| feature[i * 16384 + r * 256]).collect();
+        let vals: Vec<_> = raw.iter().copied().map(range::signed).collect();
+        let source = if i == nf {
+            Some(reciprocal_slot)
+        } else if i == nf + 1 {
+            Some(mean_remainder_slot)
+        } else {
+            None
+        };
+        let (c, d) = if let Some(src) = source {
+            if values[&src] != vals {
+                return Err("shared mean source mismatch".into());
+            }
+            (commitments[&src].clone(), openings[&src].clone())
+        } else {
+            b.commit(&vals, &mut b.context())
+                .map_err(|e| format!("{e:?}"))?
+        };
+        mv.insert(ms[i], vals);
+        mc.insert(ms[i], c);
+        mo.insert(ms[i], d);
+    }
+    let mut mbind = binding.clone();
+    for slot in &ms {
+        let x = bincode::serialize(&mc[slot]).map_err(|e| e.to_string())?;
+        mbind.extend_from_slice(&(x.len() as u64).to_le_bytes());
+        mbind.extend_from_slice(&x);
+    }
+    for i in nf + 2..expected {
+        let raw: Vec<i64> = (0..64).map(|r| feature[i * 16384 + r * 256]).collect();
+        let (min, width) = if i < nf + 2 + cols {
+            (0, 20)
+        } else {
+            (-(1i64 << 29), 30)
+        };
+        let mut scope = mbind.clone();
+        scope.extend_from_slice(&(i as u64).to_le_bytes());
+        let proof = range::prove_bound(
+            &Boundary,
+            &b,
+            &mc[&ms[i]],
+            mo[&ms[i]].clone(),
+            &raw,
+            min,
+            width,
+            &scope,
+        )
+        .map_err(|e| e.to_string())?;
+        range::verify_bound(&Boundary, &b, &mc[&ms[i]], min, width, &proof, &scope)
+            .map_err(|e| e.to_string())?;
+    }
+    let mi: Vec<_> = mv.iter().map(|(&s, v)| (s, v.as_slice())).collect();
+    let mt = mp
+        .compute_from_terminals(&mi, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    if mr
+        .iter()
+        .any(|s| mt[s].iter().any(|&x| x != Scalar::new(0)))
+    {
+        return Err("mean root mismatch".into());
+    }
+    let mut mctx = full.context();
+    mctx.append(b"shared-mean-binding", &mbind);
+    let mclaims: Vec<_> = mr
+        .iter()
+        .map(|&s| {
+            (
+                s,
+                Claim {
+                    point: (0..14).map(|_| mctx.challenge(b"mean-point")).collect(),
+                    value: Scalar::new(0),
+                },
+            )
+        })
+        .collect();
+    let mw = Witness {
+        tables: mt.iter().map(|(&s, v)| (s, v.as_slice())).collect(),
+        openings: mo,
+    };
+    let mproof = mp
+        .clone()
+        .prove_multi_claims(&full, &mc, mw, &mclaims, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    mp.clone()
+        .verify_multi_claims(&full, &mc, &mclaims, &mproof, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    let mut wrong_mc = mc.clone();
+    let mut wrong_b = mv[&ms[nf]].clone();
+    wrong_b[0] += Scalar::new(1);
+    let (wrong_c, _) = b
+        .commit(&wrong_b, &mut b.context())
+        .map_err(|e| format!("{e:?}"))?;
+    wrong_mc.insert(ms[nf], wrong_c);
+    if mp
+        .verify_multi_claims(&full, &wrong_mc, &mclaims, &mproof, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .is_ok()
+    {
+        return Err("changed shared reciprocal accepted".into());
+    }
+    println!("mean graph reuses feature commitments and row B/RA commitments; changed B rejected");
     let m = zkie_core::metrics::snapshot();
     let count = |n: &str| m.iter().find(|v| v.0 == n).map(|v| v.1).unwrap_or(0);
     println!("shape-derived reciprocal row roots and input ranges verified, 60 real rows; missing and incorrect claim rejected; C={} O={} elapsed={:.3}s",count("pcs_commit"),count("pcs_open"),t.elapsed().as_secs_f64());
     println!(
         "different epsilon changes row-plan identity; identity is not yet bound to a Model DAG"
     );
-    println!("Feature sources independently committed; not connected to X, shared bits, mean or Model. This is a component test only.");
+    println!("Feature sources independently committed; not connected to X, shared bits, product or Model. This is a component test only.");
     Ok(())
 }
 fn main() {
