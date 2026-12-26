@@ -20,16 +20,46 @@ impl Linear {
         bias: &[i64],
     ) -> Result<(Vec<i64>, Vec<i64>), &'static str> {
         let c = self.config;
+        if input.len() != c.rows * c.input_features {
+            return Err("linear tensor shape");
+        }
+        self.compute_with_view(
+            c.rows,
+            c.input_features,
+            |row, feature| input[row * c.input_features + feature],
+            weights,
+            bias,
+        )
+    }
+
+    /// Compute from an indexed logical row/feature view without materializing
+    /// a reordered tensor. The view is an immutable, deterministic mapping.
+    pub fn compute_with_view(
+        &self,
+        rows: usize,
+        features: usize,
+        input: impl Fn(usize, usize) -> i64,
+        weights: &[i64],
+        bias: &[i64],
+    ) -> Result<(Vec<i64>, Vec<i64>), &'static str> {
+        let c = self.config;
         self.check_static_weights(weights)?;
         self.check_static_bias(bias)?;
-        if input.len() != c.rows * c.input_features
+        if rows != c.rows
+            || features != c.input_features
             || weights.len() != c.input_features * c.output_features
             || bias.len() != c.output_features
         {
             return Err("linear tensor shape");
         }
-        if input.iter().any(|&v| !c.input.contains(v))
-            || weights.iter().any(|&v| !c.weight.contains(v))
+        for row in 0..rows {
+            for feature in 0..features {
+                if !c.input.contains(input(row, feature)) {
+                    return Err("linear tensor range");
+                }
+            }
+        }
+        if weights.iter().any(|&v| !c.weight.contains(v))
             || bias.iter().any(|&v| !c.bias.contains(v))
         {
             return Err("linear tensor range");
@@ -41,7 +71,7 @@ impl Linear {
             for col in 0..c.output_features {
                 let mut sum = 0i128;
                 for feature in 0..c.input_features {
-                    sum += i128::from(input[row * c.input_features + feature])
+                    sum += i128::from(input(row, feature))
                         * i128::from(weights[feature * c.output_features + col]);
                 }
                 accumulators[row * c.output_features + col] =
@@ -83,6 +113,24 @@ mod tests {
             .compute(&[1, -2, 3, -1, 2, -3], &[3, -1, 2, 4, -1, 2], &[1, -1])
             .unwrap();
         assert_eq!(output, vec![0, -2, 2, -1]);
+        let feature_major = [1, -1, -2, 2, 3, -3];
+        let viewed = linear
+            .compute_with_view(
+                2,
+                3,
+                |row, feature| feature_major[feature * 2 + row],
+                &[3, -1, 2, 4, -1, 2],
+                &[1, -1],
+            )
+            .unwrap()
+            .0;
+        assert_eq!(viewed, output);
+        assert!(linear
+            .compute_with_view(3, 2, |_, _| 0, &[0; 6], &[0; 2])
+            .is_err());
+        assert!(linear
+            .compute_with_view(2, 3, |_, _| 9, &[0; 6], &[0; 2])
+            .is_err());
     }
 
     #[test]

@@ -278,9 +278,14 @@ pub(crate) fn compile(
         .ok_or("projection static digest")?;
     spec.rules.extend(wd);
     spec.rules.extend(bd);
-    spec.relation_versions.extend(
-        b";context-floor-virtual-quotient-v2;blocked-head-view-v1;projection-q51-valid-prefix-direct-v2",
-    );
+    if rescale.is_some() {
+        spec.relation_versions
+            .extend(b";context-floor-virtual-quotient-v2");
+    } else {
+        spec.relation_versions.extend(b";context-direct-view-v1");
+    }
+    spec.relation_versions
+        .extend(b";blocked-head-view-v1;projection-q51-valid-prefix-direct-v2");
     spec.approved_graph = graph.canonical_topology();
     graph
         .freeze_data_shapes(&mut spec)

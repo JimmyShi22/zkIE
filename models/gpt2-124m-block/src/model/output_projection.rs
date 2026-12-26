@@ -208,33 +208,37 @@ impl Component {
         out.resize(16 * self.tokens * 64, 0);
         Ok(out)
     }
-    fn input(&self, quotient: &[i64]) -> Result<Vec<i64>, &'static str> {
-        if quotient.len() != 16 * self.tokens * 64 {
-            return Err("context quotient shape");
+    fn compute_view(&self, values: &[i64]) -> Result<(Vec<i64>, Vec<i64>), &'static str> {
+        if values.len() != 16 * self.tokens * 64 {
+            return Err("context view shape");
         }
-        let mut out = Vec::with_capacity(self.tokens * 768);
-        for t in 0..self.tokens {
-            for h in 0..12 {
-                out.extend_from_slice(
-                    &quotient[(h * self.tokens + t) * 64..(h * self.tokens + t + 1) * 64],
-                );
-            }
-        }
-        Ok(out)
+        self.op.compute_with_view(
+            self.tokens,
+            768,
+            |row, feature| values[((feature / 64) * self.tokens + row) * 64 + feature % 64],
+            &self.weights,
+            &self.bias,
+        )
     }
-    fn chunks(&self, input: &[i64]) -> Vec<Vec<Scalar>> {
-        let mut out = vec![Vec::with_capacity(self.tokens * 256); 3];
-        for row in input.chunks_exact(768) {
-            for i in 0..3 {
-                out[i].extend(
-                    row[i * 256..(i + 1) * 256]
-                        .iter()
-                        .copied()
-                        .map(zkie_core::protocols::range::signed),
-                );
+    fn chunks(&self, values: &[i64]) -> Result<Vec<Vec<Scalar>>, &'static str> {
+        if values.len() != 16 * self.tokens * 64 {
+            return Err("context view shape");
+        }
+        let mut chunks = vec![Vec::with_capacity(self.tokens * 256); 3];
+        for row in 0..self.tokens {
+            for (block, chunk) in chunks.iter_mut().enumerate() {
+                for h in 0..4 {
+                    let start = ((block * 4 + h) * self.tokens + row) * 64;
+                    chunk.extend(
+                        values[start..start + 64]
+                            .iter()
+                            .copied()
+                            .map(zkie_core::protocols::range::signed),
+                    );
+                }
             }
         }
-        out
+        Ok(chunks)
     }
     pub fn compute(&self, context: &[i64], valid: usize) -> Result<Vec<i64>, &'static str> {
         if valid == 0 || valid > self.tokens {
@@ -245,8 +249,7 @@ impl Component {
             Some(cfg) => floor::compute(&padded, cfg)?.quotient,
             None => padded,
         };
-        let input = self.input(&values)?;
-        let mut out = self.op.compute(&input, &self.weights, &self.bias)?;
+        let mut out = self.compute_view(&values)?.0;
         out[valid * 768..].fill(0);
         Ok(out)
     }
@@ -281,10 +284,7 @@ impl Component {
         let values = witness
             .as_ref()
             .map_or(padded.as_slice(), |w| w.quotient.as_slice());
-        let input = self.input(values)?;
-        let (actual, _acc) = self
-            .op
-            .compute_with_witness(&input, &self.weights, &self.bias)?;
+        let (actual, _acc) = self.compute_view(values)?;
         let internal = self.internal_output(output, valid)?;
         if actual != internal {
             return Err("projection output mismatch");
@@ -318,7 +318,7 @@ impl Component {
             c.bias_data.as_ref().ok_or("projection bias")?,
             &downstream,
             8,
-            &self.chunks(&input),
+            &self.chunks(values)?,
             &output_claim,
         )?;
         let linear = vec![direct];
