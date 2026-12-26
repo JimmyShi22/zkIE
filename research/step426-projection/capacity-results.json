@@ -1,0 +1,105 @@
+{
+  "checkpoint_sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+  "context_sha256": "375f4fe15dcb581750db622d2c31a78e1d475cc5de7285f4bba8c77a9a34f628",
+  "maximum_abs_q12_weight": 13587,
+  "column_abs_sum_min": 34352,
+  "column_abs_sum_max": 1494954,
+  "bounds": {
+    "T16_Q56": {
+      "context_original_abs": 140756815708160,
+      "context_after_rescale_abs": 140756815708160,
+      "output_abs_bound": 210445788155538833408,
+      "residual_abs_bound_assuming_input_q12_signed16": 211022248907842256896,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": false,
+      "residual_fits": false,
+      "uniform_max_weight_linear_bound": 1468964905205748465664
+    },
+    "T16_Q52": {
+      "context_original_abs": 140756815708160,
+      "context_after_rescale_abs": 8797300981760,
+      "output_abs_bound": 13152861759721177088,
+      "residual_abs_bound_assuming_input_q12_signed16": 13188890556740141056,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": false,
+      "residual_fits": false,
+      "uniform_max_weight_linear_bound": 91810306575359279104
+    },
+    "T16_Q51": {
+      "context_original_abs": 140756815708160,
+      "context_after_rescale_abs": 4398650490880,
+      "output_abs_bound": 6576430879860588544,
+      "residual_abs_bound_assuming_input_q12_signed16": 6594445278370070528,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": true,
+      "residual_fits": true,
+      "uniform_max_weight_linear_bound": 45905153287679639552
+    },
+    "T64_Q56": {
+      "context_original_abs": 140763258159104,
+      "context_after_rescale_abs": 140763258159104,
+      "output_abs_bound": 210455419323347369984,
+      "residual_abs_bound_assuming_input_q12_signed16": 211031880075650793472,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": false,
+      "residual_fits": false,
+      "uniform_max_weight_linear_bound": 1469032130995938131968
+    },
+    "T64_Q52": {
+      "context_original_abs": 140763258159104,
+      "context_after_rescale_abs": 8797703634944,
+      "output_abs_bound": 13153463707709210624,
+      "residual_abs_bound_assuming_input_q12_signed16": 13189492504728174592,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": false,
+      "residual_fits": false,
+      "uniform_max_weight_linear_bound": 91814508187246133248
+    },
+    "T64_Q51": {
+      "context_original_abs": 140763258159104,
+      "context_after_rescale_abs": 4398851817472,
+      "output_abs_bound": 6576731853854605312,
+      "residual_abs_bound_assuming_input_q12_signed16": 6594746252364087296,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": true,
+      "residual_fits": true,
+      "uniform_max_weight_linear_bound": 45907254093623066624
+    },
+    "T512_Q56": {
+      "context_original_abs": 140823387701248,
+      "context_after_rescale_abs": 140823387701248,
+      "output_abs_bound": 210545310222893711360,
+      "residual_abs_bound_assuming_input_q12_signed16": 211121770975197134848,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": false,
+      "residual_fits": false,
+      "uniform_max_weight_linear_bound": 1469659571704375017472
+    },
+    "T512_Q52": {
+      "context_original_abs": 140823387701248,
+      "context_after_rescale_abs": 8801461731328,
+      "output_abs_bound": 13159081888930856960,
+      "residual_abs_bound_assuming_input_q12_signed16": 13195110685949820928,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": false,
+      "residual_fits": false,
+      "uniform_max_weight_linear_bound": 91853723231523438592
+    },
+    "T512_Q51": {
+      "context_original_abs": 140823387701248,
+      "context_after_rescale_abs": 4400730865664,
+      "output_abs_bound": 6579540944465428480,
+      "residual_abs_bound_assuming_input_q12_signed16": 6597555342974910464,
+      "centered_field_limit": 9223372034707292160,
+      "output_fits": true,
+      "residual_fits": true,
+      "uniform_max_weight_linear_bound": 45926861615761719296
+    }
+  },
+  "observed_q56_abs_max": 1279270488816746496,
+  "observed_q56_fits_centered_field": true,
+  "q51_vs_q56_output_max_abs": 3.056761788133855e-11,
+  "q51_vs_q56_output_mean_abs": 1.0944843640092584e-12,
+  "valid_outputs": 46080,
+  "caveat": "Bounds conditional on actually enforcing probability row sum, nonnegative P, V signed-28, and exact authenticated weight/bias; this script neither binds weights nor proves these conditions. Sample error is not a proof bound."
+}

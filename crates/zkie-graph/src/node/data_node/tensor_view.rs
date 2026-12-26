@@ -40,6 +40,38 @@ pub fn swap_minor_axes(claim: &C, minor_len: usize, next_len: usize) -> Result<C
         value: claim.value,
     })
 }
+/// Map a claim through adjacent power-of-two axes after lower coordinates.
+/// The enclosing relation is responsible for checking padding.
+pub fn swap_adjacent_axes(
+    claim: &C,
+    lower_variables: usize,
+    first_len: usize,
+    second_len: usize,
+) -> Result<C, &'static str> {
+    if !first_len.is_power_of_two() || !second_len.is_power_of_two() {
+        return Err("transpose axis shape");
+    }
+    let first_bits = first_len.trailing_zeros() as usize;
+    let second_bits = second_len.trailing_zeros() as usize;
+    let middle = lower_variables
+        .checked_add(first_bits)
+        .ok_or("transpose axis shape")?;
+    let end = middle
+        .checked_add(second_bits)
+        .ok_or("transpose axis shape")?;
+    if end > claim.point.len() {
+        return Err("transpose claim dimension");
+    }
+    let mut point = Vec::with_capacity(claim.point.len());
+    point.extend_from_slice(&claim.point[..lower_variables]);
+    point.extend_from_slice(&claim.point[middle..end]);
+    point.extend_from_slice(&claim.point[lower_variables..middle]);
+    point.extend_from_slice(&claim.point[end..]);
+    Ok(C {
+        point,
+        value: claim.value,
+    })
+}
 pub struct SourceClaim {
     pub chunk: usize,
     pub claim: C,
@@ -197,6 +229,35 @@ mod tests {
         );
         assert!(swap_minor_axes(&claim, 3, 4).is_err());
         assert!(swap_minor_axes(&claim, 128, 4).is_err());
+    }
+    #[test]
+    fn transpose_heads_and_tokens_preserves_padded_mle() {
+        for tokens in [16usize, 64, 512] {
+            let mut source = vec![Scalar::new(0); 16 * tokens * 64];
+            let mut dest = source.clone();
+            for h in 0..12 {
+                for t in 0..tokens {
+                    for f in 0..64 {
+                        let v = Scalar::new((h * 101 + t * 7 + f + 1) as u64);
+                        source[f + 64 * (t + tokens * h)] = v;
+                        dest[f + 64 * (h + 16 * t)] = v;
+                    }
+                }
+            }
+            let n = 6 + 4 + tokens.trailing_zeros() as usize;
+            let claim = C {
+                point: (0..n).map(|i| Scalar::new((i + 2) as u64)).collect(),
+                value: Scalar::new(0),
+            };
+            let claim = C {
+                value: eval(&dest, &claim.point).unwrap(),
+                ..claim
+            };
+            let source_claim = swap_adjacent_axes(&claim, 6, 16, tokens).unwrap();
+            assert_eq!(eval(&source, &source_claim.point).unwrap(), claim.value);
+            assert!(swap_adjacent_axes(&claim, 6, 12, tokens).is_err());
+            assert!(swap_adjacent_axes(&claim, n, 16, tokens).is_err());
+        }
     }
     #[test]
     fn slices_across_chunks_and_padded_batches() {
