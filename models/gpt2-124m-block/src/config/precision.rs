@@ -84,3 +84,28 @@ pub fn output_limit(c: Config) -> i64 {
     let weight = 4096i128 << (c.fg - 8);
     ((z * weight + (1i128 << c.fg) - 1) >> c.fg) as i64 + weight as i64
 }
+
+/// Explicit numeric specification for the output projection instance.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OutputProjectionPrecision {
+    pub context_fraction_bits: u8,
+    pub rescale_shift: u8,
+    pub weight_fraction_bits: u8,
+    pub output_fraction_bits: u8,
+    pub numerator_bits: u8,
+    pub quotient_bits: u8,
+    pub quality_budget_numerator: u64,
+    pub quality_budget_denominator: u64,
+}
+pub fn output_projection_q51() -> OutputProjectionPrecision {
+    OutputProjectionPrecision {
+        context_fraction_bits: 44,
+        rescale_shift: 5,
+        weight_fraction_bits: 12,
+        output_fraction_bits: 51,
+        numerator_bits: 49,
+        quotient_bits: 44,
+        quality_budget_numerator: 1,
+        quality_budget_denominator: 64,
+    }
+}

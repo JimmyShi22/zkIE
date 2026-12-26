@@ -253,6 +253,8 @@ impl Gpt2Block {
         let projection = projection::Component::new(
             bucket,
             u64::from(p.config(bucket)?.normalization_tolerance),
+            p.attention_value_config(bucket)?,
+            p.output_precision,
             p.output_weights.clone(),
             p.output_bias.clone(),
             softmax.score.value_backend(),
@@ -315,6 +317,7 @@ impl Gpt2Block {
             &graph,
             self.parameters.attention_value_config(bucket)?,
             &self.projection.op,
+            self.projection.precision,
             &projection.weights,
             &projection.bias,
         )? != dag
@@ -348,6 +351,8 @@ impl Gpt2Block {
         let projection = projection::Component::new(
             c.bucket,
             u64::from(p.config(c.bucket)?.normalization_tolerance),
+            p.attention_value_config(c.bucket)?,
+            p.output_precision,
             p.output_weights.clone(),
             p.output_bias.clone(),
             softmax.score.value_backend(),
@@ -357,6 +362,7 @@ impl Gpt2Block {
             &c.graph,
             p.attention_value_config(c.bucket)?,
             &projection.op,
+            projection.precision,
             &c.projection.weights,
             &c.projection.bias,
         )? != c.dag
@@ -399,6 +405,7 @@ impl Gpt2Block {
                 &c.graph,
                 self.parameters.attention_value_config(self.bucket)?,
                 &self.projection.op,
+                self.projection.precision,
                 &c.projection.weights,
                 &c.projection.bias,
             )? != c.dag
@@ -445,6 +452,7 @@ impl Model for Gpt2Block {
             &graph,
             self.parameters.attention_value_config(self.bucket)?,
             &self.projection.op,
+            self.projection.precision,
             &projection.weights,
             &projection.bias,
         )?;

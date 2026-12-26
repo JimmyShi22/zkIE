@@ -410,6 +410,7 @@ impl CausalSoftmaxComponent {
         c: &Commitments,
         cfg: zkie_graph::node::op_node::attention_value::Config,
         linear: &zkie_graph::node::op_node::linear::Linear,
+        precision: crate::config::precision::OutputProjectionPrecision,
         weights: &[zkie_core::pcs::whir::Commitment],
         bias: &[zkie_core::pcs::whir::Commitment],
     ) -> Result<ProofDagId, &'static str> {
@@ -424,6 +425,7 @@ impl CausalSoftmaxComponent {
             self.pow,
             cfg,
             linear,
+            precision,
             weights,
             bias,
         )

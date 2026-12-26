@@ -47,3 +47,11 @@ accumulator and static commitments; no claim is made that these are minimal.
 The range/row-sum, causal mask, EXP, weight, request and transcript constraints
 remain required. Precision, shape and exact static parameter digests participate
 in the graph identity. See the report for tests, actual measurements and limits.
+
+The Block caller explicitly supplies `ModelParameters.output_precision` for
+this Node instance. The current supported setting is supplied by
+`output_projection_q51()`; other numeric widths are rejected rather than
+silently ignored. The quality budget is separately configurable and frozen.
+The runtime component derives its Context bound from its bound upstream
+Attention×V configuration and freezes effective precision, range and budget
+into the graph and model publication identity.

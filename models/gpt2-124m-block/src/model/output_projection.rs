@@ -11,6 +11,7 @@ use zkie_graph::node::op_node::linear::{Config, Linear, Range};
 
 pub(crate) struct Component {
     pub op: Linear,
+    pub precision: crate::config::precision::OutputProjectionPrecision,
     backend: Backend,
     source_backend: Backend,
     tokens: usize,
@@ -72,17 +73,43 @@ impl Component {
     pub fn new(
         tokens: usize,
         tolerance: u64,
+        upstream: zkie_graph::node::op_node::attention_value::Config,
+        precision: crate::config::precision::OutputProjectionPrecision,
         weights: Vec<i64>,
         bias: Vec<i64>,
         source_backend: &Backend,
     ) -> Result<Self, &'static str> {
-        if ![16, 64, 512].contains(&tokens) || weights.len() != 768 * 768 || bias.len() != 768 {
+        if ![16, 64, 512].contains(&tokens)
+            || weights.len() != 768 * 768
+            || bias.len() != 768
+            || upstream.tokens != tokens
+            || upstream.heads != 12
+            || upstream.head_dimension != 64
+        {
             return Err("output projection shape");
         }
-        let raw = ((1i128 << 20) + i128::from(tolerance))
-            .checked_mul(1i128 << 27)
+        let expected = crate::config::precision::output_projection_q51();
+        if precision.context_fraction_bits != expected.context_fraction_bits
+            || precision.rescale_shift != expected.rescale_shift
+            || precision.weight_fraction_bits != expected.weight_fraction_bits
+            || precision.output_fraction_bits != expected.output_fraction_bits
+            || precision.numerator_bits != expected.numerator_bits
+            || precision.quotient_bits != expected.quotient_bits
+            || precision.quality_budget_denominator == 0
+            || upstream.probability_range.min < 0
+            || upstream.probability_fraction_bits != 20
+            || upstream.value_fraction_bits != 24
+        {
+            return Err("unsupported output projection precision");
+        }
+        let v_bound = i128::from(upstream.value_range.min)
+            .abs()
+            .max(i128::from(upstream.value_range.max).abs());
+        let raw = ((1i128 << upstream.probability_fraction_bits) + i128::from(tolerance))
+            .checked_mul(v_bound)
             .ok_or("context bound")?;
-        let bound = i64::try_from((raw + 31) / 32).map_err(|_| "context bound")?;
+        let scale = 1i128 << precision.rescale_shift;
+        let bound = i64::try_from((raw + scale - 1) / scale).map_err(|_| "context bound")?;
         let range = |values: &[i64]| -> Result<Range, &'static str> {
             Ok(Range {
                 min: *values.iter().min().ok_or("empty static")?,
@@ -93,11 +120,11 @@ impl Component {
             rows: tokens,
             input_features: 768,
             output_features: 768,
-            input_fraction_bits: 39,
-            weight_fraction_bits: 12,
-            output_fraction_bits: 51,
-            quality_budget_numerator: 1,
-            quality_budget_denominator: 64,
+            input_fraction_bits: precision.context_fraction_bits - precision.rescale_shift,
+            weight_fraction_bits: precision.weight_fraction_bits,
+            output_fraction_bits: precision.output_fraction_bits,
+            quality_budget_numerator: precision.quality_budget_numerator,
+            quality_budget_denominator: precision.quality_budget_denominator,
             input: Range {
                 min: -bound,
                 max: bound,
@@ -107,11 +134,11 @@ impl Component {
         };
         let op = Linear::new_with_static_parameters(cfg, &weights, &bias)?;
         let floor = floor::Config {
-            shift: 5,
-            numerator_min: -(1i64 << 48),
-            numerator_bits: 49,
-            quotient_min: -(1i64 << 43),
-            quotient_bits: 44,
+            shift: precision.rescale_shift,
+            numerator_min: -(1i64 << (precision.numerator_bits - 1)),
+            numerator_bits: precision.numerator_bits,
+            quotient_min: -(1i64 << (precision.quotient_bits - 1)),
+            quotient_bits: precision.quotient_bits,
         };
         floor.validate()?;
         if !floor.numerator_range_implied()? {
@@ -122,6 +149,7 @@ impl Component {
             .map_err(|_| "projection backend")?;
         Ok(Self {
             op,
+            precision,
             backend,
             source_backend: source_backend
                 .with_num_variables(source_backend.num_variables())

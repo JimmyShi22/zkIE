@@ -639,6 +639,7 @@ fn published_fixture() -> (
         output_bias: read(
             &Path::new(&std::env::var("ZKIE_PROJECTION_NUMERIC").unwrap()).join("bias-q51.i64le"),
         ),
+        output_precision: zkie_gpt2_124m_block::config::precision::output_projection_q51(),
         exp_bits: 14,
         table_digest: digest(14),
         table: read(&Path::new(&dir).join("exp-q14-q20.i64le")),
@@ -799,6 +800,10 @@ fn real_60_independent_bucket_model() {
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
         }
+        let mut bad_precision = p.clone();
+        bad_precision.output_precision.rescale_shift = 4;
+        assert!(Gpt2Block::new(&bad_precision, statement.input.0.len()).is_err());
+        assert!(Gpt2Block::verifier(&bad_precision, &c.public(), c.identity()).is_err());
         let mut bad_params = p.clone();
         bad_params.output_weights[0] += 1;
         assert!(Gpt2Block::verifier(&bad_params, &c.public(), c.identity()).is_err());
@@ -809,7 +814,7 @@ fn real_60_independent_bucket_model() {
         bad_c.research_wrong_identity();
         assert!(v.verify(&statement, &bad_c, &proof).is_err());
         eprintln!(
-            "wrong_bucket_publication_c_mask_exp_score_claim_range_claim_lookup_index_normalization_missing_projection_floor_view_linear_weights_bias_score_opening_range_attention_value_probability_merge_reduction_identity=rejected"
+            "wrong_bucket_publication_c_mask_exp_score_claim_range_claim_lookup_index_normalization_missing_projection_floor_view_linear_precision_weights_bias_score_opening_range_attention_value_probability_merge_reduction_identity=rejected"
         );
     }
     eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");
@@ -866,6 +871,23 @@ fn independent_bucket_saved_proof_verifier() {
     v.verify(&Statement { input, output }, &c.public(), &proof)
         .unwrap();
     eprintln!("independent_bucket_saved_proof_verified");
+}
+
+#[test]
+#[ignore = "requires captured GPT-2 fixture"]
+fn projection_precision_budget_changes_dag() {
+    use zkie_gpt2_124m_block::model::block::Gpt2Block;
+    let (p, input) = published_fixture();
+    let model = Gpt2Block::new(&p, input.0.len()).unwrap();
+    let c = model.commit().unwrap();
+    let mut other = p.clone();
+    other.output_precision.quality_budget_numerator += 1;
+    let next = Gpt2Block::new(&other, input.0.len())
+        .unwrap()
+        .commit()
+        .unwrap();
+    assert_ne!(next.dag_id(), c.dag_id());
+    assert!(Gpt2Block::verifier(&other, &c.public(), c.identity()).is_err());
 }
 
 #[test]

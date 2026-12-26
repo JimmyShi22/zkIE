@@ -25,5 +25,6 @@ test -n "$bin"
 taskset -c "$cores" python3 research/step424-causal-softmax/measure.py "$bin" real_60_independent_bucket_model --ignored --exact --nocapture > "$ZKIE_EVIDENCE/model60.log" 2>&1
 taskset -c "$cores" "$bin" independent_bucket_saved_proof_verifier --ignored --exact --nocapture > "$ZKIE_EVIDENCE/independent60.log" 2>&1
 taskset -c "$cores" "$bin" independent_bucket_basic_16_and_512 --ignored --exact --nocapture > "$ZKIE_EVIDENCE/buckets.log" 2>&1
+taskset -c "$cores" "$bin" projection_precision_budget_changes_dag --ignored --exact --nocapture > "$ZKIE_EVIDENCE/precision-binding.log" 2>&1
 python3 research/step4252-virtual-general/classify.py "$ZKIE_EVIDENCE/model60.log" "$ZKIE_EVIDENCE/pcs-classification.csv" > "$ZKIE_EVIDENCE/classification.log" 2>&1
 sha256sum "$ZKIE_PUBLISHED_PROOF" "$ZKIE_PUBLISHED_COMMITMENT" "$ZKIE_PUBLISHED_ID" "$ZKIE_REFERENCE60" "$ZKIE_EVIDENCE"/*.log > "$ZKIE_EVIDENCE/evidence-sha256.txt"

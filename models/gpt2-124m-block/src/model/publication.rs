@@ -17,6 +17,17 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     h.update((p.pow as u64).to_le_bytes());
     h.update([p.exp_bits]);
     h.update(p.table_digest);
+    let precision = p.output_precision;
+    h.update([
+        precision.context_fraction_bits,
+        precision.rescale_shift,
+        precision.weight_fraction_bits,
+        precision.output_fraction_bits,
+        precision.numerator_bits,
+        precision.quotient_bits,
+    ]);
+    h.update(precision.quality_budget_numerator.to_le_bytes());
+    h.update(precision.quality_budget_denominator.to_le_bytes());
     for x in &p.output_weights {
         h.update(x.to_le_bytes());
     }

@@ -18,6 +18,7 @@ pub(crate) fn compile(
     pow: usize,
     av: attention_value::Config,
     op: &Linear,
+    precision: crate::config::precision::OutputProjectionPrecision,
     weight_roots: &[Commitment],
     bias_roots: &[Commitment],
 ) -> Result<ProofDagId, &'static str> {
@@ -57,8 +58,8 @@ pub(crate) fn compile(
         template.clone(),
         vec![12, av.tokens as u64, 64],
         "context-q39-head-major-v1",
-        44,
-        39,
+        precision.quotient_bits,
+        c.input_fraction_bits,
         c.input.min,
         c.input.max,
     );
@@ -89,8 +90,8 @@ pub(crate) fn compile(
         template.clone(),
         vec![av.tokens as u64, 768],
         "context-q39-row-major-v1",
-        44,
-        39,
+        precision.quotient_bits,
+        c.input_fraction_bits,
         c.input.min,
         c.input.max,
     );
@@ -115,7 +116,7 @@ pub(crate) fn compile(
         vec![768, 768],
         "projection-weight-q12-v1",
         32,
-        12,
+        c.weight_fraction_bits,
         c.weight.min,
         c.weight.max,
     );
@@ -135,7 +136,7 @@ pub(crate) fn compile(
         vec![768],
         "projection-bias-q51-v1",
         64,
-        51,
+        c.output_fraction_bits,
         c.bias.min,
         c.bias.max,
     );
@@ -151,15 +152,17 @@ pub(crate) fn compile(
         .push(dataspec(bias, DataSource::Static, &bp));
     let output = graph.add_node(NodeKind::Data);
     let bound = i64::try_from(op.bounds().output_abs).map_err(|_| "projection range")?;
-    let yp = numerics(
+    let mut yp = numerics(
         template,
         vec![av.tokens as u64, 768],
         "projection-output-q51-valid-prefix-v1",
         64,
-        51,
+        c.output_fraction_bits,
         -bound,
         bound,
     );
+    yp.budget.numerator = c.quality_budget_numerator;
+    yp.budget.denominator = c.quality_budget_denominator;
     let writer = link(
         &mut graph,
         &mut spec,
@@ -202,7 +205,20 @@ pub(crate) fn compile(
     nodes.push(NodeConfig {
         instance: rescale.0 as u64,
         relation: "context-floor-rescale-virtual-input-v1".into(),
-        parameters: vec![("shift".into(), Parameter::Unsigned(5))],
+        parameters: vec![
+            (
+                "shift".into(),
+                Parameter::Unsigned(u64::from(precision.rescale_shift)),
+            ),
+            (
+                "numerator_bits".into(),
+                Parameter::Unsigned(u64::from(precision.numerator_bits)),
+            ),
+            (
+                "quotient_bits".into(),
+                Parameter::Unsigned(u64::from(precision.quotient_bits)),
+            ),
+        ],
     });
     nodes.push(NodeConfig {
         instance: view.0 as u64,
@@ -217,9 +233,26 @@ pub(crate) fn compile(
         instance: linear.0 as u64,
         relation: "linear-natural-precision-static-column-bound-v1".into(),
         parameters: vec![
-            ("input_fraction".into(), Parameter::Unsigned(39)),
-            ("weight_fraction".into(), Parameter::Unsigned(12)),
-            ("output_fraction".into(), Parameter::Unsigned(51)),
+            (
+                "input_fraction".into(),
+                Parameter::Unsigned(u64::from(c.input_fraction_bits)),
+            ),
+            (
+                "weight_fraction".into(),
+                Parameter::Unsigned(u64::from(c.weight_fraction_bits)),
+            ),
+            (
+                "output_fraction".into(),
+                Parameter::Unsigned(u64::from(c.output_fraction_bits)),
+            ),
+            (
+                "quality_numerator".into(),
+                Parameter::Unsigned(c.quality_budget_numerator),
+            ),
+            (
+                "quality_denominator".into(),
+                Parameter::Unsigned(c.quality_budget_denominator),
+            ),
             ("input_bound".into(), Parameter::Signed(c.input.max)),
             ("output_bound".into(), Parameter::Signed(bound)),
         ],

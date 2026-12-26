@@ -10,6 +10,7 @@ pub struct ModelParameters {
     pub bias: Vec<i64>,
     pub output_weights: Vec<i64>,
     pub output_bias: Vec<i64>,
+    pub output_precision: super::precision::OutputProjectionPrecision,
     pub exp_bits: u8,
     pub table_digest: [u8; 32],
     pub table: Vec<i64>,

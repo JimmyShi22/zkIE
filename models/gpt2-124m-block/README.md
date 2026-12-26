@@ -31,3 +31,8 @@ rescale to Q39, uses authenticated Q12 static weights and Q51 bias, and
 produces Q51 output. The 12-head layout is a virtual tensor view. Valid rows
 are projected; padded output rows are zero. See the Step 4.2.6 research
 directory for numerical assumptions, reproduction and validation scope.
+
+`ModelParameters.output_precision` supplies the output projection instance
+configuration. `output_projection_q51()` is the currently supported numeric
+setting; other numeric widths fail explicitly. Its error budget is separately
+specified and participates in the frozen graph identity.
