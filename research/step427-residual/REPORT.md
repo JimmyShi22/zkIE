@@ -7,14 +7,14 @@ projection and residual output. PCS uses 16 threads; the remaining execution
 is serial. Release, research security 32 and PoW 10 are unchanged.
 
 The real-model measurement on the final executable implementation before the
-final documentation-only commit is Commit 0.482198 s, Inference 0.317348 s,
-Prove 20.385839 s, Verify 0.585 s; the proof contains 8,702,207 bytes. The
+final documentation-only commit is Commit 0.479371 s, Inference 0.322309 s,
+Prove 20.229044 s, Verify 0.585282 s; the proof contains 8,702,207 bytes. The
 Prove PCS counts are 235 commitments and 380 openings. The preceding baseline
 reported 20.320 s, 0.585 s, 235/380 and 8,702,347 bytes respectively. These
 are single observations, not a statistical performance guarantee. Peak RSS
-was 834,840 KiB and process CPU 644.53%, including 16-thread PCS activity.
-Residual inference was 0.148 ms and its claim reduction Prove 1.682 ms and
-Verify 1.017 ms. The residual adds no dynamic commitment, opening, range proof
+was 881,252 KiB and process CPU 647.45%, including 16-thread PCS activity.
+Residual inference was 0.130 ms and its claim reduction Prove 1.682 ms and
+Verify 1.042 ms. The residual adds no dynamic commitment, opening, range proof
 or input claim merge: the input is public and directly evaluated at each point.
 Existing LN1 input binding and all other claims remain. Timings are nested and
 must not be summed as independent protocol costs.
@@ -40,3 +40,17 @@ machine with the indicated execution configuration. Raw model logs, saved proof,
 commitment, request identity, reference output and checksums are retained at
 the authorized evidence location; they are not bundled into this repository.
 Final regression logs record the exact source commit and tree separately.
+
+Final validation executed on source commit 9e463d4ec47e0bfe466f46812d171a67118bb8cd
+(tree b3ddabaf5ed9b02c169f65a6d75b19c9dfbde6be); the subsequent evidence-only
+commit changes no executable code, dependencies, or test targets. The complete
+Workspace regular run reported 93 suites, 275 passed, 0 failed, 43 ignored;
+the ignored tests retain their existing status. Debug test compilation, Release
+workspace test-target compilation and formatting passed. The saved proof SHA256
+is 363048026944bbd3171b4fc429bb6f6d7dd5dc6e0548d32db362b3c899e88ffb;
+the workspace log SHA256 is
+b4f34b12633d1121fd29fe054ce4ddd9fefd6347294b7f4edb42ef44be4f5ec4.
+The final proof DAG identity is
+c5f6e718c23c47fba9f791e033792037daa1283111429fc34cd1c9b6d97b31b0.
+The new request and proof version intentionally differ from the prior baseline;
+old proof cross-verification has not been performed.
