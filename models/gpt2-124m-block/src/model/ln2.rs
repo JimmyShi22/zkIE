@@ -707,3 +707,5 @@ mod tests {
         assert!(m.compute(&bad, 16, &c).is_err());
     }
 }
+
+mod fused;

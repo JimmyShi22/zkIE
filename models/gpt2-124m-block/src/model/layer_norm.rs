@@ -41,6 +41,15 @@ pub struct Commitments {
     dag: ProofDagId,
 }
 impl Commitments {
+    /// Supplies an already authenticated static tensor to an internal component.
+    pub(crate) fn static_terminal(
+        &self,
+        name: &str,
+    ) -> Result<(&Commitment, Option<&ProverData>), &'static str> {
+        let root = self.roots.get(name).ok_or("missing static terminal")?;
+        let data = self.data.as_ref().and_then(|d| d.get(name));
+        Ok((root, data))
+    }
     pub(crate) fn encode_public(&self) -> Result<Vec<u8>, &'static str> {
         bincode::serialize(&self.roots).map_err(|_| "ln public encoding")
     }
@@ -196,6 +205,9 @@ pub struct LayerNormComponent {
     static_roots: std::sync::Arc<Mutex<Option<BTreeMap<String, Commitment>>>>,
 }
 impl LayerNormComponent {
+    pub(crate) fn affine_weights(&self) -> (&[i64], &[i64]) {
+        (&self.gamma, &self.beta)
+    }
     pub(crate) fn inherit_execution_resources(&mut self, other: &Self) {
         self.backend.inherit_execution_pool(&other.backend);
         if self.gamma == other.gamma
