@@ -12,7 +12,7 @@ use zkie_graph::{
     builder::Builder,
     node::{
         data_node::{whir_open, whir_verify},
-        op_node::limb_carry::{self, ProductConfig},
+        op_node::layer_norm::reciprocal_adjacent::{self, Config, Inputs},
     },
     plan::{
         execution::Slot,
@@ -48,87 +48,32 @@ impl OpeningBoundary for Boundary {
 }
 fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
     let mut g = Builder::new();
-    let slots: Vec<_> = (0..119).map(|_| g.terminal()).collect();
-    let zero = g.public_constant(Scalar::new(0));
-    let one = g.public_constant(Scalar::new(1));
-    let base = g.public_constant(Scalar::new(1 << 20));
-    let mut roots = Vec::new();
-    let left0 = g.add_op(slots[0], one).unwrap();
-    let incbase = g.mul(slots[118], base).unwrap();
-    let right0 = g.add_op(slots[2], incbase).unwrap();
-    roots.push(g.sub(left0, right0).unwrap());
-    let left1 = g.add_op(slots[1], slots[118]).unwrap();
-    roots.push(g.sub(left1, slots[3]).unwrap());
-    for (left, right, out, na, nb, carry) in [
-        (0, 0, 12, 2, 2, 44),
-        (2, 2, 16, 2, 2, 47),
-        (12, 4, 20, 4, 8, 50),
-        (16, 4, 32, 4, 8, 61),
-    ] {
-        for col in 0..na + nb {
-            let mut l = Vec::new();
-            let mut r = Vec::new();
-            for i in 0..na {
-                if col >= i && col - i < nb {
-                    l.push(slots[left + i]);
-                    r.push(slots[right + col - i]);
-                }
-            }
-            if l.is_empty() {
-                l.push(zero);
-                r.push(zero);
-            }
-            let ci = if col == 0 {
-                zero
-            } else {
-                slots[carry + col - 1]
-            };
-            let co = if col == na + nb - 1 {
-                zero
-            } else {
-                slots[carry + col]
-            };
-            roots.push(
-                limb_carry::append_product(
-                    &mut g,
-                    ProductConfig {
-                        limb_bits: 20,
-                        carry_bits: 23,
-                        terms: l.len(),
-                    },
-                    &l,
-                    &r,
-                    slots[out + col],
-                    ci,
-                    co,
-                )
-                .unwrap(),
-            );
-        }
-    }
-    for col in 0..12 {
-        let j = g.public_constant(Scalar::new(if col == 8 { 56250 } else { 0 }));
-        let jp = g.public_constant(Scalar::new(if col == 8 {
-            56250
-        } else if col == 0 {
-            1
-        } else {
-            0
-        }));
-        let i1 = if col == 0 { zero } else { slots[96 + col - 1] };
-        let o1 = if col == 11 { zero } else { slots[96 + col] };
-        let i2 = if col == 0 { zero } else { slots[107 + col - 1] };
-        let o2 = if col == 11 { zero } else { slots[107 + col] };
-        roots.push(
-            limb_carry::append_difference(&mut g, 20, j, slots[20 + col], slots[72 + col], i1, o1)
-                .unwrap(),
-        );
-        roots.push(
-            limb_carry::append_difference(&mut g, 20, slots[32 + col], jp, slots[84 + col], i2, o2)
-                .unwrap(),
-        );
-    }
-    (g.finish_multi(roots.clone(), true).unwrap(), slots, roots)
+    let s: Vec<_> = (0..119).map(|_| g.terminal()).collect();
+    let config = Config {
+        limb_bits: 20,
+        carry_bits: 23,
+        target: vec![0, 0, 0, 0, 0, 0, 0, 0, 56250, 0, 0, 0],
+    };
+    let inputs = Inputs {
+        reciprocal: &s[0..2],
+        successor: &s[2..4],
+        variance: &s[4..12],
+        square: &s[12..16],
+        successor_square: &s[16..20],
+        lower_product: &s[20..32],
+        upper_product: &s[32..44],
+        square_carry: &s[44..47],
+        successor_square_carry: &s[47..50],
+        lower_carry: &s[50..61],
+        upper_carry: &s[61..72],
+        lower_gap: &s[72..84],
+        upper_gap: &s[84..96],
+        lower_borrow: &s[96..107],
+        upper_borrow: &s[107..118],
+        increment_carry: &s[118..119],
+    };
+    let roots = reciprocal_adjacent::append(&mut g, &config, &inputs).unwrap();
+    (g.finish_multi(roots.clone(), true).unwrap(), s, roots)
 }
 fn run() -> Result<(), String> {
     let path = env::args().nth(1).ok_or("expected fixture")?;

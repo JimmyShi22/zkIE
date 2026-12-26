@@ -532,3 +532,5 @@ pub mod reciprocal_statistics;
 pub mod reciprocal_witness;
 
 pub mod reciprocal_strategy;
+
+pub mod reciprocal_adjacent;
