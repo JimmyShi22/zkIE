@@ -1,5 +1,5 @@
 //! Composed real GPT-2 LN1, fused QKV and scaled attention score.
-use super::{layer_norm::Input, qkv};
+use super::{block::Input, qkv};
 use sha2::{Digest, Sha256};
 use zkie_core::pcs::whir::{Backend, Commitment, Parameters, Scalar};
 use zkie_engine::{
@@ -22,7 +22,7 @@ pub struct Statement {
     pub output: Output,
 }
 pub struct Witness {
-    qkv: Context<qkv::Output, qkv::Witness>,
+    qkv: qkv::Witness,
     qkv_output: qkv::Output,
     q: Vec<i64>,
     k: Vec<i64>,
@@ -302,12 +302,8 @@ impl Model for Gpt2AttentionScore {
     fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
         self.check(c)?;
         let t = std::time::Instant::now();
-        let ctx = self.qkv.inference(input, &c.qkv)?;
+        let (qkv_output, qkv_witness) = self.qkv.compute(input, &c.qkv)?;
         self.record("qkv_inference", t);
-        let (o, _) = ctx
-            .for_request(&self.qkv.request_key(input, &c.qkv)?)
-            .ok_or("qkv context")?;
-        let qkv_output = o.clone();
         let t = std::time::Instant::now();
         let (q, k) = slices(&qkv_output, self.tokens)?;
         let output = Output(self.mat.compute(&q, &k)?);
@@ -315,7 +311,7 @@ impl Model for Gpt2AttentionScore {
         Ok((
             output,
             Witness {
-                qkv: ctx,
+                qkv: qkv_witness,
                 qkv_output,
                 q,
                 k,
@@ -447,16 +443,14 @@ impl Gpt2AttentionScore {
         &self,
         input: &Input,
         c: &Commitments,
-        ctx: &Context<Output, Witness>,
+        output: &Output,
+        w: &Witness,
         binding: &[u8],
     ) -> Result<(Proof, zkie_core::pcs::whir::ProverData), &'static str> {
         self.check(c)?;
         if binding.is_empty() {
             return Err("score consumer binding");
         }
-        let (output, w) = ctx
-            .for_request(&self.request_key(input, c)?)
-            .ok_or("score context")?;
         let t = std::time::Instant::now();
         let (score, q, k, output_data) = self.mat.prove_tensor_reusing_output(
             &self.output_backend,

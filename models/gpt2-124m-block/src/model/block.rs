@@ -1,15 +1,19 @@
 //! Unified GPT-2 Block Model entry point.
-pub use super::layer_norm::Input;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Input(pub Vec<Vec<i64>>);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Output(pub Vec<i64>);
+pub struct Statement {
+    pub input: Input,
+    pub output: Output,
+}
 use super::{causal_softmax as soft, publication::identity};
 use crate::config::{
     buckets::{bucket_set, TOKEN_BUCKETS},
     parameters::ModelParameters,
 };
 use zkie_engine::{
-    execution::{
-        context::{Context, RequestKey},
-        publication::BucketCommitment,
-    },
+    execution::{context::RequestKey, publication::BucketCommitment},
     Model, ProvingInput,
 };
 
@@ -93,7 +97,7 @@ impl Commitments {
     }
 }
 pub struct Witness {
-    inner: Context<soft::Output, soft::Witness>,
+    inner: soft::Witness,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
@@ -253,8 +257,8 @@ impl Gpt2Block {
 }
 impl Model for Gpt2Block {
     type Input = Input;
-    type Output = soft::Output;
-    type Statement = soft::Statement;
+    type Output = Output;
+    type Statement = Statement;
     type Witness = Witness;
     type Commitments = Commitments;
     type Proof = Proof;
@@ -279,32 +283,22 @@ impl Model for Gpt2Block {
     fn mismatched_context_error(&self) -> Option<Self::Error> {
         Some("mismatched request context")
     }
-    fn compute(
-        &self,
-        input: &Input,
-        c: &Commitments,
-    ) -> Result<(soft::Output, Witness), Self::Error> {
+    fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
         self.check_request(input, c)?;
-        let inner = self.model.inference(input, &c.graph)?;
-        let output = inner
-            .for_request(&self.model.request_key(input, &c.graph)?)
-            .ok_or("inner request")?
-            .0
-            .clone();
+        let (output, inner) = self.model.compute(input, &c.graph)?;
         Ok((output, Witness { inner }))
     }
     fn prove_witness(
         &self,
         input: &Input,
         c: &Commitments,
-        execution: ProvingInput<'_, soft::Output, Witness>,
+        execution: ProvingInput<'_, Output, Witness>,
     ) -> Result<Proof, Self::Error> {
         self.check_request(input, c)?;
         let (expected, w) = execution.values();
-        let (output, inner) = self.model.prove(input, &c.graph, Some(&w.inner))?;
-        if output != *expected {
-            return Err("witness output");
-        }
+        let inner = self
+            .model
+            .prove_relation(input, &c.graph, expected, &w.inner)?;
         Ok(Proof {
             bucket: self.bucket,
             length: input.0.len(),
@@ -312,7 +306,7 @@ impl Model for Gpt2Block {
             inner,
         })
     }
-    fn verify(&self, s: &soft::Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
+    fn verify(&self, s: &Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
         self.check_request(&s.input, c)?;
         if self.approved != Some(c.identity)
             || p.identity != c.identity.0

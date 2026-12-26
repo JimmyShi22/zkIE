@@ -3,8 +3,9 @@ mod legacy_graph;
 use serde_json::Value;
 use zkie_core::pcs::whir::Parameters;
 use zkie_engine::Model;
-use zkie_gpt2_124m_block::model::layer_norm::{
-    Gpt2LayerNorm, Input, Output, Proof as Ln1Proof, Statement,
+use zkie_gpt2_124m_block::model::{
+    block::Input,
+    layer_norm::{Gpt2LayerNorm, Output, Proof as Ln1Proof, Statement},
 };
 fn arr(v: &Value) -> Vec<i64> {
     v.as_array()

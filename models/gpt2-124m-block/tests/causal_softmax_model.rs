@@ -184,7 +184,7 @@ fn selected_bits() -> u8 {
 #[ignore = "requires real fixtures and substantial serial resources"]
 fn real_model_commit_inference_prove_verify() {
     use std::time::Instant;
-    use zkie_gpt2_124m_block::model::causal_softmax::{Proof, Statement};
+    use zkie_gpt2_124m_block::model::{block::Statement, causal_softmax::Proof};
     zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
     let f = selected_bits();
@@ -289,7 +289,10 @@ fn real_model_commit_inference_prove_verify() {
 #[test]
 #[ignore = "requires saved proof and captured real fixtures"]
 fn independent_saved_softmax_verify() {
-    use zkie_gpt2_124m_block::model::causal_softmax::{Output, Proof, Statement};
+    use zkie_gpt2_124m_block::model::{
+        block::{Output, Statement},
+        causal_softmax::Proof,
+    };
     let f = selected_bits();
     let (m, input, expected) = fixture(f);
     let c = m.commit().unwrap();
@@ -345,7 +348,10 @@ fn previous_proof_format_is_explicitly_rejected() {
 #[test]
 #[ignore = "requires saved proof and captured real fixtures"]
 fn rejects_output_beyond_declared_probability_budget() {
-    use zkie_gpt2_124m_block::model::causal_softmax::{Output, Proof, Statement};
+    use zkie_gpt2_124m_block::model::{
+        block::{Output, Statement},
+        causal_softmax::Proof,
+    };
     let f = selected_bits();
     let (m, input, mut expected) = fixture(f);
     let c = m.commit().unwrap();
@@ -378,7 +384,10 @@ fn rejects_output_beyond_declared_probability_budget() {
 #[ignore = "requires captured real fixtures, 60-token independent reference, and substantial resources"]
 fn real_60_token_prefix_model() {
     use std::time::Instant;
-    use zkie_gpt2_124m_block::model::causal_softmax::{Output, Proof, Statement};
+    use zkie_gpt2_124m_block::model::{
+        block::{Output, Statement},
+        causal_softmax::Proof,
+    };
     zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
     let (m, mut input, _) = fixture(14);
@@ -508,7 +517,10 @@ fn real_60_token_prefix_model() {
 #[test]
 #[ignore = "requires saved 60-token proof and captured real fixtures"]
 fn independent_saved_60_token_verify() {
-    use zkie_gpt2_124m_block::model::causal_softmax::{Output, Proof, Statement};
+    use zkie_gpt2_124m_block::model::{
+        block::{Output, Statement},
+        causal_softmax::Proof,
+    };
     let (m, mut input, _) = fixture(14);
     input.0.truncate(60);
     let expected = read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()));
@@ -536,7 +548,7 @@ fn independent_saved_60_token_verify() {
 #[test]
 #[ignore = "requires captured GPT-2 fixture"]
 fn real_16_bucket_rectangular_proof() {
-    use zkie_gpt2_124m_block::model::causal_softmax::Statement;
+    use zkie_gpt2_124m_block::model::block::Statement;
     let (m, mut input, _) = fixture_for_bucket(14, 16, 16);
     input.0.truncate(16);
     let c = m.commit().unwrap();
@@ -627,7 +639,7 @@ fn published_fixture() -> (
 #[ignore = "requires captured GPT-2 fixture"]
 fn real_60_independent_bucket_model() {
     use std::time::Instant;
-    use zkie_gpt2_124m_block::model::{block::Gpt2Block, causal_softmax::Statement};
+    use zkie_gpt2_124m_block::model::block::{Gpt2Block, Statement};
     let (p, input) = published_fixture();
     let init = Instant::now();
     let m = Gpt2Block::new(&p, input.0.len()).unwrap();
@@ -764,7 +776,7 @@ fn independent_bucket_saved_proof_verifier() {
     use zkie_engine::execution::publication::BucketCommitment;
     use zkie_gpt2_124m_block::model::{
         block::{Gpt2Block, Proof},
-        causal_softmax::{Output, Statement},
+        block::{Output, Statement},
     };
     let (p, input) = published_fixture();
     zkie_core::metrics::enable(true);

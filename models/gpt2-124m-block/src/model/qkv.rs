@@ -1,6 +1,7 @@
 //! GPT-2 Block 0: LN1 followed by fused QKV, with virtual hidden-state claims.
+use super::block::Input;
 use super::layer_norm::{
-    Commitments as LnCommitments, Gpt2LayerNorm, Input, Output as LnOutput, Proof as LnProof,
+    Commitments as LnCommitments, Gpt2LayerNorm, Output as LnOutput, Proof as LnProof,
     Witness as LnWitness,
 };
 use crate::{config, graph};
@@ -26,7 +27,8 @@ pub struct Statement {
     pub output: Output,
 }
 pub struct Witness {
-    ln: Context<LnOutput, LnWitness>,
+    ln_output: LnOutput,
+    ln: LnWitness,
     accumulators: Vec<i64>,
 }
 pub(crate) struct PreparedWeights {
@@ -520,12 +522,9 @@ impl Model for Gpt2LnQkv {
     fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
         self.check(c)?;
         let t = std::time::Instant::now();
-        let ctx = self.ln.inference(input, &c.ln)?;
+        let (ln_output, ln_witness) = self.ln.compute(input, &c.ln)?;
         self.record("ln_inference", t);
-        let (h, _) = ctx
-            .for_request(&self.ln.request_key(input, &c.ln)?)
-            .ok_or("ln context")?;
-        let flat: Vec<_> = h.0.iter().flatten().copied().collect();
+        let flat: Vec<_> = ln_output.0.iter().flatten().copied().collect();
         let t = std::time::Instant::now();
         let (output, accumulators) =
             self.linear
@@ -534,7 +533,8 @@ impl Model for Gpt2LnQkv {
         Ok((
             Output(output),
             Witness {
-                ln: ctx,
+                ln_output,
+                ln: ln_witness,
                 accumulators,
             },
         ))
@@ -547,10 +547,7 @@ impl Model for Gpt2LnQkv {
     ) -> Result<Proof, Self::Error> {
         self.check(c)?;
         let (output, witness) = execution.values();
-        let (h, _) = witness
-            .ln
-            .for_request(&self.ln.request_key(input, &c.ln)?)
-            .ok_or("ln context")?;
+        let h = &witness.ln_output;
         let chunk_width = 1usize << INPUT_CHUNK_BITS;
         let chunk_count = self.linear.config().input_features / chunk_width;
         let mut chunks = vec![Vec::with_capacity(self.tokens * chunk_width); chunk_count];
@@ -598,7 +595,7 @@ impl Model for Gpt2LnQkv {
         let t = std::time::Instant::now();
         let ln = self
             .ln
-            .prove_output_claims(input, &c.ln, &witness.ln, &claims)?;
+            .prove_output_witness(input, &c.ln, &witness.ln, &claims)?;
         self.record("ln_prove", t);
         Ok(Proof { ln, linear })
     }
@@ -738,10 +735,7 @@ impl Gpt2LnQkv {
             .ok_or("qkv context")?;
         let roots = self.linear.natural_output_roots(&self.backend, &output.0)?;
         let binding = self.private_binding(c, input, &roots)?;
-        let (h, _) = witness
-            .ln
-            .for_request(&self.ln.request_key(input, &c.ln)?)
-            .ok_or("ln context")?;
+        let h = &witness.ln_output;
         let width = 1usize << INPUT_CHUNK_BITS;
         let count = self.linear.config().input_features / width;
         let mut chunks = vec![Vec::with_capacity(self.tokens * width); count];
@@ -763,9 +757,9 @@ impl Gpt2LnQkv {
         if linear.output_roots() != roots {
             return Err("private qkv output roots");
         }
-        let ln = self
-            .ln
-            .prove_output_claims(input, &c.ln, &witness.ln, &route_virtual(claims)?)?;
+        let ln =
+            self.ln
+                .prove_output_witness(input, &c.ln, &witness.ln, &route_virtual(claims)?)?;
         Ok(Proof {
             ln,
             linear: ProjectionProof::Natural(linear),
@@ -833,7 +827,7 @@ impl Gpt2LnQkv {
         &self,
         input: &Input,
         c: &Commitments,
-        ctx: &Context<Output, Witness>,
+        witness: &Witness,
         binding: &[u8],
         claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
     ) -> Result<DirectProof, &'static str> {
@@ -841,13 +835,7 @@ impl Gpt2LnQkv {
         if claims.is_empty() || self.linear.bounds().right_shift != 0 {
             return Err("direct qkv claims");
         }
-        let (_, witness) = ctx
-            .for_request(&self.request_key(input, c)?)
-            .ok_or("qkv context")?;
-        let (h, _) = witness
-            .ln
-            .for_request(&self.ln.request_key(input, &c.ln)?)
-            .ok_or("ln context")?;
+        let h = &witness.ln_output;
         let width = 1usize << INPUT_CHUNK_BITS;
         let count = self.linear.config().input_features / width;
         let mut chunks = vec![Vec::with_capacity(self.tokens * width); count];
@@ -894,7 +882,7 @@ impl Gpt2LnQkv {
         let ln_pcs = zkie_engine::metrics::timing::pcs_counters();
         let ln =
             self.ln
-                .prove_output_claims(input, &c.ln, &witness.ln, &route_virtual(returned)?)?;
+                .prove_output_witness(input, &c.ln, &witness.ln, &route_virtual(returned)?)?;
         self.record("qkv_direct_ln_prove", ln_start);
         self.record_pcs_delta(
             [

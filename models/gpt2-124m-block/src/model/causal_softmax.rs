@@ -1,5 +1,8 @@
 //! Real GPT-2 LN1 → fused QKV → score → causal Softmax Model.
-use super::{attention_score, layer_norm::Input};
+use super::{
+    attention_score,
+    block::{Input, Output, Statement},
+};
 use crate::graph;
 use sha2::{Digest, Sha256};
 use zkie_core::pcs::whir::{Backend, Commitment, Parameters, ProverData, Scalar};
@@ -10,14 +13,9 @@ use zkie_engine::{
 use zkie_graph::node::op_node::causal_softmax::{self as op, CausalSoftmax, Config, Tables};
 use zkie_graph::numeric::contract::ProofDagId;
 const HEADS: usize = 12;
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Output(pub Vec<i64>);
-pub struct Statement {
-    pub input: Input,
-    pub output: Output,
-}
 pub struct Witness {
-    score: Context<attention_score::Output, attention_score::Witness>,
+    score_output: attention_score::Output,
+    score: attention_score::Witness,
     softmax: op::Witness,
 }
 /// Authenticated EXP table reusable by compatible compiled graphs.
@@ -397,71 +395,22 @@ impl Gpt2CausalSoftmax {
         Ok(())
     }
 }
-impl Model for Gpt2CausalSoftmax {
-    type Input = Input;
-    type Statement = Statement;
-    type Output = Output;
-    type Witness = Witness;
-    type Commitments = Commitments;
-    type Proof = Proof;
-    type Error = &'static str;
-    fn commit(&self) -> Result<Commitments, Self::Error> {
-        let t = std::time::Instant::now();
-        let table = self.prepare_exp_table()?;
-        let result = self.commit_reusing_exp_table(&table);
-        self.record("commit_with_table", t);
-        result
-    }
-    fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
-        self.check(c)?;
-        let padded = pad_input(input, self.node.config().tokens)?;
-        let mut key = self.score.request_key(&padded, &c.score)?;
-        key.dag = c.dag;
-        if let Some(publication) = c.publication {
-            key.parameters.extend_from_slice(b"publication-v1");
-            key.parameters.extend_from_slice(&publication);
-        }
-
-        key.parameters
-            .extend_from_slice(&(input.0.len() as u64).to_le_bytes());
-        Ok(key)
-    }
-    fn mismatched_context_error(&self) -> Option<Self::Error> {
-        Some("mismatched request context")
-    }
-    fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
-        self.check(c)?;
-        let t = std::time::Instant::now();
-        let padded = pad_input(input, self.node.config().tokens)?;
-        let score = self.score.inference(&padded, &c.score)?;
-        let (v, _) = score
-            .for_request(&self.score.request_key(&padded, &c.score)?)
-            .ok_or("score context")?;
-        let (out, softmax) = self.node.compute_with_length(
-            &v.0,
-            Tables {
-                output: &self.output_table,
-            },
-            input.0.len(),
-        )?;
-        self.record("inference", t);
-        Ok((Output(out.0), Witness { score, softmax }))
-    }
-    fn prove_witness(
+impl Gpt2CausalSoftmax {
+    pub(crate) fn prove_relation(
         &self,
         input: &Input,
         c: &Commitments,
-        execution: ProvingInput<'_, Output, Witness>,
-    ) -> Result<Proof, Self::Error> {
+        output: &Output,
+        w: &Witness,
+    ) -> Result<Proof, &'static str> {
         self.check(c)?;
-        let (output, w) = execution.values();
         let padded = pad_input(input, self.node.config().tokens)?;
         let bind = binding(c, input, output)?;
         let t = std::time::Instant::now();
         let score_pcs = zkie_engine::metrics::timing::pcs_counters();
-        let (score, data) = self
-            .score
-            .prove_for_consumer(&padded, &c.score, &w.score, &bind)?;
+        let (score, data) =
+            self.score
+                .prove_for_consumer(&padded, &c.score, &w.score_output, &w.score, &bind)?;
         self.record("score_prove", t);
         self.record_pcs_delta(
             [
@@ -474,10 +423,6 @@ impl Model for Gpt2CausalSoftmax {
             ],
             score_pcs,
         );
-        let (v, _) = w
-            .score
-            .for_request(&self.score.request_key(&padded, &c.score)?)
-            .ok_or("score context")?;
         let tensor = self.score.tensor_backend();
         let root = score.output_root()?;
         let t = std::time::Instant::now();
@@ -487,7 +432,7 @@ impl Model for Gpt2CausalSoftmax {
             &self.rows,
             tensor,
             &self.output_wide,
-            &v.0,
+            &w.score_output.0,
             &op::Output(output.0.clone()),
             &w.softmax,
             root,
@@ -529,6 +474,70 @@ impl Model for Gpt2CausalSoftmax {
             score: Some(score),
             softmax: Some(softmax),
         })
+    }
+}
+impl Model for Gpt2CausalSoftmax {
+    type Input = Input;
+    type Statement = Statement;
+    type Output = Output;
+    type Witness = Witness;
+    type Commitments = Commitments;
+    type Proof = Proof;
+    type Error = &'static str;
+    fn commit(&self) -> Result<Commitments, Self::Error> {
+        let t = std::time::Instant::now();
+        let table = self.prepare_exp_table()?;
+        let result = self.commit_reusing_exp_table(&table);
+        self.record("commit_with_table", t);
+        result
+    }
+    fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
+        self.check(c)?;
+        let padded = pad_input(input, self.node.config().tokens)?;
+        let mut key = self.score.request_key(&padded, &c.score)?;
+        key.dag = c.dag;
+        if let Some(publication) = c.publication {
+            key.parameters.extend_from_slice(b"publication-v1");
+            key.parameters.extend_from_slice(&publication);
+        }
+
+        key.parameters
+            .extend_from_slice(&(input.0.len() as u64).to_le_bytes());
+        Ok(key)
+    }
+    fn mismatched_context_error(&self) -> Option<Self::Error> {
+        Some("mismatched request context")
+    }
+    fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
+        self.check(c)?;
+        let t = std::time::Instant::now();
+        let padded = pad_input(input, self.node.config().tokens)?;
+        let (score_output, score) = self.score.compute(&padded, &c.score)?;
+        let (out, softmax) = self.node.compute_with_length(
+            &score_output.0,
+            Tables {
+                output: &self.output_table,
+            },
+            input.0.len(),
+        )?;
+        self.record("inference", t);
+        Ok((
+            Output(out.0),
+            Witness {
+                score_output,
+                score,
+                softmax,
+            },
+        ))
+    }
+    fn prove_witness(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        execution: ProvingInput<'_, Output, Witness>,
+    ) -> Result<Proof, Self::Error> {
+        let (output, witness) = execution.values();
+        self.prove_relation(input, c, output, witness)
     }
     fn verify(
         &self,

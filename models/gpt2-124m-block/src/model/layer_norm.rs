@@ -22,8 +22,7 @@ fn scalar(x: i64) -> Scalar {
 fn vals(v: &[i64]) -> Vec<Scalar> {
     v.iter().copied().map(scalar).collect()
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Input(pub Vec<Vec<i64>>);
+use super::block::Input;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output(pub Vec<Vec<i64>>);
 pub struct Statement {
@@ -494,10 +493,20 @@ impl Gpt2LayerNorm {
         execution: &zkie_engine::execution::context::Context<Output, Witness>,
         claims: &OutputClaims,
     ) -> Result<Proof, &'static str> {
-        self.check(c)?;
         let (_, witness) = execution
             .for_request(&self.request_key(input, c)?)
             .ok_or("request context")?;
+        self.prove_output_witness(input, c, witness, claims)
+    }
+
+    pub(crate) fn prove_output_witness(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        witness: &Witness,
+        claims: &OutputClaims,
+    ) -> Result<Proof, &'static str> {
+        self.check(c)?;
         if witness.a.len() != self.layout.tokens
             || witness.b.len() != self.layout.tokens
             || witness.tables.len() != self.kinds().len()
