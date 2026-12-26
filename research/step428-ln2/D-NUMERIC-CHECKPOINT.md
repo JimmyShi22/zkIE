@@ -139,3 +139,7 @@ The square expansion and adjacent-bound component now share the same B², S and 
 ### Feature statistics to row-square components
 
 The Q19 component now computes the ten symmetric square/cross statistics from three Q/R feature chunks and binds them to the row bound/square component through the same ten native row commitments. A 60-real-row test passed; replacing a statistic root was rejected. The run recorded 755 commitments and 1,391 openings in 7.129 seconds, including separate component range proofs. Q/R remain independently committed and are not yet bound to X, A, B or the shared range bits; this is not a Gpt2Block proof or final performance result. Four component padding rows repeat one valid row.
+
+### Shared Q/R product, mean and variance components
+
+A Q19 real-row component run connected all three Q/R chunks to X-A and the shared B limbs, and reused those Q/R, B and RA commitments across separate mean, feature-statistic, variance and reciprocal-bound graphs. A wrong product claim and an omitted mean claim were rejected. This run used independent X/A commitments and did not connect the static affine relation, shared range bits or Gpt2Block; its 920 commitments, 1,675 openings and 14.655 seconds are the entire component run, not complete-model P/V timing. Its four unused rows repeat a valid row. The initial source-component build failed because the test example lacked an import; the failed build log is retained.

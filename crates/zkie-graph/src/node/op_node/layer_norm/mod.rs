@@ -548,3 +548,5 @@ pub mod reciprocal_stats_digits;
 pub mod reciprocal_square_row;
 
 pub mod reciprocal_square_link;
+
+pub mod reciprocal_tensor_product;
