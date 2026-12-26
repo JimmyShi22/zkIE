@@ -145,3 +145,13 @@ must remain linked to the actual wide division relation and claim graph.
 This construction is checked by the offline reference on 60 rows, four
 synthetic boundary rows and basic witness mutations. It is not yet a Graph
 proof, a full model, or a performance result.
+
+The conditional bounded-mean and parameterized epsilon graph components have
+also passed isolated Release graph round trips on a 256-lane fixture. The
+mean component assumes its quotient, remainder and row divisor have already
+been authenticated and range-constrained by the same division relation. The
+epsilon test checks its fixed integer constant and an honest computation; its
+combined test root is not a standalone soundness claim. Full composition must
+prove the epsilon guards separately, bind all shared row values, incorporate
+the epsilon output into normalization, and close every upstream claim. These
+isolated tests do not demonstrate those composition obligations.

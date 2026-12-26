@@ -516,3 +516,6 @@ pub fn program<C: TensorRuntime>(
     }
     Program::new(g, order, nodes).map_err(|_| "tensor program")
 }
+
+pub mod bounded_epsilon;
+pub mod bounded_mean;
