@@ -8,6 +8,7 @@ p = argparse.ArgumentParser()
 p.add_argument("--residual", type=Path, required=True)
 p.add_argument("--out", type=Path, required=True)
 p.add_argument("--remainder-out", type=Path)
+p.add_argument("--centered-out", type=Path)
 a = p.parse_args()
 rows = np.fromfile(a.residual, dtype="<i8").reshape(64, 768)
 base = 1 << 20
@@ -22,6 +23,8 @@ for col in column_shifts:
     if not col: col.append(0)
 tables = [np.zeros((len(c)+3,256), dtype="<i8") for c in column_shifts]
 remainders = np.zeros(65536, dtype="<i8")
+centered = np.zeros((2,64,256), dtype="<i8")
+centered[1,:,:] = 1
 for row_index, raw in enumerate(rows[:60]):
     x = list(map(int, raw))
     mean, ra = divmod(sum(x), 768)
@@ -31,6 +34,8 @@ for row_index, raw in enumerate(rows[:60]):
     j = 100000*768**2*(1<<140)
     b = math.isqrt(j//i)
     qr = [divmod(t*b, 1<<58) for t in v]
+    centered[0,row_index,:] = v[:256]
+    centered[1,row_index,:] = b
     z = [q for q, _ in qr]
     remainders[row_index*768:(row_index+1)*768] = [r for _,r in qr]
     limbs = [[(r>>(20*k)) & (base-1) for _,r in qr] for k in range(3)]
@@ -59,4 +64,5 @@ a.out.mkdir(exist_ok=True,parents=True)
 for col, table in enumerate(tables):
     (a.out/f"column-{col:02}.i64le").write_bytes(table.tobytes())
 if a.remainder_out: a.remainder_out.write_bytes(remainders.tobytes())
+if a.centered_out: a.centered_out.write_bytes(centered.tobytes())
 print("12 variance columns; 60 real rows, 196 padded lanes; independent fixtures, not bound claims")
