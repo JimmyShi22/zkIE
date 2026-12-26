@@ -8,6 +8,7 @@ pub(crate) mod qkv;
 
 /// Component interfaces exposed solely for standalone research tests.
 /// They are not Model implementations or stable external entry points.
+#[cfg(feature = "component-test-support")]
 #[doc(hidden)]
 pub mod component_test_support {
     pub mod attention_score {

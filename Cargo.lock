@@ -806,6 +806,7 @@ dependencies = [
  "sha2",
  "zkie-core",
  "zkie-engine",
+ "zkie-gpt2-124m-block",
  "zkie-graph",
 ]
 

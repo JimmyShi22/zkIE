@@ -67,6 +67,32 @@ impl BatchedMatMul {
     pub fn accumulator_abs(&self) -> i128 {
         self.accumulator_abs
     }
+    /// Transpose [batch,inner,column] into [batch,column,inner].
+    pub fn transpose_right(&self, right: &[i64]) -> Result<Vec<i64>, &'static str> {
+        let c = self.config;
+        let expected = c
+            .batches
+            .checked_mul(c.inner)
+            .and_then(|v| v.checked_mul(c.columns))
+            .ok_or("matmul shape overflow")?;
+        if right.len() != expected {
+            return Err("matmul right tensor shape");
+        }
+        let mut result = vec![0; expected];
+        for batch in 0..c.batches {
+            for k in 0..c.inner {
+                for col in 0..c.columns {
+                    result[(batch * c.columns + col) * c.inner + k] =
+                        right[(batch * c.inner + k) * c.columns + col];
+                }
+            }
+        }
+        Ok(result)
+    }
+    /// Compute [batch,row,inner] × [batch,inner,column] in row-major order.
+    pub fn compute_row_major(&self, left: &[i64], right: &[i64]) -> Result<Vec<i64>, &'static str> {
+        self.compute(left, &self.transpose_right(right)?)
+    }
     /// Left [batch,row,inner], right [batch,column,inner], output [batch,row,column].
     /// Right is transposed; scaling is represented in the output binary point.
     pub fn compute(&self, left: &[i64], right: &[i64]) -> Result<Vec<i64>, &'static str> {
@@ -123,6 +149,36 @@ mod tests {
                 .unwrap(),
             vec![-5, -5, 11, -7]
         );
+    }
+    #[test]
+    fn rectangular_row_major_and_q44_bounds() {
+        let mut c = config();
+        c.batches = 1;
+        c.rows = 2;
+        c.inner = 3;
+        c.columns = 2;
+        c.left_fraction_bits = 20;
+        c.right_fraction_bits = 24;
+        c.scale_down_bits = 0;
+        c.left_range = Range {
+            min: 0,
+            max: 1 << 20,
+        };
+        c.right_range = Range {
+            min: -(1 << 27),
+            max: (1 << 27) - 1,
+        };
+        let op = BatchedMatMul::new(c).unwrap();
+        assert_eq!(op.output_fraction_bits(), 44);
+        assert_eq!(
+            op.compute_row_major(&[1, 2, 3, 4, 5, 6], &[1, -1, 2, -2, 3, -3])
+                .unwrap(),
+            vec![14, -14, 32, -32]
+        );
+        assert!(op.compute_row_major(&[0; 6], &[0; 5]).is_err());
+        c.inner = 512;
+        let op = BatchedMatMul::new(c).unwrap();
+        assert_eq!(op.accumulator_abs(), 1i128 << 56);
     }
     #[test]
     fn rejects_wrap_shape_range() {

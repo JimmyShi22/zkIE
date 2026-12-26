@@ -16,6 +16,30 @@ pub struct Layout {
 pub struct Proof {
     values: Vec<Scalar>,
 }
+/// Map an evaluation claim through a transpose of the two least-significant
+/// tensor axes. All higher axes retain their order and the value is unchanged.
+/// The dimensions are powers of two, as required by the MLE layout.
+pub fn swap_minor_axes(claim: &C, minor_len: usize, next_len: usize) -> Result<C, &'static str> {
+    if !minor_len.is_power_of_two() || !next_len.is_power_of_two() {
+        return Err("transpose axis shape");
+    }
+    let minor_bits = minor_len.trailing_zeros() as usize;
+    let next_bits = next_len.trailing_zeros() as usize;
+    let end = minor_bits
+        .checked_add(next_bits)
+        .ok_or("transpose axis shape")?;
+    if end > claim.point.len() {
+        return Err("transpose claim dimension");
+    }
+    let mut point = Vec::with_capacity(claim.point.len());
+    point.extend_from_slice(&claim.point[minor_bits..end]);
+    point.extend_from_slice(&claim.point[..minor_bits]);
+    point.extend_from_slice(&claim.point[end..]);
+    Ok(C {
+        point,
+        value: claim.value,
+    })
+}
 pub struct SourceClaim {
     pub chunk: usize,
     pub claim: C,
@@ -149,6 +173,31 @@ pub fn verify(l: Layout, c: &C, p: &Proof) -> Result<Vec<SourceClaim>, &'static 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn transpose_claim_preserves_evaluation_for_rectangular_axes() {
+        // Source has minor feature axis 4, token axis 8 and two batches.
+        let source: Vec<_> = (0..64).map(|i| Scalar::new((i * i + 7) as u64)).collect();
+        let mut transposed = vec![Scalar::new(0); 64];
+        for h in 0..2 {
+            for t in 0..8 {
+                for f in 0..4 {
+                    transposed[t + 8 * (f + 4 * h)] = source[f + 4 * (t + 8 * h)];
+                }
+            }
+        }
+        let point: Vec<_> = (2..8).map(Scalar::new).collect();
+        let claim = C {
+            value: eval(&transposed, &point).unwrap(),
+            point,
+        };
+        let source_claim = swap_minor_axes(&claim, 8, 4).unwrap();
+        assert_eq!(
+            eval(&source, &source_claim.point).unwrap(),
+            source_claim.value
+        );
+        assert!(swap_minor_axes(&claim, 3, 4).is_err());
+        assert!(swap_minor_axes(&claim, 128, 4).is_err());
+    }
     #[test]
     fn slices_across_chunks_and_padded_batches() {
         let l = Layout {
