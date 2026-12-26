@@ -1068,11 +1068,14 @@
 ./research/step4243-v15/reference60.py
 ./research/step4243-v15/reproduce.sh
 ./research/step4244-buckets-logup/ARCHITECTURE-FINISH-PLAN.md
+./research/step4244-buckets-logup/ARCHITECTURE-FINISH-REPORT.md
 ./research/step4244-buckets-logup/PLAN.md
 ./research/step4244-buckets-logup/REFERENCES.md
 ./research/step4244-buckets-logup/REPORT.md
 ./research/step4244-buckets-logup/REPRODUCE-ARCHITECTURE.md
 ./research/step4244-buckets-logup/REPRODUCE.md
+./research/step4244-buckets-logup/evidence/architecture-artifacts.sha256
+./research/step4244-buckets-logup/evidence/architecture-results.txt
 ./research/step4244-buckets-logup/evidence/artifacts.sha256
 ./research/step4244-buckets-logup/evidence/results.txt
 ./research/step4244-buckets-logup/reproduce.sh

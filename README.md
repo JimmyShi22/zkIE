@@ -43,4 +43,4 @@ Historical Step 4.2.4.3 fixed tensor buckets and unified publication (superseded
 
 Step 4.2.4.4 uses independent bucket commitments and native tensor domains: see [architecture](docs/architecture/tensor-shape.md), [plan](research/step4244-buckets-logup/PLAN.md), and [report](research/step4244-buckets-logup/REPORT.md).
 
-Step 4.2.4.4 structure-only closeout uses the unified real Block entry and retains independent buckets: [plan](research/step4244-buckets-logup/ARCHITECTURE-FINISH-PLAN.md), [reproduction](research/step4244-buckets-logup/REPRODUCE-ARCHITECTURE.md).
+Step 4.2.4.4 structure-only closeout uses the unified real Block entry and retains independent buckets: [plan](research/step4244-buckets-logup/ARCHITECTURE-FINISH-PLAN.md), [reproduction](research/step4244-buckets-logup/REPRODUCE-ARCHITECTURE.md), [results](research/step4244-buckets-logup/ARCHITECTURE-FINISH-REPORT.md).
