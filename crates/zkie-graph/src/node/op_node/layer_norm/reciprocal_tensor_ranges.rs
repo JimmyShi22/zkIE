@@ -69,8 +69,14 @@ impl OpeningBoundary for Boundary {
     }
 }
 #[derive(serde::Serialize, serde::Deserialize)]
+enum Item {
+    Implied,
+    Bound(range::Proof),
+    Virtual(range::VirtualProof),
+}
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
-    items: Vec<Option<range::Proof>>,
+    items: Vec<Item>,
 }
 pub(crate) fn scope(
     plan: &TensorPlan,
@@ -82,20 +88,29 @@ pub(crate) fn scope(
         return Err("reciprocal range binding");
     }
     let sources = Layout::new(plan)?.all_sources();
-    if roots.len() != sources.len() {
+    if roots.len()
+        != sources
+            .iter()
+            .filter(|s| !matches!(s, Source::Input(_)))
+            .count()
+    {
         return Err("reciprocal range source count");
     }
     let mut b = Vec::new();
-    b.extend_from_slice(b"reciprocal-tensor-ranges-v1");
+    b.extend_from_slice(b"reciprocal-tensor-ranges-v5");
     b.extend_from_slice(&(binding.len() as u64).to_le_bytes());
     b.extend_from_slice(binding);
     b.extend_from_slice(&plan.frozen_identity(instance)?);
     for &s in &sources {
         b.extend_from_slice(&s.bytes());
-        let v = bincode::serialize(roots.get(&s).ok_or("reciprocal range root")?)
-            .map_err(|_| "reciprocal range root encoding")?;
-        b.extend_from_slice(&(v.len() as u64).to_le_bytes());
-        b.extend_from_slice(&v);
+        if matches!(s, Source::Input(_)) {
+            b.extend_from_slice(&0u64.to_le_bytes());
+        } else {
+            let v = bincode::serialize(roots.get(&s).ok_or("reciprocal range root")?)
+                .map_err(|_| "reciprocal range root encoding")?;
+            b.extend_from_slice(&(v.len() as u64).to_le_bytes());
+            b.extend_from_slice(&v);
+        }
     }
     Ok((sources, b))
 }
@@ -121,19 +136,30 @@ pub fn prove(
     beta: &[i64],
     committed: &SourceCommitments,
     binding: &[u8],
-) -> Result<Proof, &'static str> {
+) -> Result<
+    (
+        Proof,
+        HashMap<Source, zkie_core::protocols::multipoint::Evaluation>,
+    ),
+    &'static str,
+> {
     let (sources, global) = scope(plan, instance, &committed.roots, binding)?;
-    if committed.data.len() != sources.len() {
+    if committed.data.len() != committed.roots.len() {
         return Err("reciprocal range data count");
     }
     let mut items = Vec::with_capacity(sources.len());
+    let mut pending = HashMap::new();
     for (i, &source) in sources.iter().enumerate() {
         let spec = reciprocal_tensor_sources::specification(plan, instance, source)?;
         let Some((min, bits)) = spec.range else {
-            if !matches!(source, Source::Statistic(_)) {
+            if !matches!(source, Source::Statistic(_))
+                && !reciprocal_tensor_sources::direct_floor_implies_remainder(
+                    plan, instance, source,
+                )
+            {
                 return Err("reciprocal range implied source");
             }
-            items.push(None);
+            items.push(Item::Implied);
             continue;
         };
         let vars = spec.variables.max(Backend::minimum_num_variables());
@@ -151,25 +177,32 @@ pub fn prove(
         }
         let mut local = global.clone();
         local.extend_from_slice(&(i as u64).to_le_bytes());
-        items.push(Some(range::prove_bound(
-            &Boundary,
-            &b,
-            committed
-                .roots
-                .get(&source)
-                .ok_or("reciprocal range root")?,
-            committed
-                .data
-                .get(&source)
-                .ok_or("reciprocal range data")?
-                .clone(),
-            &values,
-            min,
-            bits,
-            &local,
-        )?));
+        if matches!(source, Source::Input(_)) {
+            let (proof, claim) =
+                range::prove_virtual_bound(&Boundary, &b, &values, min, bits, &local)?;
+            pending.insert(source, claim);
+            items.push(Item::Virtual(proof));
+        } else {
+            items.push(Item::Bound(range::prove_bound(
+                &Boundary,
+                &b,
+                committed
+                    .roots
+                    .get(&source)
+                    .ok_or("reciprocal range root")?,
+                committed
+                    .data
+                    .get(&source)
+                    .ok_or("reciprocal range data")?
+                    .clone(),
+                &values,
+                min,
+                bits,
+                &local,
+            )?));
+        }
     }
-    Ok(Proof { items })
+    Ok((Proof { items }, pending))
 }
 /// The caller must separately verify static roots and close all source claims.
 pub fn verify(
@@ -179,16 +212,31 @@ pub fn verify(
     roots: &HashMap<Source, Commitment>,
     binding: &[u8],
     proof: &Proof,
-) -> Result<(), &'static str> {
+) -> Result<HashMap<Source, zkie_core::protocols::multipoint::Evaluation>, &'static str> {
     let (sources, global) = scope(plan, instance, roots, binding)?;
     if proof.items.len() != sources.len() {
         return Err("reciprocal range proof count");
     }
+    let mut pending = HashMap::new();
     for (i, (&source, item)) in sources.iter().zip(&proof.items).enumerate() {
         let spec = reciprocal_tensor_sources::specification(plan, instance, source)?;
         match (spec.range, item) {
-            (None, None) if matches!(source, Source::Statistic(_)) => {}
-            (Some((min, bits)), Some(p)) => {
+            (None, Item::Implied)
+                if matches!(source, Source::Statistic(_))
+                    || reciprocal_tensor_sources::direct_floor_implies_remainder(
+                        plan, instance, source,
+                    ) => {}
+            (Some((min, bits)), Item::Virtual(p)) if matches!(source, Source::Input(_)) => {
+                let vars = spec.variables.max(Backend::minimum_num_variables());
+                let b = backend
+                    .with_num_variables(vars)
+                    .map_err(|_| "reciprocal range backend")?;
+                let mut local = global.clone();
+                local.extend_from_slice(&(i as u64).to_le_bytes());
+                let claim = range::verify_virtual_bound(&Boundary, &b, min, bits, p, &local)?;
+                pending.insert(source, claim);
+            }
+            (Some((min, bits)), Item::Bound(p)) if !matches!(source, Source::Input(_)) => {
                 let vars = spec.variables.max(Backend::minimum_num_variables());
                 let b = backend
                     .with_num_variables(vars)
@@ -208,5 +256,5 @@ pub fn verify(
             _ => return Err("reciprocal range proof shape"),
         }
     }
-    Ok(())
+    Ok(pending)
 }

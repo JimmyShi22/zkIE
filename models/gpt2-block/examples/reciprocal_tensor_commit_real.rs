@@ -254,7 +254,12 @@ fn run() -> Result<(), String> {
         &static_data,
     )
     .map_err(|e| e.to_string())?;
-    if committed.roots.len() != layout.all_sources().len()
+    if committed.roots.len()
+        != layout
+            .all_sources()
+            .iter()
+            .filter(|s| !matches!(s, Source::Input(_)))
+            .count()
         || committed.data.len() != committed.roots.len()
     {
         return Err("source commitment count".into());

@@ -29,6 +29,9 @@ pub fn prepare(
     let mut roots = HashMap::new();
     let mut data = HashMap::new();
     for source in sources {
+        if matches!(source, Source::Input(_)) {
+            continue;
+        }
         let spec = reciprocal_tensor_sources::specification(plan, instance, source)?;
         let values = reciprocal_tensor_sources::commitment_values(
             plan, instance, w, x, gamma, beta, source,
@@ -67,7 +70,11 @@ pub fn ordered_roots(
     plan: &TensorPlan,
     roots: &HashMap<Source, Commitment>,
 ) -> Result<Vec<Commitment>, &'static str> {
-    let sources = Layout::new(plan)?.all_sources();
+    let sources: Vec<_> = Layout::new(plan)?
+        .all_sources()
+        .into_iter()
+        .filter(|s| !matches!(s, Source::Input(_)))
+        .collect();
     if sources.len() != roots.len() {
         return Err("reciprocal root count");
     }
@@ -80,7 +87,11 @@ pub fn map_roots(
     plan: &TensorPlan,
     roots: &[Commitment],
 ) -> Result<HashMap<Source, Commitment>, &'static str> {
-    let sources = Layout::new(plan)?.all_sources();
+    let sources: Vec<_> = Layout::new(plan)?
+        .all_sources()
+        .into_iter()
+        .filter(|s| !matches!(s, Source::Input(_)))
+        .collect();
     if sources.len() != roots.len() {
         return Err("reciprocal root count");
     }

@@ -38,6 +38,10 @@ pub trait Relation: Any {
         Ok(())
     }
     /// Only a reviewed relation that proves its branch condition may opt in.
+    /// Whether this terminal is committed over the plan's full MLE domain.
+    fn permits_terminal_claim_merge(&self) -> bool {
+        false
+    }
     fn permits_inactive(&self) -> bool {
         false
     }
@@ -57,6 +61,7 @@ enum ClaimDisposition {
     Reduced(Vec<usize>),
     Merged(usize),
     Closed,
+    Deferred,
 }
 #[derive(Clone)]
 struct ClaimRecord {
@@ -155,7 +160,51 @@ impl ClaimTrace {
         }
         Ok(())
     }
+    pub(crate) fn defer_terminal(&mut self, slot: Slot, inputs: &[C]) -> Result<(), &'static str> {
+        for claim in inputs {
+            let id = self.take(slot, claim)?;
+            self.records[id].disposition = ClaimDisposition::Deferred;
+        }
+        Ok(())
+    }
+    pub(crate) fn deferred_claims(&self) -> Result<HashMap<Slot, Vec<C>>, &'static str> {
+        if !self.complete_inner(true) {
+            return Err("incomplete claim trace");
+        }
+        let mut result = HashMap::<Slot, Vec<C>>::new();
+        for record in &self.records {
+            if matches!(record.disposition, ClaimDisposition::Deferred) {
+                result
+                    .entry(record.slot)
+                    .or_default()
+                    .push(record.claim.clone());
+            }
+        }
+        Ok(result)
+    }
+    /// Return terminal evaluations only after the complete trace has passed.
+    pub(crate) fn closed_claims(&self) -> Result<HashMap<Slot, Vec<C>>, &'static str> {
+        if !self.complete() {
+            return Err("incomplete claim trace");
+        }
+        let mut result = HashMap::<Slot, Vec<C>>::new();
+        for record in &self.records {
+            if matches!(record.disposition, ClaimDisposition::Closed) {
+                result
+                    .entry(record.slot)
+                    .or_default()
+                    .push(record.claim.clone());
+            }
+        }
+        Ok(result)
+    }
     pub(crate) fn complete(&self) -> bool {
+        self.complete_inner(false)
+    }
+    pub(crate) fn complete_with_deferred(&self) -> bool {
+        self.complete_inner(true)
+    }
+    fn complete_inner(&self, allow_deferred: bool) -> bool {
         if !self.pending.is_empty() || self.records.is_empty() {
             return false;
         }
@@ -164,6 +213,7 @@ impl ClaimTrace {
             .enumerate()
             .all(|(id, record)| match &record.disposition {
                 ClaimDisposition::Closed => true,
+                ClaimDisposition::Deferred => allow_deferred,
                 ClaimDisposition::Reduced(children) => children.iter().all(|child| {
                     *child > id
                         && self

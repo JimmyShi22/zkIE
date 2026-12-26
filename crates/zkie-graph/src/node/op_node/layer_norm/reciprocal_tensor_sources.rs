@@ -68,8 +68,18 @@ fn feature(m: &mut HashMap<Slot, Source>, f: &FeatureInputs) -> Result<(), &'sta
         if limb.len() != f.normalized.len() {
             return Err("reciprocal source chunks");
         }
+        if r == 1 && f.middle.is_some() {
+            continue;
+        }
         for (k, &s) in limb.iter().enumerate() {
             insert(m, s, Source::Remainder(r, k))?;
+        }
+    }
+    if let Some(middle) = &f.middle {
+        for (j, group) in middle.iter().enumerate() {
+            for (k, &s) in group.iter().enumerate() {
+                insert(m, s, Source::Middle(j, k))?;
+            }
         }
     }
     Ok(())
@@ -111,13 +121,6 @@ impl Layout {
         }
         insert(&mut product, p.product.mean, Source::Mean)?;
         insert(&mut product, p.product.reciprocal, Source::Reciprocal)?;
-        if let Some(m) = &p.product.middle {
-            for (j, group) in m.iter().enumerate() {
-                for (i, &s) in group.iter().enumerate() {
-                    insert(&mut product, s, Source::Middle(j, i))?;
-                }
-            }
-        }
         let mut affine = HashMap::new();
         for (i, &s) in p.affine.normalized.iter().enumerate() {
             insert(&mut affine, s, Source::Normalized(i))?;
@@ -288,6 +291,30 @@ fn configured_range(min: i64, max: i64) -> Result<(i64, u8), &'static str> {
     Ok((min, bits))
 }
 /// Configuration-derived obligations; the caller must actually establish them.
+/// In the direct strategy the product plan proves the constant-floor
+/// relation, including its remainder range, and proves equality between that
+/// remainder and this source. The enclosing proof must verify every product root.
+pub(crate) fn direct_floor_implies_remainder(
+    p: &TensorPlan,
+    instance: &super::reciprocal_instance::Frozen,
+    source: Source,
+) -> bool {
+    let Source::Remainder(0, k) = source else {
+        return false;
+    };
+    let super::reciprocal_strategy::Strategy::Direct(cfg) = instance.strategy() else {
+        return false;
+    };
+    cfg.validate().is_ok()
+        && cfg.shift <= instance.config().limb_bits
+        && p.product.feature.middle.is_none()
+        && p.product
+            .feature
+            .remainders
+            .first()
+            .is_some_and(|v| k < v.len())
+        && p.product.roots.len() == p.product.feature.normalized.len() * 4
+}
 pub fn specification(
     p: &TensorPlan,
     instance: &super::reciprocal_instance::Frozen,
@@ -336,7 +363,12 @@ pub fn specification(
                 .ok_or("reciprocal source limb")?;
             let bits =
                 (usize::from(profile.product_shift) - used).min(usize::from(c.limb_bits)) as u8;
-            (tensor, false, Some((0, bits)))
+            let range = if direct_floor_implies_remainder(p, instance, source) {
+                None
+            } else {
+                Some((0, bits))
+            };
+            (tensor, false, range)
         }
         Source::Mean => (
             row,

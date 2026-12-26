@@ -58,10 +58,24 @@ fn put_feature(
     }
     for (k, &s) in f.normalized.iter().enumerate() {
         m.insert(s, pack(&w.normalized, tokens, features, k, width)?);
-        for (slots, limb) in f.remainders.iter().zip(&w.remainder_limbs) {
+        for (r, (slots, limb)) in f.remainders.iter().zip(&w.remainder_limbs).enumerate() {
+            if r == 1 && f.middle.is_some() {
+                continue;
+            }
             let &s = slots.get(k).ok_or("tensor relation chunks")?;
             m.insert(s, pack(limb, tokens, features, k, width)?);
         }
+    }
+    match (&f.middle, &w.split_fragments) {
+        (None, None) => {}
+        (Some(slots), Some(parts)) => {
+            for k in 0..f.normalized.len() {
+                for j in 0..2 {
+                    m.insert(slots[j][k], pack(&parts[j], tokens, features, k, width)?);
+                }
+            }
+        }
+        _ => return Err("tensor split shape"),
     }
     Ok(())
 }
@@ -176,17 +190,6 @@ where
     }
     m.insert(plan.product.mean, field(&w.mean));
     m.insert(plan.product.reciprocal, field(&w.reciprocal));
-    match (&plan.product.middle, &w.split_fragments) {
-        (None, None) => {}
-        (Some(slots), Some(parts)) => {
-            for k in 0..chunks {
-                for j in 0..2 {
-                    m.insert(slots[j][k], pack(&parts[j], tokens, features, k, width)?);
-                }
-            }
-        }
-        _ => return Err("tensor split shape"),
-    }
     let product = run(&plan.product.plan, &m, &drive)?;
     zero(&product, &plan.product.roots)?;
     let mut m = Tables::new();

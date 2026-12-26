@@ -239,7 +239,9 @@ pub fn build(instance: &Frozen) -> Result<RowPlan, &'static str> {
         &output,
         &square_carries,
     )?);
-    let plan = g.finish_multi(roots.clone(), true)?;
+    let plan = g
+        .finish_multi(roots.clone(), true)?
+        .with_terminal_claim_merging()?;
     Ok(RowPlan {
         plan,
         terminals,

@@ -254,7 +254,12 @@ fn run() -> Result<(), String> {
         &static_data,
     )
     .map_err(|e| e.to_string())?;
-    if committed.roots.len() != layout.all_sources().len()
+    if committed.roots.len()
+        != layout
+            .all_sources()
+            .iter()
+            .filter(|s| !matches!(s, Source::Input(_)))
+            .count()
         || committed.data.len() != committed.roots.len()
     {
         return Err("source commitment count".into());
@@ -268,10 +273,11 @@ fn run() -> Result<(), String> {
     }
     let binding = b"reciprocal-source-range-component-test-v1";
     let start = std::time::Instant::now();
-    let proof = zkie_graph::node::op_node::layer_norm::reciprocal_tensor_ranges::prove(
-        &backend, &plan, &frozen, &w, &x, &gamma, &beta, &committed, binding,
-    )
-    .map_err(|e| format!("range prove: {e}"))?;
+    let (proof, _pending_input_claims) =
+        zkie_graph::node::op_node::layer_norm::reciprocal_tensor_ranges::prove(
+            &backend, &plan, &frozen, &w, &x, &gamma, &beta, &committed, binding,
+        )
+        .map_err(|e| format!("range prove: {e}"))?;
     let encoded = bincode::serialize(&proof).map_err(|e| e.to_string())?;
     let proof = bincode::deserialize(&encoded).map_err(|e| e.to_string())?;
     zkie_graph::node::op_node::layer_norm::reciprocal_tensor_ranges::verify(
@@ -297,8 +303,8 @@ fn run() -> Result<(), String> {
     }
     let mut changed = committed.roots.clone();
     changed.insert(
-        Source::Input(0),
-        committed.roots[&Source::Normalized(0)].clone(),
+        Source::Normalized(0),
+        committed.roots[&Source::Normalized(1)].clone(),
     );
     if zkie_graph::node::op_node::layer_norm::reciprocal_tensor_ranges::verify(
         &backend, &plan, &frozen, &changed, binding, &proof,

@@ -31,8 +31,11 @@ impl ReciprocalProof {
     pub(crate) fn research_omit_relation(&mut self) {
         self.proof.research_omit_relation();
     }
-    pub(crate) fn research_omit_input_bridge(&mut self) {
-        self.proof.research_omit_input_bridge();
+    pub(crate) fn research_omit_input_merge(&mut self) {
+        self.proof.research_omit_input_merge();
+    }
+    pub(crate) fn research_omit_input_relation(&mut self) {
+        self.proof.research_omit_input_relation();
     }
     pub(crate) fn research_wrong_root(&mut self) {
         if self.roots.len() > 1 {

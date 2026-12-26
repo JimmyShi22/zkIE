@@ -5,6 +5,9 @@ pub struct StaticTerminal {
     pub slot: Slot,
 }
 impl Relation for StaticTerminal {
+    fn permits_terminal_claim_merge(&self) -> bool {
+        true
+    }
     fn kind(&self) -> NodeKind {
         NodeKind::Data
     }

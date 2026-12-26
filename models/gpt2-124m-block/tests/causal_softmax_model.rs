@@ -656,8 +656,13 @@ fn published_fixture() -> (
         ln2_precision: zkie_gpt2_124m_block::config::ln2_q12_config(),
         fused_ln2: (std::env::var("ZKIE_FUSED_LN2").as_deref() == Ok("1"))
             .then(zkie_gpt2_124m_block::config::fused_ln2::candidate),
-        reciprocal_ln2: (std::env::var("ZKIE_RECIPROCAL_LN2").as_deref() == Ok("1"))
-            .then(zkie_gpt2_124m_block::config::reciprocal_ln2::candidate),
+        reciprocal_ln2: (std::env::var("ZKIE_RECIPROCAL_LN2").as_deref() == Ok("1")).then(|| {
+            let bits = std::env::var("ZKIE_RECIPROCAL_LN2_BITS")
+                .map(|s| s.parse().expect("reciprocal fraction"))
+                .unwrap_or(19);
+            zkie_gpt2_124m_block::config::reciprocal_ln2::candidate_with_fraction(bits)
+                .expect("supported reciprocal fraction")
+        }),
         reciprocal_ln1: (std::env::var("ZKIE_RECIPROCAL_LN1").as_deref() == Ok("1"))
             .then(zkie_gpt2_124m_block::config::reciprocal_ln2::ln1_candidate),
         weights: read(&q.join("validation-W.i64le")),
@@ -928,7 +933,8 @@ fn real_60_independent_bucket_model() {
         if p.reciprocal_ln2.is_some() {
             controls.extend([
                 Proof::research_reciprocal_omit_relation,
-                Proof::research_reciprocal_omit_input_bridge,
+                Proof::research_reciprocal_omit_input_relation,
+                Proof::research_reciprocal_omit_input_merge,
                 Proof::research_reciprocal_wrong_root,
                 Proof::research_reciprocal_wrong_merge,
                 Proof::research_omit_ln1,
@@ -1241,7 +1247,8 @@ fn reciprocal_saved_model_controls() {
     v.verify(&statement, &c, &p).unwrap();
     for f in [
         Proof::research_reciprocal_omit_relation,
-        Proof::research_reciprocal_omit_input_bridge,
+        Proof::research_reciprocal_omit_input_relation,
+        Proof::research_reciprocal_omit_input_merge,
         Proof::research_reciprocal_wrong_root,
         Proof::research_reciprocal_wrong_merge,
         Proof::research_omit_ln2,

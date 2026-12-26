@@ -5,6 +5,9 @@ pub struct Terminal {
     pub slot: Slot,
 }
 impl Relation for Terminal {
+    fn permits_terminal_claim_merge(&self) -> bool {
+        true
+    }
     fn kind(&self) -> NodeKind {
         NodeKind::Data
     }

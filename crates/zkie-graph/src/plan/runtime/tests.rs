@@ -252,6 +252,7 @@ mod transcript_handoff_tests {
             transcript: true,
             next,
             merge: false,
+            terminal_merge: false,
             inactive: false,
         }
     }
@@ -717,6 +718,281 @@ mod shared_virtual_dag_tests {
             .verify(&backend, &roots, &output, &reordered, drive)
             .is_err());
     }
+    #[test]
+    fn weighted_add_binds_factor_and_both_sources() {
+        use crate::node::op_node::weighted_add::WeightedAdd;
+        let backend = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let plan = |factor| {
+            Plan::new(
+                vec![
+                    Box::new(WeightedAdd {
+                        out: Slot(0),
+                        left: Slot(1),
+                        right: Slot(2),
+                        factor,
+                    }),
+                    Box::new(Terminal { slot: Slot(1) }),
+                    Box::new(Terminal { slot: Slot(2) }),
+                ],
+                Slot(0),
+                vec![],
+            )
+            .unwrap()
+        };
+        let a: Vec<_> = (0..256).map(|i| Scalar::new(i)).collect();
+        let b: Vec<_> = (0..256).map(|i| Scalar::new(i + 9)).collect();
+        let (ar, ad) = backend.commit(&a, &mut backend.context()).unwrap();
+        let (br, bd) = backend.commit(&b, &mut backend.context()).unwrap();
+        let roots = HashMap::from([(Slot(1), ar), (Slot(2), br)]);
+        let tables = plan(4096)
+            .compute_from_terminals(&[(Slot(1), &a), (Slot(2), &b)], compute)
+            .unwrap();
+        let output = tables[&Slot(0)].clone();
+        assert_eq!(output[27], a[27] + Scalar::new(4096) * b[27]);
+        let witness = Witness {
+            tables: tables.iter().map(|(s, t)| (*s, t.as_slice())).collect(),
+            openings: HashMap::from([(Slot(1), ad), (Slot(2), bd)]),
+        };
+        let proof = plan(4096)
+            .prove(&backend, &roots, witness, &output, drive)
+            .unwrap();
+        plan(4096)
+            .verify(&backend, &roots, &output, &proof, drive)
+            .unwrap();
+        assert!(plan(2048)
+            .verify(&backend, &roots, &output, &proof, drive)
+            .is_err());
+        let mut wrong = output.clone();
+        wrong[0] += Scalar::new(1);
+        assert!(plan(4096)
+            .verify(&backend, &roots, &wrong, &proof, drive)
+            .is_err());
+    }
+
+    #[test]
+    fn deferred_terminal_remains_an_explicit_obligation() {
+        let backend = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let make_plan = || {
+            Plan::new(
+                vec![
+                    Box::new(Sub {
+                        out: Slot(0),
+                        left: Slot(1),
+                        right: Slot(2),
+                    }),
+                    Box::new(DeferredTerminal { slot: Slot(1) }),
+                    Box::new(Terminal { slot: Slot(2) }),
+                ],
+                Slot(0),
+                vec![],
+            )
+            .unwrap()
+        };
+        let x: Vec<_> = (0..256).map(|i| Scalar::new(i + 3)).collect();
+        let y: Vec<_> = (0..256).map(|i| Scalar::new(i + 5)).collect();
+        let (y_root, y_data) = backend.commit(&y, &mut backend.context()).unwrap();
+        let roots = HashMap::from([(Slot(2), y_root)]);
+        let plan = make_plan();
+        let tables = plan
+            .compute_from_terminals(&[(Slot(1), &x), (Slot(2), &y)], compute)
+            .unwrap();
+        let point = vec![Scalar::new(7); 8];
+        let claim = Claim {
+            value: zkie_core::protocols::tensor::public::evaluate(&point, |i| tables[&Slot(0)][i])
+                .unwrap(),
+            point,
+        };
+        let witness = || Witness {
+            tables: tables.iter().map(|(s, t)| (*s, t.as_slice())).collect(),
+            openings: HashMap::from([(Slot(2), y_data.clone())]),
+        };
+        assert!(make_plan()
+            .prove_multi_claims(
+                &backend,
+                &roots,
+                witness(),
+                &[(Slot(0), claim.clone())],
+                drive
+            )
+            .is_err());
+        let (proof, pending) = plan
+            .prove_multi_claims_deferred(
+                &backend,
+                &roots,
+                witness(),
+                &[(Slot(0), claim.clone())],
+                drive,
+            )
+            .unwrap();
+        assert!(make_plan()
+            .verify_multi_claims(&backend, &roots, &[(Slot(0), claim.clone())], &proof, drive)
+            .is_err());
+        let verified = make_plan()
+            .verify_multi_claims_deferred(
+                &backend,
+                &roots,
+                &[(Slot(0), claim.clone())],
+                &proof,
+                drive,
+            )
+            .unwrap();
+        assert_eq!(pending[&Slot(1)], verified[&Slot(1)]);
+        let obligation = &verified[&Slot(1)][0];
+        assert_eq!(
+            obligation.value,
+            zkie_core::protocols::tensor::public::evaluate(&obligation.point, |i| x[i]).unwrap()
+        );
+        let mut wrong = claim;
+        wrong.value += Scalar::new(1);
+        assert!(make_plan()
+            .verify_multi_claims_deferred(&backend, &roots, &[(Slot(0), wrong)], &proof, drive)
+            .is_err());
+    }
+
+    #[test]
+    fn full_domain_terminal_claims_merge_and_verify() {
+        let backend = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let make_plan = || {
+            Plan::new(
+                vec![
+                    Box::new(Add {
+                        out: Slot(0),
+                        left: Slot(1),
+                        right: Slot(2),
+                    }),
+                    Box::new(Virtual {
+                        out: Slot(1),
+                        upstream: Slot(3),
+                    }),
+                    Box::new(Mul {
+                        out: Slot(3),
+                        left: Slot(5),
+                        right: Slot(6),
+                    }),
+                    Box::new(Virtual {
+                        out: Slot(2),
+                        upstream: Slot(4),
+                    }),
+                    Box::new(Mul {
+                        out: Slot(4),
+                        left: Slot(5),
+                        right: Slot(7),
+                    }),
+                    Box::new(Terminal { slot: Slot(5) }),
+                    Box::new(Terminal { slot: Slot(6) }),
+                    Box::new(Terminal { slot: Slot(7) }),
+                ],
+                Slot(0),
+                vec![(Slot(0), Slot(3)), (Slot(3), Slot(4))],
+            )
+            .unwrap()
+            .with_claim_merging()
+            .unwrap()
+            .with_terminal_claim_merging()
+            .unwrap()
+        };
+        let mut roots = HashMap::new();
+        let mut openings = HashMap::new();
+        let input: Vec<_> = (5..=7)
+            .map(|slot| {
+                let table = (0..256)
+                    .map(|i| Scalar::new(i + slot as u64))
+                    .collect::<Vec<_>>();
+                let (root, data) = backend.commit(&table, &mut backend.context()).unwrap();
+                roots.insert(Slot(slot), root);
+                openings.insert(Slot(slot), data);
+                (Slot(slot), table)
+            })
+            .collect();
+        let plan = make_plan();
+        let borrowed: Vec<_> = input
+            .iter()
+            .map(|(slot, table)| (*slot, table.as_slice()))
+            .collect();
+        let tables = plan.compute_from_terminals(&borrowed, compute).unwrap();
+        let output = tables[&Slot(0)].clone();
+        let witness = Witness {
+            tables: tables.iter().map(|(s, t)| (*s, t.as_slice())).collect(),
+            openings: openings.clone(),
+        };
+        let proof = plan
+            .prove(&backend, &roots, witness, &output, drive)
+            .unwrap();
+        let merged_terminal = proof
+            .items
+            .iter()
+            .flatten()
+            .filter_map(|item| item.downcast_ref::<BatchedProof>())
+            .filter(|batch| {
+                batch
+                    .child
+                    .downcast_ref::<Vec<Opening>>()
+                    .is_some_and(|openings| openings.len() == 1)
+            })
+            .count();
+        assert_eq!(merged_terminal, 1);
+        let bytes = proof.to_bytes().unwrap();
+        let decoded = Proof::from_bytes(&bytes).unwrap();
+        make_plan()
+            .verify(&backend, &roots, &output, &decoded, drive)
+            .unwrap();
+        let point = vec![Scalar::new(7); 8];
+        let root = Claim {
+            value: zkie_core::protocols::tensor::public::evaluate(&point, |i| output[i]).unwrap(),
+            point,
+        };
+        let witness = Witness {
+            tables: tables.iter().map(|(s, t)| (*s, t.as_slice())).collect(),
+            openings,
+        };
+        let (routed, proved) = make_plan()
+            .prove_multi_claims_with_closed(
+                &backend,
+                &roots,
+                witness,
+                &[(Slot(0), root.clone())],
+                drive,
+            )
+            .unwrap();
+        let checked = make_plan()
+            .verify_multi_claims_with_closed(&backend, &roots, &[(Slot(0), root)], &routed, drive)
+            .unwrap();
+        assert_eq!(proved[&Slot(5)], checked[&Slot(5)]);
+        let input_claim = &checked[&Slot(5)][0];
+        let expected =
+            zkie_core::protocols::tensor::public::evaluate(&input_claim.point, |i| input[0].1[i])
+                .unwrap();
+        assert_eq!(input_claim.value, expected);
+        let mut wrong_output = output.clone();
+        wrong_output[0] += Scalar::new(1);
+        assert!(make_plan()
+            .verify(&backend, &roots, &wrong_output, &decoded, drive)
+            .is_err());
+        let mut wrong_opening = Proof::from_bytes(&bytes).unwrap();
+        wrong_opening.research_replace_terminal_opening().unwrap();
+        assert!(make_plan()
+            .verify(&backend, &roots, &output, &wrong_opening, drive)
+            .is_err());
+    }
+
     #[test]
     fn shared_virtual_claims_merge_and_still_close() {
         let backend = crate::test_support::backend(Parameters {

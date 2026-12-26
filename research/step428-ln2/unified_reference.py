@@ -11,7 +11,7 @@ import numpy as np
 p=argparse.ArgumentParser()
 for name in ('input','ln1','qkv-weight','qkv-bias','table','projection-weight','projection-bias','ln2-gamma','ln2-beta','out'):
     p.add_argument('--'+name,type=Path,required=True)
-p.add_argument('--model-output',type=Path);p.add_argument('--capture',type=Path)
+p.add_argument('--model-output',type=Path);p.add_argument('--capture',type=Path);p.add_argument('--reciprocal-fraction',type=int,default=19,choices=range(12,20))
 a=p.parse_args(); L,T,H,D,N=60,64,12,64,768
 
 def load(path,shape):
@@ -61,10 +61,10 @@ if int(np.max(np.abs(projected)))+int(np.max(np.abs(x[:L])))*(1<<39)>=2**63:rais
 gamma=load(a.ln2_gamma,(N,));beta=load(a.ln2_beta,(N,));output=np.zeros((T,N),dtype='<i8')
 for r in range(L):
     row=list(map(int,residual[r]));mean,ra=divmod(sum(row),N);center=[v-mean for v in row];ss=sum(v*v for v in center)
-    variance=100000*(N*ss-ra*ra)+N*N*(1<<102);target=100000*N*N*(1<<140)
+    variance=100000*(N*ss-ra*ra)+N*N*(1<<102);target=100000*N*N*(1<<(102+2*a.reciprocal_fraction))
     inv=math.isqrt(target//variance)
     if inv<=0 or not inv*inv*variance<=target<(inv+1)*(inv+1)*variance:raise ValueError('reciprocal')
-    for j,z in enumerate(center):output[r,j]=((z*inv//(1<<58))*int(gamma[j]))//4096+int(beta[j])
+    for j,z in enumerate(center):output[r,j]=((z*inv//(1<<(39+a.reciprocal_fraction)))*int(gamma[j]))//4096+int(beta[j])
 a.out.mkdir(parents=True,exist_ok=True)
 for name,arr in [('qkv',qkv),('scores',scores),('probability',prob),('context',context),('projection',projected),('residual',residual),('output',output)]:
     np.asarray(arr,dtype='<i8').tofile(a.out/(name+'.i64le'))

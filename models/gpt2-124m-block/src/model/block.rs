@@ -237,9 +237,15 @@ impl Proof {
         }
     }
     #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_omit_input_bridge(&mut self) {
+    pub fn research_reciprocal_omit_input_merge(&mut self) {
         if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_omit_input_bridge();
+            p.research_omit_input_merge();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_reciprocal_omit_input_relation(&mut self) {
+        if let Some(p) = &mut self.reciprocal_ln2 {
+            p.research_omit_input_relation();
         }
     }
     #[cfg(feature = "research-test-hooks")]

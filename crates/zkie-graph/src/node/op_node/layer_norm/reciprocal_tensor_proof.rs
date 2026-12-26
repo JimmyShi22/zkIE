@@ -11,7 +11,6 @@ use super::{
     reciprocal_tensor_witness::TensorWitness,
 };
 use crate::{
-    node::data_node::claim_bridge,
     plan::{
         execution::{Phase, Program, Slot},
         runtime::{Plan, Proof as GraphProof, State, Witness},
@@ -28,15 +27,20 @@ type Evaluation = Claim<Vec<Scalar>, Scalar>;
 pub struct Proof {
     ranges: reciprocal_tensor_ranges::Proof,
     graphs: Vec<Vec<u8>>,
-    input_bridges: Vec<claim_bridge::Proof>,
+    input_merges: Vec<crate::claim::merge::Proof>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub fn research_omit_relation(&mut self) {
         self.graphs.pop();
     }
-    pub fn research_omit_input_bridge(&mut self) {
-        self.input_bridges.pop();
+    pub fn research_omit_input_merge(&mut self) {
+        self.input_merges.pop();
+    }
+    pub fn research_omit_input_relation(&mut self) {
+        if let Some(product) = self.graphs.get_mut(3) {
+            product.clear();
+        }
     }
 }
 fn combined(
@@ -134,6 +138,7 @@ fn roots_for(
 ) -> Result<HashMap<Slot, Commitment>, &'static str> {
     mapping
         .iter()
+        .filter(|(_, source)| !matches!(source, Source::Input(_)))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -184,6 +189,7 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
+        .filter(|(_, source)| !matches!(source, Source::Input(_)))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -224,6 +230,110 @@ where
     plan.clone()
         .verify_multi_claims(b, &roots, claims, &proof, |p, s, phase| drive(p, s, phase))
 }
+// Reuse evaluations already authenticated at the product plan's terminals.
+fn product_prove<D>(
+    plan: &Plan,
+    b: &Backend,
+    mapping: &HashMap<Slot, Source>,
+    committed: &SourceCommitments,
+    tables: &Tables,
+    claims: &[(Slot, Evaluation)],
+    drive: &D,
+) -> Result<(Vec<u8>, HashMap<Slot, Vec<Evaluation>>), &'static str>
+where
+    D: for<'a> Fn(
+        &Program<State<'a>, &'static str>,
+        &mut State<'a>,
+        Phase,
+    ) -> Result<(), &'static str>,
+{
+    let roots = roots_for(mapping, &committed.roots)?;
+    let openings = mapping
+        .iter()
+        .filter(|(_, source)| !matches!(source, Source::Input(_)))
+        .map(|(&slot, source)| {
+            Ok((
+                slot,
+                committed
+                    .data
+                    .get(source)
+                    .ok_or("reciprocal opening")?
+                    .clone(),
+            ))
+        })
+        .collect::<Result<_, &'static str>>()?;
+    let witness = Witness {
+        tables: tables
+            .iter()
+            .map(|(&slot, v)| (slot, v.as_slice()))
+            .collect(),
+        openings,
+    };
+    let (proof, closed) =
+        plan.clone()
+            .prove_multi_claims_deferred(b, &roots, witness, claims, |p, s, phase| {
+                drive(p, s, phase)
+            })?;
+    Ok((proof.to_bytes()?, closed))
+}
+fn product_verify<D>(
+    plan: &Plan,
+    b: &Backend,
+    mapping: &HashMap<Slot, Source>,
+    sources: &HashMap<Source, Commitment>,
+    claims: &[(Slot, Evaluation)],
+    proof: &[u8],
+    drive: &D,
+) -> Result<HashMap<Slot, Vec<Evaluation>>, &'static str>
+where
+    D: for<'a> Fn(
+        &Program<State<'a>, &'static str>,
+        &mut State<'a>,
+        Phase,
+    ) -> Result<(), &'static str>,
+{
+    let roots = roots_for(mapping, sources)?;
+    let proof = GraphProof::from_bytes(proof)?;
+    plan.clone()
+        .verify_multi_claims_deferred(b, &roots, claims, &proof, |p, s, phase| drive(p, s, phase))
+}
+fn input_merge_context(
+    backend: &Backend,
+    global: &[u8],
+    chunk: usize,
+) -> zkie_core::pcs::whir::Context {
+    let mut ctx = backend.context();
+    ctx.append(b"reciprocal-input-virtual-merge-v1", global);
+    ctx.append(b"chunk", &(chunk as u64).to_le_bytes());
+    ctx
+}
+fn input_pending(
+    plan: &TensorPlan,
+    product: &HashMap<Slot, Vec<Evaluation>>,
+    ranges: &HashMap<Source, zkie_core::protocols::multipoint::Evaluation>,
+    chunk: usize,
+) -> Result<Vec<Evaluation>, &'static str> {
+    let slot = *plan
+        .product
+        .input
+        .get(chunk)
+        .ok_or("reciprocal input slot")?;
+    let mut claims = product
+        .get(&slot)
+        .cloned()
+        .ok_or("reciprocal input evaluation")?;
+    if claims.is_empty() {
+        return Err("reciprocal input evaluation");
+    }
+    let range = ranges
+        .get(&Source::Input(chunk))
+        .ok_or("reciprocal input range claim")?;
+    claims.push(Claim {
+        point: range.point.clone(),
+        value: range.value,
+    });
+    Ok(claims)
+}
 /// Prove all native source ranges and all five relation plans. Output claims
 /// are caller-owned. Returned input claims remain pending and must be closed.
 pub fn prove_grouped<D>(
@@ -252,7 +362,7 @@ where
     let chunks = plan.affine.output.len();
     let bound = combined_groups(binding, output, chunks, backend.num_variables())?;
     let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, &committed.roots, &bound)?;
-    let ranges = {
+    let (ranges, range_pending) = {
         let _scope = zkie_core::metrics::Scope::new("source-ranges");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
         reciprocal_tensor_ranges::prove(
@@ -338,10 +448,10 @@ where
             &drive,
         )?
     });
-    graphs.push({
+    let (product_graph, product_closed) = {
         let _scope = zkie_core::metrics::Scope::new("product");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
-        stage_prove(
+        product_prove(
             &plan.product.plan,
             backend,
             &layout.product,
@@ -350,7 +460,8 @@ where
             &product_claim,
             &drive,
         )?
-    });
+    };
+    graphs.push(product_graph);
     graphs.push({
         let _scope = zkie_core::metrics::Scope::new("affine");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
@@ -364,32 +475,24 @@ where
             &drive,
         )?
     });
-    let mut bridges = Vec::new();
-    let mut input = Vec::new();
+    let mut input = Vec::with_capacity(chunks);
+    let mut input_merges = Vec::with_capacity(chunks);
     for k in 0..chunks {
-        let src = Source::Input(k);
-        let (claim, proof) = claim_bridge::prove(
-            backend,
-            committed.roots.get(&src).ok_or("reciprocal input root")?,
-            committed
-                .data
-                .get(&src)
-                .ok_or("reciprocal input data")?
-                .clone(),
-            &global,
-            k as u64,
-        )?;
-        input.push(Claim {
-            point: claim.point,
-            value: claim.value,
-        });
-        bridges.push(proof);
+        let claims = input_pending(plan, &product_closed, &range_pending, k)?;
+        let table = tables
+            .product
+            .get(&plan.product.input[k])
+            .ok_or("reciprocal input table")?;
+        let mut ctx = input_merge_context(backend, &global, k);
+        let (claim, proof) = crate::claim::merge::prove(&mut ctx, Slot(k), &claims, table)?;
+        input.push(claim);
+        input_merges.push(proof);
     }
     Ok((
         Proof {
             ranges,
             graphs,
-            input_bridges: bridges,
+            input_merges,
         },
         input,
     ))
@@ -418,16 +521,16 @@ where
     let layout = Layout::new(plan)?;
     expected_static(&layout, roots, static_roots)?;
     let chunks = plan.affine.output.len();
-    if proof.graphs.len() != 5 || proof.input_bridges.len() != chunks {
+    if proof.graphs.len() != 5 || proof.input_merges.len() != chunks {
         return Err("reciprocal tensor proof shape");
     }
     let bound = combined_groups(binding, output, chunks, backend.num_variables())?;
     let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, roots, &bound)?;
-    {
+    let range_pending = {
         let _scope = zkie_core::metrics::Scope::new("source-ranges");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
-        reciprocal_tensor_ranges::verify(backend, plan, instance, roots, &bound, &proof.ranges)?;
-    }
+        reciprocal_tensor_ranges::verify(backend, plan, instance, roots, &bound, &proof.ranges)?
+    };
     let row_backend = backend
         .with_num_variables(usize::from(plan.token_bits).max(Backend::minimum_num_variables()))
         .map_err(|_| "reciprocal row backend")?;
@@ -506,10 +609,10 @@ where
             &drive,
         )?;
     }
-    {
+    let product_closed = {
         let _scope = zkie_core::metrics::Scope::new("product");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
-        stage_verify(
+        product_verify(
             &plan.product.plan,
             backend,
             &layout.product,
@@ -517,8 +620,8 @@ where
             &product_claim,
             &proof.graphs[3],
             &drive,
-        )?;
-    }
+        )?
+    };
     {
         let _scope = zkie_core::metrics::Scope::new("affine");
         let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
@@ -532,20 +635,16 @@ where
             &drive,
         )?;
     }
-    let mut input = Vec::new();
+    let mut input = Vec::with_capacity(chunks);
     for k in 0..chunks {
-        let src = Source::Input(k);
-        let claim = claim_bridge::verify(
-            backend,
-            roots.get(&src).ok_or("reciprocal input root")?,
-            &global,
-            k as u64,
-            &proof.input_bridges[k],
-        )?;
-        input.push(Claim {
-            point: claim.point,
-            value: claim.value,
-        });
+        let claims = input_pending(plan, &product_closed, &range_pending, k)?;
+        let mut ctx = input_merge_context(backend, &global, k);
+        input.push(crate::claim::merge::verify(
+            &mut ctx,
+            Slot(k),
+            &claims,
+            &proof.input_merges[k],
+        )?);
     }
     Ok(input)
 }

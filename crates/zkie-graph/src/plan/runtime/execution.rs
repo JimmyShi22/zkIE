@@ -80,6 +80,7 @@ pub(crate) struct Adapter {
     pub(crate) transcript: bool,
     pub(crate) next: Option<usize>,
     pub(crate) merge: bool,
+    pub(crate) terminal_merge: bool,
     pub(crate) inactive: bool,
 }
 #[derive(Clone)]
@@ -137,7 +138,11 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
                 self.leave(s)?;
                 return Ok(Rc::new(Skipped) as Item);
             }
-            let batch = if self.merge && self.rel.kind() == NodeKind::Op && count > 1 {
+            let batch = if self.merge
+                && count > 1
+                && (self.rel.kind() == NodeKind::Op
+                    || (self.terminal_merge && self.rel.permits_terminal_claim_merge()))
+            {
                 let claims = s.take_claims(slot)?;
                 let table = s.table(slot)?.to_vec();
                 let (claim, proof) =
@@ -164,8 +169,12 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
             }
             check_transition(&before, &s.claims_snapshot(), self.rel.as_ref(), &emitted)?;
             if self.rel.inputs().is_empty() {
-                s.trace
-                    .close_terminal(slot, before.get(&slot).ok_or("terminal claims")?)?;
+                let claims = before.get(&slot).ok_or("terminal claims")?;
+                if self.rel.as_ref().type_id() == std::any::TypeId::of::<DeferredTerminal>() {
+                    s.trace.defer_terminal(slot, claims)?;
+                } else {
+                    s.trace.close_terminal(slot, claims)?;
+                }
             }
             self.leave(s)?;
             let child: Item = if items.len() == 1 {
@@ -211,7 +220,11 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
                 }
                 return self.leave(s);
             }
-            let child = if self.merge && self.rel.kind() == NodeKind::Op && count > 1 {
+            let child = if self.merge
+                && count > 1
+                && (self.rel.kind() == NodeKind::Op
+                    || (self.terminal_merge && self.rel.permits_terminal_claim_merge()))
+            {
                 let batch = p.downcast_ref::<BatchedProof>().ok_or("batch proof")?;
                 let claims = s.take_claims(slot)?;
                 let claim =
@@ -249,8 +262,12 @@ impl<'a> ExecutableNode<State<'a>> for Adapter {
             }
             check_transition(&before, &s.claims_snapshot(), self.rel.as_ref(), &emitted)?;
             if self.rel.inputs().is_empty() {
-                s.trace
-                    .close_terminal(slot, before.get(&slot).ok_or("terminal claims")?)?;
+                let claims = before.get(&slot).ok_or("terminal claims")?;
+                if self.rel.as_ref().type_id() == std::any::TypeId::of::<DeferredTerminal>() {
+                    s.trace.defer_terminal(slot, claims)?;
+                } else {
+                    s.trace.close_terminal(slot, claims)?;
+                }
             }
             self.leave(s)
         })();

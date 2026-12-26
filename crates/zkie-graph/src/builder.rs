@@ -45,6 +45,11 @@ impl Builder {
         let s = self.slot();
         self.add(Box::new(crate::node::Terminal { slot: s }))
     }
+    /// A virtual leaf; its evaluation must be closed by the enclosing graph.
+    pub fn deferred_terminal(&mut self) -> Slot {
+        let s = self.slot();
+        self.add(Box::new(crate::node::DeferredTerminal { slot: s }))
+    }
     pub fn static_terminal(&mut self) -> Slot {
         let s = self.slot();
         self.add(Box::new(crate::node::StaticTerminal { slot: s }))
@@ -112,6 +117,28 @@ impl Builder {
     }
     pub fn add_op(&mut self, a: Slot, b: Slot) -> Result<Slot, &'static str> {
         self.binary(0, a, b)
+    }
+    /// Exact linear relation left + factor * right; ranges remain caller obligations.
+    pub fn weighted_add(
+        &mut self,
+        left: Slot,
+        right: Slot,
+        factor: u64,
+    ) -> Result<Slot, &'static str> {
+        if factor == 0 || factor > i64::MAX as u64 {
+            return Err("weighted add factor");
+        }
+        let left = self.edge(left)?;
+        let right = self.edge(right)?;
+        let out = self.slot();
+        Ok(
+            self.add(Box::new(crate::node::op_node::weighted_add::WeightedAdd {
+                out,
+                left,
+                right,
+                factor,
+            })),
+        )
     }
     pub fn sub(&mut self, a: Slot, b: Slot) -> Result<Slot, &'static str> {
         self.binary(1, a, b)

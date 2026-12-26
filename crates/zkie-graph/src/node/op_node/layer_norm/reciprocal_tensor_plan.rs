@@ -17,6 +17,7 @@ use zkie_core::pcs::whir::Scalar;
 pub struct FeatureInputs {
     pub normalized: Vec<Slot>,
     pub remainders: Vec<Vec<Slot>>,
+    pub middle: Option<[Vec<Slot>; 2]>,
 }
 pub struct StatisticsPlan {
     pub plan: Plan,
@@ -58,13 +59,48 @@ pub struct TensorPlan {
     pub token_bits: u8,
     pub feature_bits: u8,
 }
-fn feature_inputs(g: &mut Builder, chunks: usize, limbs: usize) -> FeatureInputs {
-    FeatureInputs {
-        normalized: (0..chunks).map(|_| g.terminal()).collect(),
-        remainders: (0..limbs)
-            .map(|_| (0..chunks).map(|_| g.terminal()).collect())
-            .collect(),
+fn feature_inputs(
+    g: &mut Builder,
+    chunks: usize,
+    limbs: usize,
+    instance: &Frozen,
+) -> Result<FeatureInputs, &'static str> {
+    let normalized = (0..chunks).map(|_| g.terminal()).collect();
+    let middle = match instance.strategy() {
+        reciprocal_strategy::Strategy::Direct(_) => None,
+        reciprocal_strategy::Strategy::Split(_) => Some([
+            (0..chunks).map(|_| g.terminal()).collect::<Vec<_>>(),
+            (0..chunks).map(|_| g.terminal()).collect::<Vec<_>>(),
+        ]),
+    };
+    let mut remainders = Vec::with_capacity(limbs);
+    for limb in 0..limbs {
+        if limb == 1 {
+            if let (Some(parts), reciprocal_strategy::Strategy::Split(cfg)) =
+                (&middle, instance.strategy())
+            {
+                let shift = cfg
+                    .split_bits
+                    .checked_sub(instance.config().limb_bits)
+                    .ok_or("reciprocal middle split")?;
+                let factor = 1u64
+                    .checked_shl(u32::from(shift))
+                    .ok_or("reciprocal middle factor")?;
+                remainders.push(
+                    (0..chunks)
+                        .map(|k| g.weighted_add(parts[0][k], parts[1][k], factor))
+                        .collect::<Result<Vec<_>, _>>()?,
+                );
+                continue;
+            }
+        }
+        remainders.push((0..chunks).map(|_| g.terminal()).collect());
     }
+    Ok(FeatureInputs {
+        normalized,
+        remainders,
+        middle,
+    })
 }
 fn broadcast(
     g: &mut Builder,
@@ -117,7 +153,7 @@ pub fn build(
     };
     let row = reciprocal_row_plan::build(instance)?;
     let mut g = Builder::new();
-    let feature = feature_inputs(&mut g, chunks, r);
+    let feature = feature_inputs(&mut g, chunks, r, instance)?;
     let statistics: Vec<_> = (0..row.statistics.len())
         .map(|_| g.native_terminal(usize::from(token_bits), false))
         .collect::<Result<_, _>>()?;
@@ -135,7 +171,9 @@ pub fn build(
         let b = broadcast(&mut g, b, total, feature_bits..total)?;
         roots.push(g.sub(a, b)?);
     }
-    let plan = g.finish_multi(roots.clone(), true)?;
+    let plan = g
+        .finish_multi(roots.clone(), true)?
+        .with_terminal_claim_merging()?;
     let statistics = StatisticsPlan {
         plan,
         feature,
@@ -143,7 +181,7 @@ pub fn build(
         roots,
     };
     let mut g = Builder::new();
-    let feature = feature_inputs(&mut g, chunks, r);
+    let feature = feature_inputs(&mut g, chunks, r, instance)?;
     let reciprocal = g.native_terminal(usize::from(token_bits), false)?;
     let mean_remainder = g.native_terminal(usize::from(token_bits), false)?;
     let mean_bits = (usize::BITS - (c.features - 1).leading_zeros()) as usize;
@@ -192,7 +230,9 @@ pub fn build(
             carries: &cc,
         },
     )?;
-    let plan = g.finish_multi(roots.clone(), true)?;
+    let plan = g
+        .finish_multi(roots.clone(), true)?
+        .with_terminal_claim_merging()?;
     let mean = MeanPlan {
         plan,
         feature,
@@ -203,19 +243,15 @@ pub fn build(
         roots,
     };
     let mut g = Builder::new();
-    let feature = feature_inputs(&mut g, chunks, r);
-    let input = (0..chunks).map(|_| g.terminal()).collect::<Vec<_>>();
+    let feature = feature_inputs(&mut g, chunks, r, instance)?;
+    let input = (0..chunks)
+        .map(|_| g.deferred_terminal())
+        .collect::<Vec<_>>();
     let mean_slot = g.native_terminal(usize::from(token_bits), false)?;
     let reciprocal = g.native_terminal(usize::from(token_bits), false)?;
     let a = broadcast(&mut g, mean_slot, total, feature_bits..total)?;
     let b = broadcast(&mut g, reciprocal, total, feature_bits..total)?;
-    let middle: Option<[Vec<Slot>; 2]> = match instance.strategy() {
-        reciprocal_strategy::Strategy::Direct(_) => None,
-        reciprocal_strategy::Strategy::Split(_) => Some([
-            (0..chunks).map(|_| g.terminal()).collect(),
-            (0..chunks).map(|_| g.terminal()).collect(),
-        ]),
-    };
+    let middle = feature.middle.clone();
     let zero = if r < 3 {
         Some(g.public_constant(Scalar::new(0)))
     } else {
@@ -248,7 +284,9 @@ pub fn build(
             middle.as_ref().map(|m| [m[0][k], m[1][k]]),
         )?);
     }
-    let plan = g.finish_multi(roots.clone(), true)?;
+    let plan = g
+        .finish_multi(roots.clone(), true)?
+        .with_terminal_claim_merging()?;
     let product = ProductPlan {
         plan,
         feature,
@@ -287,7 +325,9 @@ pub fn build(
             bb,
         )?);
     }
-    let plan = g.finish_multi(output.clone(), true)?;
+    let plan = g
+        .finish_multi(output.clone(), true)?
+        .with_terminal_claim_merging()?;
     let affine = AffinePlan {
         plan,
         normalized,
@@ -310,7 +350,7 @@ impl TensorPlan {
     pub fn frozen_identity(&self, instance: &Frozen) -> Result<[u8; 32], &'static str> {
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
-        h.update(b"reciprocal-tensor-plan-v1");
+        h.update(b"reciprocal-tensor-plan-v5");
         h.update([self.token_bits, self.feature_bits]);
         if usize::from(self.token_bits) < zkie_core::pcs::whir::Backend::minimum_num_variables() {
             h.update(b"constrained-zero-row-pcs-padding-v1");

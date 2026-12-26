@@ -12,6 +12,7 @@ pub struct Plan {
     numeric_id: Option<crate::numeric::contract::ProofDagId>,
     numeric_spec: Option<crate::numeric::contract::CompiledSpec>,
     merge: bool,
+    terminal_merge: bool,
     inactive: bool,
     compute_program: std::cell::OnceCell<Rc<Program<ComputeState, &'static str>>>,
     proof_layout: std::cell::OnceCell<Rc<Graph>>,
@@ -24,6 +25,15 @@ impl Plan {
             return Err("compile numeric plan with merging");
         }
         self.merge = true;
+        Ok(self)
+    }
+    /// Merge compatible full-domain terminal claims before the committed opening.
+    /// This changes the transcript and must be frozen into the plan identity.
+    pub fn with_terminal_claim_merging(mut self) -> Result<Self, &'static str> {
+        if self.numeric_id.is_some() || !self.merge {
+            return Err("terminal claim merge requires an unfrozen merging plan");
+        }
+        self.terminal_merge = true;
         Ok(self)
     }
     /// Opt in to verified per-edge inactivation in reviewed relations.
@@ -55,6 +65,7 @@ impl Plan {
             if node.as_ref().type_id() != std::any::TypeId::of::<Terminal>()
                 && node.as_ref().type_id() != std::any::TypeId::of::<StaticTerminal>()
                 && node.as_ref().type_id() != std::any::TypeId::of::<NativeTerminal>()
+                && node.as_ref().type_id() != std::any::TypeId::of::<DeferredTerminal>()
             {
                 return Err("input is not a terminal");
             }
@@ -279,6 +290,7 @@ impl Plan {
                 && !(&**n as &dyn Any).is::<Terminal>()
                 && !(&**n as &dyn Any).is::<StaticTerminal>()
                 && !(&**n as &dyn Any).is::<NativeTerminal>()
+                && !(&**n as &dyn Any).is::<DeferredTerminal>()
                 && !(&**n as &dyn Any).is::<PublicConstant>()
             {
                 return Err("untrusted terminal");
@@ -307,6 +319,7 @@ impl Plan {
             numeric_id: None,
             numeric_spec: None,
             merge: false,
+            terminal_merge: false,
             inactive: false,
             compute_program: std::cell::OnceCell::new(),
             proof_layout: std::cell::OnceCell::new(),
@@ -561,6 +574,9 @@ impl Plan {
         let mut b = b"zkie-relations-v2".to_vec();
         if self.merge {
             b.extend(b"-claim-merge-v1");
+        }
+        if self.terminal_merge {
+            b.extend(b"-terminal-claim-merge-v1");
         }
         if self.inactive {
             b.extend(b"-inactive-v1");
@@ -899,6 +915,136 @@ impl Plan {
         }
         Ok(())
     }
+    /// As prove_multi_claims, also returning authenticated terminal evaluations.
+    /// The caller must close any evaluation routed to a separate producer.
+    pub fn prove_multi_claims_with_closed<'a>(
+        self,
+        backend: &'a Backend,
+        roots: &'a HashMap<Slot, Commitment>,
+        witness: Witness<'a>,
+        claims: &[(Slot, Claim<Vec<Scalar>, Scalar>)],
+        drive: impl FnOnce(
+            &Program<State<'a>, &'static str>,
+            &mut State<'a>,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<(Proof, HashMap<Slot, Vec<Claim<Vec<Scalar>, Scalar>>>), &'static str> {
+        let (program, mut state) =
+            self.start(backend, roots, &[], Some(witness), None, Some(claims))?;
+        drive(&program, &mut state, Phase::Prove)?;
+        if state.bad
+            || state.cursor != program.order().len()
+            || !state.no_pending_claims()
+            || !state.trace.complete()
+            || state.target.is_some()
+            || state.handoff.is_none()
+        {
+            return Err("incomplete");
+        }
+        let closed = state.trace.closed_claims()?;
+        Ok((Proof { items: state.proof }, closed))
+    }
+
+    /// Verify every relation and return the same authenticated terminal evaluations.
+    pub fn verify_multi_claims_with_closed<'a>(
+        self,
+        backend: &'a Backend,
+        roots: &'a HashMap<Slot, Commitment>,
+        claims: &[(Slot, Claim<Vec<Scalar>, Scalar>)],
+        proof: &Proof,
+        drive: impl FnOnce(
+            &Program<State<'a>, &'static str>,
+            &mut State<'a>,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<HashMap<Slot, Vec<Claim<Vec<Scalar>, Scalar>>>, &'static str> {
+        let (program, mut state) = self.start(backend, roots, &[], None, None, Some(claims))?;
+        state.proof = proof.items.clone();
+        if state.proof.len() != program.order().len() {
+            return Err("proof length");
+        }
+        drive(&program, &mut state, Phase::Verify)?;
+        if state.bad
+            || state.cursor != program.order().len()
+            || !state.no_pending_claims()
+            || !state.trace.complete()
+            || state.proof.iter().any(Option::is_some)
+            || state.target.is_some()
+            || state.handoff.is_none()
+        {
+            return Err("incomplete");
+        }
+        state.trace.closed_claims()
+    }
+
+    /// Return unresolved terminal claims as explicit obligations for an enclosing graph.
+    pub fn prove_multi_claims_deferred<'a>(
+        self,
+        backend: &'a Backend,
+        roots: &'a HashMap<Slot, Commitment>,
+        witness: Witness<'a>,
+        claims: &[(Slot, Claim<Vec<Scalar>, Scalar>)],
+        drive: impl FnOnce(
+            &Program<State<'a>, &'static str>,
+            &mut State<'a>,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<(Proof, HashMap<Slot, Vec<Claim<Vec<Scalar>, Scalar>>>), &'static str> {
+        let (program, mut state) =
+            self.start(backend, roots, &[], Some(witness), None, Some(claims))?;
+        drive(&program, &mut state, Phase::Prove)?;
+        if state.bad
+            || state.cursor != program.order().len()
+            || !state.no_pending_claims()
+            || !state.trace.complete_with_deferred()
+            || state.target.is_some()
+            || state.handoff.is_none()
+        {
+            return Err("incomplete");
+        }
+        let pending = state.trace.deferred_claims()?;
+        if pending.is_empty() {
+            return Err("no deferred claims");
+        }
+        Ok((Proof { items: state.proof }, pending))
+    }
+    /// A successful result is not a complete proof: every returned claim must
+    /// be authenticated by the enclosing verifier against the same producer.
+    pub fn verify_multi_claims_deferred<'a>(
+        self,
+        backend: &'a Backend,
+        roots: &'a HashMap<Slot, Commitment>,
+        claims: &[(Slot, Claim<Vec<Scalar>, Scalar>)],
+        proof: &Proof,
+        drive: impl FnOnce(
+            &Program<State<'a>, &'static str>,
+            &mut State<'a>,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<HashMap<Slot, Vec<Claim<Vec<Scalar>, Scalar>>>, &'static str> {
+        let (program, mut state) = self.start(backend, roots, &[], None, None, Some(claims))?;
+        state.proof = proof.items.clone();
+        if state.proof.len() != program.order().len() {
+            return Err("proof length");
+        }
+        drive(&program, &mut state, Phase::Verify)?;
+        if state.bad
+            || state.cursor != program.order().len()
+            || !state.no_pending_claims()
+            || !state.trace.complete_with_deferred()
+            || state.proof.iter().any(Option::is_some)
+            || state.target.is_some()
+            || state.handoff.is_none()
+        {
+            return Err("incomplete");
+        }
+        let pending = state.trace.deferred_claims()?;
+        if pending.is_empty() {
+            return Err("no deferred claims");
+        }
+        Ok(pending)
+    }
+
     fn start<'a>(
         self,
         backend: &'a Backend,
@@ -948,6 +1094,9 @@ impl Plan {
         if self.merge {
             ctx.append(b"claim-merging", b"v1");
         }
+        if self.terminal_merge {
+            ctx.append(b"terminal-claim-merging", b"v1");
+        }
         if self.inactive {
             ctx.append(b"runtime-inactive", b"v1");
         }
@@ -982,7 +1131,10 @@ impl Plan {
                 ports[i].push((edge.from, child));
                 ports[j].push((edge.to, child));
             }
-            if n.inputs().is_empty() && !(n.as_ref() as &dyn Any).is::<PublicConstant>() {
+            if n.inputs().is_empty()
+                && !(n.as_ref() as &dyn Any).is::<PublicConstant>()
+                && !(n.as_ref() as &dyn Any).is::<DeferredTerminal>()
+            {
                 expected_roots.insert(n.output());
             }
         }
@@ -1009,7 +1161,10 @@ impl Plan {
             return Err("roots");
         }
         for n in &self.nodes {
-            if n.inputs().is_empty() && !(n.as_ref() as &dyn Any).is::<PublicConstant>() {
+            if n.inputs().is_empty()
+                && !(n.as_ref() as &dyn Any).is::<PublicConstant>()
+                && !(n.as_ref() as &dyn Any).is::<DeferredTerminal>()
+            {
                 let slot = n.output();
                 bind_slot(&mut ctx, b"root-slot", slot);
                 backend
@@ -1130,6 +1285,7 @@ impl Plan {
                         transcript,
                         next: next_by_index[i],
                         merge: self.merge,
+                        terminal_merge: self.terminal_merge,
                         inactive: self.inactive,
                     })
                         as Box<dyn ExecutableNode<State<'a>, Error = &'static str>>,
