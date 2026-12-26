@@ -556,3 +556,5 @@ pub mod reciprocal_affine;
 pub mod reciprocal_square_compact;
 
 pub mod reciprocal_row_plan;
+
+pub mod reciprocal_mean_compact;

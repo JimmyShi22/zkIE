@@ -85,7 +85,7 @@ pub fn append_means(
         remainder_sums,
     })
 }
-/// Square statistics in the order required by reciprocal_square_row. The
+/// Square statistics in the order required by reciprocal_square_compact. The
 /// caller connects the resulting Claims to row-level constraints.
 pub fn append_squares(
     g: &mut Builder,
@@ -94,9 +94,8 @@ pub fn append_squares(
     limbs: &[Vec<Slot>],
 ) -> Result<Vec<Slot>, &'static str> {
     cfg.validate()?;
-    if cfg.limbs != 3
-        || z.len() != cfg.chunks
-        || limbs.len() != 3
+    if z.len() != cfg.chunks
+        || limbs.len() != cfg.limbs
         || limbs.iter().any(|v| v.len() != cfg.chunks)
     {
         return Err("reciprocal square statistics shape");
@@ -113,8 +112,8 @@ pub fn append_squares(
         }
         out.push(reduce(g, &products, cfg.feature_bits)?);
     }
-    for left in 0..3 {
-        for right in left..3 {
+    for left in 0..cfg.limbs {
+        for right in left..cfg.limbs {
             let mut products = Vec::new();
             for chunk in 0..cfg.chunks {
                 products.push(g.mul(limbs[left][chunk], limbs[right][chunk])?);
