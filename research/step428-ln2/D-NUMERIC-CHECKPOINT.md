@@ -85,3 +85,9 @@ because a verifier plan was consumed; the test was corrected and passed.
 The exact-reciprocal Q12 candidate changes 384 of 46,080 valid LN1 outputs relative to the existing integer calculation, with maximum absolute difference 0.000244140625 and mean 0.0000020345052. The old row auxiliary values were checked against the saved fixture. This is an offline reconstruction, not a full-model run; downstream output and proof changes remain unmeasured. Candidate selection is not yet connected to the LayerNorm OpNode or a frozen model configuration.
 
 Old integer output SHA-256: c61b4b2703f7774c992cb555de49abf2fe2bd7dc3514bba6a483fa9de54beac1; candidate: 7376fb2a899576a6dcc743df5844b6dbbc1d0e6b49cb36282e04018fcbebd1d3. Shared-product fixture SHA-256: 4616e4c351dc46a6c9c8fbaa2c21d85f5e0608836301029dbdb6588521495fea. These samples are not global error bounds.
+
+### Shared adjacent-bound component
+
+Using the same committed digit and carry tables across all columns, the Q19 adjacent-square component verified 58 relations and 119 input ranges on 60 real rows. It rejected an omitted relation and a changed relation claim. This test repeated the first real row into unused component lanes; it is not a model Padding test. It used 390 commitments and 720 openings including component range proofs. The reciprocal and variance input digits remain separately committed, not connected to the LayerNorm input, positivity constraints or the complete Block. It is not an end-to-end proof and does not demonstrate any cost target.
+
+The first run returned `nonzero product column`: zero-filled unused lanes did not satisfy the nonzero public target. The standalone fixture was corrected to repeat a valid row; the earlier command output was not separately retained. The successful log and its digest are stored with the evidence.
