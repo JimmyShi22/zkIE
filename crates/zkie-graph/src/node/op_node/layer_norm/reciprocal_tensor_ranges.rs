@@ -72,7 +72,7 @@ impl OpeningBoundary for Boundary {
 pub struct Proof {
     items: Vec<Option<range::Proof>>,
 }
-fn scope(
+pub(crate) fn scope(
     plan: &TensorPlan,
     instance: &Frozen,
     roots: &HashMap<Source, Commitment>,

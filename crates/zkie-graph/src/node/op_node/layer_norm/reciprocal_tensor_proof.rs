@@ -1,0 +1,457 @@
+//! Experimental reciprocal Tensor relation composition. The verifier must
+//! authenticate static roots, validate output claims, and route every returned
+//! input claim to the upstream producer. This is not a Model implementation.
+use super::{
+    reciprocal_instance::Frozen,
+    reciprocal_tensor_commit::SourceCommitments,
+    reciprocal_tensor_execute::{Tables, TensorTables},
+    reciprocal_tensor_plan::TensorPlan,
+    reciprocal_tensor_ranges,
+    reciprocal_tensor_sources::{Layout, Source},
+    reciprocal_tensor_witness::TensorWitness,
+};
+use crate::{
+    node::data_node::claim_bridge,
+    plan::{
+        execution::{Phase, Program, Slot},
+        runtime::{Plan, Proof as GraphProof, State, Witness},
+    },
+    Claim,
+};
+use std::collections::HashMap;
+use zkie_core::{
+    pcs::whir::{Backend, Commitment, Scalar},
+    Transcript,
+};
+type Evaluation = Claim<Vec<Scalar>, Scalar>;
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Proof {
+    ranges: reciprocal_tensor_ranges::Proof,
+    graphs: Vec<Vec<u8>>,
+    input_bridges: Vec<claim_bridge::Proof>,
+}
+fn combined(
+    binding: &[u8],
+    claims: &[Evaluation],
+    chunks: usize,
+    vars: usize,
+) -> Result<Vec<u8>, &'static str> {
+    if binding.is_empty() || claims.len() != chunks || claims.iter().any(|c| c.point.len() != vars)
+    {
+        return Err("reciprocal output claim shape");
+    }
+    let mut b = b"reciprocal-tensor-relations-v1".to_vec();
+    b.extend_from_slice(&(binding.len() as u64).to_le_bytes());
+    b.extend_from_slice(binding);
+    for c in claims {
+        let x =
+            bincode::serialize(&(&c.point, &c.value)).map_err(|_| "reciprocal claim encoding")?;
+        b.extend_from_slice(&(x.len() as u64).to_le_bytes());
+        b.extend_from_slice(&x);
+    }
+    Ok(b)
+}
+fn validate(plan: &TensorPlan, backend: &Backend) -> Result<(), &'static str> {
+    if usize::from(plan.token_bits) < Backend::minimum_num_variables() {
+        return Err("reciprocal row PCS domain unsupported");
+    }
+    if backend.num_variables() != usize::from(plan.token_bits + plan.feature_bits) {
+        return Err("reciprocal tensor backend shape");
+    }
+    Ok(())
+}
+fn expected_static(
+    layout: &Layout,
+    roots: &HashMap<Source, Commitment>,
+    expected: &HashMap<Source, Commitment>,
+) -> Result<(), &'static str> {
+    let statics: Vec<_> = layout
+        .all_sources()
+        .into_iter()
+        .filter(|s| matches!(s, Source::Gamma(_) | Source::Beta(_)))
+        .collect();
+    if expected.len() != statics.len() {
+        return Err("reciprocal static count");
+    }
+    for s in statics {
+        let a = bincode::serialize(roots.get(&s).ok_or("reciprocal static root")?)
+            .map_err(|_| "reciprocal static encoding")?;
+        let b = bincode::serialize(expected.get(&s).ok_or("reciprocal expected static")?)
+            .map_err(|_| "reciprocal static encoding")?;
+        if a != b {
+            return Err("reciprocal static mismatch");
+        }
+    }
+    Ok(())
+}
+fn roots_for(
+    mapping: &HashMap<Slot, Source>,
+    roots: &HashMap<Source, Commitment>,
+) -> Result<HashMap<Slot, Commitment>, &'static str> {
+    mapping
+        .iter()
+        .map(|(&slot, source)| {
+            Ok((
+                slot,
+                roots.get(source).ok_or("reciprocal relation root")?.clone(),
+            ))
+        })
+        .collect()
+}
+fn zero_claims(
+    b: &Backend,
+    global: &[u8],
+    stage: u8,
+    roots: &[Slot],
+    vars: usize,
+) -> Vec<(Slot, Evaluation)> {
+    let mut c = b.context();
+    c.append(b"reciprocal-relation-scope", global);
+    c.append(b"stage", &[stage]);
+    roots
+        .iter()
+        .map(|&s| {
+            (
+                s,
+                Claim {
+                    point: (0..vars).map(|_| c.challenge(b"relation-point")).collect(),
+                    value: Scalar::new(0),
+                },
+            )
+        })
+        .collect()
+}
+fn stage_prove<D>(
+    plan: &Plan,
+    b: &Backend,
+    mapping: &HashMap<Slot, Source>,
+    committed: &SourceCommitments,
+    tables: &Tables,
+    claims: &[(Slot, Evaluation)],
+    drive: &D,
+) -> Result<Vec<u8>, &'static str>
+where
+    D: for<'a> Fn(
+        &Program<State<'a>, &'static str>,
+        &mut State<'a>,
+        Phase,
+    ) -> Result<(), &'static str>,
+{
+    let roots = roots_for(mapping, &committed.roots)?;
+    let openings = mapping
+        .iter()
+        .map(|(&slot, source)| {
+            Ok((
+                slot,
+                committed
+                    .data
+                    .get(source)
+                    .ok_or("reciprocal opening")?
+                    .clone(),
+            ))
+        })
+        .collect::<Result<_, &'static str>>()?;
+    let witness = Witness {
+        tables: tables.iter().map(|(&s, v)| (s, v.as_slice())).collect(),
+        openings,
+    };
+    plan.clone()
+        .prove_multi_claims(b, &roots, witness, claims, |p, s, phase| drive(p, s, phase))?
+        .to_bytes()
+}
+fn stage_verify<D>(
+    plan: &Plan,
+    b: &Backend,
+    mapping: &HashMap<Slot, Source>,
+    sources: &HashMap<Source, Commitment>,
+    claims: &[(Slot, Evaluation)],
+    proof: &[u8],
+    drive: &D,
+) -> Result<(), &'static str>
+where
+    D: for<'a> Fn(
+        &Program<State<'a>, &'static str>,
+        &mut State<'a>,
+        Phase,
+    ) -> Result<(), &'static str>,
+{
+    let roots = roots_for(mapping, sources)?;
+    let proof = GraphProof::from_bytes(proof)?;
+    plan.clone()
+        .verify_multi_claims(b, &roots, claims, &proof, |p, s, phase| drive(p, s, phase))
+}
+/// Prove all native source ranges and all five relation plans. Output claims
+/// are caller-owned. Returned input claims remain pending and must be closed.
+pub fn prove<D>(
+    backend: &Backend,
+    plan: &TensorPlan,
+    instance: &Frozen,
+    w: &TensorWitness,
+    tables: &TensorTables,
+    x: &[i64],
+    gamma: &[i64],
+    beta: &[i64],
+    committed: &SourceCommitments,
+    binding: &[u8],
+    output: &[Evaluation],
+    drive: D,
+) -> Result<(Proof, Vec<Evaluation>), &'static str>
+where
+    D: for<'a> Fn(
+        &Program<State<'a>, &'static str>,
+        &mut State<'a>,
+        Phase,
+    ) -> Result<(), &'static str>,
+{
+    validate(plan, backend)?;
+    let layout = Layout::new(plan)?;
+    let chunks = plan.affine.output.len();
+    let bound = combined(binding, output, chunks, backend.num_variables())?;
+    let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, &committed.roots, &bound)?;
+    let ranges = reciprocal_tensor_ranges::prove(
+        backend, plan, instance, w, x, gamma, beta, committed, &bound,
+    )?;
+    let row_backend = backend
+        .with_num_variables(usize::from(plan.token_bits))
+        .map_err(|_| "reciprocal row backend")?;
+    let row_claim = zero_claims(
+        &row_backend,
+        &global,
+        0,
+        &plan.row.roots,
+        usize::from(plan.token_bits),
+    );
+    let stat_claim = zero_claims(
+        backend,
+        &global,
+        1,
+        &plan.statistics.roots,
+        backend.num_variables(),
+    );
+    let mean_claim = zero_claims(
+        backend,
+        &global,
+        2,
+        &plan.mean.roots,
+        backend.num_variables(),
+    );
+    let product_claim = zero_claims(
+        backend,
+        &global,
+        3,
+        &plan.product.roots,
+        backend.num_variables(),
+    );
+    let affine_claim: Vec<_> = plan
+        .affine
+        .output
+        .iter()
+        .copied()
+        .zip(output.iter().cloned())
+        .collect();
+    let mut graphs = Vec::new();
+    graphs.push(stage_prove(
+        &plan.row.plan,
+        &row_backend,
+        &layout.row,
+        committed,
+        &tables.row,
+        &row_claim,
+        &drive,
+    )?);
+    graphs.push(stage_prove(
+        &plan.statistics.plan,
+        backend,
+        &layout.statistics,
+        committed,
+        &tables.statistics,
+        &stat_claim,
+        &drive,
+    )?);
+    graphs.push(stage_prove(
+        &plan.mean.plan,
+        backend,
+        &layout.mean,
+        committed,
+        &tables.mean,
+        &mean_claim,
+        &drive,
+    )?);
+    graphs.push(stage_prove(
+        &plan.product.plan,
+        backend,
+        &layout.product,
+        committed,
+        &tables.product,
+        &product_claim,
+        &drive,
+    )?);
+    graphs.push(stage_prove(
+        &plan.affine.plan,
+        backend,
+        &layout.affine,
+        committed,
+        &tables.affine,
+        &affine_claim,
+        &drive,
+    )?);
+    let mut bridges = Vec::new();
+    let mut input = Vec::new();
+    for k in 0..chunks {
+        let src = Source::Input(k);
+        let (claim, proof) = claim_bridge::prove(
+            backend,
+            committed.roots.get(&src).ok_or("reciprocal input root")?,
+            committed
+                .data
+                .get(&src)
+                .ok_or("reciprocal input data")?
+                .clone(),
+            &global,
+            k as u64,
+        )?;
+        input.push(Claim {
+            point: claim.point,
+            value: claim.value,
+        });
+        bridges.push(proof);
+    }
+    Ok((
+        Proof {
+            ranges,
+            graphs,
+            input_bridges: bridges,
+        },
+        input,
+    ))
+}
+/// Authenticates the relations and static roots, returning pending input claims.
+/// The caller must independently authenticate output claims and close inputs.
+pub fn verify<D>(
+    backend: &Backend,
+    plan: &TensorPlan,
+    instance: &Frozen,
+    roots: &HashMap<Source, Commitment>,
+    static_roots: &HashMap<Source, Commitment>,
+    binding: &[u8],
+    output: &[Evaluation],
+    proof: &Proof,
+    drive: D,
+) -> Result<Vec<Evaluation>, &'static str>
+where
+    D: for<'a> Fn(
+        &Program<State<'a>, &'static str>,
+        &mut State<'a>,
+        Phase,
+    ) -> Result<(), &'static str>,
+{
+    validate(plan, backend)?;
+    let layout = Layout::new(plan)?;
+    expected_static(&layout, roots, static_roots)?;
+    let chunks = plan.affine.output.len();
+    if proof.graphs.len() != 5 || proof.input_bridges.len() != chunks {
+        return Err("reciprocal tensor proof shape");
+    }
+    let bound = combined(binding, output, chunks, backend.num_variables())?;
+    let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, roots, &bound)?;
+    reciprocal_tensor_ranges::verify(backend, plan, instance, roots, &bound, &proof.ranges)?;
+    let row_backend = backend
+        .with_num_variables(usize::from(plan.token_bits))
+        .map_err(|_| "reciprocal row backend")?;
+    let row_claim = zero_claims(
+        &row_backend,
+        &global,
+        0,
+        &plan.row.roots,
+        usize::from(plan.token_bits),
+    );
+    let stat_claim = zero_claims(
+        backend,
+        &global,
+        1,
+        &plan.statistics.roots,
+        backend.num_variables(),
+    );
+    let mean_claim = zero_claims(
+        backend,
+        &global,
+        2,
+        &plan.mean.roots,
+        backend.num_variables(),
+    );
+    let product_claim = zero_claims(
+        backend,
+        &global,
+        3,
+        &plan.product.roots,
+        backend.num_variables(),
+    );
+    let affine_claim: Vec<_> = plan
+        .affine
+        .output
+        .iter()
+        .copied()
+        .zip(output.iter().cloned())
+        .collect();
+    stage_verify(
+        &plan.row.plan,
+        &row_backend,
+        &layout.row,
+        roots,
+        &row_claim,
+        &proof.graphs[0],
+        &drive,
+    )?;
+    stage_verify(
+        &plan.statistics.plan,
+        backend,
+        &layout.statistics,
+        roots,
+        &stat_claim,
+        &proof.graphs[1],
+        &drive,
+    )?;
+    stage_verify(
+        &plan.mean.plan,
+        backend,
+        &layout.mean,
+        roots,
+        &mean_claim,
+        &proof.graphs[2],
+        &drive,
+    )?;
+    stage_verify(
+        &plan.product.plan,
+        backend,
+        &layout.product,
+        roots,
+        &product_claim,
+        &proof.graphs[3],
+        &drive,
+    )?;
+    stage_verify(
+        &plan.affine.plan,
+        backend,
+        &layout.affine,
+        roots,
+        &affine_claim,
+        &proof.graphs[4],
+        &drive,
+    )?;
+    let mut input = Vec::new();
+    for k in 0..chunks {
+        let src = Source::Input(k);
+        let claim = claim_bridge::verify(
+            backend,
+            roots.get(&src).ok_or("reciprocal input root")?,
+            &global,
+            k as u64,
+            &proof.input_bridges[k],
+        )?;
+        input.push(Claim {
+            point: claim.point,
+            value: claim.value,
+        });
+    }
+    Ok(input)
+}

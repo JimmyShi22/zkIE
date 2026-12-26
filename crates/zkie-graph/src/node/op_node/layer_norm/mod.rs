@@ -572,3 +572,5 @@ pub mod reciprocal_tensor_sources;
 pub mod reciprocal_tensor_commit;
 
 pub mod reciprocal_tensor_ranges;
+
+pub mod reciprocal_tensor_proof;
