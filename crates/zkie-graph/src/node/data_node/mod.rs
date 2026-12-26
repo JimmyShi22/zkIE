@@ -249,3 +249,5 @@ pub mod tensor_view;
 pub mod shape;
 
 pub mod public_tensor;
+
+pub mod claim_bridge;
