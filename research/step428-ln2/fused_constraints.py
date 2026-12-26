@@ -57,10 +57,13 @@ if __name__=="__main__":
     for row in x[:60]:
         row=[int(y) for y in row];w=compute(row)
         assert verify(row,w)
+    boundary_rows=[[0]*N,[-X_MAX]*N,[X_MAX-1]*N,[-X_MAX if i%2==0 else X_MAX-1 for i in range(N)]]
+    for row in boundary_rows:
+        assert verify(row,compute(row))
     row=[int(y) for y in x[0]];w=compute(row)
     for j in (0,1,2,3,4,5,6):
         v=list(w)
         if j in (3,4): v[j]=list(v[j]);v[j][0]+=1
         else: v[j]+=1
         assert not verify(row,v),j
-    print(json.dumps({"valid_rows":60,"mutation_categories":7,"status":"offline constraints only; not a cryptographic proof or formal validation"}))
+    print(json.dumps({"valid_rows":60,"synthetic_boundary_rows":4,"mutation_categories":7,"status":"offline constraints only; not a cryptographic proof or formal validation"}))

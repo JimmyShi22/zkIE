@@ -33,7 +33,8 @@ specific offline divisor choice and are not bounds for all permitted divisors.
 `fused_constraints.py` is a separate offline integer-only sketch for a
 possible radix-split mean and product and the public-constant epsilon term.
 On the saved 60-row fixture it accepted 60 rows and rejected seven simple
-witness mutations. Its Q24 tolerance 0.5 and D/Z/input ranges are illustrative
+witness mutations. It also checked four synthetic constant or signed-endpoint
+rows; these are integer-reference checks, not proof tests. Its Q24 tolerance 0.5 and D/Z/input ranges are illustrative
 candidate choices, not approved error budgets. It does not implement PCS,
 Claim routing or transcript binding, and these checks do not establish field
 soundness or user-facing Model acceptance. In particular, the existing generic
