@@ -654,6 +654,8 @@ fn published_fixture() -> (
             &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("beta-q12.i64le"),
         ),
         ln2_precision: zkie_gpt2_124m_block::config::ln2_q12_config(),
+        fused_ln2: (std::env::var("ZKIE_FUSED_LN2").as_deref() == Ok("1"))
+            .then(zkie_gpt2_124m_block::config::fused_ln2::candidate),
         weights: read(&q.join("validation-W.i64le")),
         bias: read(&q.join("validation-B.i64le")),
         output_weights: read(
@@ -883,14 +885,8 @@ fn real_60_independent_bucket_model() {
     #[cfg(feature = "research-test-hooks")]
     {
         use zkie_gpt2_124m_block::model::block::Proof;
-        for mutate in [
+        let mut controls: Vec<fn(&mut Proof)> = vec![
             Proof::research_omit_ln2,
-            Proof::research_omit_ln2_floor,
-            Proof::research_wrong_ln2_merge,
-            Proof::research_wrong_ln2_remainder,
-            Proof::research_wrong_ln2_input_root,
-            Proof::research_wrong_ln2_a,
-            Proof::research_wrong_ln2_b,
             Proof::research_wrong_bucket,
             Proof::research_wrong_publication,
             Proof::research_wrong_c,
@@ -913,7 +909,27 @@ fn real_60_independent_bucket_model() {
             Proof::research_wrong_p_merge,
             Proof::research_omit_p_merge,
             Proof::research_omit_p_reduction,
-        ] {
+        ];
+        if p.fused_ln2.is_some() {
+            controls.extend([
+                Proof::research_fused_omit_input_bridge,
+                Proof::research_fused_wrong_merge,
+                Proof::research_fused_wrong_mean,
+                Proof::research_fused_wrong_divisor,
+                Proof::research_fused_wrong_output_root,
+                Proof::research_fused_omit_graph,
+            ]);
+        } else {
+            controls.extend([
+                Proof::research_omit_ln2_floor,
+                Proof::research_wrong_ln2_merge,
+                Proof::research_wrong_ln2_remainder,
+                Proof::research_wrong_ln2_input_root,
+                Proof::research_wrong_ln2_a,
+                Proof::research_wrong_ln2_b,
+            ]);
+        }
+        for mutate in controls {
             let mut bad = Proof::from_bytes(&bytes).unwrap();
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
@@ -993,7 +1009,7 @@ fn real_60_independent_bucket_model() {
         bad_c.research_wrong_identity();
         assert!(v.verify(&statement, &bad_c, &proof).is_err());
         eprintln!(
-            "ln2_floor_merge_remainder_input_root_a_b_omissions_and_wrong_weights_config_rejected; existing_negative_controls=rejected"
+            "selected_ln2_controls_wrong_weights_config_and_existing_negative_controls=rejected"
         );
     }
     eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");

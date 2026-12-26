@@ -709,3 +709,4 @@ mod tests {
 }
 
 mod fused;
+pub(crate) use fused::{FusedProof, FusedWitness};

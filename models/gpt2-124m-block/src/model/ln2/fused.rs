@@ -11,11 +11,11 @@ use zkie_graph::{
     plan::{execution::Slot, runtime::Witness},
 };
 
-pub(super) struct FusedWitness {
+pub(crate) struct FusedWitness {
     tables: HashMap<Slot, Vec<Scalar>>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
-pub(super) struct FusedProof {
+pub(crate) struct FusedProof {
     input_roots: Vec<Commitment>,
     output_roots: Vec<Commitment>,
     row_roots: Vec<Commitment>,
@@ -23,6 +23,33 @@ pub(super) struct FusedProof {
     output_bridges: Vec<claim_bridge::Proof>,
     graph: Vec<u8>,
     merge: zkie_engine::execution::claims::Reduction,
+}
+#[cfg(feature = "research-test-hooks")]
+impl FusedProof {
+    pub(crate) fn research_omit_input_bridge(&mut self) {
+        self.input_bridges.pop();
+    }
+    pub(crate) fn research_wrong_merge(&mut self) {
+        self.merge = zkie_engine::execution::claims::Reduction::Direct;
+    }
+    pub(crate) fn research_wrong_mean_root(&mut self) {
+        if self.row_roots.len() > 1 {
+            self.row_roots[0] = self.row_roots[1].clone();
+        }
+    }
+    pub(crate) fn research_wrong_divisor_root(&mut self) {
+        if self.row_roots.len() > 2 {
+            self.row_roots[1] = self.row_roots[2].clone();
+        }
+    }
+    pub(crate) fn research_wrong_output_root(&mut self) {
+        if !self.output_roots.is_empty() && !self.input_roots.is_empty() {
+            self.output_roots[0] = self.input_roots[0].clone();
+        }
+    }
+    pub(crate) fn research_omit_graph(&mut self) {
+        self.graph.clear();
+    }
 }
 fn field(v: i64) -> Scalar {
     zkie_core::protocols::range::signed(v)
@@ -53,7 +80,7 @@ impl Component {
         }
         fused_relation::build(cfg)
     }
-    pub(super) fn compute_fused(
+    pub(crate) fn compute_fused(
         &self,
         cfg: fused_relation::Config,
         residual: &[i64],
@@ -126,7 +153,7 @@ impl Component {
         output[valid * 768..].fill(0);
         Ok((output, FusedWitness { tables }))
     }
-    pub(super) fn prove_fused(
+    pub(crate) fn prove_fused(
         &self,
         cfg: fused_relation::Config,
         c: &layer_norm::Commitments,
@@ -280,7 +307,7 @@ impl Component {
             claim,
         ))
     }
-    pub(super) fn verify_fused(
+    pub(crate) fn verify_fused(
         &self,
         cfg: fused_relation::Config,
         c: &layer_norm::Commitments,

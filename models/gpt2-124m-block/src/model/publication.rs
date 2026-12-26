@@ -48,6 +48,10 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     for x in &p.output_bias {
         h.update(x.to_le_bytes());
     }
+    if let Some(config) = p.fused_ln2 {
+        h.update(b"fused-ln2-model-v1");
+        h.update(bincode::serialize(&config).expect("fused config serialization"));
+    }
     ModelDefinitionId(h.finalize().into())
 }
 pub(super) fn identity(

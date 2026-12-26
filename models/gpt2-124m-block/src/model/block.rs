@@ -21,6 +21,34 @@ use zkie_graph::node::op_node::attention_value::{proof as value_proof, Attention
 use zkie_graph::node::op_node::causal_softmax::Tables;
 
 impl ModelParameters {
+    fn bind_ln2_dag(
+        &self,
+        bucket: usize,
+        original: (
+            zkie_graph::numeric::contract::ProofDagId,
+            zkie_graph::NodeId,
+        ),
+    ) -> Result<
+        (
+            zkie_graph::numeric::contract::ProofDagId,
+            zkie_graph::NodeId,
+        ),
+        &'static str,
+    > {
+        let Some(cfg) = self.fused_config(bucket)? else {
+            return Ok(original);
+        };
+        let fused =
+            zkie_graph::node::op_node::layer_norm::fused_relation::build(cfg)?.frozen_identity()?;
+        let mut h = Sha256::new();
+        h.update(b"gpt2-block-fused-ln2-dag-v1");
+        h.update(original.0 .0);
+        h.update(fused);
+        Ok((
+            zkie_graph::numeric::contract::ProofDagId(h.finalize().into()),
+            original.1,
+        ))
+    }
     pub(crate) fn build_component(
         &self,
         tokens: usize,
@@ -123,6 +151,10 @@ impl Commitments {
         Ok(bytes)
     }
 }
+enum Ln2Witness {
+    Baseline(super::ln2::Witness),
+    Fused(super::ln2::FusedWitness),
+}
 pub struct Witness {
     inner: soft::Witness,
     probabilities: Vec<i64>,
@@ -130,7 +162,7 @@ pub struct Witness {
     context: Vec<i64>,
     projected: Vec<i64>,
     residual_output: Vec<i64>,
-    ln2: super::ln2::Witness,
+    ln2: Ln2Witness,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
@@ -141,11 +173,49 @@ pub struct Proof {
     attention: Option<value_proof::Proof>,
     projection: Option<projection::Proof>,
     ln2: Option<super::ln2::Proof>,
+    fused_ln2: Option<super::ln2::FusedProof>,
 }
 impl Proof {
     #[cfg(feature = "research-test-hooks")]
     pub fn research_omit_ln2(&mut self) {
         self.ln2 = None;
+        self.fused_ln2 = None;
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_fused_omit_input_bridge(&mut self) {
+        if let Some(p) = &mut self.fused_ln2 {
+            p.research_omit_input_bridge();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_fused_wrong_merge(&mut self) {
+        if let Some(p) = &mut self.fused_ln2 {
+            p.research_wrong_merge();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_fused_wrong_mean(&mut self) {
+        if let Some(p) = &mut self.fused_ln2 {
+            p.research_wrong_mean_root();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_fused_wrong_divisor(&mut self) {
+        if let Some(p) = &mut self.fused_ln2 {
+            p.research_wrong_divisor_root();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_fused_wrong_output_root(&mut self) {
+        if let Some(p) = &mut self.fused_ln2 {
+            p.research_wrong_output_root();
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_fused_omit_graph(&mut self) {
+        if let Some(p) = &mut self.fused_ln2 {
+            p.research_omit_graph();
+        }
     }
     #[cfg(feature = "research-test-hooks")]
     pub fn research_wrong_ln2_merge(&mut self) {
@@ -280,21 +350,56 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        if self.fused_ln2.is_some() {
+            let mut bytes = b"zkie-independent-proof-v14-fused-ln2".to_vec();
+            bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
+            return Ok(bytes);
+        }
         let mut bytes = b"zkie-independent-proof-v13-ln2".to_vec();
-        bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
+        bytes.extend(
+            bincode::serialize(&(
+                self.bucket,
+                self.length,
+                self.identity,
+                &self.inner,
+                &self.attention,
+                &self.projection,
+                &self.ln2,
+            ))
+            .map_err(|_| "bucket proof encoding")?,
+        );
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
+        if let Some(payload) = bytes.strip_prefix(b"zkie-independent-proof-v14-fused-ln2") {
+            return bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(8 * 1024 * 1024 * 1024)
+                .reject_trailing_bytes()
+                .deserialize(payload)
+                .map_err(|_| "bucket proof decoding");
+        }
         let payload = bytes
             .strip_prefix(b"zkie-independent-proof-v13-ln2")
             .ok_or("bucket proof version")?;
-        bincode::DefaultOptions::new()
-            .with_fixint_encoding()
-            .with_limit(8 * 1024 * 1024 * 1024)
-            .reject_trailing_bytes()
-            .deserialize(payload)
-            .map_err(|_| "bucket proof decoding")
+        let (bucket, length, identity, inner, attention, projection, ln2) =
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(8 * 1024 * 1024 * 1024)
+                .reject_trailing_bytes()
+                .deserialize(payload)
+                .map_err(|_| "bucket proof decoding")?;
+        Ok(Self {
+            bucket,
+            length,
+            identity,
+            inner,
+            attention,
+            projection,
+            ln2,
+            fused_ln2: None,
+        })
     }
 }
 impl Gpt2Block {
@@ -408,15 +513,18 @@ impl Gpt2Block {
             weight_data: None,
             bias_data: None,
         };
-        if self.softmax.output_projection_dag(
-            &graph,
-            self.parameters.attention_value_config(bucket)?,
-            &self.projection.op,
-            self.projection.precision,
-            &projection.weights,
-            &projection.bias,
-            self.parameters.ln2_precision,
-            &ln2,
+        if self.parameters.bind_ln2_dag(
+            bucket,
+            self.softmax.output_projection_dag(
+                &graph,
+                self.parameters.attention_value_config(bucket)?,
+                &self.projection.op,
+                self.projection.precision,
+                &projection.weights,
+                &projection.bias,
+                self.parameters.ln2_precision,
+                &ln2,
+            )?,
         )? != (dag, residual_node)
             || identity(&self.parameters, bucket, &graph, &projection, &ln2, dag)? != expected
             || graph.publication() != Some(id)
@@ -457,15 +565,18 @@ impl Gpt2Block {
             softmax.score.value_backend(),
         )?;
         projection.check_static(&c.projection)?;
-        if softmax.output_projection_dag(
-            &c.graph,
-            p.attention_value_config(c.bucket)?,
-            &projection.op,
-            projection.precision,
-            &c.projection.weights,
-            &c.projection.bias,
-            p.ln2_precision,
-            &c.ln2,
+        if p.bind_ln2_dag(
+            c.bucket,
+            softmax.output_projection_dag(
+                &c.graph,
+                p.attention_value_config(c.bucket)?,
+                &projection.op,
+                projection.precision,
+                &c.projection.weights,
+                &c.projection.bias,
+                p.ln2_precision,
+                &c.ln2,
+            )?,
         )? != (c.dag, c.residual_node)
         {
             return Err("projection dag mismatch");
@@ -524,15 +635,18 @@ impl Gpt2Block {
                 &c.ln2,
                 c.dag,
             )? != c.identity
-            || self.softmax.output_projection_dag(
-                &c.graph,
-                self.parameters.attention_value_config(self.bucket)?,
-                &self.projection.op,
-                self.projection.precision,
-                &c.projection.weights,
-                &c.projection.bias,
-                self.parameters.ln2_precision,
-                &c.ln2,
+            || self.parameters.bind_ln2_dag(
+                self.bucket,
+                self.softmax.output_projection_dag(
+                    &c.graph,
+                    self.parameters.attention_value_config(self.bucket)?,
+                    &self.projection.op,
+                    self.projection.precision,
+                    &c.projection.weights,
+                    &c.projection.bias,
+                    self.parameters.ln2_precision,
+                    &c.ln2,
+                )?,
             )? != (c.dag, c.residual_node)
             || c.graph.publication() != Some(c.identity.0)
         {
@@ -574,15 +688,18 @@ impl Model for Gpt2Block {
         self.softmax.record("commit_with_table", t);
         let projection = self.projection.commit()?;
         let ln2 = self.ln2.commit()?;
-        let (dag, residual_node) = self.softmax.output_projection_dag(
-            &graph,
-            self.parameters.attention_value_config(self.bucket)?,
-            &self.projection.op,
-            self.projection.precision,
-            &projection.weights,
-            &projection.bias,
-            self.parameters.ln2_precision,
-            &ln2,
+        let (dag, residual_node) = self.parameters.bind_ln2_dag(
+            self.bucket,
+            self.softmax.output_projection_dag(
+                &graph,
+                self.parameters.attention_value_config(self.bucket)?,
+                &self.projection.op,
+                self.projection.precision,
+                &projection.weights,
+                &projection.bias,
+                self.parameters.ln2_precision,
+                &ln2,
+            )?,
         )?;
         let id = identity(
             &self.parameters,
@@ -654,7 +771,18 @@ impl Model for Gpt2Block {
         let residual_output = self.residual.compute(input, &projected)?;
         self.softmax.record("residual_inference", residual_start);
         let ln2_start = std::time::Instant::now();
-        let (ln2_output, ln2) = self.ln2.compute(&residual_output, input.0.len(), &c.ln2)?;
+        let (ln2_output, ln2) = match self.parameters.fused_config(self.bucket)? {
+            None => {
+                let (out, w) = self.ln2.compute(&residual_output, input.0.len(), &c.ln2)?;
+                (out, Ln2Witness::Baseline(w))
+            }
+            Some(cfg) => {
+                let (out, w) = self
+                    .ln2
+                    .compute_fused(cfg, &residual_output, input.0.len())?;
+                (out, Ln2Witness::Fused(w))
+            }
+        };
         self.softmax.record("ln2_inference", ln2_start);
         let inner = soft::Witness {
             score_output,
@@ -685,15 +813,35 @@ impl Model for Gpt2Block {
         let bind = request_binding(input, expected, c);
         let backend = self.softmax.score.value_backend();
         let ln2_start = std::time::Instant::now();
-        let (ln2, residual_claim) = self.ln2.prove_linked(
-            &c.ln2,
-            &w.residual_output,
-            &expected.0,
-            input.0.len(),
-            &w.ln2,
-            &bind,
-            c.residual_node,
-        )?;
+        let (ln2, fused_ln2, residual_claim) =
+            match (self.parameters.fused_config(self.bucket)?, &w.ln2) {
+                (None, Ln2Witness::Baseline(witness)) => {
+                    let (proof, claim) = self.ln2.prove_linked(
+                        &c.ln2,
+                        &w.residual_output,
+                        &expected.0,
+                        input.0.len(),
+                        witness,
+                        &bind,
+                        c.residual_node,
+                    )?;
+                    (Some(proof), None, claim)
+                }
+                (Some(cfg), Ln2Witness::Fused(witness)) => {
+                    let (proof, claim) = self.ln2.prove_fused(
+                        cfg,
+                        &c.ln2,
+                        &w.residual_output,
+                        &expected.0,
+                        input.0.len(),
+                        witness,
+                        &bind,
+                        c.residual_node,
+                    )?;
+                    (None, Some(proof), claim)
+                }
+                _ => return Err("ln2 witness configuration"),
+            };
         self.softmax.record("ln2_prove", ln2_start);
         let t = std::time::Instant::now();
         let (projection, context_claim) = self.projection.prove(
@@ -737,7 +885,8 @@ impl Model for Gpt2Block {
             inner,
             attention: Some(attention),
             projection: Some(projection),
-            ln2: Some(ln2),
+            ln2,
+            fused_ln2,
         })
     }
     fn verify(&self, s: &Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
@@ -752,14 +901,30 @@ impl Model for Gpt2Block {
         let bind = request_binding(&s.input, &s.output, c);
         let backend = self.softmax.score.value_backend();
         let ln2_start = std::time::Instant::now();
-        let residual_claim = self.ln2.verify_linked(
-            &c.ln2,
-            &s.output.0,
-            s.input.0.len(),
-            p.ln2.as_ref().ok_or("missing ln2 proof")?,
-            &bind,
-            c.residual_node,
-        )?;
+        let residual_claim = match (
+            self.parameters.fused_config(self.bucket)?,
+            &p.ln2,
+            &p.fused_ln2,
+        ) {
+            (None, Some(proof), None) => self.ln2.verify_linked(
+                &c.ln2,
+                &s.output.0,
+                s.input.0.len(),
+                proof,
+                &bind,
+                c.residual_node,
+            )?,
+            (Some(cfg), None, Some(proof)) => self.ln2.verify_fused(
+                cfg,
+                &c.ln2,
+                &s.output.0,
+                s.input.0.len(),
+                proof,
+                &bind,
+                c.residual_node,
+            )?,
+            _ => return Err("ln2 proof configuration"),
+        };
         self.softmax.record("ln2_verify", ln2_start);
         let t = std::time::Instant::now();
         let context_claim = self.projection.verify(
