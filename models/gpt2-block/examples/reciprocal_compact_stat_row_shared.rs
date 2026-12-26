@@ -14,6 +14,7 @@ use zkie_graph::{
         data_node::{whir_open, whir_verify},
         op_node::layer_norm::{
             reciprocal_mean_compact, reciprocal_row_plan, reciprocal_statistics,
+            reciprocal_strategy, reciprocal_tensor_product,
         },
     },
     plan::{execution::Slot, runtime::Witness},
@@ -566,13 +567,201 @@ fn run() -> Result<(), String> {
         return Err("changed shared reciprocal accepted".into());
     }
     println!("mean graph reuses feature commitments and row B/RA commitments; changed B rejected");
+    // Product graph shares Q/R and native B with the other component graphs.
+    // X and A are independently bound here; they are not model source Claims.
+    let source_path = env::args().nth(4).ok_or("expected product fixture")?;
+    let raw = fs::read(source_path).map_err(|e| e.to_string())?;
+    let source: Vec<i64> = raw
+        .chunks_exact(8)
+        .map(|v| i64::from_le_bytes(v.try_into().unwrap()))
+        .collect();
+    let strategy = frozen.strategy();
+    let split = match strategy {
+        reciprocal_strategy::Strategy::Direct(_) => None,
+        reciprocal_strategy::Strategy::Split(c) => Some(c.split_bits),
+    };
+    let source_tables = if split.is_some() { 10 } else { 17 };
+    if source.len() != source_tables * 16384 {
+        return Err("product fixture shape".into());
+    }
+    let mut pg = Builder::new();
+    let mut ps: Vec<_> = (0..nf + 3).map(|_| pg.terminal()).collect();
+    ps.push(pg.native_terminal(6, false).map_err(|e| e.to_string())?);
+    ps.push(pg.native_terminal(6, false).map_err(|e| e.to_string())?);
+    if split.is_some() {
+        for _ in 0..6 {
+            ps.push(pg.terminal());
+        }
+    }
+    let aa = pg
+        .native_broadcast(ps[nf + 3], 14, (8..14).collect())
+        .map_err(|e| e.to_string())?;
+    let bb = pg
+        .native_broadcast(ps[nf + 4], 14, (8..14).collect())
+        .map_err(|e| e.to_string())?;
+    let zero = if limbs < 3 {
+        Some(pg.public_constant(Scalar::new(0)))
+    } else {
+        None
+    };
+    let mut proots = Vec::new();
+    for k in 0..3 {
+        let centered = pg.sub(ps[nf + k], aa).map_err(|e| e.to_string())?;
+        let rem = [
+            ps[3 + k],
+            if limbs > 1 { ps[6 + k] } else { zero.unwrap() },
+            if limbs > 2 { ps[9 + k] } else { zero.unwrap() },
+        ];
+        let middle = split.map(|_| [ps[nf + 5 + k], ps[nf + 8 + k]]);
+        proots.extend(
+            reciprocal_tensor_product::append_configured(
+                &mut pg, strategy, 20, centered, bb, ps[k], rem, middle,
+            )
+            .map_err(|e| e.to_string())?,
+        );
+    }
+    let pp = pg
+        .finish_multi(proots.clone(), true)
+        .map_err(|e| e.to_string())?;
+    let mut pv = HashMap::new();
+    let mut pc = HashMap::new();
+    let mut pd = HashMap::new();
+    let mut product_raw = Vec::new();
+    for (i, &slot) in ps.iter().enumerate() {
+        let data: Vec<i64> = if i < nf {
+            feature[i * 16384..(i + 1) * 16384].to_vec()
+        } else if i < nf + 3 {
+            let j = if split.is_some() { i - nf } else { 12 + i - nf };
+            source[j * 16384..(j + 1) * 16384].to_vec()
+        } else if i == nf + 3 {
+            let j = if split.is_some() { 3 } else { 15 };
+            (0..64).map(|r| source[j * 16384 + r * 256]).collect()
+        } else if i == nf + 4 {
+            values[&reciprocal_slot].iter().map(|_| 0).collect()
+        } else {
+            let j = 4 + i - (nf + 5);
+            source[j * 16384..(j + 1) * 16384].to_vec()
+        };
+        let vals: Vec<_> = if i == nf + 4 {
+            values[&reciprocal_slot].clone()
+        } else {
+            data.iter().copied().map(range::signed).collect()
+        };
+        let (c, d) = if i < nf {
+            (fc[&fs[i]].clone(), fo[&fs[i]].clone())
+        } else if i == nf + 4 {
+            (
+                commitments[&reciprocal_slot].clone(),
+                openings[&reciprocal_slot].clone(),
+            )
+        } else {
+            let backend = if i == nf + 3 { &b } else { &full };
+            backend
+                .commit(&vals, &mut backend.context())
+                .map_err(|e| format!("{e:?}"))?
+        };
+        pv.insert(slot, vals);
+        pc.insert(slot, c);
+        pd.insert(slot, d);
+        product_raw.push(data);
+    }
+    let mut pbind = mbind.clone();
+    for slot in &ps {
+        let x = bincode::serialize(&pc[slot]).map_err(|e| e.to_string())?;
+        pbind.extend_from_slice(&(x.len() as u64).to_le_bytes());
+        pbind.extend_from_slice(&x);
+    }
+    // Q/R source ranges and all product-only source / split ranges are checked.
+    for (i, &slot) in ps.iter().enumerate() {
+        if i == nf + 4 {
+            continue;
+        }
+        let (min, bits) = if i < 3 {
+            (-(1i64 << 17), 18)
+        } else if i < nf {
+            (0, 20)
+        } else if i <= nf + 3 {
+            (-(1i64 << (width - 1)), width)
+        } else {
+            let sp = split.ok_or("unexpected split data")?;
+            (0, if i < nf + 8 { sp - 20 } else { 40 - sp })
+        };
+        let backend = if i == nf + 3 { &b } else { &full };
+        let mut scope = pbind.clone();
+        scope.extend_from_slice(&(i as u64).to_le_bytes());
+        let proof = range::prove_bound(
+            &Boundary,
+            backend,
+            &pc[&slot],
+            pd[&slot].clone(),
+            &product_raw[i],
+            min,
+            bits,
+            &scope,
+        )
+        .map_err(|e| e.to_string())?;
+        range::verify_bound(&Boundary, backend, &pc[&slot], min, bits, &proof, &scope)
+            .map_err(|e| e.to_string())?;
+    }
+    let pi: Vec<_> = pv.iter().map(|(&s, v)| (s, v.as_slice())).collect();
+    let pt = pp
+        .compute_from_terminals(&pi, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    if proots
+        .iter()
+        .any(|s| pt[s].iter().any(|&x| x != Scalar::new(0)))
+    {
+        return Err("product root mismatch".into());
+    }
+    let mut pctx = full.context();
+    pctx.append(b"shared-product-binding", &pbind);
+    let pcl: Vec<_> = proots
+        .iter()
+        .map(|&s| {
+            (
+                s,
+                Claim {
+                    point: (0..14).map(|_| pctx.challenge(b"product-point")).collect(),
+                    value: Scalar::new(0),
+                },
+            )
+        })
+        .collect();
+    let pw = Witness {
+        tables: pt.iter().map(|(&s, v)| (s, v.as_slice())).collect(),
+        openings: pd,
+    };
+    let proof = pp
+        .clone()
+        .prove_multi_claims(&full, &pc, pw, &pcl, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    pp.clone()
+        .verify_multi_claims(&full, &pc, &pcl, &proof, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    let mut wrong = pcl.clone();
+    wrong[0].1.value += Scalar::new(1);
+    if pp
+        .verify_multi_claims(&full, &pc, &wrong, &proof, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .is_ok()
+    {
+        return Err("wrong product claim accepted".into());
+    }
+    println!("product graph shares Q/R and B with row/mean graphs; product source X/A remains standalone");
     let m = zkie_core::metrics::snapshot();
     let count = |n: &str| m.iter().find(|v| v.0 == n).map(|v| v.1).unwrap_or(0);
     println!("shape-derived reciprocal row roots and input ranges verified, 60 real rows; missing and incorrect claim rejected; C={} O={} elapsed={:.3}s",count("pcs_commit"),count("pcs_open"),t.elapsed().as_secs_f64());
     println!(
         "different epsilon changes row-plan identity; identity is not yet bound to a Model DAG"
     );
-    println!("Feature sources independently committed; not connected to X, shared bits, product or Model. This is a component test only.");
+    println!("X/A independently committed; source bit reuse and Model binding remain unverified. This is a component test only.");
     Ok(())
 }
 fn main() {
