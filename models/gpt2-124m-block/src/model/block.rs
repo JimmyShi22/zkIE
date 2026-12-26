@@ -407,6 +407,10 @@ impl Proof {
         self.inner.research_wrong_exp();
     }
     #[cfg(feature = "research-test-hooks")]
+    pub fn research_omit_ln1(&mut self) {
+        self.inner.research_omit_ln1();
+    }
+    #[cfg(feature = "research-test-hooks")]
     pub fn research_omit_score(&mut self) {
         self.inner.research_omit_score();
     }

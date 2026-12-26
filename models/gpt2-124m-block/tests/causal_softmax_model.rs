@@ -1226,10 +1226,100 @@ fn reciprocal_saved_model_controls() {
         Proof::research_reciprocal_wrong_root,
         Proof::research_reciprocal_wrong_merge,
         Proof::research_omit_ln2,
+        Proof::research_omit_ln1,
+        Proof::research_omit_score,
+        Proof::research_wrong_mask,
+        Proof::research_wrong_exp,
+        Proof::research_omit_p_reduction,
     ] {
         let mut bad = Proof::from_bytes(&bytes).unwrap();
         f(&mut bad);
         assert!(v.verify(&statement, &c, &bad).is_err());
     }
-    eprintln!("reciprocal missing relation/bridge, wrong root/merge, missing LN2 rejected");
+    let mut changed_input = statement.input.clone();
+    changed_input.0[0][0] += 1;
+    assert!(v
+        .verify(
+            &Statement {
+                input: changed_input,
+                output: statement.output.clone()
+            },
+            &c,
+            &p
+        )
+        .is_err());
+    let mut changed_output = statement.output.clone();
+    changed_output.0[0] += 1;
+    assert!(v
+        .verify(
+            &Statement {
+                input: statement.input.clone(),
+                output: changed_output
+            },
+            &c,
+            &p
+        )
+        .is_err());
+    let mut padding = statement.output.clone();
+    padding.0[60 * 768] = 1;
+    assert!(v
+        .verify(
+            &Statement {
+                input: statement.input.clone(),
+                output: padding
+            },
+            &c,
+            &p
+        )
+        .is_err());
+    eprintln!("reciprocal missing relation/bridge/LN1/LN2/score, wrong root/merge/mask/exp/input/output/padding rejected");
+}
+
+#[test]
+#[ignore = "requires captured GPT-2 fixture; exploratory unified reciprocal model"]
+fn reciprocal_unified_model_smoke() {
+    use zkie_gpt2_124m_block::model::block::{Gpt2Block, Statement};
+    let (p, input) = published_fixture();
+    assert!(p.reciprocal_ln1.is_some() && p.reciprocal_ln2.is_some());
+    zkie_core::metrics::enable(true);
+    zkie_core::metrics::reset();
+    let start = std::time::Instant::now();
+    let m = Gpt2Block::new(&p, input.0.len()).unwrap();
+    let c = m.commit().unwrap();
+    eprintln!("smoke_commit={:?}", start.elapsed());
+    std::fs::write(
+        std::env::var("ZKIE_PUBLISHED_COMMITMENT").unwrap(),
+        c.to_public_bytes().unwrap(),
+    )
+    .unwrap();
+    std::fs::write(std::env::var("ZKIE_PUBLISHED_ID").unwrap(), c.identity().0).unwrap();
+    let t = std::time::Instant::now();
+    let ctx = m.inference(&input, &c).unwrap();
+    eprintln!("smoke_inference={:?}", t.elapsed());
+    zkie_core::metrics::reset();
+    let t = std::time::Instant::now();
+    let (out, proof) = m.prove(&input, &c, Some(&ctx)).unwrap();
+    eprintln!(
+        "smoke_prove={:?} metrics={:?}",
+        t.elapsed(),
+        zkie_core::metrics::snapshot()
+    );
+    let bytes = proof.to_bytes().unwrap();
+    std::fs::write(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap(), &bytes).unwrap();
+    let mut raw = Vec::new();
+    for v in &out.0 {
+        raw.extend_from_slice(&v.to_le_bytes());
+    }
+    std::fs::write(std::env::var("ZKIE_SMOKE_OUTPUT").unwrap(), raw).unwrap();
+    let t = std::time::Instant::now();
+    let v = Gpt2Block::verifier(&p, &c.public(), c.identity()).unwrap();
+    v.verify(&Statement { input, output: out }, &c.public(), &proof)
+        .unwrap();
+    eprintln!(
+        "smoke_verify={:?} proof_bytes={} timings={:?}",
+        t.elapsed(),
+        bytes.len(),
+        m.timings()
+    );
+    eprintln!("exploratory only: generated output is not an independent reference");
 }

@@ -912,6 +912,11 @@ impl Proof {
             p.research_wrong_range_claim();
         }
     }
+    pub fn research_omit_ln1(&mut self) {
+        if let Some(p) = self.score.as_mut() {
+            let _ = p.omit_ln();
+        }
+    }
     pub fn research_omit_score(&mut self) {
         self.score = None;
     }
