@@ -224,6 +224,32 @@ fn fused_real_first_row_relation_and_negative_controls() {
         })
         .unwrap();
     assert!(bad_out[&p.root].iter().any(|v| *v != Scalar::new(0)));
+    // Keep epsilon and the output internally consistent with an intentionally
+    // incorrect doubled divisor; the normalization check must still reject it.
+    let mut bad_norm = values.clone();
+    let d2 = a[1] * 2;
+    let h2 = (C as i64) / d2;
+    bad_norm.get_mut(&p.divisor).unwrap()[0] = Scalar::new(d2 as u64);
+    bad_norm.get_mut(&p.correction).unwrap()[0] = Scalar::new(h2 as u64);
+    for chunk in 0..3 {
+        for j in 0..256 {
+            let idx = chunk * 256 + j;
+            let z = (x[idx] - a[0]).div_euclid(d2);
+            let yy = (z * gamma[idx]).div_euclid(4096) + beta[idx];
+            bad_norm.get_mut(&p.outputs[chunk]).unwrap()[j] =
+                zkie_core::protocols::range::signed(yy);
+        }
+    }
+    let norm_args: Vec<_> = bad_norm.iter().map(|(&s, v)| (s, v.as_slice())).collect();
+    match fused_relation::build(cfg())
+        .unwrap()
+        .plan
+        .compute_from_terminals(&norm_args, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        }) {
+        Err(_) => (),
+        Ok(t) => assert!(t[&p.root].iter().any(|v| *v != Scalar::new(0))),
+    }
     let args: Vec<_> = values.iter().map(|(&s, v)| (s, v.as_slice())).collect();
     let computed = p
         .plan
@@ -376,6 +402,8 @@ fn fused_real_t64_component_measurement() {
         tables: computed.iter().map(|(k, v)| (*k, v.as_slice())).collect(),
         openings: opens,
     };
+    zkie_core::metrics::enable(true);
+    zkie_core::metrics::reset();
     let start = Instant::now();
     let proof = p
         .plan
@@ -384,9 +412,14 @@ fn fused_real_t64_component_measurement() {
         })
         .unwrap();
     eprintln!("fused_component_prove={:?}", start.elapsed());
+    eprintln!(
+        "fused_component_prove_metrics={:?}",
+        zkie_core::metrics::snapshot()
+    );
     let encoded = proof.to_bytes().unwrap();
     eprintln!("fused_component_proof_bytes={}", encoded.len());
     let proof = zkie_graph::plan::runtime::Proof::from_bytes(&encoded).unwrap();
+    zkie_core::metrics::reset();
     let start = Instant::now();
     fused_relation::build(config)
         .unwrap()
@@ -396,4 +429,8 @@ fn fused_real_t64_component_measurement() {
         })
         .unwrap();
     eprintln!("fused_component_verify={:?}", start.elapsed());
+    eprintln!(
+        "fused_component_verify_metrics={:?}",
+        zkie_core::metrics::snapshot()
+    );
 }
