@@ -24,10 +24,37 @@ pub struct RowPlan {
     pub plan: Plan,
     pub terminals: Vec<Terminal>,
     pub roots: Vec<Slot>,
-    pub reciprocal: Vec<Slot>,
+    pub reciprocal: Slot,
+    pub reciprocal_digits: Vec<Slot>,
     pub mean_remainder: Slot,
     pub squared_deviations: Vec<Slot>,
     pub statistics: Vec<Slot>,
+}
+impl RowPlan {
+    /// Identity of this row plan and its externally checked terminal ranges.
+    /// The enclosing ProofDAG must bind this value to the request/model.
+    pub fn frozen_identity(&self, instance: &Frozen) -> Result<[u8; 32], &'static str> {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        h.update(b"reciprocal-row-plan-v1");
+        for bytes in [
+            instance.canonical_spec(),
+            self.plan.topology_bytes()?,
+            self.plan.relation_versions()?,
+        ] {
+            h.update((bytes.len() as u64).to_le_bytes());
+            h.update(bytes);
+        }
+        h.update((self.terminals.len() as u64).to_le_bytes());
+        for t in &self.terminals {
+            match t.range {
+                Range::Unsigned(bits) => h.update([0, bits]),
+                Range::Signed(bits) => h.update([1, bits]),
+                Range::ImpliedByDigits => h.update([2, 0]),
+            }
+        }
+        Ok(h.finalize().into())
+    }
 }
 /// Build from a frozen instance. This is one part of the tensor relation;
 /// caller supplies row witness sources and proves every terminal range.
@@ -79,7 +106,7 @@ pub fn build(instance: &Frozen) -> Result<RowPlan, &'static str> {
             })
             .collect()
     };
-    let rec = take(b, Range::Unsigned(w));
+    let reciprocal = take(1, Range::Unsigned(p.reciprocal_bits))[0];
     let successor = take(b, Range::Unsigned(w));
     let variance = take(v, Range::Unsigned(w));
     let square = take(sq, Range::Unsigned(w));
@@ -112,6 +139,36 @@ pub fn build(instance: &Frozen) -> Result<RowPlan, &'static str> {
     let row_carries = take(out - 1, Range::Signed(30));
     let square_carries = take(sq + sl - 1, Range::Unsigned(carry_bits));
     drop(take);
+    // Decompose one native B DataNode through proven constant-floor relations.
+    // The limbs are virtual graph values, not independent terminal commitments.
+    let mut rec = Vec::with_capacity(b);
+    let mut current = reciprocal;
+    let mut remaining = p.reciprocal_bits;
+    let radix = if b > 1 {
+        Some(g.public_constant(zkie_core::pcs::whir::Scalar::new(1u64 << w)))
+    } else {
+        None
+    };
+    for _ in 0..b - 1 {
+        let quotient_bits = remaining
+            .checked_sub(w)
+            .filter(|&v| v > 0)
+            .ok_or("reciprocal digit width")?;
+        let cfg = zkie_core::protocols::division::constant_floor::Config {
+            shift: w,
+            numerator_min: 0,
+            numerator_bits: remaining,
+            quotient_min: 0,
+            quotient_bits,
+        };
+        let high = g.floor_div_const(current, cfg)?;
+        let scaled = g.mul(high, radix.ok_or("reciprocal radix")?)?;
+        let low = g.sub(current, scaled)?;
+        rec.push(low);
+        current = high;
+        remaining = quotient_bits;
+    }
+    rec.push(current);
     let variance_config = reciprocal_variance::Config {
         features: u32::try_from(c.features).map_err(|_| "features")?,
         input_fraction_bits: c.ports.x.fraction_bits,
@@ -187,7 +244,8 @@ pub fn build(instance: &Frozen) -> Result<RowPlan, &'static str> {
         plan,
         terminals,
         roots,
-        reciprocal: rec,
+        reciprocal,
+        reciprocal_digits: rec,
         mean_remainder: ra,
         squared_deviations,
         statistics,

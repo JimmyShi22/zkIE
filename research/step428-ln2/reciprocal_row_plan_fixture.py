@@ -7,7 +7,7 @@ N=768;w=20;base=1<<w;rows=np.fromfile(a.input,dtype='<i8').reshape(64,N);shift=a
 limbs=lambda x:max(1,(x.bit_length()+w-1)//w)
 bn=limbs(bmax);sn=limbs(smax);vn=limbs(imax);sqn=2*bn;pn=sqn+vn;on=limbs(b2max*smax);n=1+r+r*(r+1)//2
 assert bn==2
-length=3*bn+vn+2*sqn+2*pn+2*(sqn-1)+2*(pn-1)+2*pn+2*(pn-1)+(bn-1)+(bn-1)+sn+1+(vn-1)+1+n+3*n+on+(on-1)+(sqn+sn-1)
+length=1+2*bn+vn+2*sqn+2*pn+2*(sqn-1)+2*(pn-1)+2*pn+2*(pn-1)+(bn-1)+(bn-1)+sn+1+(vn-1)+1+n+3*n+on+(on-1)+(sqn+sn-1)
 out=np.zeros((length,64),dtype='<i8')
 def digits(x,n):
  assert 0<=x<base**n
@@ -51,6 +51,6 @@ for row,raw in enumerate(rows[:60]):
   if col+1<on:rc.append(carry)
  assert carry==0
  product_digits,product_carries=mul(sq,sd);assert product_digits[:on]==output and all(v==0 for v in product_digits[on:])
- values=bd+bp+iv+sq+sq2+lo+hi+sc+sc2+lc+hc+lg+ug+lb+ub+inc+bm+preinc+sd+[ra]+vc+[ra+(1<<10)-N]+stats+[v for d in ds for v in d]+output+rc+product_carries
+ values=[B]+bp+iv+sq+sq2+lo+hi+sc+sc2+lc+hc+lg+ug+lb+ub+inc+bm+preinc+sd+[ra]+vc+[ra+(1<<10)-N]+stats+[v for d in ds for v in d]+output+rc+product_carries
  assert len(values)==length,(len(values),length);out[:,row]=values
 out[:,60:]=out[:,0:1];a.out.write_bytes(out.tobytes());print(f'60 rows; b={bn} S={sn} I={vn} product={pn} remainder={r} output={on} terminals={length}; repeated dummy rows')

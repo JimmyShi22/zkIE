@@ -100,6 +100,21 @@ fn run() -> Result<(), String> {
         return Err("profile shift".into());
     }
     let row_plan = reciprocal_row_plan::build(&frozen).map_err(|e| e.to_string())?;
+    let identity = row_plan
+        .frozen_identity(&frozen)
+        .map_err(|e| format!("original identity: {e}"))?;
+    let mut changed = cfg;
+    changed.epsilon_numerator = 2;
+    let changed_instance = Frozen::new(changed).map_err(|e| e.to_string())?;
+    let changed_plan =
+        reciprocal_row_plan::build(&changed_instance).map_err(|e| format!("changed plan: {e}"))?;
+    if identity
+        == changed_plan
+            .frozen_identity(&changed_instance)
+            .map_err(|e| format!("changed identity: {e}"))?
+    {
+        return Err("instance identity did not change".into());
+    }
     let terminals = row_plan.terminals.clone();
     let outs = row_plan.roots.clone();
     let p = row_plan.plan;
@@ -242,6 +257,9 @@ fn run() -> Result<(), String> {
     let m = zkie_core::metrics::snapshot();
     let count = |n: &str| m.iter().find(|v| v.0 == n).map(|v| v.1).unwrap_or(0);
     println!("shape-derived reciprocal row roots and input ranges verified, 60 real rows; missing and incorrect claim rejected; C={} O={} elapsed={:.3}s",count("pcs_commit"),count("pcs_open"),t.elapsed().as_secs_f64());
+    println!(
+        "different epsilon changes row-plan identity; identity is not yet bound to a Model DAG"
+    );
     println!("Row sources independently committed; not connected to tensor input, shared bits or Model. This is a component test only.");
     Ok(())
 }
