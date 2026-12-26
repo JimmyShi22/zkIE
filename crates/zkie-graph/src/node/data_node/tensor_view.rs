@@ -473,6 +473,38 @@ mod tests {
         }
     }
     #[test]
+    fn wrong_block_mapping_is_rejected_by_claim_merge() {
+        use crate::{claim::merge, plan::execution::Slot};
+        use zkie_core::pcs::whir::Parameters;
+        let rows = 2usize;
+        let source: Vec<_> = (0..16 * rows * 64)
+            .map(|i| Scalar::new((i * i + 3 * i + 7) as u64))
+            .collect();
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 11,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let point: Vec<_> = (2..11).map(Scalar::new).collect();
+        let local = C {
+            point,
+            value: Scalar::new(0),
+        };
+        let mut good = blocked_axis_slice(&local, 64, rows, 16, 4, 0).unwrap();
+        good.value = eval(&source, &good.point).unwrap();
+        let mut bad = blocked_axis_slice(&local, 64, rows, 16, 4, 1).unwrap();
+        bad.value = good.value;
+        assert_ne!(eval(&source, &bad.point).unwrap(), bad.value);
+        let claims = vec![good.clone(), good];
+        let (_, proof) = merge::prove(&mut b.context(), Slot(4), &claims, &source).unwrap();
+        assert!(merge::verify(&mut b.context(), Slot(4), &claims, &proof).is_ok());
+        let changed = vec![bad, claims[1].clone()];
+        assert!(merge::verify(&mut b.context(), Slot(4), &changed, &proof).is_err());
+    }
+
+    #[test]
     fn slices_across_chunks_and_padded_batches() {
         let l = Layout {
             batches: 12,
