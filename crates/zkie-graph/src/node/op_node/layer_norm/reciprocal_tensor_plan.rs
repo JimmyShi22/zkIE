@@ -313,6 +313,9 @@ impl TensorPlan {
         h.update(b"reciprocal-tensor-plan-v1");
         h.update([self.token_bits, self.feature_bits]);
         h.update(self.row.frozen_identity(instance)?);
+        let sources = super::reciprocal_tensor_sources::Layout::new(self)?.canonical();
+        h.update((sources.len() as u64).to_le_bytes());
+        h.update(sources);
         for plan in [
             &self.statistics.plan,
             &self.mean.plan,

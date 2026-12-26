@@ -566,3 +566,5 @@ pub mod reciprocal_tensor_witness;
 pub mod reciprocal_tensor_plan;
 
 pub mod reciprocal_tensor_execute;
+
+pub mod reciprocal_tensor_sources;

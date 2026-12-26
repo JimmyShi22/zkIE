@@ -154,6 +154,26 @@ fn run() -> Result<(), String> {
         &plan, &w, &x, &gamma, &beta, drive,
     )
     .map_err(|e| format!("prepared tensor relations: {e}"))?;
+    let layout =
+        zkie_graph::node::op_node::layer_norm::reciprocal_tensor_sources::Layout::new(&plan)
+            .map_err(|e| e.to_string())?;
+    for (mapping, tables) in [
+        (&layout.row, &prepared.row),
+        (&layout.statistics, &prepared.statistics),
+        (&layout.mean, &prepared.mean),
+        (&layout.product, &prepared.product),
+        (&layout.affine, &prepared.affine),
+    ] {
+        for (&slot, &source) in mapping {
+            let values = zkie_graph::node::op_node::layer_norm::reciprocal_tensor_sources::values(
+                &plan, &w, &x, &gamma, &beta, source,
+            )
+            .map_err(|e| e.to_string())?;
+            if tables.get(&slot) != Some(&values) {
+                return Err(format!("source mapping mismatch {source:?}"));
+            }
+        }
+    }
     if prepared.row.len() == 0 || prepared.product.len() == 0 {
         return Err("prepared tables".into());
     }
@@ -240,7 +260,7 @@ fn run() -> Result<(), String> {
     {
         return Err("output mismatch".into());
     }
-    println!("instance tensor plans T16/T64/T512 constructed; T64 row/statistics/mean/product roots zero and 46080 outputs match; prepared relation execution and changed witness rejection passed; compute only, no proof or model binding");
+    println!("instance tensor plans T16/T64/T512 constructed; T64 row/statistics/mean/product roots zero and 46080 outputs match; source mappings, prepared relation execution and changed witness rejection passed; compute only, no proof or model binding");
     Ok(())
 }
 fn main() {
