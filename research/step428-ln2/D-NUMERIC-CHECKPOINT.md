@@ -91,3 +91,9 @@ Old integer output SHA-256: c61b4b2703f7774c992cb555de49abf2fe2bd7dc3514bba6a483
 Using the same committed digit and carry tables across all columns, the Q19 adjacent-square component verified 58 relations and 119 input ranges on 60 real rows. It rejected an omitted relation and a changed relation claim. This test repeated the first real row into unused component lanes; it is not a model Padding test. It used 390 commitments and 720 openings including component range proofs. The reciprocal and variance input digits remain separately committed, not connected to the LayerNorm input, positivity constraints or the complete Block. It is not an end-to-end proof and does not demonstrate any cost target.
 
 The first run returned `nonzero product column`: zero-filled unused lanes did not satisfy the nonzero public target. The standalone fixture was corrected to repeat a valid row; the earlier command output was not separately retained. The successful log and its digest are stored with the evidence.
+
+### Shared reciprocal integer Compute candidate
+
+The same frozen numeric configuration and Compute code ran two independent 768-feature instances: LN1 Q12 selected the direct-product candidate; LN2 Q51/Q19 selected the split-product candidate. Against the separately generated real-data integer references, each matched 46,080 valid elements. The range used for strategy selection comes from the configured input and reciprocal limits, not measured samples. This is Compute-only: neither the configuration nor either chosen strategy is connected to the formal LayerNorm proof or Block, and the range assumptions still require proof. No cost or end-to-end equivalence is established.
+
+The first unit run failed with `reciprocal input shape or range` because its positive sample equaled the exclusive configured limit; the sample was corrected and the test passed. Both logs are retained in the evidence directory.
