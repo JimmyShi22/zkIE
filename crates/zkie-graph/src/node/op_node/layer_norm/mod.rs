@@ -552,3 +552,5 @@ pub mod reciprocal_square_link;
 pub mod reciprocal_tensor_product;
 
 pub mod reciprocal_affine;
+
+pub mod reciprocal_square_compact;
