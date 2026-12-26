@@ -526,3 +526,5 @@ pub mod fused_compute;
 pub mod reciprocal_compute;
 
 pub mod reciprocal_mean;
+
+pub mod reciprocal_statistics;
