@@ -772,9 +772,14 @@ fn run() -> Result<(), String> {
     if gamma.len() != 768 || beta.len() != 768 || expected.len() != 64 * 768 {
         return Err("affine fixture shape".into());
     }
+    let zero_padding = env::args().nth(8).as_deref() == Some("zero");
     for row in 60..64 {
         for col in 0..768 {
-            expected[row * 768 + col] = expected[col];
+            expected[row * 768 + col] = if zero_padding {
+                beta[col]
+            } else {
+                expected[col]
+            };
         }
     }
     let mut ag = Builder::new();
