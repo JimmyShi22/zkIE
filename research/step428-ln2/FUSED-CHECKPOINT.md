@@ -81,3 +81,24 @@ limb equations, bounded row sums, H^2 and normalization likewise need the
 ranges above explicitly attached to the same committed or virtual data and
 verified through the actual proof graph. These comparisons are a candidate
 range argument; no completed graph or protocol proof follows from this note.
+
+## Sharper proposed divisor bound
+For input X in [-2^57,2^57), the exact centered standard deviation is at
+most 64 in real units; epsilon and flooring the Q51 mean add a small,
+explicitly bounded amount. Thus a deterministic divisor close to its exact
+Q39 value is below 3*2^44. This can be required as an actual proof constraint,
+not inferred from samples. Together with |Z|<2^17 it gives |Z*D|<3*2^61.
+As |X-A-R|<2^58+3*2^44<2^59, the difference of these two sides is
+less than 3*2^61+2^59, strictly below the Goldilocks centered limit
+2^63-2^31. Under the explicitly proved ranges, one field product and equality
+can therefore represent the true integer product without a per-element limb
+split. D must be constrained to the stated non-power-of-two bound; proving
+only D<2^46 is insufficient for this calculation. The remainder and slack
+ranges, negative Euclidean floor and relation to the very same X/A/Z/D still
+require proof. The separate H*D epsilon product and row mean sum still need
+their bounded limb constructions. The existing generic dynamic division
+API has a 30-bit denominator limit and 44-bit numerator contract, so this
+sharper argument has not yet been implemented or tested in the proof path.
+The offline integer sketch was rerun with this sharper upper bound: 60 saved
+rows, four synthetic edge rows and seven witness mutations behaved as expected;
+this remains reference-only evidence.
