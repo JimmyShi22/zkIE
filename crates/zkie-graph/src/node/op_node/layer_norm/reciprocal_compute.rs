@@ -128,6 +128,77 @@ pub fn compute(cfg: Config, x: &[i64], gamma: &[i64], beta: &[i64]) -> Result<Ro
     })
 }
 
+/// Row aggregates needed for a multi-limb normalization witness. These are
+/// host calculations only; the proof must bind them to the same input bits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LimbStatistics {
+    pub quotient_sum: i128,
+    pub quotient_square_sum: u128,
+    pub remainder_sums: Vec<u128>,
+    pub quotient_remainder_sums: Vec<i128>,
+    pub remainder_product_sums: Vec<Vec<u128>>,
+}
+
+pub fn limb_statistics(
+    row: &Row,
+    remainder_bits: u8,
+    limb_bits: u8,
+) -> Result<LimbStatistics, &'static str> {
+    if row.normalized.is_empty()
+        || row.normalized.len() != row.remainder.len()
+        || remainder_bits == 0
+        || remainder_bits > 62
+        || limb_bits == 0
+        || limb_bits > 20
+    {
+        return Err("reciprocal statistics configuration");
+    }
+    let count = usize::from(remainder_bits).div_ceil(usize::from(limb_bits));
+    let mask = (1u64 << limb_bits) - 1;
+    let mut result = LimbStatistics {
+        quotient_sum: 0,
+        quotient_square_sum: 0,
+        remainder_sums: vec![0; count],
+        quotient_remainder_sums: vec![0; count],
+        remainder_product_sums: vec![vec![0; count]; count],
+    };
+    for (&z, &r) in row.normalized.iter().zip(&row.remainder) {
+        if r >= 1u64 << remainder_bits {
+            return Err("remainder range");
+        }
+        result.quotient_sum = result
+            .quotient_sum
+            .checked_add(i128::from(z))
+            .ok_or("statistics overflow")?;
+        let az = u128::from(z.unsigned_abs());
+        result.quotient_square_sum = result
+            .quotient_square_sum
+            .checked_add(az.checked_mul(az).ok_or("statistics overflow")?)
+            .ok_or("statistics overflow")?;
+        let limbs: Vec<_> = (0..count)
+            .map(|k| (r >> (k * usize::from(limb_bits))) & mask)
+            .collect();
+        for a in 0..count {
+            result.remainder_sums[a] = result.remainder_sums[a]
+                .checked_add(u128::from(limbs[a]))
+                .ok_or("statistics overflow")?;
+            let cross = i128::from(z)
+                .checked_mul(i128::from(limbs[a]))
+                .ok_or("statistics overflow")?;
+            result.quotient_remainder_sums[a] = result.quotient_remainder_sums[a]
+                .checked_add(cross)
+                .ok_or("statistics overflow")?;
+            for b in 0..count {
+                let product = u128::from(limbs[a]) * u128::from(limbs[b]);
+                result.remainder_product_sums[a][b] = result.remainder_product_sums[a][b]
+                    .checked_add(product)
+                    .ok_or("statistics overflow")?;
+            }
+        }
+    }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,6 +229,12 @@ mod tests {
         assert_eq!(w.mean, 0);
         assert_eq!(w.mean_remainder, 1);
         assert!(w.reciprocal > 0);
+        let stats = limb_statistics(&w, 58, 20).unwrap();
+        assert_eq!(stats.remainder_sums.len(), 3);
+        assert_eq!(
+            stats.quotient_sum,
+            w.normalized.iter().map(|&v| i128::from(v)).sum()
+        );
         for i in 0..4 {
             let p = i128::from(x[i] - w.mean) * i128::from(w.reciprocal);
             assert_eq!(

@@ -64,3 +64,18 @@ The independent 20-bit limb witness script checked 60 rows for all four
 precisions, including adjacent reciprocal bounds and row identities. Its log
 SHA256 is `e499f24467fc1241d8456705026302250709f7d6a0596dcc4fa7250bac592189`.
 This does not prove the carry trace or bind it to a Claim.
+
+## Row limb statistics and mean column prototype
+
+For Q19, the row Compute can produce remainder limb sums, signed Z×limb
+sums and limb-product sums. On the 60 saved real rows, all 1,020 such values
+matched a separate Python integer reference. The log SHA256 is recorded in
+the run evidence. No source Claim or range proof is bound by this comparison.
+
+An experimental signed mean-column graph was tested on three Q19 columns
+derived from 60 real rows and zero-padded to 256 lanes. Three independent
+component proofs verified; a separate unit test rejected an altered output.
+The component inputs are separately committed fixtures: the example does
+not establish their provenance, constrain their range, connect adjacent
+carries or prove full LayerNorm. A first component-test compilation failed
+because a verifier plan was consumed; the test was corrected and passed.
