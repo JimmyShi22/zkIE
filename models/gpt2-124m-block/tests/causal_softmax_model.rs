@@ -849,10 +849,21 @@ fn real_60_independent_bucket_model() {
             Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
         let mut bad_ln2_scale =
             Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
-        bad_ln2_scale.research_wrong_ln2_scale();
-        assert!(bad_ln2_scale
-            .verify(&statement, &c.public(), &proof)
-            .is_err());
+        if p.reciprocal_ln2.is_none() {
+            bad_ln2_scale.research_wrong_ln2_scale();
+            assert!(bad_ln2_scale
+                .verify(&statement, &c.public(), &proof)
+                .is_err());
+        } else {
+            let mut changed = p.clone();
+            changed.reciprocal_ln2.as_mut().unwrap().epsilon_numerator += 1;
+            assert!(Gpt2Block::verifier(&changed, &c.public(), c.identity()).is_err());
+        }
+        if p.reciprocal_ln1.is_some() {
+            let mut changed = p.clone();
+            changed.reciprocal_ln1.as_mut().unwrap().epsilon_numerator += 1;
+            assert!(Gpt2Block::verifier(&changed, &c.public(), c.identity()).is_err());
+        }
         let mut omitted_input_verifier =
             Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
         omitted_input_verifier.research_omit_residual_input();
@@ -862,7 +873,7 @@ fn real_60_independent_bucket_model() {
         bad_scale.research_wrong_residual_scale();
         assert!(bad_scale.verify(&statement, &c.public(), &proof).is_err());
         eprintln!(
-            "residual_wrong_input_omitted_x_missing_projection_wrong_scale_ln2_scale=rejected"
+            "residual_wrong_input_omitted_x_missing_projection_and_applicable_scale_or_reciprocal_config=rejected"
         );
     }
     let mut shorter_statement = Statement {
@@ -914,7 +925,15 @@ fn real_60_independent_bucket_model() {
             Proof::research_omit_p_merge,
             Proof::research_omit_p_reduction,
         ];
-        if p.fused_ln2.is_some() {
+        if p.reciprocal_ln2.is_some() {
+            controls.extend([
+                Proof::research_reciprocal_omit_relation,
+                Proof::research_reciprocal_omit_input_bridge,
+                Proof::research_reciprocal_wrong_root,
+                Proof::research_reciprocal_wrong_merge,
+                Proof::research_omit_ln1,
+            ]);
+        } else if p.fused_ln2.is_some() {
             controls.extend([
                 Proof::research_fused_omit_input_bridge,
                 Proof::research_fused_wrong_merge,
