@@ -141,6 +141,7 @@ impl LayerNormComponent {
             &self.beta,
             &statics,
         )?;
+        let _scope = zkie_core::metrics::Scope::new("reciprocal-ln1");
         let (proof, input_claims) = reciprocal_tensor_proof::prove_grouped(
             &b,
             &p,
@@ -209,6 +210,7 @@ impl LayerNormComponent {
                 statics.insert(source, c.static_terminal(&name)?.0.clone());
             }
         }
+        let _scope = zkie_core::metrics::Scope::new("reciprocal-ln1");
         let input_claims = reciprocal_tensor_proof::verify_grouped(
             &b,
             &p,

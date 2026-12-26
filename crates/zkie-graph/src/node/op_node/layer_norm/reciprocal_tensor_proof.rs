@@ -252,9 +252,13 @@ where
     let chunks = plan.affine.output.len();
     let bound = combined_groups(binding, output, chunks, backend.num_variables())?;
     let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, &committed.roots, &bound)?;
-    let ranges = reciprocal_tensor_ranges::prove(
-        backend, plan, instance, w, x, gamma, beta, committed, &bound,
-    )?;
+    let ranges = {
+        let _scope = zkie_core::metrics::Scope::new("source-ranges");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
+        reciprocal_tensor_ranges::prove(
+            backend, plan, instance, w, x, gamma, beta, committed, &bound,
+        )?
+    };
     let row_backend = backend
         .with_num_variables(usize::from(plan.token_bits).max(Backend::minimum_num_variables()))
         .map_err(|_| "reciprocal row backend")?;
@@ -295,51 +299,71 @@ where
         .flat_map(|(slot, group)| group.iter().cloned().map(move |claim| (slot, claim)))
         .collect();
     let mut graphs = Vec::new();
-    graphs.push(stage_prove(
-        &plan.row.plan,
-        &row_backend,
-        &layout.row,
-        committed,
-        &tables.row,
-        &row_claim,
-        &drive,
-    )?);
-    graphs.push(stage_prove(
-        &plan.statistics.plan,
-        backend,
-        &layout.statistics,
-        committed,
-        &tables.statistics,
-        &stat_claim,
-        &drive,
-    )?);
-    graphs.push(stage_prove(
-        &plan.mean.plan,
-        backend,
-        &layout.mean,
-        committed,
-        &tables.mean,
-        &mean_claim,
-        &drive,
-    )?);
-    graphs.push(stage_prove(
-        &plan.product.plan,
-        backend,
-        &layout.product,
-        committed,
-        &tables.product,
-        &product_claim,
-        &drive,
-    )?);
-    graphs.push(stage_prove(
-        &plan.affine.plan,
-        backend,
-        &layout.affine,
-        committed,
-        &tables.affine,
-        &affine_claim,
-        &drive,
-    )?);
+    graphs.push({
+        let _scope = zkie_core::metrics::Scope::new("row");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
+        stage_prove(
+            &plan.row.plan,
+            &row_backend,
+            &layout.row,
+            committed,
+            &tables.row,
+            &row_claim,
+            &drive,
+        )?
+    });
+    graphs.push({
+        let _scope = zkie_core::metrics::Scope::new("statistics");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
+        stage_prove(
+            &plan.statistics.plan,
+            backend,
+            &layout.statistics,
+            committed,
+            &tables.statistics,
+            &stat_claim,
+            &drive,
+        )?
+    });
+    graphs.push({
+        let _scope = zkie_core::metrics::Scope::new("mean");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
+        stage_prove(
+            &plan.mean.plan,
+            backend,
+            &layout.mean,
+            committed,
+            &tables.mean,
+            &mean_claim,
+            &drive,
+        )?
+    });
+    graphs.push({
+        let _scope = zkie_core::metrics::Scope::new("product");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
+        stage_prove(
+            &plan.product.plan,
+            backend,
+            &layout.product,
+            committed,
+            &tables.product,
+            &product_claim,
+            &drive,
+        )?
+    });
+    graphs.push({
+        let _scope = zkie_core::metrics::Scope::new("affine");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationProve);
+        stage_prove(
+            &plan.affine.plan,
+            backend,
+            &layout.affine,
+            committed,
+            &tables.affine,
+            &affine_claim,
+            &drive,
+        )?
+    });
     let mut bridges = Vec::new();
     let mut input = Vec::new();
     for k in 0..chunks {
@@ -399,7 +423,11 @@ where
     }
     let bound = combined_groups(binding, output, chunks, backend.num_variables())?;
     let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, roots, &bound)?;
-    reciprocal_tensor_ranges::verify(backend, plan, instance, roots, &bound, &proof.ranges)?;
+    {
+        let _scope = zkie_core::metrics::Scope::new("source-ranges");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
+        reciprocal_tensor_ranges::verify(backend, plan, instance, roots, &bound, &proof.ranges)?;
+    }
     let row_backend = backend
         .with_num_variables(usize::from(plan.token_bits).max(Backend::minimum_num_variables()))
         .map_err(|_| "reciprocal row backend")?;
@@ -439,51 +467,71 @@ where
         .zip(output.iter())
         .flat_map(|(slot, group)| group.iter().cloned().map(move |claim| (slot, claim)))
         .collect();
-    stage_verify(
-        &plan.row.plan,
-        &row_backend,
-        &layout.row,
-        roots,
-        &row_claim,
-        &proof.graphs[0],
-        &drive,
-    )?;
-    stage_verify(
-        &plan.statistics.plan,
-        backend,
-        &layout.statistics,
-        roots,
-        &stat_claim,
-        &proof.graphs[1],
-        &drive,
-    )?;
-    stage_verify(
-        &plan.mean.plan,
-        backend,
-        &layout.mean,
-        roots,
-        &mean_claim,
-        &proof.graphs[2],
-        &drive,
-    )?;
-    stage_verify(
-        &plan.product.plan,
-        backend,
-        &layout.product,
-        roots,
-        &product_claim,
-        &proof.graphs[3],
-        &drive,
-    )?;
-    stage_verify(
-        &plan.affine.plan,
-        backend,
-        &layout.affine,
-        roots,
-        &affine_claim,
-        &proof.graphs[4],
-        &drive,
-    )?;
+    {
+        let _scope = zkie_core::metrics::Scope::new("row");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
+        stage_verify(
+            &plan.row.plan,
+            &row_backend,
+            &layout.row,
+            roots,
+            &row_claim,
+            &proof.graphs[0],
+            &drive,
+        )?;
+    }
+    {
+        let _scope = zkie_core::metrics::Scope::new("statistics");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
+        stage_verify(
+            &plan.statistics.plan,
+            backend,
+            &layout.statistics,
+            roots,
+            &stat_claim,
+            &proof.graphs[1],
+            &drive,
+        )?;
+    }
+    {
+        let _scope = zkie_core::metrics::Scope::new("mean");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
+        stage_verify(
+            &plan.mean.plan,
+            backend,
+            &layout.mean,
+            roots,
+            &mean_claim,
+            &proof.graphs[2],
+            &drive,
+        )?;
+    }
+    {
+        let _scope = zkie_core::metrics::Scope::new("product");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
+        stage_verify(
+            &plan.product.plan,
+            backend,
+            &layout.product,
+            roots,
+            &product_claim,
+            &proof.graphs[3],
+            &drive,
+        )?;
+    }
+    {
+        let _scope = zkie_core::metrics::Scope::new("affine");
+        let _guard = zkie_core::metrics::Guard::new(zkie_core::metrics::Event::RelationVerify);
+        stage_verify(
+            &plan.affine.plan,
+            backend,
+            &layout.affine,
+            roots,
+            &affine_claim,
+            &proof.graphs[4],
+            &drive,
+        )?;
+    }
     let mut input = Vec::new();
     for k in 0..chunks {
         let src = Source::Input(k);
@@ -592,6 +640,9 @@ pub fn public_output_claims(
         || beta.len() != features
         || output.len() != tokens * features
         || output[valid * features..].iter().any(|&x| x != 0)
+        || output[..valid * features]
+            .iter()
+            .any(|&x| x < instance.config().ports.y.min || x > instance.config().ports.y.max)
     {
         return Err("reciprocal public shape");
     }

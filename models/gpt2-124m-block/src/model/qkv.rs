@@ -421,6 +421,10 @@ impl ProjectionComponent {
             if c.features != 768 || c.ports.x.fraction_bits != 12 || c.ports.y.fraction_bits != 12 {
                 return Err("reciprocal LN1 configuration");
             }
+            let input = self.linear.config().input;
+            if c.ports.y.min < input.min || c.ports.y.max > input.max {
+                return Err("reciprocal LN1 output outside QKV input range");
+            }
             let f = zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(c)?;
             zkie_graph::node::op_node::layer_norm::reciprocal_tensor_plan::build(
                 &f,

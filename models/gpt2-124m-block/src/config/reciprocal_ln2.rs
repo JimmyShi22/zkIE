@@ -21,7 +21,8 @@ pub fn candidate() -> reciprocal_instance::Config {
         budget,
     };
     let x = port(51, 58, -(1i64 << 57), (1i64 << 57) - 1);
-    let affine = port(12, 22, -(1i64 << 20), (1i64 << 20) - 1);
+    let affine = port(12, 14, -(1i64 << 13), (1i64 << 13) - 1);
+    let output = port(12, 21, -(1i64 << 20), (1i64 << 20) - 1);
     reciprocal_instance::Config {
         features: 768,
         ports: PortPrecisions {
@@ -30,7 +31,7 @@ pub fn candidate() -> reciprocal_instance::Config {
             b: port(19, 29, 1, 165794422),
             gamma: affine,
             beta: affine,
-            y: affine,
+            y: output,
         },
         normalized_fraction_bits: 12,
         normalized_total_bits: 18,

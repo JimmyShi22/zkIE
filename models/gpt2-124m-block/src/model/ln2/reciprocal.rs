@@ -145,6 +145,7 @@ impl Component {
             beta,
             valid,
         )?;
+        let _scope = zkie_core::metrics::Scope::new("reciprocal-ln2");
         let (proof, input) = reciprocal_tensor_proof::prove(
             &b,
             &plan,
@@ -217,6 +218,7 @@ impl Component {
         let claims = reciprocal_tensor_proof::public_output_claims(
             &b, &plan, &frozen, &roots, binding, output, beta, valid,
         )?;
+        let _scope = zkie_core::metrics::Scope::new("reciprocal-ln2");
         let input = reciprocal_tensor_proof::verify(
             &b,
             &plan,

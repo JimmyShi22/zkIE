@@ -59,6 +59,27 @@ impl Frozen {
         {
             return Err("reciprocal instance configuration");
         }
+        // Derive the affine range from the enforced normalized, gamma and beta
+        // ranges; a host-side output check alone is not a frozen contract.
+        let z_abs = 1i128 << (config.normalized_total_bits - 1);
+        let gamma_abs = i128::from(p.gamma.min)
+            .abs()
+            .max(i128::from(p.gamma.max).abs());
+        let product_abs = z_abs
+            .checked_mul(gamma_abs)
+            .ok_or("reciprocal affine overflow")?;
+        let scale = 1i128 << p.gamma.fraction_bits;
+        let low = (-product_abs).div_euclid(scale) + i128::from(p.beta.min);
+        let high = product_abs.div_euclid(scale) + i128::from(p.beta.max);
+        const FIELD_HALF: i128 = 9_223_372_034_707_292_160;
+        if product_abs > FIELD_HALF
+            || low < -FIELD_HALF
+            || high > FIELD_HALF
+            || low < i128::from(p.y.min)
+            || high > i128::from(p.y.max)
+        {
+            return Err("reciprocal affine output range");
+        }
         let span = (i128::from(p.x.max) - i128::from(p.x.min)) as u128;
         let centered_bits = (128 - span.leading_zeros()) as u8 + 1;
         let epsilon_bound = ((BigUint::from(config.epsilon_denominator)
@@ -241,7 +262,8 @@ mod tests {
     fn cfg(fx: u8, fb: u8, width: u8, bmax: i64) -> Config {
         let bound = 1i64 << (width - 1);
         let x = port(fx, width, -bound, bound - 1);
-        let p = port(12, 22, -(1 << 20), (1 << 20) - 1);
+        let p = port(12, 14, -(1 << 13), (1 << 13) - 1);
+        let output = port(12, 21, -(1 << 20), (1 << 20) - 1);
         Config {
             features: 768,
             ports: PortPrecisions {
@@ -250,7 +272,7 @@ mod tests {
                 b: port(fb, 29, 1, bmax),
                 gamma: p,
                 beta: p,
-                y: p,
+                y: output,
             },
             normalized_fraction_bits: 12,
             normalized_total_bits: 18,
@@ -273,6 +295,12 @@ mod tests {
         assert!(lp.bound_product_limbs < hp.bound_product_limbs);
         let mut bad = cfg(51, 19, 58, 165794422);
         bad.limb_bits = 0;
+        assert!(Frozen::new(bad).is_err());
+        let mut bad = cfg(12, 12, 13, 1295268);
+        bad.ports.y.min = -1;
+        assert!(Frozen::new(bad).is_err());
+        let mut bad = cfg(12, 12, 13, 1295268);
+        bad.ports.gamma = port(12, 22, -(1 << 20), (1 << 20) - 1);
         assert!(Frozen::new(bad).is_err());
         let mut changed = cfg(12, 12, 13, 1295268);
         changed.epsilon_numerator = 2;

@@ -43,7 +43,8 @@ fn run() -> Result<(), String> {
     };
     let limit = 1i64 << (width - 1);
     let x = port(fx, width, -limit, limit - 1);
-    let affine = port(12, 22, -(1 << 20), (1 << 20) - 1);
+    let affine = port(12, 14, -(1 << 13), (1 << 13) - 1);
+    let output = port(12, 21, -(1 << 20), (1 << 20) - 1);
     let cfg = Config {
         features: 768,
         ports: PortPrecisions {
@@ -52,7 +53,7 @@ fn run() -> Result<(), String> {
             b: port(fb, 29, 1, bmax),
             gamma: affine,
             beta: affine,
-            y: affine,
+            y: output,
         },
         normalized_fraction_bits: 12,
         normalized_total_bits: 18,
