@@ -2,7 +2,7 @@
 import argparse, math
 from pathlib import Path
 import numpy as np
-p=argparse.ArgumentParser();p.add_argument('--residual',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--residual',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--fx',type=int,default=51);p.add_argument('--fb',type=int,default=19);a=p.parse_args()
 rows=np.fromfile(a.residual,dtype='<i8').reshape(64,768);base=1<<20
 tables=np.zeros((122,256),dtype='<i8')
 def digits(x,n):
@@ -25,7 +25,7 @@ def subtract(a,b):
  return out,c
 for row,raw in enumerate(rows[:60]):
  x=list(map(int,raw));mean,ra=divmod(sum(x),768);s=sum((v-mean)**2 for v in x)
- i=100000*(768*s-ra*ra)+768**2*(1<<102);j=100000*768**2*(1<<140)
+ i=100000*(768*s-ra*ra)+768**2*(1<<(2*a.fx));j=100000*768**2*(1<<(2*(a.fx+a.fb)))
  b=math.isqrt(j//i);assert b>0 and b*b*i<=j<(b+1)**2*i
  bd=digits(b,2);bp=digits(b+1,2);iv=digits(i,8);b2,c1=mul(bd,bd);bp2,c2=mul(bp,bp)
  low,c3=mul(b2,iv);high,c4=mul(bp2,iv);g1,q1=subtract(digits(j,12),low);g2,q2=subtract(high,digits(j+1,12))

@@ -151,3 +151,7 @@ The Q19 component now shares its Q commitments with an instance-configured affin
 ### Configured direct and split product dispatch
 
 A common product dispatch accepts the instance-selected direct or split strategy. The direct Q12 component and split Q51/Q19 component both passed real-row tests through this dispatch. The Q12 direct test used independent X/A/B/Q/R commitments; the Q19 component linked additional internal relations but still used independent X/A and unauthenticated model static roots. This is not yet one production LayerNorm OpNode, DAG identity binding, or a full model proof.
+
+### Q12 component relation chain
+
+The Q12 direct-product candidate also passed the same category of product, mean, variance, adjacent-bound and affine component relations for 60 real LN1 rows; 46,080 valid outputs matched its independent integer reference, and altered root/output and missing-claim checks were rejected. This Q12 run recorded 848 commitments, 1,567 openings and 9.592 seconds across all component checks. X/A and static roots are still independently committed, component padding repeats a valid row, and no Gpt2Block or default-LN1 proof has been changed. The earlier reported 384 changed LN1 elements remain an offline comparison against the old numerical semantics, not a full downstream measurement.
