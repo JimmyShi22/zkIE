@@ -83,14 +83,14 @@ pub struct Proof {
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-gpt2-causal-softmax-v4-heterogeneous-prefix".to_vec();
+        let mut out = b"zkie-gpt2-causal-softmax-v5-virtual-probability".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "softmax proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-gpt2-causal-softmax-v4-heterogeneous-prefix")
+            .strip_prefix(b"zkie-gpt2-causal-softmax-v5-virtual-probability")
             .ok_or("softmax proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
