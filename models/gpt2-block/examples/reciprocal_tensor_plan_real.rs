@@ -137,11 +137,36 @@ fn run() -> Result<(), String> {
                 .copy_from_slice(&source[t * 16384 + row * 256..t * 16384 + (row + 1) * 256]);
         }
     }
-    let w = reciprocal_tensor_witness::compute(&frozen, &x, &gamma, &beta, 64, 60)
+    let mut w = reciprocal_tensor_witness::compute(&frozen, &x, &gamma, &beta, 64, 60)
         .map_err(|e| e.to_string())?;
     let plan =
         reciprocal_tensor_plan::build(&frozen, 6, 8).map_err(|e| format!("build T64: {e}"))?;
     let id = plan.frozen_identity(&frozen).map_err(|e| e.to_string())?;
+    let drive = |p: &zkie_graph::plan::execution::Program<
+        zkie_graph::plan::runtime::ComputeState,
+        &'static str,
+    >,
+                 s: &mut zkie_graph::plan::runtime::ComputeState,
+                 phase| {
+        zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+    };
+    let prepared = zkie_graph::node::op_node::layer_norm::reciprocal_tensor_execute::compute(
+        &plan, &w, &x, &gamma, &beta, drive,
+    )
+    .map_err(|e| format!("prepared tensor relations: {e}"))?;
+    if prepared.row.len() == 0 || prepared.product.len() == 0 {
+        return Err("prepared tables".into());
+    }
+    w.normalized[0] += 1;
+    if zkie_graph::node::op_node::layer_norm::reciprocal_tensor_execute::compute(
+        &plan, &w, &x, &gamma, &beta, drive,
+    )
+    .is_ok()
+    {
+        return Err("changed normalized witness accepted".into());
+    }
+    w.normalized[0] -= 1;
+
     for bits in [4, 9] {
         let other = reciprocal_tensor_plan::build(&frozen, bits, 8)
             .map_err(|e| format!("build bucket {bits}: {e}"))?;
@@ -215,7 +240,7 @@ fn run() -> Result<(), String> {
     {
         return Err("output mismatch".into());
     }
-    println!("instance tensor plans T16/T64/T512 constructed; T64 row/statistics/mean/product roots zero and 46080 outputs match; compute only, no proof or model binding");
+    println!("instance tensor plans T16/T64/T512 constructed; T64 row/statistics/mean/product roots zero and 46080 outputs match; prepared relation execution and changed witness rejection passed; compute only, no proof or model binding");
     Ok(())
 }
 fn main() {

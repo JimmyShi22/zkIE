@@ -86,9 +86,19 @@ pub fn compute(
     gamma: &[i64],
     beta: &[i64],
 ) -> Result<(reciprocal_compute::Row, Vec<i64>), &'static str> {
+    let terminal_count = reciprocal_row_plan::build(instance)?.terminals.len();
+    compute_with_terminal_count(instance, x, gamma, beta, terminal_count)
+}
+
+pub(crate) fn compute_with_terminal_count(
+    instance: &Frozen,
+    x: &[i64],
+    gamma: &[i64],
+    beta: &[i64],
+    terminal_count: usize,
+) -> Result<(reciprocal_compute::Row, Vec<i64>), &'static str> {
     let c = instance.config();
     let p = instance.profile()?;
-    let graph = reciprocal_row_plan::build(instance)?;
     let row = instance.compute_row(x, gamma, beta)?;
     let (n, w, base) = (c.features, c.limb_bits, 1i128 << c.limb_bits);
     let (r, bn, sn, vn, on) = (
@@ -284,7 +294,7 @@ pub fn compute(
     out.extend(output);
     out.extend(rc);
     out.extend(square_carries);
-    if out.len() != graph.terminals.len() {
+    if out.len() != terminal_count {
         return Err("witness terminal shape");
     }
     let _ = sqn;

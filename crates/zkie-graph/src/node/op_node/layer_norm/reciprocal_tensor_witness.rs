@@ -72,12 +72,14 @@ pub fn compute(
         mean_carries: vec![Vec::with_capacity(tokens); cols - 1],
         row_terminals: Vec::new(),
     };
+    let terminal_count = super::reciprocal_row_plan::build(instance)?.terminals.len();
     for row_index in 0..tokens {
-        let (row, terminals) = reciprocal_row_witness::compute(
+        let (row, terminals) = reciprocal_row_witness::compute_with_terminal_count(
             instance,
             &x[row_index * n..(row_index + 1) * n],
             gamma,
             beta,
+            terminal_count,
         )?;
         if t.row_terminals.is_empty() {
             t.row_terminals = vec![Vec::with_capacity(tokens); terminals.len()];
