@@ -46,7 +46,7 @@ impl OpeningBoundary for Boundary {
         whir_verify(b, DataKind::Dynamic, r, p, v, o, c)
     }
 }
-fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
+fn plan(shift: u8) -> (Plan, Vec<Slot>, Vec<Slot>) {
     let mut g = Builder::new();
     let s: Vec<_> = (0..63).map(|_| g.terminal()).collect();
     let digits: Vec<[Slot; 3]> = (0..10)
@@ -58,11 +58,16 @@ fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
         output: &s[40..52],
         carries: &s[52..63],
     };
-    let roots = reciprocal_square_row::append(&mut g, &inputs).unwrap();
+    let roots = reciprocal_square_row::append(&mut g, shift, &inputs).unwrap();
     (g.finish_multi(roots.clone(), true).unwrap(), s, roots)
 }
 fn run() -> Result<(), String> {
     let path = env::args().nth(1).ok_or("expected fixture")?;
+    let shift: u8 = env::args()
+        .nth(2)
+        .ok_or("expected shift")?
+        .parse()
+        .map_err(|_| "shift")?;
     let raw = fs::read(path).map_err(|e| e.to_string())?;
     if raw.len() != 63 * 64 * 8 {
         return Err("fixture shape".into());
@@ -84,7 +89,7 @@ fn run() -> Result<(), String> {
     zkie_core::metrics::enable(true);
     zkie_core::metrics::reset();
     let t = Instant::now();
-    let (p, slots, outs) = plan();
+    let (p, slots, outs) = plan(shift);
     let mut values = HashMap::new();
     let mut commitments = HashMap::new();
     let mut openings = HashMap::new();
@@ -176,14 +181,14 @@ fn run() -> Result<(), String> {
             zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
         })
         .map_err(|e| e.to_string())?;
-    plan()
+    plan(shift)
         .0
         .verify_multi_claims(&b, &commitments, &claims, &proof, |p, s, phase| {
             zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
         })
         .map_err(|e| e.to_string())?;
     let verify = |claims: &[(Slot, Claim<Vec<Scalar>, Scalar>)]| {
-        plan()
+        plan(shift)
             .0
             .verify_multi_claims(&b, &commitments, claims, &proof, |p, s, phase| {
                 zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")

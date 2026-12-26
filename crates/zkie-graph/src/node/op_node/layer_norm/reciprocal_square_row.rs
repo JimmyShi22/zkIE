@@ -15,10 +15,12 @@ pub struct Inputs<'a> {
     pub output: &'a [Slot],
     pub carries: &'a [Slot],
 }
-/// Append signed digit reconstruction and 12 radix columns for shift k=58,
-/// limb width 20. This is experimental and does not prove its inputs' origin.
-pub fn append(g: &mut Builder, i: &Inputs<'_>) -> Result<Vec<Slot>, &'static str> {
-    if i.statistics.len() != 10
+/// Append signed digit reconstruction and 12 radix columns for the instance
+/// shift, using limb width 20. This is experimental and does not prove its inputs' origin.
+pub fn append(g: &mut Builder, shift: u8, i: &Inputs<'_>) -> Result<Vec<Slot>, &'static str> {
+    if shift == 0
+        || usize::from(shift) * 2 + 40 >= 240
+        || i.statistics.len() != 10
         || i.digits.len() != 10
         || i.output.len() != 12
         || i.carries.len() != 11
@@ -38,9 +40,9 @@ pub fn append(g: &mut Builder, i: &Inputs<'_>) -> Result<Vec<Slot>, &'static str
         }
         Ok(())
     };
-    push(0, 116)?;
+    push(0, 2 * usize::from(shift))?;
     for k in 0..3 {
-        push(1 + k, 59 + 20 * k)?;
+        push(1 + k, usize::from(shift) + 1 + 20 * k)?;
     }
     let symmetric = [[4, 5, 6], [5, 7, 8], [6, 8, 9]];
     for a in 0..3 {
