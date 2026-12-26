@@ -51,6 +51,44 @@ fn combined(
     }
     Ok(b)
 }
+fn combined_groups(
+    binding: &[u8],
+    groups: &[Vec<Evaluation>],
+    chunks: usize,
+    vars: usize,
+) -> Result<Vec<u8>, &'static str> {
+    if groups.len() != chunks
+        || groups
+            .iter()
+            .any(|g| g.is_empty() || g.iter().any(|c| c.point.len() != vars))
+    {
+        return Err("reciprocal output claim groups");
+    }
+    if groups.iter().all(|g| g.len() == 1) {
+        return combined(
+            binding,
+            &groups.iter().map(|g| g[0].clone()).collect::<Vec<_>>(),
+            chunks,
+            vars,
+        );
+    }
+    if binding.is_empty() {
+        return Err("reciprocal output claim binding");
+    }
+    let mut b = b"reciprocal-tensor-grouped-relations-v1".to_vec();
+    b.extend_from_slice(&(binding.len() as u64).to_le_bytes());
+    b.extend_from_slice(binding);
+    for group in groups {
+        b.extend_from_slice(&(group.len() as u64).to_le_bytes());
+        for c in group {
+            let x = bincode::serialize(&(&c.point, &c.value))
+                .map_err(|_| "reciprocal claim encoding")?;
+            b.extend_from_slice(&(x.len() as u64).to_le_bytes());
+            b.extend_from_slice(&x);
+        }
+    }
+    Ok(b)
+}
 fn validate(plan: &TensorPlan, backend: &Backend) -> Result<(), &'static str> {
     if usize::from(plan.token_bits) < Backend::minimum_num_variables() {
         return Err("reciprocal row PCS domain unsupported");
@@ -182,7 +220,7 @@ where
 }
 /// Prove all native source ranges and all five relation plans. Output claims
 /// are caller-owned. Returned input claims remain pending and must be closed.
-pub fn prove<D>(
+pub fn prove_grouped<D>(
     backend: &Backend,
     plan: &TensorPlan,
     instance: &Frozen,
@@ -193,7 +231,7 @@ pub fn prove<D>(
     beta: &[i64],
     committed: &SourceCommitments,
     binding: &[u8],
-    output: &[Evaluation],
+    output: &[Vec<Evaluation>],
     drive: D,
 ) -> Result<(Proof, Vec<Evaluation>), &'static str>
 where
@@ -206,7 +244,7 @@ where
     validate(plan, backend)?;
     let layout = Layout::new(plan)?;
     let chunks = plan.affine.output.len();
-    let bound = combined(binding, output, chunks, backend.num_variables())?;
+    let bound = combined_groups(binding, output, chunks, backend.num_variables())?;
     let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, &committed.roots, &bound)?;
     let ranges = reciprocal_tensor_ranges::prove(
         backend, plan, instance, w, x, gamma, beta, committed, &bound,
@@ -247,7 +285,8 @@ where
         .output
         .iter()
         .copied()
-        .zip(output.iter().cloned())
+        .zip(output.iter())
+        .flat_map(|(slot, group)| group.iter().cloned().map(move |claim| (slot, claim)))
         .collect();
     let mut graphs = Vec::new();
     graphs.push(stage_prove(
@@ -327,14 +366,14 @@ where
 }
 /// Authenticates the relations and static roots, returning pending input claims.
 /// The caller must independently authenticate output claims and close inputs.
-pub fn verify<D>(
+pub fn verify_grouped<D>(
     backend: &Backend,
     plan: &TensorPlan,
     instance: &Frozen,
     roots: &HashMap<Source, Commitment>,
     static_roots: &HashMap<Source, Commitment>,
     binding: &[u8],
-    output: &[Evaluation],
+    output: &[Vec<Evaluation>],
     proof: &Proof,
     drive: D,
 ) -> Result<Vec<Evaluation>, &'static str>
@@ -352,7 +391,7 @@ where
     if proof.graphs.len() != 5 || proof.input_bridges.len() != chunks {
         return Err("reciprocal tensor proof shape");
     }
-    let bound = combined(binding, output, chunks, backend.num_variables())?;
+    let bound = combined_groups(binding, output, chunks, backend.num_variables())?;
     let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, roots, &bound)?;
     reciprocal_tensor_ranges::verify(backend, plan, instance, roots, &bound, &proof.ranges)?;
     let row_backend = backend
@@ -391,7 +430,8 @@ where
         .output
         .iter()
         .copied()
-        .zip(output.iter().cloned())
+        .zip(output.iter())
+        .flat_map(|(slot, group)| group.iter().cloned().map(move |claim| (slot, claim)))
         .collect();
     stage_verify(
         &plan.row.plan,
@@ -454,6 +494,74 @@ where
         });
     }
     Ok(input)
+}
+/// Single-output-claim convenience wrapper; transcript remains compatible with v1.
+pub fn prove<D>(
+    backend: &Backend,
+    plan: &TensorPlan,
+    instance: &Frozen,
+    w: &TensorWitness,
+    tables: &TensorTables,
+    x: &[i64],
+    gamma: &[i64],
+    beta: &[i64],
+    committed: &SourceCommitments,
+    binding: &[u8],
+    output: &[Evaluation],
+    drive: D,
+) -> Result<(Proof, Vec<Evaluation>), &'static str>
+where
+    D: for<'a> Fn(
+        &Program<State<'a>, &'static str>,
+        &mut State<'a>,
+        Phase,
+    ) -> Result<(), &'static str>,
+{
+    prove_grouped(
+        backend,
+        plan,
+        instance,
+        w,
+        tables,
+        x,
+        gamma,
+        beta,
+        committed,
+        binding,
+        &output.iter().cloned().map(|c| vec![c]).collect::<Vec<_>>(),
+        drive,
+    )
+}
+/// Single-output-claim verifier wrapper.
+pub fn verify<D>(
+    backend: &Backend,
+    plan: &TensorPlan,
+    instance: &Frozen,
+    roots: &HashMap<Source, Commitment>,
+    static_roots: &HashMap<Source, Commitment>,
+    binding: &[u8],
+    output: &[Evaluation],
+    proof: &Proof,
+    drive: D,
+) -> Result<Vec<Evaluation>, &'static str>
+where
+    D: for<'a> Fn(
+        &Program<State<'a>, &'static str>,
+        &mut State<'a>,
+        Phase,
+    ) -> Result<(), &'static str>,
+{
+    verify_grouped(
+        backend,
+        plan,
+        instance,
+        roots,
+        static_roots,
+        binding,
+        &output.iter().cloned().map(|c| vec![c]).collect::<Vec<_>>(),
+        proof,
+        drive,
+    )
 }
 /// Verifier-owned affine output claims for a public valid-prefix tensor. The
 /// caller must bind `output`, `valid`, beta and the model identity to the request.
