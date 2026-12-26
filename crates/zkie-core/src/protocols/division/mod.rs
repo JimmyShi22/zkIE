@@ -6,3 +6,4 @@ pub mod integer_sqrt;
 pub mod floor_division;
 
 pub mod rounded_division;
+pub mod wide_floor;

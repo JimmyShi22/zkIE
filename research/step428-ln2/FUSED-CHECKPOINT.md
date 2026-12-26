@@ -102,3 +102,16 @@ sharper argument has not yet been implemented or tested in the proof path.
 The offline integer sketch was rerun with this sharper upper bound: 60 saved
 rows, four synthetic edge rows and seven witness mutations behaved as expected;
 this remains reference-only evidence.
+
+## Wide floor component checkpoint
+`zkie-core::protocols::division::wide_floor` now provides a configurable
+Euclidean witness and an isolated proof composed from existing range, affine,
+and product components. Its explicit cap slack is needed for the non-power-of-two
+upper bound. A release-mode 256-lane component round trip passed, along with
+configuration/root and mutated remainder/product/slack/quotient negative
+checks. One earlier attempt with four PCS variables returned
+`InvalidParameters`; the test uses the existing supported eight-variable PCS
+configuration. This component is not yet wired to the tensor graph, mean and
+epsilon relations, or the model; it is not B acceptance or a performance
+comparison. The caller must authenticate its external input/output roots and
+route all claims.
