@@ -12,3 +12,11 @@ Baseline: 98a98b76ef9268ae84fd984ca839cb775a9315c8.
 4. For safe candidates run the actual model entry point, independent integer
    reference and saved-proof verification, negative cases, workspace tests,
    and same-machine measurements. Record precise tested source and limits.
+
+Numerical comparison and the Q10–Q15 full-model measurement are recorded in
+[REPORT.md](REPORT.md), with per-bucket limits and the unsupported Q16 and
+Q10/T512 cases. Final source validation and raw proof/log retention use
+[final_validation.sh](final_validation.sh); subsequent Residual and LN2 work
+are outside this step. Review the chosen precision against independent inputs
+and an agreed quality criterion before treating it as a general deployment
+choice.
