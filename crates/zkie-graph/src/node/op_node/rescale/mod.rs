@@ -417,3 +417,5 @@ mod tests {
         );
     }
 }
+
+pub mod reciprocal_product;
