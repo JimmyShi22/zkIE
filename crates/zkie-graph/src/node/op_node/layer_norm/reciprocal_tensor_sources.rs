@@ -253,3 +253,157 @@ pub fn values(
         }
     }
 }
+
+/// Required commitment domain and range obligation for a semantic source.
+/// `range=None` means the row digit relations must establish the range instead.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spec {
+    pub variables: usize,
+    pub is_static: bool,
+    pub range: Option<(i64, u8)>,
+}
+fn configured_range(min: i64, max: i64) -> Result<(i64, u8), &'static str> {
+    let size = i128::from(max) - i128::from(min) + 1;
+    if size <= 1 || !((size as u128).is_power_of_two()) {
+        return Err("reciprocal source configured range");
+    }
+    let bits = (size as u128).trailing_zeros() as u8;
+    zkie_core::protocols::range::checked_bounds(min, bits)?;
+    Ok((min, bits))
+}
+/// Configuration-derived obligations; the caller must actually establish them.
+pub fn specification(
+    p: &TensorPlan,
+    instance: &super::reciprocal_instance::Frozen,
+    source: Source,
+) -> Result<Spec, &'static str> {
+    use super::reciprocal_row_plan::Range;
+    let c = instance.config();
+    let profile = instance.profile()?;
+    let row = usize::from(p.token_bits);
+    let tensor = row + usize::from(p.feature_bits);
+    let feat = usize::from(p.feature_bits);
+    let chunks = p.affine.normalized.len();
+    let signed = |b: u8| -> Result<(i64, u8), &'static str> {
+        if !(2..=62).contains(&b) {
+            return Err("reciprocal source signed width");
+        }
+        Ok((-(1i64 << (b - 1)), b))
+    };
+    let chunk = |k: usize| {
+        if k < chunks {
+            Ok(())
+        } else {
+            Err("reciprocal source chunk")
+        }
+    };
+    let (variables, is_static, range) = match source {
+        Source::Input(k) => {
+            chunk(k)?;
+            (
+                tensor,
+                false,
+                Some(configured_range(c.ports.x.min, c.ports.x.max)?),
+            )
+        }
+        Source::Normalized(k) => {
+            chunk(k)?;
+            (tensor, false, Some(signed(c.normalized_total_bits)?))
+        }
+        Source::Remainder(r, k) => {
+            chunk(k)?;
+            if r >= profile.remainder_limbs {
+                return Err("reciprocal source limb");
+            }
+            let used = r
+                .checked_mul(usize::from(c.limb_bits))
+                .ok_or("reciprocal source limb")?;
+            let bits =
+                (usize::from(profile.product_shift) - used).min(usize::from(c.limb_bits)) as u8;
+            (tensor, false, Some((0, bits)))
+        }
+        Source::Mean => (
+            row,
+            false,
+            Some(configured_range(c.ports.a.min, c.ports.a.max)?),
+        ),
+        Source::Reciprocal => (row, false, Some((0, profile.reciprocal_bits))),
+        Source::MeanRemainder => {
+            let bits = (usize::BITS - (c.features - 1).leading_zeros()) as u8;
+            (row, false, Some((0, bits)))
+        }
+        Source::Statistic(i) => {
+            if i >= p.row.statistics.len() {
+                return Err("reciprocal statistic source");
+            }
+            (row, false, None)
+        }
+        Source::RowTerminal(i) => {
+            let t = p.row.terminals.get(i).ok_or("reciprocal row source")?;
+            let r = match t.range {
+                Range::Unsigned(b) => Some((0, b)),
+                Range::Signed(b) => Some(signed(b)?),
+                Range::ImpliedByDigits => None,
+            };
+            (row, false, r)
+        }
+        Source::MeanRhs(i) => {
+            if i >= p.mean.rhs.len() {
+                return Err("reciprocal mean rhs source");
+            }
+            (row, false, Some((0, c.limb_bits)))
+        }
+        Source::MeanCarry(i) => {
+            if i >= p.mean.carries.len() {
+                return Err("reciprocal mean carry source");
+            }
+            (row, false, Some(signed(30)?))
+        }
+        Source::Middle(j, k) => {
+            chunk(k)?;
+            let split = match instance.strategy() {
+                super::reciprocal_strategy::Strategy::Split(x) => x.split_bits,
+                _ => return Err("reciprocal middle source"),
+            };
+            if j > 1 || split <= c.limb_bits || split >= 2 * c.limb_bits {
+                return Err("reciprocal middle source");
+            }
+            (
+                tensor,
+                false,
+                Some((
+                    0,
+                    if j == 0 {
+                        split - c.limb_bits
+                    } else {
+                        2 * c.limb_bits - split
+                    },
+                )),
+            )
+        }
+        Source::Gamma(k) => {
+            chunk(k)?;
+            (
+                feat,
+                true,
+                Some(configured_range(c.ports.gamma.min, c.ports.gamma.max)?),
+            )
+        }
+        Source::Beta(k) => {
+            chunk(k)?;
+            (
+                feat,
+                true,
+                Some(configured_range(c.ports.beta.min, c.ports.beta.max)?),
+            )
+        }
+    };
+    if let Some((min, bits)) = range {
+        zkie_core::protocols::range::checked_bounds(min, bits)?;
+    }
+    Ok(Spec {
+        variables,
+        is_static,
+        range,
+    })
+}

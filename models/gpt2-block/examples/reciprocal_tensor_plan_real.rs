@@ -169,6 +169,29 @@ fn run() -> Result<(), String> {
                 &plan, &w, &x, &gamma, &beta, source,
             )
             .map_err(|e| e.to_string())?;
+            let spec =
+                zkie_graph::node::op_node::layer_norm::reciprocal_tensor_sources::specification(
+                    &plan, &frozen, source,
+                )
+                .map_err(|e| format!("{source:?}: {e}"))?;
+            if values.len() != 1usize << spec.variables {
+                return Err(format!("source domain {source:?}"));
+            }
+            if let Some((min, bits)) = spec.range {
+                use p3_field::PrimeField64;
+                const P: u64 = 18446744069414584321;
+                for v in &values {
+                    let n = v.as_canonical_u64();
+                    let signed = if n > P / 2 {
+                        i128::from(n) - i128::from(P)
+                    } else {
+                        i128::from(n)
+                    };
+                    if signed < i128::from(min) || signed >= i128::from(min) + (1i128 << bits) {
+                        return Err(format!("source range {source:?}"));
+                    }
+                }
+            }
             if tables.get(&slot) != Some(&values) {
                 return Err(format!("source mapping mismatch {source:?}"));
             }
@@ -260,7 +283,7 @@ fn run() -> Result<(), String> {
     {
         return Err("output mismatch".into());
     }
-    println!("instance tensor plans T16/T64/T512 constructed; T64 row/statistics/mean/product roots zero and 46080 outputs match; source mappings, prepared relation execution and changed witness rejection passed; compute only, no proof or model binding");
+    println!("instance tensor plans T16/T64/T512 constructed; T64 row/statistics/mean/product roots zero and 46080 outputs match; source mappings/ranges, prepared relation execution and changed witness rejection passed; compute only, no proof or model binding");
     Ok(())
 }
 fn main() {
