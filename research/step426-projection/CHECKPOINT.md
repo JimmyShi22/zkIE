@@ -1,4 +1,4 @@
-# Step 4.2.6 numerical and layout checkpoint — incomplete
+# Historical Step 4.2.6 checkpoint — superseded by REPORT.md
 
 The saved input is the previous accepted 60-token Context [12,64,64] in Q44;
 the pretrained weight checkpoint is SHA256

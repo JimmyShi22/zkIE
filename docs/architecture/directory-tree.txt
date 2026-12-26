@@ -226,6 +226,7 @@
 ./crates/zkie-graph/src/port.rs
 ./crates/zkie-graph/src/test_support.rs
 ./crates/zkie-graph/tests/attention_value_tensor.rs
+./crates/zkie-graph/tests/blocked_tensor_opening.rs
 ./crates/zkie-graph/tests/builder_parameters.rs
 ./crates/zkie-graph/tests/causal_softmax_compute.rs
 ./crates/zkie-graph/tests/causal_softmax_lookup.rs
@@ -238,6 +239,7 @@
 ./crates/zkie-graph/tests/exp_tail_research.rs
 ./crates/zkie-graph/tests/linear_natural.rs
 ./crates/zkie-graph/tests/linear_rescale_real.rs
+./crates/zkie-graph/tests/linear_static_bound_checkpoint.rs
 ./crates/zkie-graph/tests/linear_virtual.rs
 ./crates/zkie-graph/tests/matrix_real.rs
 ./crates/zkie-graph/tests/matrix_virtual.rs
@@ -280,6 +282,7 @@
 ./docs/development/step425-attention-value-plan.md
 ./docs/development/step4251-virtual-p-plan.md
 ./docs/development/step4252-virtual-general-plan.md
+./docs/development/step426-concat-projection-plan.md
 ./docs/logup-batching-2026-10-22.md
 ./docs/model-adaptation.md
 ./docs/node-precision.md
@@ -307,6 +310,7 @@
 ./models/gpt2-124m-block/src/graph/causal_softmax.rs
 ./models/gpt2-124m-block/src/graph/layer_norm.rs
 ./models/gpt2-124m-block/src/graph/mod.rs
+./models/gpt2-124m-block/src/graph/output_projection.rs
 ./models/gpt2-124m-block/src/graph/qkv.rs
 ./models/gpt2-124m-block/src/lib.rs
 ./models/gpt2-124m-block/src/model/attention_score.rs
@@ -314,6 +318,7 @@
 ./models/gpt2-124m-block/src/model/causal_softmax.rs
 ./models/gpt2-124m-block/src/model/layer_norm.rs
 ./models/gpt2-124m-block/src/model/mod.rs
+./models/gpt2-124m-block/src/model/output_projection.rs
 ./models/gpt2-124m-block/src/model/publication.rs
 ./models/gpt2-124m-block/src/model/qkv.rs
 ./models/gpt2-124m-block/tests/attention_score_model.rs
@@ -1118,6 +1123,16 @@
 ./research/step4252-virtual-general/evidence/artifacts.sha256
 ./research/step4252-virtual-general/evidence/pcs-classification.csv
 ./research/step4252-virtual-general/reproduce.sh
+./research/step426-projection/CHECKPOINT.md
+./research/step426-projection/DESIGN.md
+./research/step426-projection/REPORT.md
+./research/step426-projection/capacity-results.json
+./research/step426-projection/capacity.py
+./research/step426-projection/evidence/artifacts.sha256
+./research/step426-projection/evidence/pcs-classification.csv
+./research/step426-projection/evidence/reference.json
+./research/step426-projection/reference.py
+./research/step426-projection/reproduce.sh
 ./research/v13-step3/ARITHMETIC.md
 ./research/v13-step3/FORWARD.md
 ./research/v13-step3/FORWARD_A4.md
