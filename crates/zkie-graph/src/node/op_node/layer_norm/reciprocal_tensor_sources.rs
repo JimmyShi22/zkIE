@@ -24,7 +24,7 @@ pub enum Source {
     Beta(usize),
 }
 impl Source {
-    fn bytes(self) -> [u8; 17] {
+    pub(crate) fn bytes(self) -> [u8; 17] {
         let (tag, a, b) = match self {
             Self::Input(a) => (0, a, 0),
             Self::Normalized(a) => (1, a, 0),
@@ -135,6 +135,22 @@ impl Layout {
             product,
             affine,
         })
+    }
+    /// Distinct semantic sources in a deterministic order.
+    pub fn all_sources(&self) -> Vec<Source> {
+        let mut sources: Vec<_> = [
+            &self.row,
+            &self.statistics,
+            &self.mean,
+            &self.product,
+            &self.affine,
+        ]
+        .iter()
+        .flat_map(|m| m.values().copied())
+        .collect();
+        sources.sort_by_key(|s| s.bytes());
+        sources.dedup();
+        sources
     }
     /// Canonical verifier-owned slot-to-source binding, including stage order.
     pub fn canonical(&self) -> Vec<u8> {
