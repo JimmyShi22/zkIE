@@ -143,3 +143,7 @@ The Q19 component now computes the ten symmetric square/cross statistics from th
 ### Shared Q/R product, mean and variance components
 
 A Q19 real-row component run connected all three Q/R chunks to X-A and the shared B limbs, and reused those Q/R, B and RA commitments across separate mean, feature-statistic, variance and reciprocal-bound graphs. A wrong product claim and an omitted mean claim were rejected. This run used independent X/A commitments and did not connect the static affine relation, shared range bits or Gpt2Block; its 920 commitments, 1,675 openings and 14.655 seconds are the entire component run, not complete-model P/V timing. Its four unused rows repeat a valid row. The initial source-component build failed because the test example lacked an import; the failed build log is retained.
+
+### Component affine output
+
+The Q19 component now shares its Q commitments with an instance-configured affine relation and checks 46,080 valid output elements against the independent integer reference. The verifier rejected a changed output claim. The combined component run includes separate product, mean, square/bound and affine proofs: 965 commitments, 1,741 openings and 15.404 seconds. X/A and static weight roots are independently committed; authenticated Model roots, shared range bits, a unified serialized proof and Gpt2Block execution are not connected. Four unused component rows repeat a real row. These results do not establish A/B/D end-to-end acceptance or final performance.
