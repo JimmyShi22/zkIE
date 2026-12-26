@@ -466,6 +466,8 @@ mod tests {
                 };
                 let mapped = blocked_axis_slice(&claim, 64, rows, 16, 4, block).unwrap();
                 assert_eq!(eval(&source, &mapped.point).unwrap(), claim.value);
+                let wrong = blocked_axis_slice(&claim, 64, rows, 16, 4, (block + 1) % 4).unwrap();
+                assert_ne!(eval(&source, &wrong.point).unwrap(), claim.value);
                 assert!(blocked_axis_slice(&claim, 64, rows, 16, 4, 4).is_err());
             }
         }
