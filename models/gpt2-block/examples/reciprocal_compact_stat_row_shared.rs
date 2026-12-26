@@ -13,7 +13,7 @@ use zkie_graph::{
     node::{
         data_node::{whir_open, whir_verify},
         op_node::layer_norm::{
-            reciprocal_mean_compact, reciprocal_row_plan, reciprocal_statistics,
+            reciprocal_affine, reciprocal_mean_compact, reciprocal_row_plan, reciprocal_statistics,
             reciprocal_strategy, reciprocal_tensor_product,
         },
     },
@@ -755,6 +755,166 @@ fn run() -> Result<(), String> {
         return Err("wrong product claim accepted".into());
     }
     println!("product graph shares Q/R and B with row/mean graphs; product source X/A remains standalone");
+    // Affine component reuses the same normalized Z commitments.
+    let read_values = |path: String| -> Result<Vec<i64>, String> {
+        let bytes = fs::read(path).map_err(|e| e.to_string())?;
+        if bytes.len() % 8 != 0 {
+            return Err("affine fixture encoding".into());
+        }
+        Ok(bytes
+            .chunks_exact(8)
+            .map(|v| i64::from_le_bytes(v.try_into().unwrap()))
+            .collect())
+    };
+    let gamma = read_values(env::args().nth(5).ok_or("expected gamma")?)?;
+    let beta = read_values(env::args().nth(6).ok_or("expected beta")?)?;
+    let mut expected = read_values(env::args().nth(7).ok_or("expected output")?)?;
+    if gamma.len() != 768 || beta.len() != 768 || expected.len() != 64 * 768 {
+        return Err("affine fixture shape".into());
+    }
+    for row in 60..64 {
+        for col in 0..768 {
+            expected[row * 768 + col] = expected[col];
+        }
+    }
+    let mut ag = Builder::new();
+    let mut aslots: Vec<_> = (0..3).map(|_| ag.terminal()).collect();
+    for _ in 0..6 {
+        aslots.push(ag.native_terminal(8, true).map_err(|e| e.to_string())?);
+    }
+    let gwidth = (64 - (cfg.ports.gamma.max - cfg.ports.gamma.min).leading_zeros()) as u8;
+    let bwidth = (64 - (cfg.ports.beta.max - cfg.ports.beta.min).leading_zeros()) as u8;
+    let acfg = reciprocal_affine::Config {
+        normalized_fraction_bits: cfg.normalized_fraction_bits,
+        normalized_bits: cfg.normalized_total_bits,
+        gamma_fraction_bits: cfg.ports.gamma.fraction_bits,
+        gamma_bits: gwidth,
+        beta_fraction_bits: cfg.ports.beta.fraction_bits,
+        beta_bits: bwidth,
+        output_fraction_bits: cfg.ports.y.fraction_bits,
+    };
+    let mut ao = Vec::new();
+    for k in 0..3 {
+        let gg = ag
+            .native_broadcast(aslots[3 + k], 14, (0..8).collect())
+            .map_err(|e| e.to_string())?;
+        let bb = ag
+            .native_broadcast(aslots[6 + k], 14, (0..8).collect())
+            .map_err(|e| e.to_string())?;
+        ao.push(
+            reciprocal_affine::append(&mut ag, acfg, aslots[k], gg, bb)
+                .map_err(|e| e.to_string())?,
+        );
+    }
+    let ap = ag
+        .finish_multi(ao.clone(), true)
+        .map_err(|e| e.to_string())?;
+    let fb = b.with_num_variables(8).map_err(|e| format!("{e:?}"))?;
+    let mut av = HashMap::new();
+    let mut ac = HashMap::new();
+    let mut ad = HashMap::new();
+    let mut ar = Vec::new();
+    for (i, &slot) in aslots.iter().enumerate() {
+        let vals: Vec<i64> = if i < 3 {
+            feature[i * 16384..(i + 1) * 16384].to_vec()
+        } else if i < 6 {
+            gamma[(i - 3) * 256..(i - 2) * 256].to_vec()
+        } else {
+            beta[(i - 6) * 256..(i - 5) * 256].to_vec()
+        };
+        let field: Vec<_> = vals.iter().copied().map(range::signed).collect();
+        let (c, d) = if i < 3 {
+            (fc[&fs[i]].clone(), fo[&fs[i]].clone())
+        } else {
+            fb.commit(&field, &mut fb.context())
+                .map_err(|e| format!("{e:?}"))?
+        };
+        av.insert(slot, field);
+        ac.insert(slot, c);
+        ad.insert(slot, d);
+        ar.push(vals);
+    }
+    let mut abind = pbind.clone();
+    for slot in &aslots {
+        let x = bincode::serialize(&ac[slot]).map_err(|e| e.to_string())?;
+        abind.extend_from_slice(&(x.len() as u64).to_le_bytes());
+        abind.extend_from_slice(&x);
+    }
+    for i in 3..9 {
+        let (min, bits) = if i < 6 {
+            (cfg.ports.gamma.min, gwidth)
+        } else {
+            (cfg.ports.beta.min, bwidth)
+        };
+        let mut scope = abind.clone();
+        scope.extend_from_slice(&(i as u64).to_le_bytes());
+        let proof = range::prove_bound(
+            &Boundary,
+            &fb,
+            &ac[&aslots[i]],
+            ad[&aslots[i]].clone(),
+            &ar[i],
+            min,
+            bits,
+            &scope,
+        )
+        .map_err(|e| e.to_string())?;
+        range::verify_bound(&Boundary, &fb, &ac[&aslots[i]], min, bits, &proof, &scope)
+            .map_err(|e| e.to_string())?;
+    }
+    let ai: Vec<_> = av.iter().map(|(&s, v)| (s, v.as_slice())).collect();
+    let at = ap
+        .compute_from_terminals(&ai, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    for k in 0..3 {
+        for row in 0..64 {
+            for col in 0..256 {
+                if at[&ao[k]][row * 256 + col] != range::signed(expected[row * 768 + k * 256 + col])
+                {
+                    return Err(format!("affine mismatch {row}:{k}:{col}"));
+                }
+            }
+        }
+    }
+    let mut actx = full.context();
+    actx.append(b"shared-affine-binding", &abind);
+    let mut acl = Vec::new();
+    for k in 0..3 {
+        let point: Vec<_> = (0..14).map(|_| actx.challenge(b"affine-point")).collect();
+        let value = zkie_core::protocols::tensor::public::evaluate(&point, |i| {
+            range::signed(expected[(i / 256) * 768 + k * 256 + i % 256])
+        })
+        .map_err(|e| e.to_string())?;
+        acl.push((ao[k], Claim { point, value }));
+    }
+    let aw = Witness {
+        tables: at.iter().map(|(&s, v)| (s, v.as_slice())).collect(),
+        openings: ad,
+    };
+    let proof = ap
+        .clone()
+        .prove_multi_claims(&full, &ac, aw, &acl, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    ap.clone()
+        .verify_multi_claims(&full, &ac, &acl, &proof, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .map_err(|e| e.to_string())?;
+    let mut wrong = acl.clone();
+    wrong[0].1.value += Scalar::new(1);
+    if ap
+        .verify_multi_claims(&full, &ac, &wrong, &proof, |p, s, phase| {
+            zkie_engine::scheduler::serial::execute_program(p, phase, s).map_err(|_| "dispatch")
+        })
+        .is_ok()
+    {
+        return Err("wrong affine output accepted".into());
+    }
+    println!("affine shares normalized inputs; 46080 valid output values match integer fixture; changed output rejected");
     let m = zkie_core::metrics::snapshot();
     let count = |n: &str| m.iter().find(|v| v.0 == n).map(|v| v.1).unwrap_or(0);
     println!("shape-derived reciprocal row roots and input ranges verified, 60 real rows; missing and incorrect claim rejected; C={} O={} elapsed={:.3}s",count("pcs_commit"),count("pcs_open"),t.elapsed().as_secs_f64());
