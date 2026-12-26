@@ -570,3 +570,5 @@ pub mod reciprocal_tensor_execute;
 pub mod reciprocal_tensor_sources;
 
 pub mod reciprocal_tensor_commit;
+
+pub mod reciprocal_tensor_ranges;
