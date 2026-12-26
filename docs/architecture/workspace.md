@@ -52,3 +52,17 @@ claims. The virtual probability claim reduces through the pointwise EXP/mask
 relation; the original EXP lookup, mask and normalization obligations remain.
 The standalone Softmax component test interface retains a committed output for
 its own public output statement; the production Block uses the virtual route.
+
+## Public tensors and virtual inputs
+
+A public deterministic tensor is evaluated directly from its request-bound
+shape, axis order and valid region. Static data uses authenticated reusable
+commitments. Auxiliary witnesses A/B/C retain their declared commitments and
+constraints. A produced intermediate routes its claims to its producer; range
+proof input claims can join other consumer claims while the protocol-internal
+bit tensors keep their required bindings. Core provides general virtual input
+and public tensor relations, Graph defines the data rule and claim wiring,
+Engine manages generic execution and resources, and Models compose the graph.
+The current indexed lookup and bounded integer protocols retain the internal
+commitment boundaries required by their implemented interfaces; see the
+Step 4.2.5.2 design and measured report for concrete scope and limitations.

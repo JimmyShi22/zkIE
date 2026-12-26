@@ -204,7 +204,7 @@ pub(super) fn build(
     let maskp = numerics(
         template.clone(),
         shape,
-        "causal-prefix-mask-dynamic-v1",
+        "causal-prefix-mask-public-v2",
         2,
         0,
         0,
@@ -219,7 +219,7 @@ pub(super) fn build(
         maskp.clone(),
     )?;
     spec.data_nodes
-        .push(dataspec(mask_node, DataSource::Dynamic, &maskp));
+        .push(dataspec(mask_node, DataSource::Public, &maskp));
     let output_table = graph.add_node(NodeKind::Data);
     let tp = numerics(
         template,
@@ -321,7 +321,7 @@ pub(super) fn build(
     spec.model
         .extend(b";causal-softmax-prefix-v4-heterogeneous-lookup");
     spec.relation_versions
-        .extend(b";round-even-v1;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1");
+        .extend(b";round-even-v1;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1;public-constant-max-v1;virtual-range-input-v1");
     spec.rules
         .extend(b";shared-c-with-normalization;canonical-inactive-c;causal-prefix-mask-from-length;table-tail-zero;score-q51");
     spec.static_commitments

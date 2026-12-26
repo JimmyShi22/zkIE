@@ -183,11 +183,19 @@ pub struct LayerNormComponent {
     layout: Layout,
     approved: Option<ProofDagId>,
     timings: Mutex<Vec<Timing>>,
-    static_roots: Mutex<Option<BTreeMap<String, Commitment>>>,
+    static_roots: std::sync::Arc<Mutex<Option<BTreeMap<String, Commitment>>>>,
 }
 impl LayerNormComponent {
     pub(crate) fn inherit_execution_resources(&mut self, other: &Self) {
         self.backend.inherit_execution_pool(&other.backend);
+        if self.gamma == other.gamma
+            && self.beta == other.beta
+            && self.config == other.config
+            && self.layout == other.layout
+            && self.params == other.params
+        {
+            self.static_roots = other.static_roots.clone();
+        }
     }
 
     pub fn set_execution_resources(
@@ -229,7 +237,7 @@ impl LayerNormComponent {
             layout,
             approved: None,
             timings: Mutex::new(Vec::new()),
-            static_roots: Mutex::new(None),
+            static_roots: std::sync::Arc::new(Mutex::new(None)),
         })
     }
     pub fn verifier(
@@ -398,6 +406,12 @@ impl LayerNormComponent {
         s: &mut C,
         phase: zkie_graph::plan::execution::Phase,
     ) -> Result<(), &'static str> {
+        let label = match kind {
+            Kind::Mean => "mean",
+            Kind::Scale => "scale",
+            Kind::Output(_) => "output",
+        };
+        let _scope = zkie_core::metrics::Scope::new(label);
         zkie_engine::scheduler::execute(
             &zkie_engine::scheduler::Sequential,
             p,
@@ -519,6 +533,7 @@ impl LayerNormComponent {
         witness: &Witness,
         claims: &OutputClaims,
     ) -> Result<Proof, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("layer-norm");
         self.check(c)?;
         if witness.a.len() != self.layout.tokens
             || witness.b.len() != self.layout.tokens
@@ -582,6 +597,7 @@ impl LayerNormComponent {
         p: &Proof,
         claims: &OutputClaims,
     ) -> Result<(), &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("layer-norm");
         self.input_ok(input)?;
         self.check(c)?;
         let names = self.names();
@@ -630,6 +646,7 @@ impl LayerNormComponent {
 }
 impl LayerNormComponent {
     pub fn commit_static(&self) -> Result<Commitments, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("static-layer-norm");
         let mut roots = BTreeMap::new();
         let mut data = BTreeMap::new();
         let values = self.static_values();
@@ -851,5 +868,43 @@ impl LayerNormComponent {
             )?;
             Ok(((), coverage))
         })
+    }
+}
+
+#[cfg(test)]
+mod static_cache_tests {
+    use super::*;
+    #[test]
+    fn cached_static_roots_remain_bound_to_configuration() {
+        let params = Parameters {
+            version: 1,
+            num_variables: 9,
+            security_bits: 32,
+            pow_bits: 10,
+        };
+        let m =
+            LayerNormComponent::new(vec![0; 768], vec![0; 768], params, q12_config(), 2).unwrap();
+        let mut c = m.commit_static().unwrap();
+        assert!(m.static_roots.lock().unwrap().is_some());
+        m.check(&c).unwrap();
+        let key = c.roots.keys().next().unwrap().clone();
+        c.roots.remove(&key);
+        assert!(m.check(&c).is_err());
+        let mut matching =
+            LayerNormComponent::new(vec![0; 768], vec![0; 768], params, q12_config(), 2).unwrap();
+        matching.inherit_execution_resources(&m);
+        assert!(std::sync::Arc::ptr_eq(
+            &matching.static_roots,
+            &m.static_roots
+        ));
+        let mut gamma = vec![0; 768];
+        gamma[0] = 1;
+        let mut other =
+            LayerNormComponent::new(gamma, vec![0; 768], params, q12_config(), 2).unwrap();
+        other.inherit_execution_resources(&m);
+        assert!(!std::sync::Arc::ptr_eq(
+            &other.static_roots,
+            &m.static_roots
+        ));
     }
 }

@@ -83,14 +83,14 @@ pub struct Proof {
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-gpt2-causal-softmax-v5-virtual-probability".to_vec();
+        let mut out = b"zkie-gpt2-causal-softmax-v6-public-constant".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "softmax proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-gpt2-causal-softmax-v5-virtual-probability")
+            .strip_prefix(b"zkie-gpt2-causal-softmax-v6-public-constant")
             .ok_or("softmax proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -335,6 +335,7 @@ impl CausalSoftmaxComponent {
     }
 
     pub(crate) fn prepare_exp_table(&self) -> Result<PreparedExpTable, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("static-exp-table");
         let (root, data) = self
             .output_wide
             .commit(
@@ -867,6 +868,16 @@ impl Proof {
         }
         if let Some(softmax) = &mut self.softmax {
             softmax.research_wrong_mask();
+        }
+    }
+    pub fn research_wrong_score_claim(&mut self) {
+        if let Some(p) = self.score.as_mut() {
+            p.research_wrong_score_claim();
+        }
+    }
+    pub fn research_wrong_range_claim(&mut self) {
+        if let Some(p) = self.score.as_mut() {
+            p.research_wrong_range_claim();
         }
     }
     pub fn research_omit_score(&mut self) {

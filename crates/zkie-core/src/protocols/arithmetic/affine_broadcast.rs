@@ -207,6 +207,7 @@ pub fn prove_virtual_column(
     coefficient: Scalar,
 ) -> Result<(Proof, crate::protocols::multipoint::Evaluation), &'static str> {
     use p3_field::Field;
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::AffineProve);
     if data.len() != statement.columns.len() {
         return Err("affine data");
     }
@@ -245,6 +246,7 @@ pub fn verify_virtual_column(
     coefficient: Scalar,
 ) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
     use p3_field::Field;
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::AffineVerify);
     if proof.values.len() != statement.columns.len()
         || proof.openings.len() != statement.columns.len()
     {

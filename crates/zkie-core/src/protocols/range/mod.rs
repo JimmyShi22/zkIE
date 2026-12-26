@@ -264,6 +264,13 @@ pub struct VirtualProof {
     value: Scalar,
     chunks: Vec<Chunk>,
 }
+#[cfg(feature = "research-test-hooks")]
+impl VirtualProof {
+    pub fn research_wrong_value(&mut self) {
+        self.value += Scalar::new(1);
+    }
+}
+
 fn prove_with_tensors(
     boundary: &impl OpeningBoundary,
     b: &Backend,

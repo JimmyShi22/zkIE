@@ -241,3 +241,241 @@ pub fn verify(
     }
     Ok(())
 }
+
+/// Generic maximum with a verifier-owned constant right operand. The public
+/// constant is substituted in affine relations and needs no commitment.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct PublicConstantRoots {
+    columns: Vec<Commitment>,
+}
+pub struct PublicConstantData {
+    columns: Vec<ProverData>,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct PublicConstantProof {
+    ranges: Vec<range::Proof>,
+    linear: Vec<affine::Proof>,
+    products: Vec<product::Proof>,
+}
+fn public_slot(index: usize) -> Result<usize, &'static str> {
+    if index >= COUNT || index == B {
+        Err("public max column")
+    } else {
+        Ok(if index < B { index } else { index - 1 })
+    }
+}
+impl PublicConstantRoots {
+    pub fn column(&self, index: usize) -> Result<&Commitment, &'static str> {
+        self.columns
+            .get(public_slot(index)?)
+            .ok_or("public max root")
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_swap(&mut self, a: usize, b: usize) {
+        if let (Ok(a), Ok(b)) = (public_slot(a), public_slot(b)) {
+            self.columns.swap(a, b);
+        }
+    }
+}
+impl PublicConstantData {
+    pub fn column(&self, index: usize) -> Result<&ProverData, &'static str> {
+        self.columns
+            .get(public_slot(index)?)
+            .ok_or("public max data")
+    }
+}
+fn public_constant_check(config: Config, constant: i64) -> Result<(), &'static str> {
+    config.ranges()?;
+    let bound = 1i64 << config.bits;
+    if !(-bound..=bound).contains(&constant) {
+        return Err("public max constant");
+    }
+    Ok(())
+}
+pub fn commit_public_constant(
+    b: &Backend,
+    w: &Witness,
+    config: Config,
+    constant: i64,
+) -> Result<(PublicConstantRoots, PublicConstantData), &'static str> {
+    let _scope = crate::metrics::Scope::new("public-constant-max");
+    public_constant_check(config, constant)?;
+    let n = len(b)?;
+    if w.columns.len() != COUNT
+        || w.columns.iter().any(|v| v.len() != n)
+        || w.columns[B].iter().any(|&x| x != constant)
+    {
+        return Err("public max shape");
+    }
+    let mut roots = Vec::new();
+    let mut data = Vec::new();
+    for (i, column) in w.columns.iter().enumerate() {
+        if i == B {
+            continue;
+        }
+        let values: Vec<_> = column.iter().copied().map(signed).collect();
+        let (r, d) = b
+            .commit(&values, &mut b.context())
+            .map_err(|_| "public max commitment")?;
+        roots.push(r);
+        data.push(d);
+    }
+    Ok((
+        PublicConstantRoots { columns: roots },
+        PublicConstantData { columns: data },
+    ))
+}
+fn public_form(
+    r: &PublicConstantRoots,
+    form: &[(usize, i64)],
+    constant: i64,
+    public: i64,
+) -> Result<affine::Statement, &'static str> {
+    let mut roots = Vec::new();
+    let mut coefficients = Vec::new();
+    let mut offset = i128::from(constant);
+    for &(i, c) in form {
+        if i == B {
+            offset += i128::from(c) * i128::from(public);
+        } else {
+            roots.push(r.column(i)?.clone());
+            coefficients.push(signed(c));
+        }
+    }
+    Ok(affine::Statement {
+        roots,
+        coefficients,
+        constant: signed(i64::try_from(offset).map_err(|_| "public max offset")?),
+    })
+}
+pub fn prove_public_constant(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    config: Config,
+    public: i64,
+    r: &PublicConstantRoots,
+    d: &PublicConstantData,
+    w: &Witness,
+) -> Result<PublicConstantProof, &'static str> {
+    let _scope = crate::metrics::Scope::new("public-constant-max");
+    public_constant_check(config, public)?;
+    let n = len(b)?;
+    if r.columns.len() != COUNT - 1
+        || d.columns.len() != COUNT - 1
+        || w.columns.len() != COUNT
+        || w.columns.iter().any(|v| v.len() != n)
+        || w.columns[B].iter().any(|&v| v != public)
+    {
+        return Err("public max shape");
+    }
+    let mut ranges = Vec::new();
+    for (i, min, width) in config.ranges()?.into_iter().filter(|(i, _, _)| *i != B) {
+        ranges.push(range::prove(
+            boundary,
+            b,
+            r.column(i)?,
+            d.column(i)?.clone(),
+            &w.columns[i],
+            min,
+            width,
+        )?);
+    }
+    let mut linear = Vec::new();
+    for (form, constant) in forms() {
+        let stmt = public_form(r, &form, constant, public)?;
+        let cols: Vec<_> = form
+            .iter()
+            .filter(|(i, _)| *i != B)
+            .map(|(i, _)| d.column(*i).cloned())
+            .collect::<Result<_, _>>()?;
+        linear.push(affine::prove(
+            boundary,
+            affine::Version::Variables(b.num_variables()),
+            b,
+            &stmt,
+            &cols,
+        )?);
+    }
+    let mut products = Vec::new();
+    for (a, z, out) in [(FLAG, D, POS), (OTHER, ND, NEG)] {
+        let left: Vec<_> = w.columns[a].iter().copied().map(signed).collect();
+        let right: Vec<_> = w.columns[z].iter().copied().map(signed).collect();
+        let roots = product::Roots {
+            left: r.column(a)?.clone(),
+            right: r.column(z)?.clone(),
+            output: r.column(out)?.clone(),
+        };
+        let data = product::Data {
+            left: d.column(a)?.clone(),
+            right: d.column(z)?.clone(),
+            output: d.column(out)?.clone(),
+        };
+        products.push(product::prove(
+            boundary,
+            product::Version::Variables(b.num_variables()),
+            b,
+            &roots,
+            &data,
+            &left,
+            &right,
+        )?);
+    }
+    Ok(PublicConstantProof {
+        ranges,
+        linear,
+        products,
+    })
+}
+pub fn verify_public_constant(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    config: Config,
+    public: i64,
+    r: &PublicConstantRoots,
+    p: &PublicConstantProof,
+) -> Result<(), &'static str> {
+    let _scope = crate::metrics::Scope::new("public-constant-max");
+    public_constant_check(config, public)?;
+    let ranges: Vec<_> = config
+        .ranges()?
+        .into_iter()
+        .filter(|(i, _, _)| *i != B)
+        .collect();
+    if r.columns.len() != COUNT - 1
+        || p.ranges.len() != ranges.len()
+        || p.linear.len() != 4
+        || p.products.len() != 2
+    {
+        return Err("public max shape");
+    }
+    for ((i, min, width), proof) in ranges.into_iter().zip(&p.ranges) {
+        range::verify(boundary, b, r.column(i)?, min, width, proof)?;
+    }
+    for ((form, constant), proof) in forms().into_iter().zip(&p.linear) {
+        affine::verify(
+            boundary,
+            affine::Version::Variables(b.num_variables()),
+            b,
+            &public_form(r, &form, constant, public)?,
+            proof,
+        )?;
+    }
+    for ((a, z, out), proof) in [(FLAG, D, POS), (OTHER, ND, NEG)]
+        .into_iter()
+        .zip(&p.products)
+    {
+        let roots = product::Roots {
+            left: r.column(a)?.clone(),
+            right: r.column(z)?.clone(),
+            output: r.column(out)?.clone(),
+        };
+        product::verify(
+            boundary,
+            product::Version::Variables(b.num_variables()),
+            b,
+            &roots,
+            proof,
+        )?;
+    }
+    Ok(())
+}

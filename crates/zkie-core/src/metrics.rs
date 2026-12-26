@@ -1,7 +1,73 @@
 //! Optional process-local inclusive protocol measurements.
 //! Counts and durations overlap when protocols call other protocols.
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
+thread_local! { static SCOPE: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) }; }
+static SCOPED: LazyLock<Mutex<BTreeMap<(String, usize), (u64, u64)>>> =
+    LazyLock::new(|| Mutex::new(BTreeMap::new()));
+/// Optional, nested attribution for process-local metrics; no proof semantics.
+pub struct Scope {
+    active: bool,
+}
+impl Scope {
+    pub fn new(name: &'static str) -> Self {
+        let active = ENABLED.load(Ordering::Relaxed);
+        if active {
+            SCOPE.with(|s| s.borrow_mut().push(name));
+        }
+        Self { active }
+    }
+}
+impl Drop for Scope {
+    fn drop(&mut self) {
+        if self.active {
+            SCOPE.with(|s| {
+                s.borrow_mut().pop();
+            });
+        }
+    }
+}
+fn scope_path() -> String {
+    SCOPE.with(|s| {
+        let s = s.borrow();
+        if s.is_empty() {
+            "unscoped".to_owned()
+        } else {
+            s.join("/")
+        }
+    })
+}
+fn event_scope(event: Event) -> Option<&'static str> {
+    match event {
+        Event::RangeProve | Event::RangeVerify => Some("range"),
+        Event::AffineProve | Event::AffineVerify => Some("affine"),
+        Event::ProductProve | Event::ProductVerify => Some("product"),
+        Event::MergeProve | Event::MergeVerify => Some("merge"),
+        Event::FloorProve | Event::FloorVerify => Some("floor"),
+        Event::DivisorProve | Event::DivisorVerify => Some("constant-divisor"),
+        Event::LookupQueryCommit | Event::LookupQueryOpen | Event::LookupQueryVerifyOpen => {
+            Some("query")
+        }
+        Event::LookupTableCommit | Event::LookupTableOpen | Event::LookupTableVerifyOpen => {
+            Some("table")
+        }
+        Event::LookupMultiplicityCommit => Some("multiplicity"),
+        _ => None,
+    }
+}
+/// Each event occurs in exactly one deepest scope; parent timings remain inclusive.
+pub fn scoped_snapshot() -> Vec<(String, &'static str, u64, u64)> {
+    SCOPED
+        .lock()
+        .expect("metrics scope")
+        .iter()
+        .map(|((scope, i), (count, nanos))| (scope.clone(), NAMES[*i], *count, *nanos))
+        .collect()
+}
+
 const N: usize = 35;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static COUNT: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
@@ -84,12 +150,18 @@ const NAMES: [&str; N] = [
 pub struct Guard {
     event: Event,
     start: Option<Instant>,
+    path: Option<String>,
+    _scope: Option<Scope>,
 }
 impl Guard {
     pub fn new(event: Event) -> Self {
+        let enabled = ENABLED.load(Ordering::Relaxed);
+        let scope = event_scope(event).map(Scope::new);
         Self {
             event,
-            start: ENABLED.load(Ordering::Relaxed).then(Instant::now),
+            start: enabled.then(Instant::now),
+            path: enabled.then(scope_path),
+            _scope: scope,
         }
     }
 }
@@ -98,10 +170,14 @@ impl Drop for Guard {
         if let Some(t) = self.start {
             let i = self.event as usize;
             COUNT[i].fetch_add(1, Ordering::Relaxed);
-            NANOS[i].fetch_add(
-                t.elapsed().as_nanos().min(u64::MAX as u128) as u64,
-                Ordering::Relaxed,
-            );
+            let nanos = t.elapsed().as_nanos().min(u64::MAX as u128) as u64;
+            NANOS[i].fetch_add(nanos, Ordering::Relaxed);
+            if let Some(path) = &self.path {
+                let mut scoped = SCOPED.lock().expect("metrics scope");
+                let entry = scoped.entry((path.clone(), i)).or_insert((0, 0));
+                entry.0 += 1;
+                entry.1 = entry.1.saturating_add(nanos);
+            }
         }
     }
 }
@@ -109,6 +185,7 @@ pub fn enable(on: bool) {
     ENABLED.store(on, Ordering::Relaxed)
 }
 pub fn reset() {
+    SCOPED.lock().expect("metrics scope").clear();
     for x in &COUNT {
         x.store(0, Ordering::Relaxed)
     }

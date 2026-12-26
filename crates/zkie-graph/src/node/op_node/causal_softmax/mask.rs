@@ -179,6 +179,7 @@ pub fn prove_virtual(
     masked: &zkie_core::protocols::multipoint::Evaluation,
     binding: &[u8],
 ) -> Result<(VirtualProof, zkie_core::protocols::multipoint::Evaluation), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("causal-mask");
     if scores.len() != (1usize << tensor.num_variables())
         || scores.iter().any(|&x| !(-B..=B).contains(&x))
     {
@@ -206,6 +207,7 @@ pub fn verify_virtual(
     binding: &[u8],
     proof: &VirtualProof,
 ) -> Result<zkie_core::protocols::multipoint::Evaluation, &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("causal-mask");
     let target = zkie_core::protocols::multipoint::Evaluation {
         point: masked.point.clone(),
         value: masked.value + signed(B),
@@ -357,6 +359,7 @@ pub fn prove_active_padding(
     active: crate::node::data_node::public_tensor::ActiveRows,
     binding: &[u8],
 ) -> Result<ActivePaddingProof, &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("active-padding");
     if values.len() != (1usize << rows.num_variables())
         || values
             .iter()
@@ -400,6 +403,7 @@ pub fn verify_active_padding(
     binding: &[u8],
     proof: &ActivePaddingProof,
 ) -> Result<(), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("active-padding");
     let claim = active_claim(rows, root, binding)?;
     let terminal = product::verify_public_right(
         rows,

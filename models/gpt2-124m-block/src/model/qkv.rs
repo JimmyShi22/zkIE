@@ -217,6 +217,7 @@ impl ProjectionComponent {
         })
     }
     pub(crate) fn prepare_weights(&self) -> Result<PreparedWeights, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("static-weights");
         Ok(PreparedWeights {
             data: std::sync::Arc::new(self.linear.commit_weights(&self.backend, &self.weights)?),
             digest: self.weight_digest,
@@ -229,6 +230,7 @@ impl ProjectionComponent {
         &self,
         w: &PreparedWeights,
     ) -> Result<Commitments, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("static-qkv");
         if w.digest != self.weight_digest
             || w.variables != self.backend.num_variables()
             || w.security != self.security_bits
@@ -834,6 +836,7 @@ impl ProjectionComponent {
         binding: &[u8],
         claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
     ) -> Result<DirectProof, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("qkv");
         self.check(c)?;
         if claims.is_empty() || self.linear.bounds().right_shift != 0 {
             return Err("direct qkv claims");
@@ -908,6 +911,7 @@ impl ProjectionComponent {
         claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
         proof: &DirectProof,
     ) -> Result<(), &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("qkv");
         self.check(c)?;
         if self.approved != Some(c.dag) || claims.is_empty() || claims.len() != proof.linear.len() {
             return Err("direct qkv claims");

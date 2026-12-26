@@ -111,6 +111,7 @@ pub fn compute(z: &[i64], shift: u8) -> Result<Witness, &'static str> {
     Ok(Witness { columns: cols })
 }
 pub fn commit_witness(b: &Backend, w: &Witness) -> Result<(Roots, Data), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("rne");
     if w.columns.len() != COUNT
         || w.columns
             .iter()
@@ -168,6 +169,7 @@ pub fn prove(
     w: &Witness,
     shift: u8,
 ) -> Result<Proof, &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("rne");
     let (scale, half, rangespec) = parameters(shift)?;
     if roots.columns.len() != COUNT
         || data.columns.len() != COUNT
@@ -240,6 +242,7 @@ pub fn verify(
     shift: u8,
     p: &Proof,
 ) -> Result<(), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("rne");
     let (scale, half, rangespec) = parameters(shift)?;
     if roots.columns.len() != COUNT
         || p.ranges.len() != rangespec.len()

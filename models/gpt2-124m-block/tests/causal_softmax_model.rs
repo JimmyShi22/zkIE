@@ -672,15 +672,22 @@ fn real_60_independent_bucket_model() {
         zkie_core::metrics::snapshot()
     );
     eprintln!("commit_domains={:?}", zkie_core::metrics::domain_snapshot());
+    eprintln!("commit_scopes={:?}", zkie_core::metrics::scoped_snapshot());
     std::fs::write(
         std::env::var("ZKIE_PUBLISHED_COMMITMENT").unwrap(),
         c.to_public_bytes().unwrap(),
     )
     .unwrap();
     std::fs::write(std::env::var("ZKIE_PUBLISHED_ID").unwrap(), c.identity().0).unwrap();
+    zkie_core::metrics::reset();
     let t = Instant::now();
     let ctx = m.inference(&input, &c).unwrap();
     eprintln!("independent_bucket_inference={:?}", t.elapsed());
+    eprintln!("inference_metrics={:?}", zkie_core::metrics::snapshot());
+    eprintln!(
+        "inference_scopes={:?}",
+        zkie_core::metrics::scoped_snapshot()
+    );
     let mut other = input.clone();
     other.0.truncate(16);
     assert!(m.request_key(&other, &c).is_err());
@@ -696,6 +703,7 @@ fn real_60_independent_bucket_model() {
         zkie_core::metrics::snapshot()
     );
     eprintln!("prove_domains={:?}", zkie_core::metrics::domain_snapshot());
+    eprintln!("prove_scopes={:?}", zkie_core::metrics::scoped_snapshot());
     assert_eq!(
         out.0,
         read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
@@ -730,6 +738,7 @@ fn real_60_independent_bucket_model() {
         zkie_core::metrics::snapshot()
     );
     eprintln!("verify_domains={:?}", zkie_core::metrics::domain_snapshot());
+    eprintln!("verify_scopes={:?}", zkie_core::metrics::scoped_snapshot());
     eprintln!("node_timings={:?} dag={:?}", m.timings(), c.dag_id());
     eprintln!("verifier_node_timings={:?}", v.timings());
     let mut shorter_statement = Statement {
@@ -765,6 +774,10 @@ fn real_60_independent_bucket_model() {
             Proof::research_wrong_score_opening,
             Proof::research_wrong_value_view,
             Proof::research_omit_score_range,
+            Proof::research_wrong_score_claim,
+            Proof::research_wrong_range_claim,
+            Proof::research_wrong_lookup_index,
+            Proof::research_omit_normalization,
             Proof::research_omit_attention,
             Proof::research_omit_value_range,
             Proof::research_wrong_p_merge,
@@ -779,7 +792,7 @@ fn real_60_independent_bucket_model() {
         bad_c.research_wrong_identity();
         assert!(v.verify(&statement, &bad_c, &proof).is_err());
         eprintln!(
-            "wrong_bucket_publication_c_mask_exp_missing_score_opening_range_attention_value_probability_merge_reduction_identity=rejected"
+            "wrong_bucket_publication_c_mask_exp_score_claim_range_claim_lookup_index_normalization_missing_score_opening_range_attention_value_probability_merge_reduction_identity=rejected"
         );
     }
     eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");

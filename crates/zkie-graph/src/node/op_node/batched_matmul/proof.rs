@@ -368,6 +368,15 @@ pub struct TensorProof {
 pub struct TensorRangeProof {
     proofs: Vec<zkie_core::protocols::range::VirtualProof>,
 }
+#[cfg(feature = "research-test-hooks")]
+impl TensorRangeProof {
+    pub fn research_wrong_range(&mut self) {
+        if let Some(p) = self.proofs.first_mut() {
+            p.research_wrong_value();
+        }
+    }
+}
+
 impl TensorProof {
     /// Output commitment is an upstream claim for downstream consumers.
     pub fn output_root(&self) -> &Commitment {
@@ -495,6 +504,40 @@ impl BatchedMatMul {
             output: root,
         };
         einsum::verify(&GraphBoundary, b, &s, &p.relation)
+    }
+    /// Evaluate a verifier-owned output tensor at a request-bound challenge.
+    pub fn public_output_claim(
+        &self,
+        b: &Backend,
+        output: &[i64],
+        binding: &[u8],
+    ) -> Result<TensorClaim, &'static str> {
+        use zkie_core::Transcript;
+        let c = self.config();
+        let sh = self.tensor_shape()?;
+        let n = sh
+            .padded_batches
+            .checked_mul(c.rows)
+            .and_then(|v| v.checked_mul(c.columns))
+            .ok_or("public tensor shape")?;
+        if binding.is_empty()
+            || output.len() != c.batches * c.rows * c.columns
+            || (1usize.checked_shl(b.num_variables() as u32)) != Some(n)
+        {
+            return Err("public tensor shape");
+        }
+        let mut ctx = b.context();
+        ctx.append(b"zkie-public-matmul-output-v1", binding);
+        for v in [c.batches, sh.padded_batches, c.rows, c.inner, c.columns] {
+            ctx.append(b"dimension", &(v as u64).to_le_bytes());
+        }
+        let point: Vec<_> = (0..b.num_variables())
+            .map(|_| ctx.challenge(b"public-output-point"))
+            .collect();
+        let value = zkie_core::protocols::tensor::public::evaluate(&point, |i| {
+            output.get(i).copied().map(signed).unwrap_or(Scalar::new(0))
+        })?;
+        Ok(TensorClaim { point, value })
     }
     /// Reduce a consumer output evaluation to the two input tensor claims.
     pub fn prove_tensor_virtual(

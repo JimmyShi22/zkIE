@@ -14,10 +14,9 @@ use zkie_core::protocols::{
 pub struct LookupProof {
     rounded: rne::Roots,
     rounded_proof: rne::Proof,
-    clamped: bounded_max::Roots,
-    clamped_proof: bounded_max::Proof,
+    clamped: bounded_max::PublicConstantRoots,
+    clamped_proof: bounded_max::PublicConstantProof,
     offset_proof: affine::Proof,
-    zero_proof: affine::Proof,
     index_low: range::Proof,
     index_high: range::Proof,
     lookup_roots: lookup::Roots,
@@ -59,22 +58,19 @@ fn checked(bits: u8, small: &Backend, wide: &Backend) -> Result<(usize, usize, i
     }
     Ok((n, wide_len, cutoff as i64))
 }
-fn offset_statement(r: &rne::Roots, m: &bounded_max::Roots, cutoff: i64) -> affine::Statement {
-    affine::Statement {
+fn offset_statement(
+    r: &rne::Roots,
+    m: &bounded_max::PublicConstantRoots,
+    cutoff: i64,
+) -> Result<affine::Statement, &'static str> {
+    Ok(affine::Statement {
         roots: vec![
-            m.columns[bounded_max::LEFT].clone(),
+            m.column(bounded_max::LEFT)?.clone(),
             r.columns[rne::ROUNDED].clone(),
         ],
         coefficients: vec![Scalar::new(1), Scalar::new(0) - Scalar::new(1)],
         constant: Scalar::new(0) - Scalar::new(cutoff as u64),
-    }
-}
-fn zero_statement(m: &bounded_max::Roots) -> affine::Statement {
-    affine::Statement {
-        roots: vec![m.columns[bounded_max::RIGHT].clone()],
-        coefficients: vec![Scalar::new(1)],
-        constant: Scalar::new(0),
-    }
+    })
 }
 /// Produce a table lookup for every delta, including zero-tail clamping.
 /// Table authentication and the source relation are the caller's obligations.
@@ -109,6 +105,7 @@ pub fn prove_lookup_reusing_table(
     table_data: &ProverData,
     binding: &[u8],
 ) -> Result<(Vec<i64>, LookupProof, LookupWitness), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("exp-lookup");
     let (n, wide_len, cutoff) = checked(bits, small, wide)?;
     if binding.is_empty()
         || delta.len() != n
@@ -136,25 +133,19 @@ pub fn prove_lookup_reusing_table(
         .collect();
     let max_config = bounded_max::Config { bits: bits + 11 };
     let mw = bounded_max::compute(&shifted, &vec![0; n], max_config)?;
-    let (mr, md) = bounded_max::commit(small, &mw)?;
-    let mp = bounded_max::prove(&GraphBoundary, small, max_config, &mr, &md, &mw)?;
-    let offset = offset_statement(&rr, &mr, cutoff);
+    let (mr, md) = bounded_max::commit_public_constant(small, &mw, max_config, 0)?;
+    let mp =
+        bounded_max::prove_public_constant(&GraphBoundary, small, max_config, 0, &mr, &md, &mw)?;
+    let offset = offset_statement(&rr, &mr, cutoff)?;
     let cp = affine::prove(
         &GraphBoundary,
         affine::Version::Variables(small.num_variables()),
         small,
         &offset,
         &[
-            md.columns[bounded_max::LEFT].clone(),
+            md.column(bounded_max::LEFT)?.clone(),
             rd.columns[rne::ROUNDED].clone(),
         ],
-    )?;
-    let zp = affine::prove(
-        &GraphBoundary,
-        affine::Version::Variables(small.num_variables()),
-        small,
-        &zero_statement(&mr),
-        &[md.columns[bounded_max::RIGHT].clone()],
     )?;
     let index_i64 = &mw.columns[bounded_max::OUTPUT];
     let indices: Vec<usize> = index_i64.iter().map(|&v| v as usize).collect();
@@ -169,8 +160,8 @@ pub fn prove_lookup_reusing_table(
     let low = range::prove(
         &GraphBoundary,
         small,
-        &mr.columns[bounded_max::OUTPUT],
-        md.columns[bounded_max::OUTPUT].clone(),
+        mr.column(bounded_max::OUTPUT)?,
+        md.column(bounded_max::OUTPUT)?.clone(),
         index_i64,
         0,
         bits + 5,
@@ -178,8 +169,8 @@ pub fn prove_lookup_reusing_table(
     let high = range::prove(
         &GraphBoundary,
         small,
-        &mr.columns[bounded_max::OUTPUT],
-        md.columns[bounded_max::OUTPUT].clone(),
+        mr.column(bounded_max::OUTPUT)?,
+        md.column(bounded_max::OUTPUT)?.clone(),
         index_i64,
         -(cutoff - 1),
         bits + 5,
@@ -187,12 +178,12 @@ pub fn prove_lookup_reusing_table(
     let mut padded_table: Vec<Scalar> = table.iter().map(|&v| Scalar::new(v as u64)).collect();
     padded_table.resize(wide_len, Scalar::new(0));
     let roots = lookup::Roots {
-        index: mr.columns[bounded_max::OUTPUT].clone(),
+        index: mr.column(bounded_max::OUTPUT)?.clone(),
         value: value_root.clone(),
         table: table_root.clone(),
     };
     let data = lookup::Data {
-        index: md.columns[bounded_max::OUTPUT].clone(),
+        index: md.column(bounded_max::OUTPUT)?.clone(),
         value: value_data.clone(),
         table: table_data.clone(),
     };
@@ -219,7 +210,6 @@ pub fn prove_lookup_reusing_table(
             clamped: mr,
             clamped_proof: mp,
             offset_proof: cp,
-            zero_proof: zp,
             index_low: low,
             index_high: high,
             lookup_roots: roots,
@@ -238,6 +228,7 @@ pub fn verify_lookup(
     binding: &[u8],
     p: &LookupProof,
 ) -> Result<(), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("exp-lookup");
     let (_, _, cutoff) = checked(bits, small, wide)?;
     if binding.is_empty() || &p.lookup_roots.table != expected_table {
         return Err("softmax table binding");
@@ -249,10 +240,11 @@ pub fn verify_lookup(
         SCORE_FRACTION_BITS - bits,
         &p.rounded_proof,
     )?;
-    bounded_max::verify(
+    bounded_max::verify_public_constant(
         &GraphBoundary,
         small,
         bounded_max::Config { bits: bits + 11 },
+        0,
         &p.clamped,
         &p.clamped_proof,
     )?;
@@ -260,20 +252,13 @@ pub fn verify_lookup(
         &GraphBoundary,
         affine::Version::Variables(small.num_variables()),
         small,
-        &offset_statement(&p.rounded, &p.clamped, cutoff),
+        &offset_statement(&p.rounded, &p.clamped, cutoff)?,
         &p.offset_proof,
-    )?;
-    affine::verify(
-        &GraphBoundary,
-        affine::Version::Variables(small.num_variables()),
-        small,
-        &zero_statement(&p.clamped),
-        &p.zero_proof,
     )?;
     range::verify(
         &GraphBoundary,
         small,
-        &p.clamped.columns[bounded_max::OUTPUT],
+        p.clamped.column(bounded_max::OUTPUT)?,
         0,
         bits + 5,
         &p.index_low,
@@ -281,12 +266,12 @@ pub fn verify_lookup(
     range::verify(
         &GraphBoundary,
         small,
-        &p.clamped.columns[bounded_max::OUTPUT],
+        p.clamped.column(bounded_max::OUTPUT)?,
         -(cutoff - 1),
         bits + 5,
         &p.index_high,
     )?;
-    if p.lookup_roots.index != p.clamped.columns[bounded_max::OUTPUT]
+    if &p.lookup_roots.index != p.clamped.column(bounded_max::OUTPUT)?
         || p.lookup_roots.value != p.value_root
     {
         return Err("softmax lookup query binding");
@@ -309,10 +294,7 @@ impl LookupProof {
 #[cfg(feature = "research-test-hooks")]
 impl LookupProof {
     pub fn research_wrong_tail_binding(&mut self) {
-        if self.clamped.columns.len() > bounded_max::OUTPUT {
-            self.clamped
-                .columns
-                .swap(bounded_max::LEFT, bounded_max::OUTPUT);
-        }
+        self.clamped
+            .research_swap(bounded_max::LEFT, bounded_max::OUTPUT);
     }
 }

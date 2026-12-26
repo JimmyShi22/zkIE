@@ -537,6 +537,7 @@ impl AttentionScoreComponent {
         v_claims: &[matproof::TensorClaim],
         score_claim: &matproof::TensorClaim,
     ) -> Result<Proof, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("attention-score");
         self.check(c)?;
         if binding.is_empty() {
             return Err("score consumer binding");
@@ -642,6 +643,7 @@ impl AttentionScoreComponent {
         proof: &Proof,
         v_claims: &[matproof::TensorClaim],
     ) -> Result<(), &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("attention-score");
         self.check(c)?;
         if self.approved != Some(c.dag) || binding.is_empty() {
             return Err("unapproved score consumer");
@@ -698,6 +700,16 @@ impl Proof {
 
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
+    pub fn research_wrong_score_claim(&mut self) {
+        if let Some(p) = self.virtual_score.as_mut() {
+            p.research_wrong_left();
+        }
+    }
+    pub fn research_wrong_range_claim(&mut self) {
+        if let Some(p) = self.ranges.as_mut() {
+            p.research_wrong_range();
+        }
+    }
     pub fn omit_score(&mut self) {
         self.score = None;
         self.virtual_score = None;

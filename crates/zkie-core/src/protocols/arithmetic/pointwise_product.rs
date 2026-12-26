@@ -411,6 +411,7 @@ pub fn prove_public_right(
     claim: &crate::protocols::multipoint::Evaluation,
     binding: &[u8],
 ) -> Result<(PublicRightProof, crate::protocols::multipoint::Evaluation), &'static str> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductProve);
     let shape = crate::protocols::shape::Shape::new(b.num_variables())?;
     if left.len() != shape.lanes() {
         return Err("public product shape");
@@ -443,6 +444,7 @@ pub fn verify_public_right(
     binding: &[u8],
     proof: &PublicRightProof,
 ) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductVerify);
     let mut ctx = public_right_context(b, claim, binding)?;
     let end =
         mul_reduction::verify::<F, Context>(&claim.point, &claim.value, &proof.reduction, &mut ctx)

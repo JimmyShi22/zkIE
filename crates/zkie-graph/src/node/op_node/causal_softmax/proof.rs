@@ -499,6 +499,7 @@ pub fn prove_virtual_with_length(
     ),
     &'static str,
 > {
+    let _scope = zkie_core::metrics::Scope::new("softmax");
     let mut timings = Vec::new();
     let cfg = node.config();
     let (nr, n) = shape(cfg, rows_b, tensor)?;
@@ -651,6 +652,7 @@ pub fn verify_virtual_with_length(
     ),
     &'static str,
 > {
+    let _scope = zkie_core::metrics::Scope::new("softmax");
     let mut timings = Vec::new();
     CausalSoftmax::new(cfg)?;
     shape(cfg, rows_b, tensor)?;

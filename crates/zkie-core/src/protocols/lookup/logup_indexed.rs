@@ -633,6 +633,7 @@ pub fn prove_heterogeneous(
     table: &[Scalar],
     binding: &[u8],
 ) -> Result<HeterogeneousProof, &'static str> {
+    let _scope = crate::metrics::Scope::new("indexed-lookup");
     if !query_backend.compatible_except_shape(table_backend) {
         return Err("incompatible lookup backends");
     }
@@ -818,6 +819,7 @@ pub fn verify_heterogeneous(
     proof: &HeterogeneousProof,
     binding: &[u8],
 ) -> Result<(), &'static str> {
+    let _scope = crate::metrics::Scope::new("indexed-lookup");
     if !query_backend.compatible_except_shape(table_backend) {
         return Err("incompatible lookup backends");
     }

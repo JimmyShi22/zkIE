@@ -250,6 +250,7 @@ pub fn prove_rows_virtual(
     binding: &[u8],
     consumer: &crate::Claim<Vec<Scalar>, Scalar>,
 ) -> Result<(Vec<i64>, VirtualRowsProof), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("row-sum-normalization");
     let (n, width) = shape(rows, tensor)?;
     let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
     let sum_max = 1i64 << (sum_bits - 1);
@@ -339,6 +340,7 @@ pub fn verify_rows_virtual(
     consumer: &crate::Claim<Vec<Scalar>, Scalar>,
     p: &VirtualRowsProof,
 ) -> Result<(), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("row-sum-normalization");
     let (_, width) = shape(rows, tensor)?;
     let sum_bits = PROBABILITY_FRACTION_BITS + width.trailing_zeros() as u8 + 1;
     let sum_max = 1i64 << (sum_bits - 1);

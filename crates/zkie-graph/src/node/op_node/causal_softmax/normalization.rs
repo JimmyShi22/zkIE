@@ -221,6 +221,7 @@ pub fn prove_virtual(
     ),
     &'static str,
 > {
+    let _scope = zkie_core::metrics::Scope::new("normalization");
     let (eps, width) = params(tolerance)?;
     if sums.len() != (1usize << rows.num_variables()) {
         return Err("normalization shape");
@@ -267,6 +268,7 @@ pub fn verify_virtual(
     binding: &[u8],
     proof: &VirtualProof,
 ) -> Result<[zkie_core::protocols::multipoint::Evaluation; 2], &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("normalization");
     let (eps, width) = params(tolerance)?;
     let l = range::verify_virtual_bound(
         &GraphBoundary,

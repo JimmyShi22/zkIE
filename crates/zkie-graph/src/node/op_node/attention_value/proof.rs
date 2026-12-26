@@ -2,13 +2,13 @@
 //! be bound to the actual probability and value producer tensors.
 use super::AttentionValue;
 use crate::node::data_node::{tensor_view, GraphBoundary};
-use crate::node::op_node::batched_matmul::proof::{TensorClaim, TensorProof};
+use crate::node::op_node::batched_matmul::proof::{TensorClaim, VirtualTensorProof};
 use zkie_core::pcs::whir::{Backend, Commitment};
 use zkie_core::protocols::range;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
-    product: TensorProof,
+    product: VirtualTensorProof,
     value_range: Option<range::VirtualProof>,
 }
 pub struct Claims {
@@ -59,13 +59,21 @@ impl AttentionValue {
         valid_length: usize,
         binding: &[u8],
     ) -> Result<(Proof, Claims), &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("attention-value");
         if self.compute(probabilities, values, valid_length)? != output {
             return Err("attention value output mismatch");
         }
         let right = self.matmul().transpose_right(values)?;
-        let (product, probability, value) =
-            self.matmul()
-                .prove_tensor(output_backend, probabilities, &right, output, binding)?;
+        let output_claim = self
+            .matmul()
+            .public_output_claim(output_backend, output, binding)?;
+        let (product, probability, value) = self.matmul().prove_tensor_virtual(
+            output_backend,
+            probabilities,
+            &right,
+            &output_claim,
+            binding,
+        )?;
         let cfg = self.config();
         let lanes = cfg
             .heads
@@ -113,9 +121,16 @@ impl AttentionValue {
         binding: &[u8],
         proof: &Proof,
     ) -> Result<Claims, &'static str> {
-        let (probability, value) =
-            self.matmul()
-                .verify_tensor(output_backend, output, binding, &proof.product)?;
+        let _scope = zkie_core::metrics::Scope::new("attention-value");
+        let output_claim = self
+            .matmul()
+            .public_output_claim(output_backend, output, binding)?;
+        let (probability, value) = self.matmul().verify_tensor_virtual(
+            output_backend,
+            &output_claim,
+            binding,
+            &proof.product,
+        )?;
         let cfg = self.config();
         let bind = scope(binding)?;
         let bits = width(self)?;

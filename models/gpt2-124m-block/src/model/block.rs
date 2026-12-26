@@ -147,6 +147,22 @@ impl Proof {
         self.inner.research_omit_reduction();
     }
     #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_score_claim(&mut self) {
+        self.inner.research_wrong_score_claim();
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_range_claim(&mut self) {
+        self.inner.research_wrong_range_claim();
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_lookup_index(&mut self) {
+        self.inner.research_wrong_tail();
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_omit_normalization(&mut self) {
+        self.inner.research_omit_normalization_range();
+    }
+    #[cfg(feature = "research-test-hooks")]
     pub fn research_wrong_bucket(&mut self) {
         self.bucket = 16;
     }
@@ -183,14 +199,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v6-virtual-rows".to_vec();
+        let mut bytes = b"zkie-independent-proof-v8-public-output".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v6-virtual-rows")
+            .strip_prefix(b"zkie-independent-proof-v8-public-output")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()

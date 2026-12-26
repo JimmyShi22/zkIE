@@ -124,7 +124,7 @@ pub(crate) fn compile(
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {
         instance: op.0 as u64,
-        relation: "tensor-attention-value-einsum-v1".into(),
+        relation: "tensor-attention-value-public-output-v2".into(),
         parameters: vec![
             ("heads".into(), Parameter::Unsigned(cfg.heads as u64)),
             ("tokens".into(), Parameter::Unsigned(cfg.tokens as u64)),
@@ -156,7 +156,7 @@ pub(crate) fn compile(
     spec.approved_graph = graph.canonical_topology();
     spec.model.extend(b";attention-value-q44-v1");
     spec.relation_versions.extend(
-        b";attention-value-einsum-v1;value-range-virtual-v2;softmax-virtual-rows-public-mask-v4",
+        b";attention-value-public-output-v2;value-range-virtual-v2;softmax-virtual-rows-public-mask-v4",
     );
     spec.rules
         .extend(b";value-source-fused-qkv-v1;causal-prefix-from-softmax");

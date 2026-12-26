@@ -122,3 +122,28 @@ fn real_score_max_first_layer() {
 }
 
 mod support;
+
+#[test]
+fn public_constant_max_proof_rejects_changed_constant_and_output() {
+    let b = support::backend(Parameters {
+        version: 1,
+        num_variables: 5,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    for constant in [-7, 0, 9] {
+        let cfg = max::Config { bits: 5 };
+        let a: Vec<_> = (0..32).map(|i| i as i64 - 16).collect();
+        let right = vec![constant; 32];
+        let w = max::compute(&a, &right, cfg).unwrap();
+        let (roots, data) = max::commit_public_constant(&b, &w, cfg, constant).unwrap();
+        let proof =
+            max::prove_public_constant(&Direct, &b, cfg, constant, &roots, &data, &w).unwrap();
+        max::verify_public_constant(&Direct, &b, cfg, constant, &roots, &proof).unwrap();
+        assert!(
+            max::verify_public_constant(&Direct, &b, cfg, constant + 1, &roots, &proof).is_err()
+        );
+        assert!(max::commit_public_constant(&b, &w, cfg, constant + 1).is_err());
+    }
+}
