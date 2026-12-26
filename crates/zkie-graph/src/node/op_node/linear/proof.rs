@@ -1234,11 +1234,53 @@ impl Linear {
             return Err("linear output chunk");
         }
         let length = l.rows.checked_mul(l.columns).ok_or("linear output shape")?;
-        Ok(packed_chunk(self, &l, values, chunk)?
-            .into_iter()
-            .take(length)
-            .map(signed)
-            .collect())
+        let c = self.config();
+        if values.len() != c.rows * c.output_features {
+            return Err("linear output shape");
+        }
+        let start = chunk * l.columns;
+        let count = (c.output_features - start).min(l.columns);
+        let mut table = vec![Scalar::new(0); length];
+        for row in 0..c.rows {
+            for col in 0..count {
+                table[row * l.columns + col] =
+                    signed(values[row * c.output_features + start + col]);
+            }
+        }
+        Ok(table)
+    }
+    /// Derive a public-output evaluation claim at the native row/feature shape.
+    /// The caller binds the entire public statement before invoking this method.
+    pub fn public_output_claim(
+        &self,
+        backend: &Backend,
+        output: &[i64],
+        binding: &[u8],
+        chunk: usize,
+    ) -> Result<OutputClaim, &'static str> {
+        use zkie_core::Transcript;
+        if binding.is_empty() {
+            return Err("projection claim binding");
+        }
+        let mut table = self.output_chunk_table(backend, output, chunk)?;
+        let mut transcript = backend.context();
+        transcript.append(b"zkie-public-linear-output-v1", binding);
+        transcript.append(b"chunk", &(chunk as u64).to_le_bytes());
+        transcript.append(b"length", &(table.len() as u64).to_le_bytes());
+        let point: Vec<Scalar> = (0..table.len().trailing_zeros())
+            .map(|_| transcript.challenge(b"output-coordinate"))
+            .collect();
+        for coordinate in &point {
+            for i in 0..table.len() / 2 {
+                table[i] = table[2 * i] + *coordinate * (table[2 * i + 1] - table[2 * i]);
+            }
+            table.truncate(table.len() / 2);
+        }
+        Ok(OutputClaim {
+            chunk,
+            point,
+            value: table[0],
+        })
     }
     pub fn prove_direct_claim(
         &self,
@@ -1440,6 +1482,17 @@ mod direct_tests {
         let (y, _) = op.compute_with_witness(&x, &w, &bias).unwrap();
         let weights = op.commit_weights(&b, &w).unwrap();
         let biases = op.commit_bias(&b, &bias).unwrap();
+        let public = op
+            .public_output_claim(&b, &y, b"public request", 0)
+            .unwrap();
+        assert_eq!(
+            public.value,
+            eval(op.output_chunk_table(&b, &y, 0).unwrap(), &public.point)
+        );
+        assert_eq!(op.output_chunk_table(&b, &y, 0).unwrap().len(), 8);
+        let other = op.public_output_claim(&b, &y, b"other request", 0).unwrap();
+        assert_ne!(public.point, other.point);
+        assert!(op.public_output_claim(&b, &y, b"", 0).is_err());
         let point = vec![Scalar::new(2), Scalar::new(3), Scalar::new(4)];
         let claim = OutputClaim {
             chunk: 0,

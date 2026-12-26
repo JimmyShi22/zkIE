@@ -628,18 +628,27 @@ fn published_fixture() -> (
     let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
     let mut input = Input(input.chunks_exact(768).map(|r| r.to_vec()).collect());
     input.0.truncate(60);
+    let q7 = std::env::var("ZKIE_PROJECTION_Q7").as_deref() == Ok("1");
     let p = ModelParameters {
         gamma: values("G"),
         beta: values("beta"),
         weights: read(&q.join("validation-W.i64le")),
         bias: read(&q.join("validation-B.i64le")),
         output_weights: read(
-            &Path::new(&std::env::var("ZKIE_PROJECTION_NUMERIC").unwrap()).join("weight-q12.i64le"),
+            &Path::new(&std::env::var("ZKIE_PROJECTION_NUMERIC").unwrap()).join(if q7 {
+                "weight-q7.i64le"
+            } else {
+                "weight-q12.i64le"
+            }),
         ),
         output_bias: read(
             &Path::new(&std::env::var("ZKIE_PROJECTION_NUMERIC").unwrap()).join("bias-q51.i64le"),
         ),
-        output_precision: zkie_gpt2_124m_block::config::precision::output_projection_q51(),
+        output_precision: if q7 {
+            zkie_gpt2_124m_block::config::precision::output_projection_q51_q7()
+        } else {
+            zkie_gpt2_124m_block::config::precision::output_projection_q51()
+        },
         exp_bits: 14,
         table_digest: digest(14),
         table: read(&Path::new(&dir).join("exp-q14-q20.i64le")),
@@ -804,6 +813,22 @@ fn real_60_independent_bucket_model() {
         bad_precision.output_precision.rescale_shift = 4;
         assert!(Gpt2Block::new(&bad_precision, statement.input.0.len()).is_err());
         assert!(Gpt2Block::verifier(&bad_precision, &c.public(), c.identity()).is_err());
+        if let Ok(peer_dir) = std::env::var("ZKIE_PROJECTION_PEER") {
+            let mut peer = p.clone();
+            let q7 = p.output_precision.rescale_shift != 0;
+            peer.output_precision = if q7 {
+                zkie_gpt2_124m_block::config::precision::output_projection_q51_q7()
+            } else {
+                zkie_gpt2_124m_block::config::precision::output_projection_q51()
+            };
+            peer.output_weights = read(&Path::new(&peer_dir).join(if q7 {
+                "weight-q7.i64le"
+            } else {
+                "weight-q12.i64le"
+            }));
+            assert!(Gpt2Block::verifier(&peer, &c.public(), c.identity()).is_err());
+            eprintln!("cross_precision_and_weights_verifier=rejected");
+        }
         let mut bad_params = p.clone();
         bad_params.output_weights[0] += 1;
         assert!(Gpt2Block::verifier(&bad_params, &c.public(), c.identity()).is_err());

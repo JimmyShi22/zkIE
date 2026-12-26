@@ -51,7 +51,7 @@ pub(super) fn identity(
     };
     let output_record = StaticRecord {
         name: "output-projection-static".into(),
-        encoding: b"gpt2-projection-q12-q51-v1".to_vec(),
+        encoding: b"gpt2-projection-i64-q51-v2".to_vec(),
         pcs_parameters: format!("security={};pow={}", p.security, p.pow).into_bytes(),
         commitment: bincode::serialize(&(&projection.weights, &projection.bias))
             .map_err(|_| "projection static encoding")?,

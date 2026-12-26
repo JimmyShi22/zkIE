@@ -43,39 +43,44 @@ pub(crate) fn compile(
         .port(zkie_graph::port::PortId(context_producer as usize))
         .ok_or("context producer port")?
         .node;
-    let rescale = graph.add_node(NodeKind::Op);
-    link(
-        &mut graph,
-        &mut spec,
-        context,
-        rescale,
-        ComputeRole::Read,
-        template.clone(),
-    )?;
-    let quotient = graph.add_node(NodeKind::Data);
     let c = op.config();
-    let qp = numerics(
-        template.clone(),
-        vec![12, av.tokens as u64, 64],
-        "context-q39-head-major-v1",
-        precision.quotient_bits,
-        c.input_fraction_bits,
-        c.input.min,
-        c.input.max,
-    );
-    let qw = link(
-        &mut graph,
-        &mut spec,
-        quotient,
-        rescale,
-        ComputeRole::Write,
-        qp.clone(),
-    )?;
-    spec.data_nodes.push(dataspec(
-        quotient,
-        DataSource::Virtual { producer_port: qw },
-        &qp,
-    ));
+    let (quotient, qp, rescale) = if precision.rescale_shift == 0 {
+        (context, template.clone(), None)
+    } else {
+        let rescale = graph.add_node(NodeKind::Op);
+        link(
+            &mut graph,
+            &mut spec,
+            context,
+            rescale,
+            ComputeRole::Read,
+            template.clone(),
+        )?;
+        let quotient = graph.add_node(NodeKind::Data);
+        let qp = numerics(
+            template.clone(),
+            vec![12, av.tokens as u64, 64],
+            "context-rescaled-head-major-v2",
+            precision.quotient_bits,
+            c.input_fraction_bits,
+            c.input.min,
+            c.input.max,
+        );
+        let qw = link(
+            &mut graph,
+            &mut spec,
+            quotient,
+            rescale,
+            ComputeRole::Write,
+            qp.clone(),
+        )?;
+        spec.data_nodes.push(dataspec(
+            quotient,
+            DataSource::Virtual { producer_port: qw },
+            &qp,
+        ));
+        (quotient, qp, Some(rescale))
+    };
     let view = graph.add_node(NodeKind::Op);
     link(
         &mut graph,
@@ -89,7 +94,7 @@ pub(crate) fn compile(
     let cp = numerics(
         template.clone(),
         vec![av.tokens as u64, 768],
-        "context-q39-row-major-v1",
+        "context-row-major-v2",
         precision.quotient_bits,
         c.input_fraction_bits,
         c.input.min,
@@ -114,7 +119,7 @@ pub(crate) fn compile(
     let wp = numerics(
         template.clone(),
         vec![768, 768],
-        "projection-weight-q12-v1",
+        "projection-weight-v2",
         32,
         c.weight_fraction_bits,
         c.weight.min,
@@ -178,7 +183,13 @@ pub(crate) fn compile(
         },
         &yp,
     ));
-    for (consumer, producer) in [(linear, view), (view, rescale), (rescale, upstream)] {
+    let mut dependencies = vec![(linear, view)];
+    if let Some(rescale) = rescale {
+        dependencies.extend([(view, rescale), (rescale, upstream)]);
+    } else {
+        dependencies.push((view, upstream));
+    }
+    for (consumer, producer) in dependencies {
         let from = graph
             .add_port(Port {
                 node: consumer,
@@ -202,24 +213,26 @@ pub(crate) fn compile(
             .map_err(|_| "projection transcript")?;
     }
     let mut nodes = spec.node_configs.nodes().to_vec();
-    nodes.push(NodeConfig {
-        instance: rescale.0 as u64,
-        relation: "context-floor-rescale-virtual-input-v1".into(),
-        parameters: vec![
-            (
-                "shift".into(),
-                Parameter::Unsigned(u64::from(precision.rescale_shift)),
-            ),
-            (
-                "numerator_bits".into(),
-                Parameter::Unsigned(u64::from(precision.numerator_bits)),
-            ),
-            (
-                "quotient_bits".into(),
-                Parameter::Unsigned(u64::from(precision.quotient_bits)),
-            ),
-        ],
-    });
+    if let Some(rescale) = rescale {
+        nodes.push(NodeConfig {
+            instance: rescale.0 as u64,
+            relation: "context-floor-rescale-virtual-quotient-v2".into(),
+            parameters: vec![
+                (
+                    "shift".into(),
+                    Parameter::Unsigned(u64::from(precision.rescale_shift)),
+                ),
+                (
+                    "numerator_bits".into(),
+                    Parameter::Unsigned(u64::from(precision.numerator_bits)),
+                ),
+                (
+                    "quotient_bits".into(),
+                    Parameter::Unsigned(u64::from(precision.quotient_bits)),
+                ),
+            ],
+        });
+    }
     nodes.push(NodeConfig {
         instance: view.0 as u64,
         relation: "head-concat-blocked-view-v1".into(),
@@ -231,7 +244,7 @@ pub(crate) fn compile(
     });
     nodes.push(NodeConfig {
         instance: linear.0 as u64,
-        relation: "linear-natural-precision-static-column-bound-v1".into(),
+        relation: "linear-direct-claim-static-column-bound-v2".into(),
         parameters: vec![
             (
                 "input_fraction".into(),
@@ -265,8 +278,9 @@ pub(crate) fn compile(
         .ok_or("projection static digest")?;
     spec.rules.extend(wd);
     spec.rules.extend(bd);
-    spec.relation_versions
-        .extend(b";context-floor-virtual-v1;blocked-head-view-v1;projection-q51-valid-prefix-v1");
+    spec.relation_versions.extend(
+        b";context-floor-virtual-quotient-v2;blocked-head-view-v1;projection-q51-valid-prefix-direct-v2",
+    );
     spec.approved_graph = graph.canonical_topology();
     graph
         .freeze_data_shapes(&mut spec)

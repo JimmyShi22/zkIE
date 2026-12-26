@@ -2,11 +2,10 @@
 use std::sync::Arc;
 use zkie_core::pcs::whir::{Backend, Commitment, Scalar};
 use zkie_core::protocols::division::constant_floor as floor;
-use zkie_graph::node::data_node::tensor_view::{self, BlockedLayout, BlockedOpenings};
+use zkie_graph::node::data_node::tensor_view::{self, BlockedLayout};
 use zkie_graph::node::op_node::batched_matmul::proof::TensorClaim;
-use zkie_graph::node::op_node::linear::proof::{
-    CommittedBias, CommittedWeights, NaturalVirtualProof,
-};
+use zkie_graph::node::op_node::linear::proof::{CommittedBias, CommittedWeights, DirectClaimProof};
+use zkie_graph::node::op_node::linear::rescaling;
 use zkie_graph::node::op_node::linear::{Config, Linear, Range};
 
 pub(crate) struct Component {
@@ -17,7 +16,7 @@ pub(crate) struct Component {
     tokens: usize,
     weights: Vec<i64>,
     bias: Vec<i64>,
-    floor: floor::Config,
+    floor: Option<floor::Config>,
 }
 pub(crate) struct Commitments {
     pub weights: Vec<Commitment>,
@@ -36,38 +35,45 @@ impl Commitments {
     }
 }
 #[derive(serde::Serialize, serde::Deserialize)]
+enum SourceProof {
+    Floor {
+        proof: rescaling::VirtualQuotientProof,
+        reduction: zkie_engine::execution::claims::Reduction,
+    },
+    Direct {
+        reduction: zkie_engine::execution::claims::Reduction,
+    },
+}
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Proof {
-    roots: floor::VirtualRoots,
-    floor: floor::VirtualProof,
-    linear: NaturalVirtualProof,
-    views: BlockedOpenings,
+    source: SourceProof,
+    linear: Vec<DirectClaimProof>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub fn research_wrong_floor(&mut self) {
-        std::mem::swap(&mut self.roots.quotient, &mut self.roots.remainder);
+        match &mut self.source {
+            SourceProof::Floor { proof, .. } => {
+                proof.remainder_value += Scalar::new(1);
+            }
+            SourceProof::Direct { .. } => {
+                self.linear.clear();
+            }
+        }
     }
     pub fn research_omit_view(&mut self) {
-        self.views.research_omit_one();
+        match &mut self.source {
+            SourceProof::Floor { reduction, .. } => {
+                *reduction = zkie_engine::execution::claims::Reduction::Direct
+            }
+            SourceProof::Direct { reduction } => {
+                *reduction = zkie_engine::execution::claims::Reduction::Direct
+            }
+        }
     }
     pub fn research_omit_linear(&mut self) {
-        self.linear.omit_last_chunk();
+        self.linear.pop();
     }
-}
-fn projection_binding(
-    binding: &[u8],
-    roots: &floor::VirtualRoots,
-) -> Result<Vec<u8>, &'static str> {
-    if binding.is_empty() {
-        return Err("projection binding");
-    }
-    let mut out = binding.to_vec();
-    out.extend_from_slice(b"projection-rescale-roots-v1");
-    out.extend(
-        bincode::serialize(&(&roots.quotient, &roots.remainder))
-            .map_err(|_| "projection roots encoding")?,
-    );
-    Ok(out)
 }
 impl Component {
     pub fn new(
@@ -88,13 +94,14 @@ impl Component {
         {
             return Err("output projection shape");
         }
-        let expected = crate::config::precision::output_projection_q51();
-        if precision.context_fraction_bits != expected.context_fraction_bits
-            || precision.rescale_shift != expected.rescale_shift
-            || precision.weight_fraction_bits != expected.weight_fraction_bits
-            || precision.output_fraction_bits != expected.output_fraction_bits
-            || precision.numerator_bits != expected.numerator_bits
-            || precision.quotient_bits != expected.quotient_bits
+        let mut a = crate::config::precision::output_projection_q51();
+        let mut b = crate::config::precision::output_projection_q51_q7();
+        // Quality budgets remain instance-specific and do not select arithmetic.
+        a.quality_budget_numerator = precision.quality_budget_numerator;
+        a.quality_budget_denominator = precision.quality_budget_denominator;
+        b.quality_budget_numerator = precision.quality_budget_numerator;
+        b.quality_budget_denominator = precision.quality_budget_denominator;
+        if (precision != a && precision != b)
             || precision.quality_budget_denominator == 0
             || upstream.probability_range.min < 0
             || upstream.probability_fraction_bits != 20
@@ -133,17 +140,22 @@ impl Component {
             bias: range(&bias)?,
         };
         let op = Linear::new_with_static_parameters(cfg, &weights, &bias)?;
-        let floor = floor::Config {
-            shift: precision.rescale_shift,
-            numerator_min: -(1i64 << (precision.numerator_bits - 1)),
-            numerator_bits: precision.numerator_bits,
-            quotient_min: -(1i64 << (precision.quotient_bits - 1)),
-            quotient_bits: precision.quotient_bits,
+        let floor = if precision.rescale_shift == 0 {
+            None
+        } else {
+            let f = floor::Config {
+                shift: precision.rescale_shift,
+                numerator_min: -(1i64 << (precision.numerator_bits - 1)),
+                numerator_bits: precision.numerator_bits,
+                quotient_min: -(1i64 << (precision.quotient_bits - 1)),
+                quotient_bits: precision.quotient_bits,
+            };
+            f.validate()?;
+            if !f.numerator_range_implied()? {
+                return Err("output floor bound");
+            }
+            Some(f)
         };
-        floor.validate()?;
-        if !floor.numerator_range_implied()? {
-            return Err("output floor bound");
-        }
         let backend = source_backend
             .with_num_variables(20)
             .map_err(|_| "projection backend")?;
@@ -228,8 +240,12 @@ impl Component {
         if valid == 0 || valid > self.tokens {
             return Err("projection length");
         }
-        let witness = floor::compute(&self.padded_context(context)?, self.floor)?;
-        let input = self.input(&witness.quotient)?;
+        let padded = self.padded_context(context)?;
+        let values = match self.floor {
+            Some(cfg) => floor::compute(&padded, cfg)?.quotient,
+            None => padded,
+        };
+        let input = self.input(&values)?;
         let mut out = self.op.compute(&input, &self.weights, &self.bias)?;
         out[valid * 768..].fill(0);
         Ok(out)
@@ -257,58 +273,139 @@ impl Component {
         binding: &[u8],
     ) -> Result<(Proof, TensorClaim), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("output-projection");
-        let w = floor::compute(&self.padded_context(context)?, self.floor)?;
-        let input = self.input(&w.quotient)?;
-        let (actual, acc) = self
+        let padded = self.padded_context(context)?;
+        let witness = match self.floor {
+            Some(cfg) => Some(floor::compute(&padded, cfg)?),
+            None => None,
+        };
+        let values = witness
+            .as_ref()
+            .map_or(padded.as_slice(), |w| w.quotient.as_slice());
+        let input = self.input(values)?;
+        let (actual, _acc) = self
             .op
             .compute_with_witness(&input, &self.weights, &self.bias)?;
         let internal = self.internal_output(output, valid)?;
         if actual != internal {
             return Err("projection output mismatch");
         }
-        let (roots, data) = floor::commit_virtual(&self.source_backend, &w)?;
-        let (floor_proof, claim) = zkie_graph::node::op_node::linear::rescaling::prove_virtual(
-            &self.source_backend,
-            self.floor,
-            &roots,
-            &data,
-            &w,
-            binding,
-        )?;
-        let downstream = projection_binding(binding, &roots)?;
-        let (linear, claims) = self.op.prove_natural_virtual(
+        let floor_state = if let (Some(cfg), Some(w)) = (self.floor, witness.as_ref()) {
+            Some(rescaling::prepare_virtual_quotient(
+                &self.source_backend,
+                cfg,
+                w,
+                binding,
+            )?)
+        } else {
+            None
+        };
+        let downstream = match &floor_state {
+            Some((prepared, _)) => {
+                rescaling::virtual_quotient_binding(binding, &prepared.remainder)?
+            }
+            None => {
+                let mut v = binding.to_vec();
+                v.extend_from_slice(b"projection-direct-context-v1");
+                v
+            }
+        };
+        let output_claim = self
+            .op
+            .public_output_claim(&self.backend, &internal, &downstream, 0)?;
+        let (direct, returned) = self.op.prove_direct_claim(
             &self.backend,
             c.weight_data.as_ref().ok_or("projection weights")?,
             c.bias_data.as_ref().ok_or("projection bias")?,
-            &internal,
-            &acc,
             &downstream,
             8,
             &self.chunks(&input),
+            &output_claim,
         )?;
+        let linear = vec![direct];
+        let claims: Vec<Vec<_>> = returned.into_iter().map(|claim| vec![claim]).collect();
         if claims.len() != 3 {
             return Err("projection claim chunks");
         }
-        let views = tensor_view::prove_blocked_openings(
-            &self.source_backend,
-            &roots.quotient,
-            &data.quotient,
-            self.layout(),
-            &claims,
-            &downstream,
-        )?;
-        Ok((
-            Proof {
-                roots,
-                floor: floor_proof,
-                linear,
-                views,
-            },
-            TensorClaim {
-                point: claim.point,
-                value: claim.value,
-            },
-        ))
+        let mut mapped = self.map_claims(&claims)?;
+        let (source, source_claim) = if let Some((prepared, range_claim)) = floor_state {
+            mapped.push(zkie_graph::Claim {
+                point: range_claim.point,
+                value: range_claim.value,
+            });
+            let table: Vec<_> = values
+                .iter()
+                .copied()
+                .map(zkie_core::protocols::range::signed)
+                .collect();
+            let (claim, reduction) = zkie_engine::execution::claims::prove(
+                &self.source_backend,
+                &downstream,
+                self.source_key(),
+                &mapped,
+                &table,
+            )?;
+            let (proof, source_claim) = rescaling::prove_virtual_quotient_opening(
+                &self.source_backend,
+                self.floor.ok_or("floor config")?,
+                prepared,
+                &claim,
+                binding,
+            )?;
+            (
+                SourceProof::Floor { proof, reduction },
+                TensorClaim {
+                    point: source_claim.point,
+                    value: source_claim.value,
+                },
+            )
+        } else {
+            let table: Vec<_> = padded
+                .iter()
+                .copied()
+                .map(zkie_core::protocols::range::signed)
+                .collect();
+            let (claim, reduction) = zkie_engine::execution::claims::prove(
+                &self.source_backend,
+                &downstream,
+                self.source_key(),
+                &mapped,
+                &table,
+            )?;
+            (
+                SourceProof::Direct { reduction },
+                TensorClaim {
+                    point: claim.point,
+                    value: claim.value,
+                },
+            )
+        };
+        Ok((Proof { source, linear }, source_claim))
+    }
+    fn source_key(&self) -> zkie_engine::execution::claims::PolynomialKey {
+        zkie_engine::execution::claims::PolynomialKey {
+            node: zkie_graph::NodeId(0),
+            chunk: 0,
+        }
+    }
+    fn map_claims(
+        &self,
+        groups: &[Vec<zkie_graph::Claim<Vec<Scalar>, Scalar>>],
+    ) -> Result<Vec<zkie_graph::Claim<Vec<Scalar>, Scalar>>, &'static str> {
+        let l = self.layout();
+        let mut mapped = Vec::new();
+        for (block, claims) in groups.iter().enumerate() {
+            for claim in claims {
+                mapped.push(tensor_view::blocked_axis_slice(
+                    claim,
+                    l.feature,
+                    l.rows,
+                    l.batches,
+                    l.block_batches,
+                    block,
+                )?);
+            }
+        }
+        Ok(mapped)
     }
     pub fn verify(
         &self,
@@ -320,38 +417,83 @@ impl Component {
     ) -> Result<TensorClaim, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("output-projection");
         let internal = self.internal_output(output, valid)?;
-        let downstream = projection_binding(binding, &proof.roots)?;
-        let claims = self.op.verify_natural_virtual(
+        let downstream = match &proof.source {
+            SourceProof::Floor { proof, .. } if self.floor.is_some() => {
+                rescaling::virtual_quotient_binding(binding, &proof.remainder)?
+            }
+            SourceProof::Direct { .. } if self.floor.is_none() => {
+                let mut v = binding.to_vec();
+                v.extend_from_slice(b"projection-direct-context-v1");
+                v
+            }
+            _ => return Err("projection source precision"),
+        };
+        if proof.linear.len() != 1 {
+            return Err("projection direct proof count");
+        }
+        let output_claim = self
+            .op
+            .public_output_claim(&self.backend, &internal, &downstream, 0)?;
+        let returned = self.op.verify_direct_claim(
             &self.backend,
             &c.weights,
-            &self.bias,
             &c.bias,
-            &internal,
             &downstream,
             8,
-            &proof.linear,
+            &output_claim,
+            &proof.linear[0],
         )?;
+        let claims: Vec<Vec<_>> = returned.into_iter().map(|claim| vec![claim]).collect();
         if claims.len() != 3 {
             return Err("projection claim chunks");
         }
-        tensor_view::verify_blocked_openings(
-            &self.source_backend,
-            &proof.roots.quotient,
-            self.layout(),
-            &claims,
-            &downstream,
-            &proof.views,
-        )?;
-        let claim = zkie_graph::node::op_node::linear::rescaling::verify_virtual(
-            &self.source_backend,
-            self.floor,
-            &proof.roots,
-            &proof.floor,
-            binding,
-        )?;
-        Ok(TensorClaim {
-            point: claim.point,
-            value: claim.value,
-        })
+        match &proof.source {
+            SourceProof::Floor { proof, reduction } => {
+                let cfg = self.floor.ok_or("floor config")?;
+                let range_claim = rescaling::verify_virtual_quotient_ranges(
+                    &self.source_backend,
+                    cfg,
+                    proof,
+                    binding,
+                )?;
+                let mut mapped = self.map_claims(&claims)?;
+                mapped.push(zkie_graph::Claim {
+                    point: range_claim.point,
+                    value: range_claim.value,
+                });
+                let claim = zkie_engine::execution::claims::verify(
+                    &self.source_backend,
+                    &downstream,
+                    self.source_key(),
+                    &mapped,
+                    reduction,
+                )?;
+                let source = rescaling::verify_virtual_quotient_opening(
+                    &self.source_backend,
+                    cfg,
+                    proof,
+                    &claim,
+                    binding,
+                )?;
+                Ok(TensorClaim {
+                    point: source.point,
+                    value: source.value,
+                })
+            }
+            SourceProof::Direct { reduction } => {
+                let mapped = self.map_claims(&claims)?;
+                let claim = zkie_engine::execution::claims::verify(
+                    &self.source_backend,
+                    &downstream,
+                    self.source_key(),
+                    &mapped,
+                    reduction,
+                )?;
+                Ok(TensorClaim {
+                    point: claim.point,
+                    value: claim.value,
+                })
+            }
+        }
     }
 }

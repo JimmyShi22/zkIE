@@ -109,3 +109,17 @@ pub fn output_projection_q51() -> OutputProjectionPrecision {
         quality_budget_denominator: 64,
     }
 }
+
+/// Q44 context multiplied by Q7 weights, without dynamic rescaling.
+pub fn output_projection_q51_q7() -> OutputProjectionPrecision {
+    OutputProjectionPrecision {
+        context_fraction_bits: 44,
+        rescale_shift: 0,
+        weight_fraction_bits: 7,
+        output_fraction_bits: 51,
+        numerator_bits: 49,
+        quotient_bits: 49,
+        quality_budget_numerator: 1,
+        quality_budget_denominator: 64,
+    }
+}
