@@ -57,6 +57,70 @@ fn run() -> Result<(), String> {
     for row in 0..60 {
         let out = reciprocal_compute::compute(cfg, &x[row * 768..(row + 1) * 768], &gamma, &beta)
             .map_err(|e| format!("row {row}: {e}"))?;
+        if stats.is_some() {
+            let witness = zkie_graph::node::op_node::layer_norm::reciprocal_witness::prepare(
+                cfg,
+                &x[row * 768..(row + 1) * 768],
+                &out,
+                20,
+            )
+            .map_err(|e| e.to_string())?;
+            let lc = zkie_core::protocols::tensor::limbs::Config {
+                limb_bits: 20,
+                max_limbs: 16,
+            };
+            use zkie_core::protocols::tensor::limbs::{check_difference, check_product};
+            check_product(
+                lc,
+                &witness.reciprocal_digits,
+                &witness.reciprocal_digits,
+                &witness.reciprocal_square,
+            )
+            .map_err(|e| e.to_string())?;
+            check_product(
+                lc,
+                &witness.successor_digits,
+                &witness.successor_digits,
+                &witness.successor_square,
+            )
+            .map_err(|e| e.to_string())?;
+            check_product(
+                lc,
+                &witness.reciprocal_square.digits,
+                &witness.variance_numerator,
+                &witness.lower_product,
+            )
+            .map_err(|e| e.to_string())?;
+            check_product(
+                lc,
+                &witness.successor_square.digits,
+                &witness.variance_numerator,
+                &witness.upper_product,
+            )
+            .map_err(|e| e.to_string())?;
+            check_difference(
+                lc,
+                &witness.reciprocal_target,
+                &witness.lower_product.digits,
+                &witness.lower_gap,
+            )
+            .map_err(|e| e.to_string())?;
+            let mut jp = witness.reciprocal_target.clone();
+            let mut k = 0;
+            loop {
+                if k == jp.len() {
+                    jp.push(0);
+                }
+                jp[k] += 1;
+                if jp[k] < (1 << 20) {
+                    break;
+                }
+                jp[k] = 0;
+                k += 1;
+            }
+            check_difference(lc, &witness.upper_product.digits, &jp, &witness.upper_gap)
+                .map_err(|e| e.to_string())?;
+        }
         if let Some(expected) = &stats {
             let stat = reciprocal_compute::limb_statistics(&out, 39 + fraction, 20)
                 .map_err(|e| e.to_string())?;
@@ -97,7 +161,7 @@ fn run() -> Result<(), String> {
         "Q{fraction}: {matches} valid elements matched; 3072 reference padding elements are zero"
     );
     if stats.is_some() {
-        println!("{matched_stats} row limb statistics matched");
+        println!("{matched_stats} row limb statistics matched; 60 adjacent-square host carry/borrow traces checked");
     }
     println!("offline compute/reference comparison only; no proof or model acceptance");
     Ok(())
