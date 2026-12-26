@@ -38,6 +38,10 @@ def verify(row,w):
     if low%MEAN_RADIX: return False
     carry=low//MEAN_RADIX
     if abs(carry)>N or sum(hi for hi,_ in parts)!=N*ah-carry: return False
+    # Mean via bounded sums of the already checked division terms.
+    sum_z=sum(z); sum_r=sum(r)
+    if not -N <= sum_z <= 0: return False
+    if d*sum_z+sum_r != ra: return False
     if not 0<=rh<d or h*d+rh!=C: return False
     if not 0<=h<(1<<27): return False
     dhi,dlo=divmod(d,RADIX)

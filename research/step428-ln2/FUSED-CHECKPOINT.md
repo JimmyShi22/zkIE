@@ -124,3 +124,24 @@ was verified in a fresh process by the updated verifier. This remains component
 coverage, not fused LN2 or complete B Model verification; the current Graph node
 uses its own input/output openings, so its cost and virtual-claim suitability
 still need evaluation in the integrated B design.
+
+## Mean through bounded quotient and remainder sums
+A later equivalent candidate avoids the Q51 limb mean sketched above. Suppose
+all rows use the same positive D and each item proves X_i-A=Z_i D+R_i,
+0<=R_i<D as an integer. Let SZ=sum Z_i and SR=sum R_i. Prove -N<=SZ<=0,
+0<=RA<N, and D*SZ+SR=RA. Then sum X_i=N*A+RA as an integer,
+so A=floor(sum X_i/N). Conversely, the true Euclidean mean gives
+sum(X_i-A)=RA in [0,N), and since each R_i<D, it implies
+-N<SZ<=0. This restriction therefore does not exclude the intended mean.
+
+The field equations require their own bounded checks: with |Z|<2^17,
+|SZ|<=N, D<3*2^44 and N=768, the raw Z sum is below 2^27, SR is below
+768*3*2^44<2^56, and both |D*SZ| and the total equality are below 2^58.
+All terms and the subtraction are inside the centered Goldilocks interval.
+The same X, A, D, Z and R must be bound across the elementwise division,
+row reductions and mean check; a sample-level equality is not enough. The
+individual R values can be derived as (X-A)-D*Z but their required ranges
+must remain linked to the actual wide division relation and claim graph.
+This construction is checked by the offline reference on 60 rows, four
+synthetic boundary rows and basic witness mutations. It is not yet a Graph
+proof, a full model, or a performance result.
