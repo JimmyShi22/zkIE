@@ -15,3 +15,9 @@ integer/reference and FP32 errors, proof lifecycle, fresh-process verification,
 request/parameter/range/claim negative cases, T16/T512 base checks, and the
 full workspace. Benchmark the actual 60-token model with the existing security
 and execution configuration; save logs, hashes, exact source commit and tree.
+
+Implementation note: the Q12 LN2 input is a separately constrained 19-bit
+instance. The existing Tensor LayerNorm internal inputs currently require
+commitments; those roots are shared with the conversion proof. Fully virtual
+LN2 input terminals remain outside this implementation and must not be reported
+as already achieved.

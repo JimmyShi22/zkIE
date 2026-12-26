@@ -148,6 +148,7 @@ mod tests {
         let c = Config {
             fx: 8,
             input_bits: 12,
+            sqrt_bits: 40,
             fg: 8,
             fb: 8,
             fy: 8,
@@ -166,6 +167,7 @@ mod tests {
         let c = Config {
             fx: 8,
             input_bits: 12,
+            sqrt_bits: 40,
             fg: 8,
             fb: 8,
             fy: 8,

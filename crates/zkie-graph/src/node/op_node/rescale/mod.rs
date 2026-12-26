@@ -18,6 +18,35 @@ pub(crate) struct ExactUpProof {
 }
 
 impl Conversion {
+    /// Check a producer range against the constrained quotient/remainder range.
+    /// This does not prove either range; the producer and conversion proofs must
+    /// separately authenticate them.
+    pub fn validate_linked_source(
+        &self,
+        source_min: i64,
+        source_max: i64,
+    ) -> Result<(), &'static str> {
+        let Self::FloorDown(c) = self else {
+            return Err("linked floor conversion");
+        };
+        c.validate()?;
+        if source_min > source_max {
+            return Err("linked source range");
+        }
+        let d = 1i128 << c.shift;
+        let lo = i128::from(c.quotient_min) * d;
+        let hi = (i128::from(c.quotient_min) + (1i128 << c.quotient_bits) - 1) * d + d - 1;
+        let center = crate::numeric::contract::CENTERED_MAX;
+        if i128::from(source_min) < -center
+            || i128::from(source_max) > center
+            || i128::from(source_min) - hi < -center
+            || i128::from(source_max) - lo > center
+        {
+            return Err("linked floor field wrap");
+        }
+        Ok(())
+    }
+
     /// Construct Euclidean downscaling from port precision and quotient bounds.
     /// The caller must bind and enforce the resulting numerator range.
     pub fn checked_floor_down(
@@ -337,6 +366,12 @@ mod tests {
         assert_eq!(c.numerator_min, -(1i64 << 57));
         assert_eq!(c.numerator_bits, 58);
         assert_eq!(c.numerator_range_implied(), Ok(true));
+        assert!(conversion
+            .validate_linked_source(-6607186510783447040, 6607186510783447040)
+            .is_ok());
+        assert!(conversion
+            .validate_linked_source(i64::MIN, i64::MAX)
+            .is_err());
         assert!(Conversion::checked_floor_down(12, 51, -1, 2).is_err());
         assert!(Conversion::checked_floor_down(51, 51, -1, 2).is_err());
         assert!(Conversion::checked_floor_down(63, 0, -1, 2).is_err());

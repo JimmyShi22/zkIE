@@ -944,6 +944,7 @@ mod root_div_graph_tests {
                 Box::new(ISqrt {
                     out: Slot(0),
                     input: Slot(1),
+                    input_bits: 40,
                 }),
                 Box::new(Virtual {
                     out: Slot(1),

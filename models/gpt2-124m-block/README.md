@@ -1,6 +1,6 @@
 # GPT-2 124M Block 0 experiments
 
-The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score, causal Softmax, Attention×V, head concatenation, output projection and the first residual addition. They do not implement embeddings, LayerNorm 2, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
+The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score, causal Softmax, Attention×V, head concatenation, output projection, the first residual addition, and LayerNorm 2. They do not implement embeddings, MLP, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
 
 The internal LayerNorm component is accessible to standalone research tests via `model::component_test_support`; its constructor accepts the token count and explicit instance configuration. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
 
@@ -40,3 +40,13 @@ DataNode is used by LN1 and the residual; the verifier independently evaluates
 the public request input for the residual claim and checks the LN input
 binding. No residual-specific commitment, opening or range proof is created.
 See the Step 4.2.7 report for bounds, test coverage and limitations.
+
+
+LN2 uses its own Block 0 gamma, beta and frozen configuration. The Q51
+residual is converted using signed Euclidean floor to a constrained 19-bit Q12
+input; outputs outside that range are rejected. LN2 uses a configured 48-bit
+square-root radicand and 24-bit positive divisor; LN1 retains its previous
+40/20-bit settings. The graph routes the residual through the conversion to
+LN2; the existing LN input terminals are materialized as three committed chunks
+and those roots are reused by the conversion proof. Thus the input is not yet
+fully commitment-free; see the Step 4.2.8 report for counts and limits.

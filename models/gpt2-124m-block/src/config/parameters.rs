@@ -9,6 +9,9 @@ pub const DEFAULT_PROBABILITY_BITS: u8 = 15;
 pub struct ModelParameters {
     pub gamma: Vec<i64>,
     pub beta: Vec<i64>,
+    pub ln2_gamma: Vec<i64>,
+    pub ln2_beta: Vec<i64>,
+    pub ln2_precision: super::precision::Config,
     pub weights: Vec<i64>,
     pub bias: Vec<i64>,
     pub output_weights: Vec<i64>,

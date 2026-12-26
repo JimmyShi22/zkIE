@@ -21,7 +21,8 @@ pub(crate) fn compile(
     precision: crate::config::precision::OutputProjectionPrecision,
     weight_roots: &[Commitment],
     bias_roots: &[Commitment],
-) -> Result<ProofDagId, &'static str> {
+    ln2_instance: super::ln2::Instance<'_>,
+) -> Result<(ProofDagId, NodeId), &'static str> {
     let (mut graph, mut spec, context) =
         super::attention_value::build(graph, spec, score, soft, table, security, pow, av)?;
     let template = spec
@@ -183,9 +184,24 @@ pub(crate) fn compile(
         },
         &yp,
     ));
-    let (residual, residual_config) =
+    let (residual, residual_output, residual_port, residual_config) =
         super::residual::build(&mut graph, &mut spec, output, &yp, op, av.tokens)?;
-    let mut dependencies = vec![(linear, view), (residual, linear)];
+    let (ln2_rescale, ln2, ln2_nodes) = super::ln2::build(
+        &mut graph,
+        &mut spec,
+        residual_output,
+        &residual_port,
+        ln2_instance.config,
+        ln2_instance.dag,
+        ln2_instance.roots,
+        av.tokens,
+    )?;
+    let mut dependencies = vec![
+        (linear, view),
+        (residual, linear),
+        (ln2_rescale, residual),
+        (ln2, ln2_rescale),
+    ];
     if let Some(rescale) = rescale {
         dependencies.extend([(view, rescale), (rescale, upstream)]);
     } else {
@@ -245,6 +261,7 @@ pub(crate) fn compile(
         ],
     });
     nodes.push(residual_config);
+    nodes.extend(ln2_nodes);
     nodes.push(NodeConfig {
         instance: linear.0 as u64,
         relation: "linear-direct-claim-static-column-bound-v2".into(),
@@ -293,5 +310,5 @@ pub(crate) fn compile(
     graph
         .freeze_data_shapes(&mut spec)
         .map_err(|_| "projection graph shapes")?;
-    spec.id().map_err(|_| "projection dag")
+    Ok((spec.id().map_err(|_| "projection dag")?, residual_output))
 }

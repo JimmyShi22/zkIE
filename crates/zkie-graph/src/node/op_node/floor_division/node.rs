@@ -5,6 +5,7 @@ pub struct DivFloor {
     pub out: Slot,
     pub numerator: Slot,
     pub denominator: Slot,
+    pub denominator_bits: u8,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct DivFloorProof {
@@ -23,12 +24,17 @@ impl Relation for DivFloor {
         same_input: bool,
     ) -> Result<crate::numeric::bounds::Bound, &'static str> {
         use crate::numeric::bounds::{validate_inputs, validate_output, Bound};
+        crate::node::op_node::floor_division::ranges(self.denominator_bits)?;
         validate_inputs(inputs, same_input)?;
         if inputs.len() != 2 {
             return Err("division inputs");
         }
         let (a, d) = (inputs[0], inputs[1]);
-        if d.lo < 1 || d.hi > (1 << 20) || a.lo < -(1i128 << 43) || a.hi >= (1i128 << 43) {
+        if d.lo < 1
+            || d.hi > (1i128 << self.denominator_bits)
+            || a.lo < -(1i128 << 43)
+            || a.hi >= (1i128 << 43)
+        {
             return Err("floor division domain");
         }
         let v = [
@@ -59,10 +65,26 @@ impl Relation for DivFloor {
         vec![self.numerator, self.denominator]
     }
     fn numeric_version(&self) -> Option<&'static [u8]> {
-        Some(b"division-floor-bounded-v1")
+        Some(if self.denominator_bits == 20 {
+            b"division-floor-bounded-v1"
+        } else {
+            b"division-floor-configured-v2"
+        })
+    }
+    fn numeric_configuration(&self) -> Vec<u8> {
+        if self.denominator_bits == 20 {
+            Vec::new()
+        } else {
+            vec![self.denominator_bits]
+        }
     }
     fn bind(&self, c: &mut Context) {
-        c.append(b"node-type", b"division-floor-bounded-v1");
+        if self.denominator_bits == 20 {
+            c.append(b"node-type", b"division-floor-bounded-v1");
+        } else {
+            c.append(b"node-type", b"division-floor-configured-v2");
+            c.append(b"denominator-bits", &[self.denominator_bits]);
+        }
     }
     fn compute(&self, s: &mut ComputeState) -> Result<(), &'static str> {
         let n: Vec<_> = s
@@ -77,7 +99,8 @@ impl Relation for DivFloor {
             .copied()
             .map(to_signed)
             .collect();
-        let w = crate::node::op_node::floor_division::compute(&n, &d)?;
+        let w =
+            crate::node::op_node::floor_division::compute_with_bits(&n, &d, self.denominator_bits)?;
         s.output(
             self.out,
             w.columns[crate::node::op_node::floor_division::QUOTIENT]
@@ -102,7 +125,8 @@ impl Relation for DivFloor {
             .map(to_signed)
             .collect();
         let y = s.table(self.out)?.to_vec();
-        let w = crate::node::op_node::floor_division::compute(&n, &d)?;
+        let w =
+            crate::node::op_node::floor_division::compute_with_bits(&n, &d, self.denominator_bits)?;
         if y != w.columns[crate::node::op_node::floor_division::QUOTIENT]
             .iter()
             .copied()
@@ -113,7 +137,13 @@ impl Relation for DivFloor {
         }
         let b = s.backend;
         let (roots, data) = crate::node::op_node::floor_division::commit_witness(b, &w)?;
-        let component = crate::node::op_node::floor_division::prove(b, &roots, &data, &w)?;
+        let component = crate::node::op_node::floor_division::prove_with_bits(
+            b,
+            &roots,
+            &data,
+            &w,
+            self.denominator_bits,
+        )?;
         let ni = crate::node::op_node::floor_division::NUMERATOR;
         let di = crate::node::op_node::floor_division::DENOMINATOR;
         let qi = crate::node::op_node::floor_division::QUOTIENT;
@@ -179,7 +209,12 @@ impl Relation for DivFloor {
             .ok_or("floor division proof")?;
         let claim = s.take(self.out)?;
         let b = s.backend;
-        crate::node::op_node::floor_division::verify(b, &p.roots, &p.component)?;
+        crate::node::op_node::floor_division::verify_with_bits(
+            b,
+            &p.roots,
+            &p.component,
+            self.denominator_bits,
+        )?;
         let ni = crate::node::op_node::floor_division::NUMERATOR;
         let di = crate::node::op_node::floor_division::DENOMINATOR;
         let qi = crate::node::op_node::floor_division::QUOTIENT;

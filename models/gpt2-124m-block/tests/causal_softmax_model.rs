@@ -647,6 +647,13 @@ fn published_fixture() -> (
     let p = ModelParameters {
         gamma: values("G"),
         beta: values("beta"),
+        ln2_gamma: read(
+            &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("gamma-q12.i64le"),
+        ),
+        ln2_beta: read(
+            &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("beta-q12.i64le"),
+        ),
+        ln2_precision: zkie_gpt2_124m_block::config::ln2_q12_config(),
         weights: read(&q.join("validation-W.i64le")),
         bias: read(&q.join("validation-B.i64le")),
         output_weights: read(
@@ -834,9 +841,23 @@ fn real_60_independent_bucket_model() {
     {
         let mut bad_scale =
             Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+        let mut bad_ln2_scale =
+            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+        bad_ln2_scale.research_wrong_ln2_scale();
+        assert!(bad_ln2_scale
+            .verify(&statement, &c.public(), &proof)
+            .is_err());
+        let mut omitted_input_verifier =
+            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+        omitted_input_verifier.research_omit_residual_input();
+        assert!(omitted_input_verifier
+            .verify(&statement, &c.public(), &proof)
+            .is_err());
         bad_scale.research_wrong_residual_scale();
         assert!(bad_scale.verify(&statement, &c.public(), &proof).is_err());
-        eprintln!("residual_wrong_input_missing_input_missing_projection_wrong_scale=rejected");
+        eprintln!(
+            "residual_wrong_input_omitted_x_missing_projection_wrong_scale_ln2_scale=rejected"
+        );
     }
     let mut shorter_statement = Statement {
         input: shorter,
@@ -863,6 +884,13 @@ fn real_60_independent_bucket_model() {
     {
         use zkie_gpt2_124m_block::model::block::Proof;
         for mutate in [
+            Proof::research_omit_ln2,
+            Proof::research_omit_ln2_floor,
+            Proof::research_wrong_ln2_merge,
+            Proof::research_wrong_ln2_remainder,
+            Proof::research_wrong_ln2_input_root,
+            Proof::research_wrong_ln2_a,
+            Proof::research_wrong_ln2_b,
             Proof::research_wrong_bucket,
             Proof::research_wrong_publication,
             Proof::research_wrong_c,
@@ -890,6 +918,16 @@ fn real_60_independent_bucket_model() {
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
         }
+        let mut bad_ln2_gamma = p.clone();
+        bad_ln2_gamma.ln2_gamma[0] += 1;
+        assert!(Gpt2Block::verifier(&bad_ln2_gamma, &c.public(), c.identity()).is_err());
+        let mut bad_ln2_beta = p.clone();
+        bad_ln2_beta.ln2_beta[0] += 1;
+        assert!(Gpt2Block::verifier(&bad_ln2_beta, &c.public(), c.identity()).is_err());
+        let mut bad_ln2_config = p.clone();
+        bad_ln2_config.ln2_precision.input_bits += 1;
+        assert!(Gpt2Block::new(&bad_ln2_config, statement.input.0.len()).is_err());
+        assert!(Gpt2Block::verifier(&bad_ln2_config, &c.public(), c.identity()).is_err());
         let mut bad_table = p.clone();
         let middle = bad_table.table.len() / 2;
         bad_table.table[middle] += 1;
@@ -955,7 +993,7 @@ fn real_60_independent_bucket_model() {
         bad_c.research_wrong_identity();
         assert!(v.verify(&statement, &bad_c, &proof).is_err());
         eprintln!(
-            "wrong_bucket_publication_c_mask_exp_score_claim_range_claim_lookup_index_normalization_missing_projection_floor_view_linear_precision_weights_bias_score_opening_range_attention_value_probability_merge_reduction_identity=rejected"
+            "ln2_floor_merge_remainder_input_root_a_b_omissions_and_wrong_weights_config_rejected; existing_negative_controls=rejected"
         );
     }
     eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");

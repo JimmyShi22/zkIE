@@ -413,7 +413,9 @@ impl CausalSoftmaxComponent {
         precision: crate::config::precision::OutputProjectionPrecision,
         weights: &[zkie_core::pcs::whir::Commitment],
         bias: &[zkie_core::pcs::whir::Commitment],
-    ) -> Result<ProofDagId, &'static str> {
+        ln2_config: crate::config::Config,
+        ln2: &super::layer_norm::Commitments,
+    ) -> Result<(ProofDagId, zkie_graph::NodeId), &'static str> {
         let (g, s, n) = self.score.compiled_graph_for(&c.score)?;
         graph::output_projection::compile(
             g,
@@ -428,6 +430,11 @@ impl CausalSoftmaxComponent {
             precision,
             weights,
             bias,
+            graph::ln2::Instance {
+                config: ln2_config,
+                dag: ln2.dag_id(),
+                roots: &ln2.encode_public()?,
+            },
         )
     }
     pub(crate) fn check(&self, c: &Commitments) -> Result<(), &'static str> {

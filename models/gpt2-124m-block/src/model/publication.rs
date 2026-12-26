@@ -8,7 +8,7 @@ use zkie_engine::execution::publication::{
 
 pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block0-residual-independent-buckets-v2");
+    h.update(b"gpt2-block0-ln2-independent-buckets-v3");
     h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
@@ -28,6 +28,20 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     ]);
     h.update(precision.quality_budget_numerator.to_le_bytes());
     h.update(precision.quality_budget_denominator.to_le_bytes());
+    for v in &p.ln2_gamma {
+        h.update(v.to_le_bytes());
+    }
+    for v in &p.ln2_beta {
+        h.update(v.to_le_bytes());
+    }
+    let c = p.ln2_precision;
+    for v in [c.fx, c.fg, c.fb, c.fy, c.k] {
+        h.update(v.to_le_bytes());
+    }
+    h.update([c.input_bits, c.sqrt_bits]);
+    for v in [c.epsilon, c.target, c.l_min] {
+        h.update(v.to_le_bytes());
+    }
     for x in &p.output_weights {
         h.update(x.to_le_bytes());
     }
@@ -41,6 +55,7 @@ pub(super) fn identity(
     bucket: usize,
     c: &soft::Commitments,
     projection: &output_projection::Commitments,
+    ln2: &super::layer_norm::Commitments,
     dag: zkie_graph::numeric::contract::ProofDagId,
 ) -> Result<BucketCommitment, &'static str> {
     let record = StaticRecord {
@@ -56,10 +71,16 @@ pub(super) fn identity(
         commitment: bincode::serialize(&(&projection.weights, &projection.bias))
             .map_err(|_| "projection static encoding")?,
     };
+    let ln2_record = StaticRecord {
+        name: "ln2-static".into(),
+        encoding: b"gpt2-ln2-q12-v1".to_vec(),
+        pcs_parameters: format!("security={};pow={}", p.security, p.pow).into_bytes(),
+        commitment: ln2.encode_public()?,
+    };
     BucketCommitment::derive(
         definition(p),
         bucket,
         dag,
-        StaticSetId::from_records(&[record, output_record])?,
+        StaticSetId::from_records(&[record, output_record, ln2_record])?,
     )
 }

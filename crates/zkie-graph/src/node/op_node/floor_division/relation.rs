@@ -73,6 +73,16 @@ fn pd(d: &Data) -> product::Data {
     }
 }
 pub fn prove(b: &Backend, r: &Roots, d: &Data, w: &Witness) -> Result<Proof, &'static str> {
+    prove_with_bits(b, r, d, w, 20)
+}
+pub fn prove_with_bits(
+    b: &Backend,
+    r: &Roots,
+    d: &Data,
+    w: &Witness,
+    denominator_bits: u8,
+) -> Result<Proof, &'static str> {
+    let ranges_config = ranges(denominator_bits)?;
     let count = lanes(b)?;
     if r.columns.len() != COUNT
         || d.columns.len() != COUNT
@@ -82,7 +92,7 @@ pub fn prove(b: &Backend, r: &Roots, d: &Data, w: &Witness) -> Result<Proof, &'s
         return Err("shape");
     }
     let mut ranges = Vec::new();
-    for &(i, min, width) in &RANGES {
+    for &(i, min, width) in &ranges_config {
         ranges.push(range::prove(
             b,
             &r.columns[i],
@@ -107,11 +117,20 @@ pub fn prove(b: &Backend, r: &Roots, d: &Data, w: &Witness) -> Result<Proof, &'s
     })
 }
 pub fn verify(b: &Backend, r: &Roots, p: &Proof) -> Result<(), &'static str> {
+    verify_with_bits(b, r, p, 20)
+}
+pub fn verify_with_bits(
+    b: &Backend,
+    r: &Roots,
+    p: &Proof,
+    denominator_bits: u8,
+) -> Result<(), &'static str> {
+    let ranges_config = ranges(denominator_bits)?;
     let fs = forms();
     if r.columns.len() != COUNT || p.ranges.len() != COUNT || p.linears.len() != fs.len() {
         return Err("shape");
     }
-    for ((i, min, width), v) in RANGES.into_iter().zip(&p.ranges) {
+    for ((i, min, width), v) in ranges_config.into_iter().zip(&p.ranges) {
         range::verify(b, &r.columns[i], min, width, v)?;
     }
     for ((f, c), v) in fs.into_iter().zip(&p.linears) {
@@ -166,5 +185,31 @@ mod tests {
         let t = std::time::Instant::now();
         verify(&b, &r, &p).unwrap();
         eprintln!("floor verify={:?}", t.elapsed());
+    }
+    #[test]
+    fn configured_24_bit_denominator_roundtrip_and_version_binding() {
+        use zkie_core::pcs::whir::Parameters;
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let mut n = vec![464943848i64; 256];
+        let mut d = vec![1i64 << 24; 256];
+        n[0] = -1;
+        d[0] = (1 << 24) - 1;
+        let w = compute_with_bits(&n, &d, 24).unwrap();
+        assert_eq!(w.columns[Q][0], -1);
+        assert_eq!(w.columns[R][0], (1 << 24) - 2);
+        let (roots, data) = commit_witness(&b, &w).unwrap();
+        let proof = prove_with_bits(&b, &roots, &data, &w, 24).unwrap();
+        verify_with_bits(&b, &roots, &proof, 24).unwrap();
+        assert!(verify_with_bits(&b, &roots, &proof, 20).is_err());
+        d[0] = (1 << 24) + 1;
+        assert!(compute_with_bits(&n, &d, 24).is_err());
+        d[0] = 0;
+        assert!(compute_with_bits(&n, &d, 24).is_err());
     }
 }

@@ -77,6 +77,16 @@ fn product_data(data: &Data) -> product::Data {
     }
 }
 pub fn prove(b: &Backend, roots: &Roots, data: &Data, w: &Witness) -> Result<Proof, &'static str> {
+    prove_with_bits(b, roots, data, w, 40)
+}
+pub fn prove_with_bits(
+    b: &Backend,
+    roots: &Roots,
+    data: &Data,
+    w: &Witness,
+    input_bits: u8,
+) -> Result<Proof, &'static str> {
+    let ranges_config = ranges(input_bits)?;
     let count = lanes(b)?;
     if roots.columns.len() != COUNT
         || data.columns.len() != COUNT
@@ -85,7 +95,7 @@ pub fn prove(b: &Backend, roots: &Roots, data: &Data, w: &Witness) -> Result<Pro
     {
         return Err("shape");
     }
-    for &(i, min, width) in &RANGE {
+    for &(i, min, width) in &ranges_config {
         let lo = i128::from(min);
         let hi = lo + (1i128 << width);
         if w.columns[i]
@@ -96,7 +106,7 @@ pub fn prove(b: &Backend, roots: &Roots, data: &Data, w: &Witness) -> Result<Pro
         }
     }
     let mut ranges = Vec::new();
-    for &(i, min, width) in &RANGE {
+    for &(i, min, width) in &ranges_config {
         ranges.push(range::prove(
             b,
             &roots.columns[i],
@@ -127,13 +137,22 @@ pub fn prove(b: &Backend, roots: &Roots, data: &Data, w: &Witness) -> Result<Pro
     })
 }
 pub fn verify(b: &Backend, roots: &Roots, proof: &Proof) -> Result<(), &'static str> {
+    verify_with_bits(b, roots, proof, 40)
+}
+pub fn verify_with_bits(
+    b: &Backend,
+    roots: &Roots,
+    proof: &Proof,
+    input_bits: u8,
+) -> Result<(), &'static str> {
+    let ranges_config = ranges(input_bits)?;
     if roots.columns.len() != COUNT
-        || proof.ranges.len() != RANGE.len()
+        || proof.ranges.len() != ranges_config.len()
         || proof.linears.len() != forms().len()
     {
         return Err("shape");
     }
-    for ((i, min, width), p) in RANGE.into_iter().zip(&proof.ranges) {
+    for ((i, min, width), p) in ranges_config.into_iter().zip(&proof.ranges) {
         range::verify(b, &roots.columns[i], min, width, p)?;
     }
     for (form, p) in forms().into_iter().zip(&proof.linears) {
@@ -195,5 +214,34 @@ mod tests {
         eprintln!("component proof_bytes={}", bytes.len());
         let decoded: Proof = bincode::deserialize(&bytes).unwrap();
         verify(&b, &roots, &decoded).unwrap();
+    }
+    #[test]
+    fn configured_48_bit_radicand_roundtrip_and_version_binding() {
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let mut input = vec![0i64; 256];
+        input[..7].copy_from_slice(&[
+            0,
+            1,
+            2,
+            (1 << 40) - 1,
+            1 << 40,
+            (1 << 48) - 2,
+            (1 << 48) - 1,
+        ]);
+        let w = compute_with_bits(&input, 48).unwrap();
+        assert_eq!(w.columns[S][6], (1 << 24) - 1);
+        let (roots, data) = commit_witness(&b, &w).unwrap();
+        let proof = prove_with_bits(&b, &roots, &data, &w, 48).unwrap();
+        verify_with_bits(&b, &roots, &proof, 48).unwrap();
+        assert!(verify_with_bits(&b, &roots, &proof, 40).is_err());
+        input[0] = 1 << 48;
+        assert!(compute_with_bits(&input, 48).is_err());
+        assert!(compute_with_bits(&input, 47).is_err());
     }
 }

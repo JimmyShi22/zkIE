@@ -67,6 +67,13 @@ impl Proof {
     pub(crate) fn input_root(&self, chunk: usize) -> Option<&Commitment> {
         self.dynamic.get(&format!("x{chunk}"))
     }
+    #[cfg(feature = "research-test-hooks")]
+    pub(crate) fn research_wrong_aux(&mut self, name: &str) {
+        if let Some(other) = self.dynamic.get("x0").cloned() {
+            self.dynamic.insert(name.into(), other);
+        }
+    }
+
     pub fn internal_graph_count(&self) -> usize {
         self.graphs.len()
     }
@@ -539,6 +546,17 @@ impl LayerNormComponent {
         witness: &Witness,
         claims: &OutputClaims,
     ) -> Result<Proof, &'static str> {
+        self.prove_output_witness_with_data(input, c, witness, claims)
+            .map(|(proof, _)| proof)
+    }
+
+    pub(crate) fn prove_output_witness_with_data(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        witness: &Witness,
+        claims: &OutputClaims,
+    ) -> Result<(Proof, BTreeMap<String, ProverData>), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("layer-norm");
         self.check(c)?;
         if witness.a.len() != self.layout.tokens
@@ -587,12 +605,15 @@ impl LayerNormComponent {
                 |kind, p, s, phase| self.drive(kind, p, s, phase),
             )
         })?;
-        Ok(Proof {
-            dag: c.dag.0,
-            dynamic: roots,
-            ranges,
-            graphs: proofs,
-        })
+        Ok((
+            Proof {
+                dag: c.dag.0,
+                dynamic: roots,
+                ranges,
+                graphs: proofs,
+            },
+            data,
+        ))
     }
 
     /// Verify downstream claims and close each through the LN graph.

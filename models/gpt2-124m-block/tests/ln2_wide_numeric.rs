@@ -92,3 +92,35 @@ fn ln2_wide_bucket_construction_and_computation() {
         assert!(ln.compute_component(&Input(rows), &c).is_err());
     }
 }
+
+#[test]
+fn ln2_q12_wide_extreme_inputs_are_checked() {
+    let params = Parameters {
+        version: 1,
+        num_variables: 12,
+        security_bits: 32,
+        pow_bits: 10,
+    };
+    let mut ln =
+        LayerNormComponent::new(vec![4096; 768], vec![0; 768], params, ln2_q12_config(), 16)
+            .unwrap();
+    ln.set_execution_resources(
+        &zkie_gpt2_124m_block::config::execution::ExecutionConfig { pcs_threads: 1 }
+            .resources()
+            .unwrap(),
+    );
+    let c = ln.commit_static().unwrap();
+    let row: Vec<i64> = (0..768)
+        .map(|i| {
+            if i % 2 == 0 {
+                -(1 << 18)
+            } else {
+                (1 << 18) - 1
+            }
+        })
+        .collect();
+    let mut input = Input(vec![row; 16]);
+    let _ = ln.compute_component(&input, &c).unwrap();
+    input.0[0][0] = 1 << 18;
+    assert!(ln.compute_component(&input, &c).is_err());
+}

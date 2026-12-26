@@ -5,6 +5,7 @@ use crate::node::support::*;
 pub struct ISqrt {
     pub out: Slot,
     pub input: Slot,
+    pub input_bits: u8,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct ISqrtProof {
@@ -25,10 +26,64 @@ impl Relation for ISqrt {
         vec![self.input]
     }
     fn numeric_version(&self) -> Option<&'static [u8]> {
-        Some(b"isqrt-bounded-research-v1")
+        Some(if self.input_bits == 40 {
+            b"isqrt-bounded-research-v1"
+        } else {
+            b"isqrt-bounded-configured-v2"
+        })
     }
     fn bind(&self, c: &mut Context) {
-        c.append(b"node-type", b"isqrt-bounded-research-v1");
+        if self.input_bits == 40 {
+            c.append(b"node-type", b"isqrt-bounded-research-v1");
+        } else {
+            c.append(b"node-type", b"isqrt-bounded-configured-v2");
+            c.append(b"sqrt-bits", &[self.input_bits]);
+        }
+    }
+    fn numeric_configuration(&self) -> Vec<u8> {
+        if self.input_bits == 40 {
+            Vec::new()
+        } else {
+            vec![self.input_bits]
+        }
+    }
+    fn infer_numeric_bounds(
+        &self,
+        inputs: &[crate::numeric::bounds::Bound],
+        same: bool,
+    ) -> Result<crate::numeric::bounds::Bound, &'static str> {
+        if self.input_bits == 40 {
+            return crate::numeric::bounds::infer(b"isqrt-bounded-research-v1", inputs, same);
+        }
+        use crate::numeric::bounds::{validate_inputs, validate_output, Bound};
+        crate::node::op_node::integer_sqrt::ranges(self.input_bits)?;
+        validate_inputs(inputs, same)?;
+        if inputs.len() != 1 || inputs[0].frac % 2 != 0 {
+            return Err("sqrt precision");
+        }
+        let a = inputs[0];
+        let lo = a.lo.max(0);
+        let hi = a.hi;
+        if lo > hi || hi >= (1i128 << self.input_bits) {
+            return Err("sqrt domain");
+        }
+        let root = |x: i128| {
+            let (mut l, mut h) = (0i128, 1i128 << (self.input_bits / 2));
+            while l + 1 < h {
+                let m = (l + h) / 2;
+                if m * m <= x {
+                    l = m;
+                } else {
+                    h = m;
+                }
+            }
+            l
+        };
+        validate_output(Bound {
+            lo: root(lo),
+            hi: root(hi),
+            frac: a.frac / 2,
+        })
     }
     fn compute(&self, s: &mut ComputeState) -> Result<(), &'static str> {
         let x: Vec<_> = s
@@ -37,7 +92,7 @@ impl Relation for ISqrt {
             .copied()
             .map(to_signed)
             .collect();
-        let w = crate::node::op_node::integer_sqrt::compute(&x)?;
+        let w = crate::node::op_node::integer_sqrt::compute_with_bits(&x, self.input_bits)?;
         s.output(
             self.out,
             w.columns[crate::node::op_node::integer_sqrt::ROOT_COLUMN]
@@ -56,7 +111,7 @@ impl Relation for ISqrt {
             .map(to_signed)
             .collect();
         let y = s.table(self.out)?.to_vec();
-        let w = crate::node::op_node::integer_sqrt::compute(&x)?;
+        let w = crate::node::op_node::integer_sqrt::compute_with_bits(&x, self.input_bits)?;
         if y != w.columns[crate::node::op_node::integer_sqrt::ROOT_COLUMN]
             .iter()
             .copied()
@@ -67,7 +122,13 @@ impl Relation for ISqrt {
         }
         let b = s.backend;
         let (roots, data) = crate::node::op_node::integer_sqrt::commit_witness(b, &w)?;
-        let component = crate::node::op_node::integer_sqrt::prove(b, &roots, &data, &w)?;
+        let component = crate::node::op_node::integer_sqrt::prove_with_bits(
+            b,
+            &roots,
+            &data,
+            &w,
+            self.input_bits,
+        )?;
         let ri = crate::node::op_node::integer_sqrt::RADICAND_COLUMN;
         let ro = crate::node::op_node::integer_sqrt::ROOT_COLUMN;
         let ctx = s.transcript()?;
@@ -113,7 +174,12 @@ impl Relation for ISqrt {
         let p = proof.downcast_ref::<ISqrtProof>().ok_or("sqrt proof")?;
         let claim = s.take(self.out)?;
         let b = s.backend;
-        crate::node::op_node::integer_sqrt::verify(b, &p.roots, &p.component)?;
+        crate::node::op_node::integer_sqrt::verify_with_bits(
+            b,
+            &p.roots,
+            &p.component,
+            self.input_bits,
+        )?;
         let ri = crate::node::op_node::integer_sqrt::RADICAND_COLUMN;
         let ro = crate::node::op_node::integer_sqrt::ROOT_COLUMN;
         let ctx = s.transcript()?;

@@ -23,6 +23,7 @@ fn native_capture_matches_independent_integer_reference() {
                 let c = Config {
                     fx: bits,
                     input_bits: (bits + 4) as u8,
+                    sqrt_bits: 40,
                     fg: bits,
                     fb: bits,
                     fy: bits,

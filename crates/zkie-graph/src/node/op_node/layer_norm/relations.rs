@@ -99,13 +99,13 @@ pub fn build(
             }
             let e = public_value(&mut g, &mut slots, "epsilon", config.epsilon as u64);
             let q = g.add_op(total.ok_or("chunks")?, e)?;
-            let r = g.sqrt(q)?;
+            let r = g.sqrt_with_bits(q, config.sqrt_bits)?;
             let one = public_value(&mut g, &mut slots, "one", 1);
             let rp = g.add_op(r, one)?;
             let min = public_value(&mut g, &mut slots, "lmin", config.l_min as u64);
             let l = g.max(rp, min)?;
             let t = public_value(&mut g, &mut slots, "target", config.target as u64);
-            let expected = g.floor_div(t, l)?;
+            let expected = g.floor_div_with_bits(t, l, config.sqrt_bits / 2)?;
             let b = row_value(&mut g, &mut slots, "b", layout)?;
             g.sub(expected, b)?
         }

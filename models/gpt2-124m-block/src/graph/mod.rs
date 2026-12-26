@@ -75,6 +75,7 @@ pub fn op(
             },
             floor,
             mean,
+            sqrt_bits: config.sqrt_bits,
             epsilon: config.epsilon,
             target: config.target,
             l_min: config.l_min,
@@ -215,6 +216,7 @@ pub(crate) mod causal_softmax;
 
 pub mod attention_score;
 pub mod layer_norm;
+pub(crate) mod ln2;
 pub mod qkv;
 
 pub(crate) mod attention_value;

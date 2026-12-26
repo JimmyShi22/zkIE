@@ -10,6 +10,7 @@ pub(crate) struct Component {
     beta: Vec<i64>,
     pub(crate) inner: layer_norm::LayerNormComponent,
     pub(crate) rescale: constant_floor::Config,
+    timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
 }
 pub(crate) struct Witness {
     pub(crate) input: Input,
@@ -23,11 +24,14 @@ impl Component {
         beta: Vec<i64>,
         tokens: usize,
         residual_fraction_bits: u8,
+        config: Config,
         security_bits: usize,
         pow_bits: usize,
         resources: &zkie_engine::execution::resources::ExecutionResources,
     ) -> Result<Self, &'static str> {
-        let config = ln2_q12_config();
+        if config != ln2_q12_config() {
+            return Err("unsupported ln2 precision");
+        }
         let target = u8::try_from(config.fx).map_err(|_| "ln2 precision")?;
         let min = crate::config::input_min(config);
         let Conversion::FloorDown(rescale) = Conversion::checked_floor_down(
@@ -58,7 +62,35 @@ impl Component {
             beta,
             inner,
             rescale,
+            timings: std::sync::Mutex::new(Vec::new()),
         })
+    }
+    pub(crate) fn approve(
+        &mut self,
+        gamma: Vec<i64>,
+        beta: Vec<i64>,
+        security_bits: usize,
+        pow_bits: usize,
+        resources: &zkie_engine::execution::resources::ExecutionResources,
+        dag: zkie_graph::numeric::contract::ProofDagId,
+    ) -> Result<(), &'static str> {
+        let lanes = self.tokens.checked_mul(256).ok_or("ln2 shape")?;
+        let params = Parameters {
+            version: 1,
+            num_variables: lanes.trailing_zeros() as usize,
+            security_bits,
+            pow_bits,
+        };
+        self.inner = layer_norm::LayerNormComponent::verifier(
+            gamma,
+            beta,
+            params,
+            self.config,
+            self.tokens,
+            dag,
+        )?;
+        self.inner.set_execution_resources(resources);
+        Ok(())
     }
     pub(crate) fn commit(&self) -> Result<layer_norm::Commitments, &'static str> {
         self.inner.commit_static()
@@ -76,9 +108,13 @@ impl Component {
         {
             return Err("ln2 residual shape or padding");
         }
+        let start = std::time::Instant::now();
         let w = constant_floor::compute(residual, self.rescale)?;
+        self.record("ln2_rescale_inference", start);
         let input = Input(w.quotient.chunks_exact(768).map(|x| x.to_vec()).collect());
+        let start = std::time::Instant::now();
         let (output, inner) = self.inner.compute_component(&input, commitments)?;
+        self.record("ln2_relation_inference", start);
         let mut public: Vec<i64> = output.0.iter().flatten().copied().collect();
         public[valid * 768..].fill(0);
         Ok((
@@ -91,13 +127,22 @@ impl Component {
             },
         ))
     }
+    pub(crate) fn timings(&self) -> Vec<(&'static str, u128)> {
+        self.timings.lock().expect("ln2 timings").clone()
+    }
+    fn record(&self, name: &'static str, started: std::time::Instant) {
+        self.timings
+            .lock()
+            .expect("ln2 timings")
+            .push((name, started.elapsed().as_nanos()));
+    }
     pub(crate) fn precision(&self) -> Config {
         self.config
     }
 }
 
-// Intermediate linked-input route: LN input roots are reused by the floor
-// relation. The outer caller must close the returned residual claim.
+// LN input roots are reused by the floor relation. The outer caller must
+// close the returned residual claim against its producer.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Proof {
     ln: layer_norm::Proof,
@@ -108,6 +153,28 @@ pub(crate) struct Proof {
 struct FloorProof {
     roots: constant_floor::VirtualRoots,
     proof: constant_floor::VirtualProof,
+}
+#[cfg(feature = "research-test-hooks")]
+impl Proof {
+    pub(crate) fn research_wrong_merge(&mut self) {
+        self.merge = zkie_engine::execution::claims::Reduction::Direct;
+    }
+    pub(crate) fn research_omit_floor(&mut self) {
+        self.floors.pop();
+    }
+    pub(crate) fn research_wrong_remainder(&mut self) {
+        if let Some(f) = self.floors.first_mut() {
+            f.roots.remainder = f.roots.quotient.clone();
+        }
+    }
+    pub(crate) fn research_wrong_input_root(&mut self) {
+        if self.floors.len() > 1 {
+            self.floors[0].roots.quotient = self.floors[1].roots.quotient.clone();
+        }
+    }
+    pub(crate) fn research_wrong_aux(&mut self, name: &str) {
+        self.ln.research_wrong_aux(name);
+    }
 }
 type Claim = zkie_graph::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>;
 impl Component {
@@ -179,11 +246,8 @@ impl Component {
         b.extend_from_slice(&(chunk as u64).to_le_bytes());
         b
     }
-    fn source_key() -> zkie_engine::execution::claims::PolynomialKey {
-        zkie_engine::execution::claims::PolynomialKey {
-            node: zkie_graph::NodeId(0),
-            chunk: 0,
-        }
+    fn source_key(node: zkie_graph::NodeId) -> zkie_engine::execution::claims::PolynomialKey {
+        zkie_engine::execution::claims::PolynomialKey { node, chunk: 0 }
     }
     fn source_backend(&self) -> Result<zkie_core::pcs::whir::Backend, &'static str> {
         self.inner
@@ -199,14 +263,23 @@ impl Component {
         valid: usize,
         witness: &Witness,
         binding: &[u8],
+        source_node: zkie_graph::NodeId,
     ) -> Result<(Proof, Claim), &'static str> {
         if residual.len() != self.tokens * 768 {
             return Err("ln2 residual shape");
         }
         let claims = self.output_claims(output, valid, binding)?;
-        let ln = self
-            .inner
-            .prove_output_witness(&witness.input, c, &witness.inner, &claims)?;
+        let _scope = zkie_core::metrics::Scope::new("ln2");
+        let start = std::time::Instant::now();
+        let (ln, mut ln_data) = self.inner.prove_output_witness_with_data(
+            &witness.input,
+            c,
+            &witness.inner,
+            &claims,
+        )?;
+        self.record("ln2_relation_prove", start);
+        let start = std::time::Instant::now();
+        let _floor_scope = zkie_core::metrics::Scope::new("rescale");
         let backend = self.inner.terminal_backend("x0")?;
         let mut floors = Vec::new();
         let mut source_claims = Vec::new();
@@ -219,10 +292,30 @@ impl Component {
                 })
                 .collect();
             let w = constant_floor::compute(&values, self.rescale)?;
-            let (roots, data) = constant_floor::commit_virtual(&backend, &w)?;
-            if ln.input_root(chunk) != Some(&roots.quotient) {
-                return Err("ln2 floor quotient root");
-            }
+            let remainder: Vec<_> = w
+                .remainder
+                .iter()
+                .copied()
+                .map(zkie_core::protocols::range::signed)
+                .collect();
+            let (remainder_root, remainder_data) = backend
+                .commit(&remainder, &mut backend.context())
+                .map_err(|_| "ln2 remainder commit")?;
+            let quotient = ln
+                .input_root(chunk)
+                .ok_or("ln2 floor quotient root")?
+                .clone();
+            let quotient_data = ln_data
+                .remove(&format!("x{chunk}"))
+                .ok_or("ln2 input opening data")?;
+            let roots = constant_floor::VirtualRoots {
+                quotient,
+                remainder: remainder_root,
+            };
+            let data = constant_floor::VirtualData {
+                quotient: quotient_data,
+                remainder: remainder_data,
+            };
             let b = Self::floor_binding(binding, chunk);
             let (proof, claim) = zkie_graph::node::op_node::linear::rescaling::prove_virtual(
                 &backend,
@@ -245,10 +338,11 @@ impl Component {
         let (claim, merge) = zkie_engine::execution::claims::prove(
             &self.source_backend()?,
             binding,
-            Self::source_key(),
+            Self::source_key(source_node),
             &source_claims,
             &table,
         )?;
+        self.record("ln2_rescale_prove_including_merge", start);
         Ok((Proof { ln, floors, merge }, claim))
     }
     pub(crate) fn verify_linked(
@@ -258,7 +352,10 @@ impl Component {
         valid: usize,
         proof: &Proof,
         binding: &[u8],
+        source_node: zkie_graph::NodeId,
     ) -> Result<Claim, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("ln2");
+        let start = std::time::Instant::now();
         if proof.floors.len() != 3 {
             return Err("ln2 floor count");
         }
@@ -281,15 +378,21 @@ impl Component {
             source_claims.push(self.lift(claim, chunk)?);
             roots.push(floor.roots.quotient.clone());
         }
+        self.record("ln2_rescale_verify_before_merge", start);
+        let start = std::time::Instant::now();
         self.inner
             .verify_output_claims_linked(c, &proof.ln, &claims, &roots)?;
-        zkie_engine::execution::claims::verify(
+        self.record("ln2_relation_verify", start);
+        let start = std::time::Instant::now();
+        let claim = zkie_engine::execution::claims::verify(
             &self.source_backend()?,
             binding,
-            Self::source_key(),
+            Self::source_key(source_node),
             &source_claims,
             &proof.merge,
-        )
+        )?;
+        self.record("ln2_residual_merge_verify", start);
+        Ok(claim)
     }
 }
 
@@ -318,6 +421,7 @@ mod tests {
             read(&dir.join("beta-q12.i64le")),
             64,
             51,
+            ln2_q12_config(),
             32,
             10,
             &resources,
@@ -353,7 +457,17 @@ mod tests {
         let resources = crate::config::execution::ExecutionConfig { pcs_threads: 16 }
             .resources()
             .unwrap();
-        let m = Component::new(gamma.clone(), beta.clone(), 64, 51, 32, 10, &resources).unwrap();
+        let m = Component::new(
+            gamma.clone(),
+            beta.clone(),
+            64,
+            51,
+            ln2_q12_config(),
+            32,
+            10,
+            &resources,
+        )
+        .unwrap();
         let c = m.commit().unwrap();
         let (out, w) = m.compute(&residual, 60, &c).unwrap();
         assert_eq!(out, read(&dir.join("output-q12.i64le")));
@@ -415,11 +529,29 @@ mod tests {
         let resources = crate::config::execution::ExecutionConfig { pcs_threads: 16 }
             .resources()
             .unwrap();
-        let m = Component::new(gamma.clone(), beta.clone(), 64, 51, 32, 10, &resources).unwrap();
+        let m = Component::new(
+            gamma.clone(),
+            beta.clone(),
+            64,
+            51,
+            ln2_q12_config(),
+            32,
+            10,
+            &resources,
+        )
+        .unwrap();
         let c = m.commit().unwrap();
         let (out, w) = m.compute(&residual, 60, &c).unwrap();
         let (mut proof, claim) = m
-            .prove_linked(&c, &residual, &out, 60, &w, b"step428-test-request")
+            .prove_linked(
+                &c,
+                &residual,
+                &out,
+                60,
+                &w,
+                b"step428-test-request",
+                zkie_graph::NodeId(0),
+            )
             .unwrap();
         let params = Parameters {
             version: 1,
@@ -427,8 +559,17 @@ mod tests {
             security_bits: 32,
             pow_bits: 10,
         };
-        let mut verifier =
-            Component::new(gamma.clone(), beta.clone(), 64, 51, 32, 10, &resources).unwrap();
+        let mut verifier = Component::new(
+            gamma.clone(),
+            beta.clone(),
+            64,
+            51,
+            ln2_q12_config(),
+            32,
+            10,
+            &resources,
+        )
+        .unwrap();
         verifier.inner = layer_norm::LayerNormComponent::verifier(
             gamma,
             beta,
@@ -440,7 +581,14 @@ mod tests {
         .unwrap();
         verifier.inner.set_execution_resources(&resources);
         let checked = verifier
-            .verify_linked(&c.public(), &out, 60, &proof, b"step428-test-request")
+            .verify_linked(
+                &c.public(),
+                &out,
+                60,
+                &proof,
+                b"step428-test-request",
+                zkie_graph::NodeId(0),
+            )
             .unwrap();
         assert_eq!(checked.point, claim.point);
         assert_eq!(checked.value, claim.value);
@@ -456,16 +604,106 @@ mod tests {
         .unwrap();
         assert_eq!(actual, claim.value);
         assert!(verifier
-            .verify_linked(&c.public(), &out, 60, &proof, b"other-request")
+            .verify_linked(
+                &c.public(),
+                &out,
+                60,
+                &proof,
+                b"other-request",
+                zkie_graph::NodeId(0)
+            )
             .is_err());
         let mut bad = out.clone();
         bad[0] += 1;
         assert!(verifier
-            .verify_linked(&c.public(), &bad, 60, &proof, b"step428-test-request")
+            .verify_linked(
+                &c.public(),
+                &bad,
+                60,
+                &proof,
+                b"step428-test-request",
+                zkie_graph::NodeId(0)
+            )
             .is_err());
         proof.floors.pop();
         assert!(verifier
-            .verify_linked(&c.public(), &out, 60, &proof, b"step428-test-request")
+            .verify_linked(
+                &c.public(),
+                &out,
+                60,
+                &proof,
+                b"step428-test-request",
+                zkie_graph::NodeId(0)
+            )
             .is_err());
+    }
+    #[test]
+    fn ln2_extreme_range_component_proof_and_rejection() {
+        let resources = crate::config::execution::ExecutionConfig { pcs_threads: 1 }
+            .resources()
+            .unwrap();
+        let gamma = vec![4096; 768];
+        let beta = vec![0; 768];
+        let m = Component::new(
+            gamma.clone(),
+            beta.clone(),
+            16,
+            51,
+            ln2_q12_config(),
+            32,
+            10,
+            &resources,
+        )
+        .unwrap();
+        let c = m.commit().unwrap();
+        let residual: Vec<i64> = (0..16 * 768)
+            .map(|i| {
+                if i % 2 == 0 {
+                    -(1i64 << 57)
+                } else {
+                    (1i64 << 57) - 1
+                }
+            })
+            .collect();
+        let (out, w) = m.compute(&residual, 16, &c).unwrap();
+        let (proof, source) = m
+            .prove_linked(
+                &c,
+                &residual,
+                &out,
+                16,
+                &w,
+                b"ln2-extreme",
+                zkie_graph::NodeId(0),
+            )
+            .unwrap();
+        let mut v = Component::new(
+            gamma.clone(),
+            beta.clone(),
+            16,
+            51,
+            ln2_q12_config(),
+            32,
+            10,
+            &resources,
+        )
+        .unwrap();
+        v.approve(gamma, beta, 32, 10, &resources, c.dag_id())
+            .unwrap();
+        let checked = v
+            .verify_linked(
+                &c.public(),
+                &out,
+                16,
+                &proof,
+                b"ln2-extreme",
+                zkie_graph::NodeId(0),
+            )
+            .unwrap();
+        assert_eq!(source.point, checked.point);
+        assert_eq!(source.value, checked.value);
+        let mut bad = residual;
+        bad[0] = 1i64 << 57;
+        assert!(m.compute(&bad, 16, &c).is_err());
     }
 }

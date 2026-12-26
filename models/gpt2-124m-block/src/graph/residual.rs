@@ -13,7 +13,7 @@ pub(super) fn build(
     projection_port: &NumericPort,
     linear: &Linear,
     tokens: usize,
-) -> Result<(NodeId, NodeConfig), &'static str> {
+) -> Result<(NodeId, NodeId, NumericPort, NodeConfig), &'static str> {
     let input = super::qkv_topology()?.x;
     let xp = spec
         .ports
@@ -94,5 +94,5 @@ pub(super) fn build(
             ("output_bound".into(), Parameter::Signed(bound)),
         ],
     };
-    Ok((residual, config))
+    Ok((residual, output, port, config))
 }

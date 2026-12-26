@@ -18,6 +18,8 @@ pub(crate) struct Component {
     bias: Vec<i64>,
     floor: Option<floor::Config>,
     timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
+    #[cfg(feature = "research-test-hooks")]
+    omit_residual_x: bool,
 }
 pub(crate) struct Commitments {
     pub weights: Vec<Commitment>,
@@ -176,6 +178,8 @@ impl Component {
             bias,
             floor,
             timings: std::sync::Mutex::new(Vec::new()),
+            #[cfg(feature = "research-test-hooks")]
+            omit_residual_x: false,
         })
     }
     pub fn commit(&self) -> Result<Commitments, &'static str> {
@@ -331,6 +335,71 @@ impl Component {
             .value;
         Ok(claim)
     }
+    #[cfg(feature = "research-test-hooks")]
+    pub(crate) fn research_omit_residual_input(&mut self) {
+        self.omit_residual_x = true;
+    }
+    fn residual_claim_linked(
+        &self,
+        residual: &super::residual::Residual,
+        input: &super::block::Input,
+        valid: usize,
+        claim: &zkie_graph::Claim<Vec<Scalar>, Scalar>,
+    ) -> Result<zkie_graph::node::op_node::linear::proof::OutputClaim, &'static str> {
+        use zkie_core::pcs::whir::GoldilocksSumcheckField as F;
+        use zkie_graph::node::op_node::add::relation::AddNode;
+        let shift = residual
+            .output_fraction
+            .checked_sub(residual.input_fraction)
+            .ok_or("residual precision")?;
+        if input.0.len() != valid
+            || valid == 0
+            || valid > self.tokens
+            || residual.output_fraction != self.op.config().output_fraction_bits
+            || 1u64.checked_shl(u32::from(shift)) != Some(residual.scale)
+            || input.0.iter().any(|r| {
+                r.len() != 768
+                    || r.iter()
+                        .any(|v| *v < residual.input_min || *v > residual.input_max)
+            })
+        {
+            return Err("residual linked input");
+        }
+        let mut x = vec![0i64; self.tokens * 768];
+        let mut pad_bias = vec![0i64; self.tokens * 768];
+        for (row, values) in input.0.iter().enumerate() {
+            x[row * 768..(row + 1) * 768].copy_from_slice(values);
+        }
+        for row in valid..self.tokens {
+            pad_bias[row * 768..(row + 1) * 768].copy_from_slice(&self.bias);
+        }
+        let xt = self.op.output_chunk_table(&self.backend, &x, 0)?;
+        let bt = self.op.output_chunk_table(&self.backend, &pad_bias, 0)?;
+        if claim.point.len() != xt.len().trailing_zeros() as usize {
+            return Err("residual claim shape");
+        }
+        let xv = zkie_core::protocols::tensor::public::evaluate(&claim.point, |i| xt[i])?;
+        #[cfg(feature = "research-test-hooks")]
+        let xv = if self.omit_residual_x {
+            Scalar::new(0)
+        } else {
+            xv
+        };
+        let bv = zkie_core::protocols::tensor::public::evaluate(&claim.point, |i| bt[i])?;
+        let xclaim = zkie_graph::Claim {
+            point: claim.point.clone(),
+            value: xv,
+        };
+        let reduced =
+            AddNode::reduce_scaled_public::<F>(claim, &xclaim, &Scalar::new(residual.scale))
+                .map_err(|_| "residual claim")?;
+        Ok(zkie_graph::node::op_node::linear::proof::OutputClaim {
+            chunk: 0,
+            point: reduced.point,
+            value: reduced.value + bv,
+        })
+    }
+
     pub fn prove(
         &self,
         c: &Commitments,
@@ -341,6 +410,7 @@ impl Component {
         output: &[i64],
         valid: usize,
         binding: &[u8],
+        linked_residual: Option<&zkie_graph::Claim<Vec<Scalar>, Scalar>>,
     ) -> Result<(Proof, TensorClaim), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("output-projection");
         let padded = self.padded_context(context)?;
@@ -377,7 +447,11 @@ impl Component {
             }
         };
         let residual_start = std::time::Instant::now();
-        let output_claim = self.residual_claim(residual, input, output, valid, &downstream)?;
+        let output_claim = if let Some(claim) = linked_residual {
+            self.residual_claim_linked(residual, input, valid, claim)?
+        } else {
+            self.residual_claim(residual, input, output, valid, &downstream)?
+        };
         self.record("residual_claim_prove", residual_start);
         let (direct, returned) = self.op.prove_direct_claim(
             &self.backend,
@@ -483,6 +557,7 @@ impl Component {
         valid: usize,
         binding: &[u8],
         proof: &Proof,
+        linked_residual: Option<&zkie_graph::Claim<Vec<Scalar>, Scalar>>,
     ) -> Result<TensorClaim, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("output-projection");
         let downstream = match &proof.source {
@@ -500,7 +575,11 @@ impl Component {
             return Err("projection direct proof count");
         }
         let residual_start = std::time::Instant::now();
-        let output_claim = self.residual_claim(residual, input, output, valid, &downstream)?;
+        let output_claim = if let Some(claim) = linked_residual {
+            self.residual_claim_linked(residual, input, valid, claim)?
+        } else {
+            self.residual_claim(residual, input, output, valid, &downstream)?
+        };
         self.record("residual_claim_verify", residual_start);
         let returned = self.op.verify_direct_claim(
             &self.backend,

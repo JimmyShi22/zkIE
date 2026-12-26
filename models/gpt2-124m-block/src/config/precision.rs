@@ -5,6 +5,7 @@ pub const FEATURES: usize = 768;
 pub struct Config {
     pub fx: u32,
     pub input_bits: u8,
+    pub sqrt_bits: u8,
     pub fg: u32,
     pub fb: u32,
     pub fy: u32,
@@ -17,6 +18,7 @@ pub fn q8_config() -> Config {
     Config {
         fx: 8,
         input_bits: 12,
+        sqrt_bits: 40,
         fg: 8,
         fb: 8,
         fy: 8,
@@ -30,6 +32,7 @@ pub fn q12_config() -> Config {
     Config {
         fx: 12,
         input_bits: 16,
+        sqrt_bits: 40,
         fg: 12,
         fb: 12,
         fy: 12,
@@ -43,6 +46,7 @@ pub fn q12_config() -> Config {
 pub fn ln2_q12_config() -> Config {
     Config {
         input_bits: 19,
+        sqrt_bits: 48,
         ..q12_config()
     }
 }

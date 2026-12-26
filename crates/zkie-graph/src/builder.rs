@@ -207,6 +207,15 @@ impl Builder {
         })))
     }
     pub fn floor_div(&mut self, a: Slot, b: Slot) -> Result<Slot, &'static str> {
+        self.floor_div_with_bits(a, b, 20)
+    }
+    pub fn floor_div_with_bits(
+        &mut self,
+        a: Slot,
+        b: Slot,
+        denominator_bits: u8,
+    ) -> Result<Slot, &'static str> {
+        crate::node::op_node::floor_division::ranges(denominator_bits)?;
         if !self.kind.contains_key(&a) || !self.kind.contains_key(&b) {
             return Err("unknown slot");
         }
@@ -217,6 +226,7 @@ impl Builder {
             out,
             numerator,
             denominator,
+            denominator_bits,
         })))
     }
     fn binary(&mut self, kind: u8, a: Slot, b: Slot) -> Result<Slot, &'static str> {
@@ -461,9 +471,17 @@ impl Builder {
         Ok(self.div(num, total)?)
     }
     pub fn sqrt(&mut self, a: Slot) -> Result<Slot, &'static str> {
+        self.sqrt_with_bits(a, 40)
+    }
+    pub fn sqrt_with_bits(&mut self, a: Slot, input_bits: u8) -> Result<Slot, &'static str> {
+        crate::node::op_node::integer_sqrt::ranges(input_bits)?;
         let input = self.edge(a)?;
         let out = self.slot();
-        Ok(self.add(Box::new(crate::node::ISqrt { out, input })))
+        Ok(self.add(Box::new(crate::node::ISqrt {
+            out,
+            input,
+            input_bits,
+        })))
     }
     pub fn exp(&mut self, a: Slot, b: &Backend) -> Result<Slot, &'static str> {
         if b.num_variables() != 8 || !self.kind.contains_key(&a) {

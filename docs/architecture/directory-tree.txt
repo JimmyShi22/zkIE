@@ -309,6 +309,7 @@
 ./models/gpt2-124m-block/src/graph/attention_value.rs
 ./models/gpt2-124m-block/src/graph/causal_softmax.rs
 ./models/gpt2-124m-block/src/graph/layer_norm.rs
+./models/gpt2-124m-block/src/graph/ln2.rs
 ./models/gpt2-124m-block/src/graph/mod.rs
 ./models/gpt2-124m-block/src/graph/output_projection.rs
 ./models/gpt2-124m-block/src/graph/qkv.rs
@@ -318,6 +319,7 @@
 ./models/gpt2-124m-block/src/model/block.rs
 ./models/gpt2-124m-block/src/model/causal_softmax.rs
 ./models/gpt2-124m-block/src/model/layer_norm.rs
+./models/gpt2-124m-block/src/model/ln2.rs
 ./models/gpt2-124m-block/src/model/mod.rs
 ./models/gpt2-124m-block/src/model/output_projection.rs
 ./models/gpt2-124m-block/src/model/publication.rs
@@ -338,6 +340,7 @@
 ./models/gpt2-124m-block/tests/graph_compute.rs
 ./models/gpt2-124m-block/tests/graph_inventory.rs
 ./models/gpt2-124m-block/tests/lmin_branch.rs
+./models/gpt2-124m-block/tests/ln2_wide_numeric.rs
 ./models/gpt2-124m-block/tests/model.rs
 ./models/gpt2-124m-block/tests/numeric_reference.rs
 ./models/gpt2-124m-block/tests/qkv_compute.rs

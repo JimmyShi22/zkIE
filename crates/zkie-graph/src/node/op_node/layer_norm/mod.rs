@@ -62,6 +62,7 @@ pub struct Config {
     pub ports: PortPrecisions,
     pub floor: zkie_core::protocols::division::constant_floor::Config,
     pub mean: zkie_core::protocols::division::constant_divisor::Config,
+    pub sqrt_bits: u8,
     pub epsilon: u128,
     pub target: u128,
     pub l_min: u128,
@@ -147,6 +148,7 @@ impl LayerNorm {
         }
         config.floor.validate()?;
         config.mean.validate()?;
+        zkie_core::protocols::division::integer_sqrt::ranges(config.sqrt_bits)?;
         for precision in [
             config.ports.x,
             config.ports.a,
