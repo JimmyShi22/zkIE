@@ -111,6 +111,72 @@ pub fn check_product(
     }
     Ok(())
 }
+/// Nonnegative difference digits and per-column borrow bits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DifferenceTrace {
+    pub digits: Vec<u64>,
+    pub borrows: Vec<u8>,
+}
+/// Compute a-b. Inputs use fixed little-endian limbs; underflow is rejected.
+pub fn subtract(config: Config, a: &[u64], b: &[u64]) -> Result<DifferenceTrace, &'static str> {
+    config.check(a)?;
+    config.check(b)?;
+    let n = a.len().max(b.len());
+    let base = 1i128 << config.limb_bits;
+    let mut digits = Vec::with_capacity(n);
+    let mut borrows = Vec::with_capacity(n + 1);
+    borrows.push(0);
+    let mut borrow = 0i128;
+    for i in 0..n {
+        let mut value =
+            i128::from(*a.get(i).unwrap_or(&0)) - i128::from(*b.get(i).unwrap_or(&0)) - borrow;
+        borrow = if value < 0 {
+            value += base;
+            1
+        } else {
+            0
+        };
+        digits.push(value as u64);
+        borrows.push(borrow as u8);
+    }
+    if borrow != 0 {
+        return Err("limb underflow");
+    }
+    Ok(DifferenceTrace { digits, borrows })
+}
+/// Check integer borrow relations; no result is authenticated by this function.
+pub fn check_difference(
+    config: Config,
+    a: &[u64],
+    b: &[u64],
+    trace: &DifferenceTrace,
+) -> Result<(), &'static str> {
+    config.check(a)?;
+    config.check(b)?;
+    let n = a.len().max(b.len());
+    if trace.digits.len() != n
+        || trace.borrows.len() != n + 1
+        || trace.borrows[0] != 0
+        || trace.borrows[n] != 0
+    {
+        return Err("limb difference shape");
+    }
+    let base = 1u128 << config.limb_bits;
+    for i in 0..n {
+        if u128::from(trace.digits[i]) >= base || trace.borrows[i] > 1 || trace.borrows[i + 1] > 1 {
+            return Err("limb difference range");
+        }
+        let left = u128::from(*a.get(i).unwrap_or(&0)) + base * u128::from(trace.borrows[i + 1]);
+        let right = u128::from(*b.get(i).unwrap_or(&0))
+            + u128::from(trace.borrows[i])
+            + u128::from(trace.digits[i]);
+        if left >= CENTER || right >= CENTER || left != right {
+            return Err("limb borrow relation");
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +211,22 @@ mod tests {
                 assert!(check_product(c, &av, &bv, &bad).is_err());
             }
         }
+    }
+    #[test]
+    fn borrow_trace_checks_comparison_and_underflow() {
+        let c = Config {
+            limb_bits: 20,
+            max_limbs: 16,
+        };
+        let a = [0, 0, 2];
+        let b = [1, 1];
+        let trace = subtract(c, &a, &b).unwrap();
+        assert_eq!(trace.digits, vec![(1 << 20) - 1, (1 << 20) - 2, 1]);
+        check_difference(c, &a, &b, &trace).unwrap();
+        let mut wrong = trace.clone();
+        wrong.borrows[1] = 0;
+        assert!(check_difference(c, &a, &b, &wrong).is_err());
+        assert_eq!(subtract(c, &b, &a), Err("limb underflow"));
     }
     #[test]
     fn larger_than_u128_remains_checked_by_columns() {
