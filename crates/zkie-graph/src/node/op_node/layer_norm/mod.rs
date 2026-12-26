@@ -538,3 +538,5 @@ pub mod reciprocal_adjacent;
 pub mod reciprocal_instance;
 
 pub mod reciprocal_variance;
+
+pub mod reciprocal_bound;

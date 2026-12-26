@@ -109,3 +109,5 @@ The first Q51 test returned `value opening`: the test verifier supplied zero as 
 ### Shared variance-to-bound component
 
 The variance numerator and adjacent-square constraints now use the same variance limb slots in one experimental graph. Its real-row Q51 component test passed 69 root claims and 138 range proofs, with 447 commitments and 823 openings in 3.100 seconds. Missing and altered root claims were rejected. The zero-reciprocal check is a Compute check. Squared-deviation sums and mean remainders remain independently committed inputs, so the result does not establish their connection to the original Block input or constitute a Model proof.
+
+The variance/bound component now uses a common Graph composition function that rejects mismatched variance slots and limb widths. The first refactor compile failed because a local `roots` binding had been removed before its use; the saved compile log records the error. After fixing it, the 60-row component and mismatched-slot check passed. This adds no source or Block binding.

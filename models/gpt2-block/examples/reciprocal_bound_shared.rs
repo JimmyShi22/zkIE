@@ -13,8 +13,8 @@ use zkie_graph::{
     node::{
         data_node::{whir_open, whir_verify},
         op_node::layer_norm::{
-            reciprocal_adjacent::{self, Config, Inputs},
-            reciprocal_variance,
+            reciprocal_adjacent::{Config, Inputs},
+            reciprocal_bound, reciprocal_variance,
         },
     },
     plan::{
@@ -77,7 +77,6 @@ fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
         upper_borrow: &s[107..118],
         increment_carry: &s[118..119],
     };
-    let mut roots = reciprocal_adjacent::append(&mut g, &config, &inputs).unwrap();
     let variance_config = reciprocal_variance::Config {
         features: 768,
         input_fraction_bits: 51,
@@ -93,7 +92,9 @@ fn plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
         carries: &s[130..137],
         mean_remainder_guard: s[137],
     };
-    roots.extend(reciprocal_variance::append(&mut g, variance_config, &variance_inputs).unwrap());
+    let roots =
+        reciprocal_bound::append(&mut g, variance_config, &variance_inputs, &config, &inputs)
+            .unwrap();
     (g.finish_multi(roots.clone(), true).unwrap(), s, roots)
 }
 fn run() -> Result<(), String> {
