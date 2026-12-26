@@ -12,6 +12,7 @@ zkie-core = { path = "../zkie-core" }
 
 sha2 = "=0.10.9"
 p3-field = "=0.7.0"
+num-bigint = "=0.5.1"
 
 serde = { version = "=1.0.229", features = ["derive"] }
 

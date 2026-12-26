@@ -434,3 +434,61 @@ fn fused_real_t64_component_measurement() {
         zkie_core::metrics::snapshot()
     );
 }
+
+#[test]
+fn fused_integer_row_compute_handles_zero_and_invalid_inputs() {
+    let c = cfg();
+    let x = vec![0; 768];
+    let gamma = vec![4096; 768];
+    let beta = vec![0; 768];
+    let row = zkie_graph::node::op_node::layer_norm::fused_compute::compute(c, &x, &gamma, &beta)
+        .unwrap();
+    assert_eq!(row.mean, 0);
+    assert_eq!(row.divisor, isqrt((1u128 << 78) / 100000) as i64);
+    assert!(row.normalized.iter().all(|x| *x == 0));
+    assert!(row.output.iter().all(|x| *x == 0));
+    assert!(
+        zkie_graph::node::op_node::layer_norm::fused_compute::compute(c, &x[..767], &gamma, &beta)
+            .is_err()
+    );
+    let mut bad_gamma = gamma;
+    bad_gamma[0] = 1 << 13;
+    assert!(
+        zkie_graph::node::op_node::layer_norm::fused_compute::compute(c, &x, &bad_gamma, &beta)
+            .is_err()
+    );
+}
+
+#[test]
+#[ignore = "requires saved real-input fixtures"]
+fn fused_integer_compute_matches_independent_real_reference() {
+    use std::path::PathBuf;
+    fn read(p: PathBuf) -> Vec<i64> {
+        std::fs::read(p)
+            .unwrap()
+            .chunks_exact(8)
+            .map(|v| i64::from_le_bytes(v.try_into().unwrap()))
+            .collect()
+    }
+    let numeric = PathBuf::from(std::env::var("ZKIE_LN2_NUMERIC").unwrap());
+    let fused = PathBuf::from(std::env::var("ZKIE_FUSED_DIR").unwrap());
+    let x = read(PathBuf::from(std::env::var("ZKIE_RESIDUAL").unwrap()));
+    let y = read(fused.join("fused-output-q12.i64le"));
+    let aux = read(fused.join("rows-aux.i64le"));
+    let gamma = read(numeric.join("gamma-q12.i64le"));
+    let beta = read(numeric.join("beta-q12.i64le"));
+    for i in 0..60 {
+        let row = zkie_graph::node::op_node::layer_norm::fused_compute::compute(
+            cfg(),
+            &x[i * 768..(i + 1) * 768],
+            &gamma,
+            &beta,
+        )
+        .unwrap();
+        assert_eq!(
+            (row.mean, row.divisor, row.correction),
+            (aux[i * 3], aux[i * 3 + 1], aux[i * 3 + 2])
+        );
+        assert_eq!(row.output, &y[i * 768..(i + 1) * 768]);
+    }
+}
