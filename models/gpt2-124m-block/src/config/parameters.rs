@@ -16,6 +16,7 @@ pub struct ModelParameters {
     pub fused_ln2: Option<zkie_graph::node::op_node::layer_norm::fused_relation::Config>,
     /// Optional experimental reciprocal LN2; cannot be combined with fused_ln2.
     pub reciprocal_ln2: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
+    pub reciprocal_ln1: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
     pub weights: Vec<i64>,
     pub bias: Vec<i64>,
     pub output_weights: Vec<i64>,

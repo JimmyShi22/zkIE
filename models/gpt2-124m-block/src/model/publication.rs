@@ -48,6 +48,13 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     for x in &p.output_bias {
         h.update(x.to_le_bytes());
     }
+    if let Some(config) = p.reciprocal_ln1 {
+        h.update(b"reciprocal-ln1-model-v1");
+        match zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(config) {
+            Ok(f) => h.update(f.canonical_spec()),
+            Err(_) => h.update(b"invalid-reciprocal-ln1-config"),
+        }
+    }
     if let Some(config) = p.reciprocal_ln2 {
         h.update(b"reciprocal-ln2-model-v1");
         match zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(config) {

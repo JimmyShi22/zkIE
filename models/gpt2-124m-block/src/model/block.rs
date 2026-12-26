@@ -35,6 +35,28 @@ impl ModelParameters {
         ),
         &'static str,
     > {
+        let original = if let Some(cfg) = self.reciprocal_ln1 {
+            if !bucket.is_power_of_two() {
+                return Err("reciprocal LN1 bucket");
+            }
+            let frozen =
+                zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(cfg)?;
+            let plan = zkie_graph::node::op_node::layer_norm::reciprocal_tensor_plan::build(
+                &frozen,
+                bucket.trailing_zeros() as u8,
+                8,
+            )?;
+            let mut h = Sha256::new();
+            h.update(b"gpt2-block-reciprocal-ln1-dag-v1");
+            h.update(original.0 .0);
+            h.update(plan.frozen_identity(&frozen)?);
+            (
+                zkie_graph::numeric::contract::ProofDagId(h.finalize().into()),
+                original.1,
+            )
+        } else {
+            original
+        };
         if let Some(cfg) = self.reciprocal_config()? {
             if !bucket.is_power_of_two() {
                 return Err("reciprocal bucket");
@@ -73,7 +95,7 @@ impl ModelParameters {
         &self,
         tokens: usize,
     ) -> Result<soft::CausalSoftmaxComponent, &'static str> {
-        soft::CausalSoftmaxComponent::new(
+        let mut component = soft::CausalSoftmaxComponent::new(
             self.gamma.clone(),
             self.beta.clone(),
             self.weights.clone(),
@@ -84,14 +106,16 @@ impl ModelParameters {
             self.config(tokens)?,
             self.table.clone(),
             &self.resources,
-        )
+        )?;
+        component.score.set_reciprocal_ln1(self.reciprocal_ln1)?;
+        Ok(component)
     }
     pub(crate) fn verifier_component(
         &self,
         tokens: usize,
         c: &soft::Commitments,
     ) -> Result<soft::CausalSoftmaxComponent, &'static str> {
-        soft::CausalSoftmaxComponent::verifier(
+        let mut component = soft::CausalSoftmaxComponent::verifier(
             self.gamma.clone(),
             self.beta.clone(),
             self.weights.clone(),
@@ -105,7 +129,9 @@ impl ModelParameters {
             c.score_dag_id(),
             c.dag_id(),
             &self.resources,
-        )
+        )?;
+        component.score.set_reciprocal_ln1(self.reciprocal_ln1)?;
+        Ok(component)
     }
 }
 

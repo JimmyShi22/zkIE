@@ -39,3 +39,24 @@ pub fn candidate() -> reciprocal_instance::Config {
         epsilon_denominator: 100000,
     }
 }
+/// The same tensor operator instantiated for the original Q12 input.
+pub fn ln1_candidate() -> reciprocal_instance::Config {
+    let mut c = candidate();
+    let x = PortPrecision {
+        fraction_bits: 12,
+        total_bits: 16,
+        min: -(1i64 << 15),
+        max: (1i64 << 15) - 1,
+        ..c.ports.x
+    };
+    c.ports.x = x;
+    c.ports.a = x;
+    c.ports.b = PortPrecision {
+        fraction_bits: 12,
+        total_bits: 29,
+        min: 1,
+        max: 1295268,
+        ..c.ports.b
+    };
+    c
+}

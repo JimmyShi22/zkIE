@@ -982,3 +982,6 @@ mod static_cache_tests {
         ));
     }
 }
+
+mod reciprocal;
+pub(crate) use reciprocal::ReciprocalWitness;
