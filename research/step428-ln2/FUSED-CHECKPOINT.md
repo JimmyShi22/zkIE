@@ -181,3 +181,16 @@ with the A LN2-plus-rescale scope (6.924427 s Prove, 0.486604 s Verify), the
 measured component is slower in these runs, though its terminal and claim
 handling differs. No general impossibility or fully controlled end-to-end
 comparison follows from this measurement.
+
+For the illustrative tolerance 0.5, D>=2^30, epsilon correction Q20 and
+normalization Q24, the conservative epsilon-term error is less than
+0.000122130, giving Delta<0.875290 in the earlier derivation. Consequently
+every satisfying solution has normalized-coordinate absolute error below
+0.016056 relative to the exact real normalization of the same Q51 integers
+centered at the floored Q51 mean. For the committed Q12 gamma values, with
+maximum absolute integer 6189, the corresponding output bound is below
+0.024504 including one Q12 output floor. This is an upper envelope under the
+stated constraints, not an exact attained maximum, not an FP32 equivalence
+bound, and not a quality-budget approval. Mean-floor, input/weight quantization
+and the native FP32 comparison remain separate. In particular, the raw sample
+error is much smaller but cannot certify this global envelope.
