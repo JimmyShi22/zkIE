@@ -656,6 +656,8 @@ fn published_fixture() -> (
         ln2_precision: zkie_gpt2_124m_block::config::ln2_q12_config(),
         fused_ln2: (std::env::var("ZKIE_FUSED_LN2").as_deref() == Ok("1"))
             .then(zkie_gpt2_124m_block::config::fused_ln2::candidate),
+        reciprocal_ln2: (std::env::var("ZKIE_RECIPROCAL_LN2").as_deref() == Ok("1"))
+            .then(zkie_gpt2_124m_block::config::reciprocal_ln2::candidate),
         weights: read(&q.join("validation-W.i64le")),
         bias: read(&q.join("validation-B.i64le")),
         output_weights: read(

@@ -710,3 +710,6 @@ mod tests {
 
 mod fused;
 pub(crate) use fused::{FusedProof, FusedWitness};
+
+mod reciprocal;
+pub(crate) use reciprocal::{ReciprocalProof, ReciprocalWitness};

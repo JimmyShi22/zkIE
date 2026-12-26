@@ -14,6 +14,8 @@ pub struct ModelParameters {
     pub ln2_precision: super::precision::Config,
     /// Optional non-default experimental fused LN2 relation.
     pub fused_ln2: Option<zkie_graph::node::op_node::layer_norm::fused_relation::Config>,
+    /// Optional experimental reciprocal LN2; cannot be combined with fused_ln2.
+    pub reciprocal_ln2: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
     pub weights: Vec<i64>,
     pub bias: Vec<i64>,
     pub output_weights: Vec<i64>,
@@ -28,6 +30,20 @@ pub struct ModelParameters {
     pub resources: ExecutionResources,
 }
 impl ModelParameters {
+    pub(crate) fn reciprocal_config(
+        &self,
+    ) -> Result<
+        Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
+        &'static str,
+    > {
+        if self.reciprocal_ln2.is_some() && self.fused_ln2.is_some() {
+            return Err("conflicting LN2 configurations");
+        }
+        if let Some(c) = self.reciprocal_ln2 {
+            zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(c)?;
+        }
+        Ok(self.reciprocal_ln2)
+    }
     pub(crate) fn fused_config(
         &self,
         bucket: usize,
