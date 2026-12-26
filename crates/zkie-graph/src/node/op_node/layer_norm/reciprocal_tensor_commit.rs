@@ -7,7 +7,7 @@ use super::{
     reciprocal_tensor_witness::TensorWitness,
 };
 use std::collections::HashMap;
-use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
+use zkie_core::pcs::whir::{Backend, Commitment, ProverData};
 pub struct SourceCommitments {
     pub roots: HashMap<Source, Commitment>,
     pub data: HashMap<Source, ProverData>,
@@ -30,12 +30,13 @@ pub fn prepare(
     let mut data = HashMap::new();
     for source in sources {
         let spec = reciprocal_tensor_sources::specification(plan, instance, source)?;
-        let mut values = reciprocal_tensor_sources::values(plan, w, x, gamma, beta, source)?;
+        let values = reciprocal_tensor_sources::commitment_values(
+            plan, instance, w, x, gamma, beta, source,
+        )?;
         let variables = spec.variables.max(Backend::minimum_num_variables());
-        if values.len() != 1usize << spec.variables {
+        if values.len() != 1usize << variables {
             return Err("reciprocal source commitment shape");
         }
-        values.resize(1usize << variables, Scalar::new(0));
         let (root, opening) = if spec.is_static {
             static_data
                 .get(&source)

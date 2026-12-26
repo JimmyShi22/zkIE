@@ -16,6 +16,8 @@ pub struct TensorWitness {
     pub mean_rhs: Vec<Vec<i64>>,
     pub mean_carries: Vec<Vec<i64>>,
     pub row_terminals: Vec<Vec<i64>>,
+    /// Witness for zero-input rows used only to fill a smaller PCS row domain.
+    pub pcs_padding_row: Option<Vec<i64>>,
 }
 /// Valid rows must precede zero-padded rows. Output padding is strictly zero;
 /// unmasked output retains the per-row affine result for the component relation.
@@ -71,8 +73,19 @@ pub fn compute(
         mean_rhs: vec![Vec::with_capacity(tokens); cols],
         mean_carries: vec![Vec::with_capacity(tokens); cols - 1],
         row_terminals: Vec::new(),
+        pcs_padding_row: None,
     };
     let terminal_count = super::reciprocal_row_plan::build(instance)?.terminals.len();
+    if tokens < (1usize << zkie_core::pcs::whir::Backend::minimum_num_variables()) {
+        let (_, padding) = reciprocal_row_witness::compute_with_terminal_count(
+            instance,
+            &vec![0; n],
+            gamma,
+            beta,
+            terminal_count,
+        )?;
+        t.pcs_padding_row = Some(padding);
+    }
     for row_index in 0..tokens {
         let (row, terminals) = reciprocal_row_witness::compute_with_terminal_count(
             instance,

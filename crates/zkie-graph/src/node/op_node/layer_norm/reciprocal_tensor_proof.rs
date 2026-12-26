@@ -99,9 +99,6 @@ fn combined_groups(
     Ok(b)
 }
 fn validate(plan: &TensorPlan, backend: &Backend) -> Result<(), &'static str> {
-    if usize::from(plan.token_bits) < Backend::minimum_num_variables() {
-        return Err("reciprocal row PCS domain unsupported");
-    }
     if backend.num_variables() != usize::from(plan.token_bits + plan.feature_bits) {
         return Err("reciprocal tensor backend shape");
     }
@@ -259,14 +256,14 @@ where
         backend, plan, instance, w, x, gamma, beta, committed, &bound,
     )?;
     let row_backend = backend
-        .with_num_variables(usize::from(plan.token_bits))
+        .with_num_variables(usize::from(plan.token_bits).max(Backend::minimum_num_variables()))
         .map_err(|_| "reciprocal row backend")?;
     let row_claim = zero_claims(
         &row_backend,
         &global,
         0,
         &plan.row.roots,
-        usize::from(plan.token_bits),
+        usize::from(plan.token_bits).max(Backend::minimum_num_variables()),
     );
     let stat_claim = zero_claims(
         backend,
@@ -404,14 +401,14 @@ where
     let (_, global) = reciprocal_tensor_ranges::scope(plan, instance, roots, &bound)?;
     reciprocal_tensor_ranges::verify(backend, plan, instance, roots, &bound, &proof.ranges)?;
     let row_backend = backend
-        .with_num_variables(usize::from(plan.token_bits))
+        .with_num_variables(usize::from(plan.token_bits).max(Backend::minimum_num_variables()))
         .map_err(|_| "reciprocal row backend")?;
     let row_claim = zero_claims(
         &row_backend,
         &global,
         0,
         &plan.row.roots,
-        usize::from(plan.token_bits),
+        usize::from(plan.token_bits).max(Backend::minimum_num_variables()),
     );
     let stat_claim = zero_claims(
         backend,

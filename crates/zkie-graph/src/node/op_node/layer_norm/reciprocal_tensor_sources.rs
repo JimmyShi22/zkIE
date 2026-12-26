@@ -423,3 +423,56 @@ pub fn specification(
         range,
     })
 }
+
+/// Values committed in the PCS domain. If the row domain is smaller than the
+/// PCS minimum, the extra rows are a fully constrained zero-input row witness.
+pub fn commitment_values(
+    p: &TensorPlan,
+    instance: &super::reciprocal_instance::Frozen,
+    w: &TensorWitness,
+    x: &[i64],
+    gamma: &[i64],
+    beta: &[i64],
+    source: Source,
+) -> Result<Vec<Scalar>, &'static str> {
+    let spec = specification(p, instance, source)?;
+    let mut out = values(p, w, x, gamma, beta, source)?;
+    let vars = spec
+        .variables
+        .max(zkie_core::pcs::whir::Backend::minimum_num_variables());
+    if out.len() != 1usize << spec.variables {
+        return Err("reciprocal source PCS shape");
+    }
+    if out.len() < (1usize << vars) {
+        let index = match source {
+            Source::Reciprocal => p
+                .row
+                .terminals
+                .iter()
+                .position(|t| t.slot == p.row.reciprocal),
+            Source::MeanRemainder => p
+                .row
+                .terminals
+                .iter()
+                .position(|t| t.slot == p.row.mean_remainder),
+            Source::Statistic(i) => p
+                .row
+                .statistics
+                .get(i)
+                .and_then(|s| p.row.terminals.iter().position(|t| t.slot == *s)),
+            Source::RowTerminal(i) => Some(i),
+            _ => None,
+        };
+        let fill = if let Some(i) = index {
+            let padding = w
+                .pcs_padding_row
+                .as_ref()
+                .ok_or("reciprocal PCS padding witness")?;
+            range::signed(*padding.get(i).ok_or("reciprocal PCS padding witness")?)
+        } else {
+            Scalar::new(0)
+        };
+        out.resize(1usize << vars, fill);
+    }
+    Ok(out)
+}

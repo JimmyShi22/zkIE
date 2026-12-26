@@ -123,7 +123,21 @@ where
         if v.len() != tokens {
             return Err("tensor row shape");
         }
-        m.insert(t.slot, field(v));
+        let mut encoded = field(v);
+        if let Some(padding) = &w.pcs_padding_row {
+            let i = plan
+                .row
+                .terminals
+                .iter()
+                .position(|x| x.slot == t.slot)
+                .ok_or("tensor row padding")?;
+            let value = *padding.get(i).ok_or("tensor row padding")?;
+            encoded.resize(
+                1usize << zkie_core::pcs::whir::Backend::minimum_num_variables(),
+                range::signed(value),
+            );
+        }
+        m.insert(t.slot, encoded);
     }
     let row = run(&plan.row.plan, &m, &drive)?;
     zero(&row, &plan.row.roots)?;

@@ -140,14 +140,15 @@ pub fn prove(
         let b = backend
             .with_num_variables(vars)
             .map_err(|_| "reciprocal range backend")?;
-        let mut values = reciprocal_tensor_sources::values(plan, w, x, gamma, beta, source)?
-            .into_iter()
-            .map(signed)
-            .collect::<Result<Vec<_>, _>>()?;
-        if values.len() != 1usize << spec.variables {
+        let values = reciprocal_tensor_sources::commitment_values(
+            plan, instance, w, x, gamma, beta, source,
+        )?
+        .into_iter()
+        .map(signed)
+        .collect::<Result<Vec<_>, _>>()?;
+        if values.len() != 1usize << vars {
             return Err("reciprocal range shape");
         }
-        values.resize(1usize << vars, 0);
         let mut local = global.clone();
         local.extend_from_slice(&(i as u64).to_le_bytes());
         items.push(Some(range::prove_bound(

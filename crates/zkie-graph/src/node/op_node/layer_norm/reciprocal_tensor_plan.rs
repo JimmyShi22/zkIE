@@ -312,6 +312,9 @@ impl TensorPlan {
         let mut h = Sha256::new();
         h.update(b"reciprocal-tensor-plan-v1");
         h.update([self.token_bits, self.feature_bits]);
+        if usize::from(self.token_bits) < zkie_core::pcs::whir::Backend::minimum_num_variables() {
+            h.update(b"constrained-zero-row-pcs-padding-v1");
+        }
         h.update(self.row.frozen_identity(instance)?);
         let sources = super::reciprocal_tensor_sources::Layout::new(self)?.canonical();
         h.update((sources.len() as u64).to_le_bytes());
