@@ -181,6 +181,9 @@ impl Frozen {
         }
         out
     }
+    pub fn config(&self) -> Config {
+        self.config
+    }
     pub fn strategy(&self) -> reciprocal_strategy::Strategy {
         self.strategy
     }

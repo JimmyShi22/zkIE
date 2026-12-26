@@ -163,3 +163,7 @@ A frozen experimental instance now derives conservative per-row limb counts from
 ### Shape-derived square component
 
 A separate experimental square component uses the frozen instance profile to select the number of remainder and output limbs. Q12 used one remainder limb, three statistics and five output limbs (74 C/105 O, 0.307 s); Q51/Q19 used three remainder limbs, ten statistics and ten output limbs (205 C/302 O, 0.965 s). These are independent component tests on 60 real rows, with independent statistic and output commitments; neither is an end-to-end model or a performance comparison of production operators. Integration with the bound and source paths, range-bit reuse and removal of the earlier fixed-size experiment remain outstanding.
+
+### Shape-derived row constraint plan
+
+An experimental row plan now selects its variance, reciprocal-bound and square limb domains from one frozen instance. Real-row component checks passed for Q12 (121 row terminals, 416 C/724 O, 2.219 s) and Q51/Q19 (207 row terminals, 715 C/1,274 O, 4.397 s); missing and wrong root claims were rejected. These timings include standalone range proofs and use independent source commitments, so they are not complete-model or production-cost results. The row plan still needs connection to feature input, shared bits and Gpt2Block. The first example compile referred to an obsolete local plan function; that failed log and the corrected results are retained.

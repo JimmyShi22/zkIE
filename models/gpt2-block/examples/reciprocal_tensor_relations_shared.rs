@@ -263,6 +263,8 @@ fn bound_plan() -> (Plan, Vec<Slot>, Vec<Slot>) {
     roots.extend(
         reciprocal_square_link::append(
             &mut g,
+            20,
+            23,
             &s[12..16],
             &s[122..129],
             &s[178..190],
