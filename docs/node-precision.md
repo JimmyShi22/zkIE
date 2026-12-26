@@ -46,3 +46,12 @@ against graph-derived bounds. The full per-instance high-level configuration
 is encoded in versioned ProofDAGId rules as well as the low-level contracts.
 The supported Block remains the fixed Q8 experiment; see the
 [design and limits](../research/step414-architecture/DESIGN.md).
+
+### Output Projection Q51 candidates
+
+Step 4.2.6.1 binds either Q39×Q12 with a five-bit Euclidean floor or Q44×Q7
+without dynamic rescaling as an explicit Node instance configuration. The
+selected candidate and measured tradeoff are in the
+[projection report](../research/step4261-projection/REPORT.md). Sample errors
+are not proof bounds; the integer constraints and authenticated static
+per-column bounds remain mandatory.

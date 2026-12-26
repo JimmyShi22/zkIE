@@ -63,3 +63,10 @@ Do not treat a merge as an authenticated terminal. Explain a commitment boundary
 when an existing protocol needs it or when there is a concrete measured reason.
 Compute-time witness storage does not itself require a commitment. Add tests for
 incorrect and missing claims, mergers and producer reductions.
+
+A natural-precision Linear output claim can reduce directly through the
+general Linear proof to its input and authenticated static weight; a public
+output evaluation need not be committed merely to supply that claim.
+A logical tensor view can be passed to Linear compute without constructing a
+second row-major integer tensor. See the
+[projection design](../../research/step4261-projection/DESIGN.md).
