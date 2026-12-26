@@ -66,6 +66,62 @@ pub fn append(
     g.sub(total, right)
 }
 
+/// Bounded convolution-column relation. The caller must prove each input and
+/// digit is in [0,2^limb_bits), carries are in their configured range, and
+/// connect all columns and terminal Claims.
+#[derive(Clone, Copy, Debug)]
+pub struct ProductConfig {
+    pub limb_bits: u8,
+    pub carry_bits: u8,
+    pub terms: usize,
+}
+impl ProductConfig {
+    pub fn validate(self) -> Result<(), &'static str> {
+        if self.limb_bits == 0
+            || self.limb_bits > 20
+            || self.carry_bits < 2
+            || self.carry_bits > 30
+            || self.terms == 0
+            || self.terms > 64
+        {
+            return Err("limb product column configuration");
+        }
+        let base = 1u128 << self.limb_bits;
+        let carry = 1u128 << self.carry_bits;
+        let bound =
+            (self.terms as u128) * (base - 1) * (base - 1) + carry + (base - 1) + base * carry;
+        let center = ((1u128 << 64) - (1u128 << 32)) / 2;
+        if bound >= center {
+            return Err("limb product column capacity");
+        }
+        Ok(())
+    }
+}
+/// Build carry_in + sum(left[i]*right[i]) - digit - base*carry_out.
+pub fn append_product(
+    g: &mut Builder,
+    cfg: ProductConfig,
+    left: &[Slot],
+    right: &[Slot],
+    digit: Slot,
+    carry_in: Slot,
+    carry_out: Slot,
+) -> Result<Slot, &'static str> {
+    cfg.validate()?;
+    if left.len() != cfg.terms || right.len() != cfg.terms {
+        return Err("limb product column terms");
+    }
+    let mut total = carry_in;
+    for (&a, &b) in left.iter().zip(right) {
+        let p = g.mul(a, b)?;
+        total = g.add_op(total, p)?;
+    }
+    let base = g.public_constant(Scalar::new(1u64 << cfg.limb_bits));
+    let carry = g.mul(carry_out, base)?;
+    let rhs = g.add_op(digit, carry)?;
+    g.sub(total, rhs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -81,6 +137,20 @@ mod tests {
             limb_bits: 24,
             carry_bits: 40,
             ..good.clone()
+        }
+        .validate()
+        .is_err());
+        assert!(ProductConfig {
+            limb_bits: 20,
+            carry_bits: 30,
+            terms: 64
+        }
+        .validate()
+        .is_ok());
+        assert!(ProductConfig {
+            limb_bits: 21,
+            carry_bits: 30,
+            terms: 64
         }
         .validate()
         .is_err());
