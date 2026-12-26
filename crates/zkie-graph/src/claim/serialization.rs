@@ -1,4 +1,5 @@
 use crate::node::op_node::rescale::ExactUpProof;
+use crate::node::op_node::wide_floor::WideFloorProof;
 use crate::node::op_node::{
     broadcast_sum::BroadcastSumProof, constant_divisor::ConstantDivisorProof,
     constant_floor::ConstantFloorProof, exponential::Q8ExpProof, floor_division::DivFloorProof,
@@ -32,6 +33,7 @@ enum WireItemRef<'a> {
     ConstantFloor(&'a ConstantFloorProof),
     ConstantDivisor(&'a ConstantDivisorProof),
     ExactUp(&'a ExactUpProof),
+    WideFloor(&'a WideFloorProof),
 }
 #[derive(serde::Serialize)]
 enum WireLeafRef<'a> {
@@ -50,6 +52,7 @@ enum WireLeafRef<'a> {
     ConstantFloor(&'a ConstantFloorProof),
     ConstantDivisor(&'a ConstantDivisorProof),
     ExactUp(&'a ExactUpProof),
+    WideFloor(&'a WideFloorProof),
 }
 #[derive(serde::Deserialize)]
 enum WireLeaf {
@@ -68,6 +71,7 @@ enum WireLeaf {
     ConstantFloor(ConstantFloorProof),
     ConstantDivisor(ConstantDivisorProof),
     ExactUp(ExactUpProof),
+    WideFloor(WideFloorProof),
 }
 #[derive(serde::Deserialize)]
 enum WireItem {
@@ -89,6 +93,7 @@ enum WireItem {
     ConstantFloor(ConstantFloorProof),
     ConstantDivisor(ConstantDivisorProof),
     ExactUp(ExactUpProof),
+    WideFloor(WideFloorProof),
 }
 impl Proof {
     /// Debug-only fixtures for functional rejection tests.
@@ -188,6 +193,7 @@ impl Proof {
                 WireItemRef::ConstantFloor(v) => Ok(WireLeafRef::ConstantFloor(v)),
                 WireItemRef::ConstantDivisor(v) => Ok(WireLeafRef::ConstantDivisor(v)),
                 WireItemRef::ExactUp(v) => Ok(WireLeafRef::ExactUp(v)),
+                WireItemRef::WideFloor(v) => Ok(WireLeafRef::WideFloor(v)),
                 WireItemRef::Multiple(_) | WireItemRef::Batched(_, _) | WireItemRef::Skipped => {
                     Err("nested proof items")
                 }
@@ -219,6 +225,8 @@ impl Proof {
                 Ok(WireItemRef::ConstantFloor(x))
             } else if let Some(x) = v.downcast_ref::<ConstantDivisorProof>() {
                 Ok(WireItemRef::ConstantDivisor(x))
+            } else if let Some(x) = v.downcast_ref::<WideFloorProof>() {
+                Ok(WireItemRef::WideFloor(x))
             } else if let Some(x) = v.downcast_ref::<ExactUpProof>() {
                 Ok(WireItemRef::ExactUp(x))
             } else if let Some(x) = v.downcast_ref::<PairMaxProof>() {
@@ -243,6 +251,17 @@ impl Proof {
             .map(|v| v.as_ref().map(encode).transpose())
             .collect::<Result<_, _>>()?;
         let version = if items.iter().any(|v| match v {
+            Some(WireItemRef::WideFloor(_)) => true,
+            Some(WireItemRef::Batched(_, child)) => {
+                matches!(child.as_ref(), WireLeafRef::WideFloor(_))
+            }
+            Some(WireItemRef::Multiple(leaves)) => leaves
+                .iter()
+                .any(|x| matches!(x, WireLeafRef::WideFloor(_))),
+            _ => false,
+        }) {
+            10u32
+        } else if items.iter().any(|v| match v {
             Some(WireItemRef::ExactUp(_)) => true,
             Some(WireItemRef::Batched(_, child)) => {
                 matches!(child.as_ref(), WireLeafRef::ExactUp(_))
@@ -341,7 +360,21 @@ impl Proof {
             .reject_trailing_bytes()
             .deserialize(bytes)
             .map_err(|_| "proof decoding")?;
-        if !(1..=9).contains(&version) {
+        if !(1..=10).contains(&version) {
+            return Err("proof version");
+        }
+        if version < 10
+            && items.iter().any(|v| match v {
+                Some(WireItem::WideFloor(_)) => true,
+                Some(WireItem::Batched(_, child)) => {
+                    matches!(child.as_ref(), WireLeaf::WideFloor(_))
+                }
+                Some(WireItem::Multiple(leaves)) => {
+                    leaves.iter().any(|x| matches!(x, WireLeaf::WideFloor(_)))
+                }
+                _ => false,
+            })
+        {
             return Err("proof version");
         }
         if version < 9
@@ -463,6 +496,7 @@ impl Proof {
                 WireLeaf::ConstantFloor(v) => Rc::new(v),
                 WireLeaf::ConstantDivisor(v) => Rc::new(v),
                 WireLeaf::ExactUp(v) => Rc::new(v),
+                WireLeaf::WideFloor(v) => Rc::new(v),
             }
         }
         fn decode(v: WireItem) -> Item {
@@ -488,6 +522,7 @@ impl Proof {
                 WireItem::ConstantFloor(v) => Rc::new(v),
                 WireItem::ConstantDivisor(v) => Rc::new(v),
                 WireItem::ExactUp(v) => Rc::new(v),
+                WireItem::WideFloor(v) => Rc::new(v),
             }
         }
         Ok(Self {

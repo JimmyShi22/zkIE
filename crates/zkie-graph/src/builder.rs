@@ -209,6 +209,28 @@ impl Builder {
     pub fn floor_div(&mut self, a: Slot, b: Slot) -> Result<Slot, &'static str> {
         self.floor_div_with_bits(a, b, 20)
     }
+    pub fn wide_floor_div(
+        &mut self,
+        numerator: Slot,
+        denominator: Slot,
+        config: zkie_core::protocols::division::wide_floor::Config,
+    ) -> Result<Slot, &'static str> {
+        config.validate()?;
+        if !self.kind.contains_key(&numerator) || !self.kind.contains_key(&denominator) {
+            return Err("unknown slot");
+        }
+        let numerator = self.edge(numerator)?;
+        let denominator = self.edge(denominator)?;
+        let out = self.slot();
+        Ok(
+            self.add(Box::new(crate::node::op_node::wide_floor::WideFloor {
+                out,
+                numerator,
+                denominator,
+                config,
+            })),
+        )
+    }
     pub fn floor_div_with_bits(
         &mut self,
         a: Slot,
