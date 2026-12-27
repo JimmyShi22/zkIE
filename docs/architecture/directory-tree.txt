@@ -128,6 +128,7 @@ crates/zkie-graph/src/graph.rs
 crates/zkie-graph/src/lib.rs
 crates/zkie-graph/src/node/config.rs
 crates/zkie-graph/src/node/data_node/affine_adapter.rs
+crates/zkie-graph/src/node/data_node/bounded_claim.rs
 crates/zkie-graph/src/node/data_node/chunk_claim.rs
 crates/zkie-graph/src/node/data_node/claim_bridge.rs
 crates/zkie-graph/src/node/data_node/deferred.rs
@@ -252,6 +253,7 @@ crates/zkie-graph/src/research/nearest_even.rs
 crates/zkie-graph/src/test_support.rs
 crates/zkie-graph/tests/attention_value_tensor.rs
 crates/zkie-graph/tests/blocked_tensor_opening.rs
+crates/zkie-graph/tests/bounded_claim.rs
 crates/zkie-graph/tests/builder_parameters.rs
 crates/zkie-graph/tests/causal_softmax_compute.rs
 crates/zkie-graph/tests/causal_softmax_lookup.rs
@@ -1177,6 +1179,7 @@ research/step4215-round2/verify_metrics.csv
 research/step4215-round2/verify_scopes.csv
 research/step4216-single-block/CHECKPOINT.md
 research/step4216-single-block/PLAN.md
+research/step4216-single-block/RANGE-ADAPTATION.md
 research/step4216-single-block/capture.py
 research/step4216-single-block/evidence/artifact-hashes.json
 research/step4216-single-block/evidence/baseline512-inference-failure.log

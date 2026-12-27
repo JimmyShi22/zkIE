@@ -10,6 +10,7 @@ use zkie_graph::node::op_node::{
 use zkie_graph::numeric::contract::ProofDagId;
 const WIDTH: u8 = 28;
 const B: i64 = 1 << (WIDTH - 1);
+const SCORE_LIMIT: i64 = zkie_graph::node::op_node::causal_softmax::SCORE_BOUND;
 const HEADS: usize = 12;
 const FEATURES: usize = 64;
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,19 +53,20 @@ pub struct Proof {
     score: Option<matproof::TensorProof>,
     virtual_score: Option<matproof::VirtualTensorProof>,
     ranges: Option<matproof::TensorRangeProof>,
+    output_bounds: Option<zkie_graph::node::data_node::bounded_claim::Proof>,
     views: Vec<zkie_graph::node::data_node::tensor_view::Proof>,
     merges: Vec<zkie_engine::execution::claims::Reduction>,
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-attention-score-tensor-v5-virtual-score".to_vec();
+        let mut out = b"zkie-attention-score-tensor-v6-configured-range".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "score proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-attention-score-tensor-v5-virtual-score")
+            .strip_prefix(b"zkie-attention-score-tensor-v6-configured-range")
             .ok_or("score proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -78,6 +80,7 @@ impl Proof {
 /// Local operator state. No upstream component is owned here.
 pub struct State {
     mat: BatchedMatMul,
+    operand_bits: u8,
     backend: Backend,
     output_backend: Backend,
     tokens: usize,
@@ -262,6 +265,7 @@ impl AttentionScoreComponent {
             qkv,
             state: State {
                 mat,
+                operand_bits: WIDTH,
                 backend,
                 output_backend,
                 tokens,
@@ -287,6 +291,27 @@ impl AttentionScoreComponent {
     }
     pub(crate) fn enable_virtual_ln_inputs(&mut self) -> Result<(), &'static str> {
         self.qkv.enable_virtual_ln_inputs()
+    }
+    pub(crate) fn set_operand_bits(&mut self, bits: u8) -> Result<(), &'static str> {
+        if !(2..=29).contains(&bits) {
+            return Err("score operand capacity");
+        }
+        let mut cfg = self.mat.config();
+        let bound = 1i64 << (bits - 1);
+        cfg.left_range = Range {
+            min: -bound,
+            max: bound - 1,
+        };
+        cfg.right_range = cfg.left_range;
+        let mat = BatchedMatMul::new(cfg)?;
+        if mat.accumulator_abs() + i128::from(SCORE_LIMIT)
+            > zkie_graph::numeric::contract::CENTERED_MAX
+        {
+            return Err("score equality capacity");
+        }
+        self.mat = mat;
+        self.operand_bits = bits;
+        Ok(())
     }
     pub(crate) fn set_ln1_precision(
         &mut self,
@@ -403,6 +428,13 @@ impl<'a> View<'a> {
         let t = std::time::Instant::now();
         let (q, k) = slices(&qkv_output, self.tokens)?;
         let output = Output(self.mat.compute(&q, &k)?);
+        if output
+            .0
+            .iter()
+            .any(|&v| i128::from(v).abs() > i128::from(SCORE_LIMIT))
+        {
+            return Err("score output contract");
+        }
         self.record("score_inference", t);
         Ok((
             output,
@@ -436,7 +468,7 @@ impl<'a> View<'a> {
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
             self.mat
-                .prove_tensor_ranges(&self.backend, &w.q, &w.k, &bind, WIDTH)?;
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, &bind, self.operand_bits)?;
         self.record("operand_tensor_ranges_prove", t);
         let t = std::time::Instant::now();
         let tables = vec![
@@ -463,6 +495,7 @@ impl<'a> View<'a> {
             score: Some(score),
             virtual_score: None,
             ranges: Some(ranges),
+            output_bounds: None,
             views,
             merges,
         })
@@ -499,7 +532,7 @@ impl<'a> View<'a> {
         let (rq, rk) = self.mat.verify_tensor_ranges(
             &self.backend,
             &bind,
-            WIDTH,
+            self.operand_bits,
             proof.ranges.as_ref().ok_or("missing tensor ranges")?,
         )?;
         self.record("operand_tensor_ranges_verify", t);
@@ -567,9 +600,17 @@ impl AttentionScoreComponent {
         binding: &[u8],
         v_claims: &[matproof::TensorClaim],
         score_claim: &matproof::TensorClaim,
+        scores: &[i64],
     ) -> Result<Proof, &'static str> {
-        self.view()
-            .prove_virtual_for_consumer_with_v(input, c, w, binding, v_claims, score_claim)
+        self.view().prove_virtual_for_consumer_with_v(
+            input,
+            c,
+            w,
+            binding,
+            v_claims,
+            score_claim,
+            scores,
+        )
     }
 
     pub(crate) fn verify_for_consumer_with_v(
@@ -636,7 +677,7 @@ impl<'a> View<'a> {
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
             self.mat
-                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, WIDTH)?;
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, self.operand_bits)?;
         self.record("operand_tensor_ranges_prove", t);
         let t = std::time::Instant::now();
         let tables = vec![
@@ -664,6 +705,7 @@ impl<'a> View<'a> {
                 score: Some(score),
                 virtual_score: None,
                 ranges: Some(ranges),
+                output_bounds: None,
                 views,
                 merges,
             },
@@ -678,6 +720,7 @@ impl<'a> View<'a> {
         binding: &[u8],
         v_claims: &[matproof::TensorClaim],
         score_claim: &matproof::TensorClaim,
+        scores: &[i64],
     ) -> Result<Proof, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("attention-score");
         self.check(c)?;
@@ -685,18 +728,46 @@ impl<'a> View<'a> {
             return Err("score consumer binding");
         }
         let t = std::time::Instant::now();
+        let (output_bounds, bound_claim) = if self.mat.accumulator_abs() > i128::from(SCORE_LIMIT) {
+            let _scope = zkie_core::metrics::Scope::new("score-output-contract");
+            let mut values = scores.to_vec();
+            if values.len() != HEADS * self.tokens * self.tokens {
+                return Err("score bound shape");
+            }
+            values.resize(1usize << self.output_backend.num_variables(), 0);
+            let (p, c) = zkie_graph::node::data_node::bounded_claim::prove(
+                &self.output_backend,
+                &values,
+                -SCORE_LIMIT,
+                SCORE_LIMIT,
+                binding,
+                &zkie_core::protocols::multipoint::Evaluation {
+                    point: score_claim.point.clone(),
+                    value: score_claim.value,
+                },
+            )?;
+            (
+                Some(p),
+                matproof::TensorClaim {
+                    point: c.point,
+                    value: c.value,
+                },
+            )
+        } else {
+            (None, score_claim.clone())
+        };
         let (score, q, k) = self.mat.prove_tensor_virtual(
             &self.output_backend,
             &w.q,
             &w.k,
-            score_claim,
+            &bound_claim,
             binding,
         )?;
         self.record("score_tensor_prove", t);
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
             self.mat
-                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, WIDTH)?;
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, self.operand_bits)?;
         self.record("operand_tensor_ranges_prove", t);
         let t = std::time::Instant::now();
         let tables = vec![
@@ -723,6 +794,7 @@ impl<'a> View<'a> {
             score: None,
             virtual_score: Some(score),
             ranges: Some(ranges),
+            output_bounds,
             views,
             merges,
         })
@@ -755,7 +827,7 @@ impl<'a> View<'a> {
         let (rq, rk) = self.mat.verify_tensor_ranges(
             &self.backend,
             binding,
-            WIDTH,
+            self.operand_bits,
             proof.ranges.as_ref().ok_or("missing tensor ranges")?,
         )?;
         self.record("operand_tensor_ranges_verify", t);
@@ -794,9 +866,31 @@ impl<'a> View<'a> {
         if proof.score.is_some() {
             return Err("unexpected committed score proof");
         }
+        let bound_claim = if self.mat.accumulator_abs() > i128::from(SCORE_LIMIT) {
+            let c = zkie_graph::node::data_node::bounded_claim::verify(
+                &self.output_backend,
+                -SCORE_LIMIT,
+                SCORE_LIMIT,
+                binding,
+                &zkie_core::protocols::multipoint::Evaluation {
+                    point: score_claim.point.clone(),
+                    value: score_claim.value,
+                },
+                proof.output_bounds.as_ref().ok_or("missing score bound")?,
+            )?;
+            matproof::TensorClaim {
+                point: c.point,
+                value: c.value,
+            }
+        } else {
+            if proof.output_bounds.is_some() {
+                return Err("unexpected score bound");
+            }
+            score_claim.clone()
+        };
         let (q, k) = self.mat.verify_tensor_virtual(
             &self.output_backend,
-            score_claim,
+            &bound_claim,
             binding,
             proof
                 .virtual_score
@@ -808,7 +902,7 @@ impl<'a> View<'a> {
         let (rq, rk) = self.mat.verify_tensor_ranges(
             &self.backend,
             binding,
-            WIDTH,
+            self.operand_bits,
             proof.ranges.as_ref().ok_or("missing tensor ranges")?,
         )?;
         self.record("operand_tensor_ranges_verify", t);

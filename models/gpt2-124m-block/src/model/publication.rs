@@ -8,9 +8,10 @@ use zkie_engine::execution::publication::{
 
 pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block-prover-round2-independent-buckets-v11");
+    h.update(b"gpt2-block-configured-score-range-independent-buckets-v12");
     h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
     h.update((p.layer_index as u64).to_le_bytes());
+    h.update([p.score_operand_bits]);
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
     }

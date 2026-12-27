@@ -103,7 +103,7 @@ fn chunks(width: u8, n: usize) -> Result<Vec<(usize, usize)>, &'static str> {
     checked_bounds(0, width)?;
     Shape::new(n)?;
     let max = 1usize
-        .checked_shl((20 - n) as u32)
+        .checked_shl(20usize.saturating_sub(n) as u32)
         .ok_or("chunk capacity")?;
     let mut out = Vec::new();
     let mut start = 0usize;
@@ -1093,6 +1093,17 @@ mod tests {
         assert!(
             prove_with_tensors(&Direct, &b, &root, data, &values, -49, 7, None, Some(bad)).is_err()
         );
+    }
+    #[test]
+    fn chunk_layout_keeps_native_large_domains() {
+        for n in [16, 19, 20, 21, 22, 24] {
+            let layout = chunks(62, n).unwrap();
+            assert_eq!(layout.iter().map(|(_, w)| w).sum::<usize>(), 62);
+            assert!(layout
+                .iter()
+                .all(|(_, w)| w.is_power_of_two() && n + w.trailing_zeros() as usize <= n.max(20)));
+        }
+        assert!(chunks(62, 25).is_err());
     }
     #[test]
     fn virtual_input_returns_bound_claim_and_rejects_tampering() {

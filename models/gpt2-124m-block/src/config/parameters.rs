@@ -9,6 +9,8 @@ pub const DEFAULT_PROBABILITY_BITS: u8 = 15;
 pub struct ModelParameters {
     /// Weight/configuration publication identity; not a multi-layer scheduler.
     pub layer_index: usize,
+    /// Signed Q/K range width; numerical Q24/Q51 scales are unchanged.
+    pub score_operand_bits: u8,
     pub softmax_rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub shared_rescale_rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub output_rescale_rounding: zkie_core::protocols::division::constant_floor::Rounding,

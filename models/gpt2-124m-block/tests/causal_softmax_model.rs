@@ -680,6 +680,10 @@ fn published_fixture() -> (
     };
     let p = ModelParameters {
         layer_index: 0,
+        score_operand_bits: std::env::var("ZKIE_SCORE_OPERAND_BITS")
+            .ok()
+            .map(|s| s.parse().unwrap())
+            .unwrap_or(28),
         softmax_rounding:
             zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         shared_rescale_rounding:
@@ -1404,4 +1408,36 @@ fn mlp_output_compute_reference() {
 fn archived_rne_block_proof_is_rejected() {
     let bytes = std::fs::read(std::env::var("ZKIE_OLD_RNE_BLOCK_PROOF").unwrap()).unwrap();
     assert!(zkie_gpt2_124m_block::model::block::Proof::from_bytes(&bytes).is_err());
+}
+
+#[test]
+#[ignore = "requires captured GPT-2 fixture; no full proof"]
+fn score_range_instance_binding_and_reference() {
+    use zkie_gpt2_124m_block::model::block::Gpt2Block;
+    let (p, input) = published_fixture();
+    let model = Gpt2Block::new(&p, input.0.len()).unwrap();
+    let c = model.commit().unwrap();
+    let ctx = model.inference(&input, &c).unwrap();
+    let output = &ctx
+        .for_request(&model.request_key(&input, &c).unwrap())
+        .unwrap()
+        .0
+         .0;
+    assert_eq!(
+        *output,
+        read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
+    );
+    let mut changed = p.clone();
+    changed.score_operand_bits = if p.score_operand_bits == 29 { 28 } else { 29 };
+    let other = Gpt2Block::new(&changed, input.0.len()).unwrap();
+    let c2 = other.commit().unwrap();
+    assert_ne!(c.dag_id(), c2.dag_id());
+    assert!(Gpt2Block::verifier(&changed, &c.public(), c.identity()).is_err());
+    changed.score_operand_bits = 30;
+    assert!(Gpt2Block::new(&changed, input.0.len()).is_err());
+    eprintln!(
+        "configured_score_range_reference_equal={}; configured_width={}",
+        output.len(),
+        p.score_operand_bits
+    );
 }

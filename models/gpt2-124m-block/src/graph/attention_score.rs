@@ -1,8 +1,7 @@
 //! Scaled attention-score graph and frozen specification.
 use zkie_graph::node::op_node::batched_matmul::Config as MatConfig;
 use zkie_graph::numeric::contract::ProofDagId;
-const WIDTH: u8 = 28;
-const B: i64 = 1 << (WIDTH - 1);
+const B: i64 = zkie_graph::node::op_node::causal_softmax::SCORE_BOUND;
 
 pub(crate) fn score_dag(
     spec: zkie_graph::numeric::contract::CompiledSpec,
@@ -64,8 +63,8 @@ pub(crate) fn score_graph(
         .find(|p| p.node == topology.output.0 as u64)
         .ok_or("qkv output port")?
         .clone();
-    let bound = i64::try_from((cfg.inner as i128) * (B as i128) * (B as i128))
-        .map_err(|_| "score bound")?;
+    let bound = B;
+    let width = cfg.left_range.min.unsigned_abs().ilog2() as u8 + 1;
     let shape = vec![cfg.batches as u64, cfg.rows as u64, cfg.columns as u64];
     let score_spec = DataSpec {
         node: score.0 as u64,
@@ -95,7 +94,7 @@ pub(crate) fn score_graph(
         p.min = -bound;
         p.max = bound;
         p.rounding = Rounding::Exact;
-        p.evidence = "authenticated operand ranges and exact matrix relation".into();
+        p.evidence = "authenticated operand ranges, exact matrix relation and explicit output bound where required".into();
         spec.ports.push(p);
     }
     for _ in 0..2 {
@@ -196,14 +195,15 @@ pub(crate) fn score_graph(
             ("k_offset".into(), Parameter::Unsigned(768)),
             ("fused_width".into(), Parameter::Unsigned(2304)),
             ("output_chunk_columns".into(), Parameter::Unsigned(1024)),
-            ("range_width".into(), Parameter::Unsigned(WIDTH as u64)),
+            ("range_width".into(), Parameter::Unsigned(width as u64)),
         ],
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "score config")?;
     spec.approved_graph = graph.canonical_topology();
-    spec.model.extend(b";attention-score-tensor-v2");
+    spec.model
+        .extend(b";attention-score-tensor-v3-configured-range");
     spec.relation_versions.extend(
-        b";tensor-einsum-virtual-score-v2;batch-range-virtual-v2;direct-linear-v1;claim-merge-v1",
+        b";tensor-einsum-virtual-score-v2;batch-range-virtual-v2;virtual-inclusive-bound-v1;direct-linear-v1;claim-merge-v1",
     );
     spec.rules
         .extend(b";qk-tensor-view;score-q48-scale-q51;direct-qkv");

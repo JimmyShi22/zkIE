@@ -264,3 +264,5 @@ pub mod public_tensor;
 pub mod claim_bridge;
 
 pub mod chunk_claim;
+
+pub mod bounded_claim;
