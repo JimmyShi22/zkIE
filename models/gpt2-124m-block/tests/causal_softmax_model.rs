@@ -835,11 +835,14 @@ fn real_60_independent_bucket_model() {
         eprintln!("gelu_independent_reference_equal={}", bucket * 3072);
         if let Ok(dir) = std::env::var("ZKIE_STAGE_REFERENCE") {
             for (name, values) in w.research_stages(input.0.len()) {
-                assert_eq!(
-                    values,
-                    read(&Path::new(&dir).join(format!("{name}.i64le"))),
-                    "stage {name}"
-                );
+                let reference = read(&Path::new(&dir).join(format!("{name}.i64le")));
+                assert_eq!(values.len(), reference.len(), "stage {name} shape");
+                if let Some(index) = values.iter().zip(&reference).position(|(a, b)| a != b) {
+                    panic!(
+                        "stage {name} first mismatch at {index}: actual={} expected={}",
+                        values[index], reference[index]
+                    );
+                }
                 eprintln!("stage_reference_equal={name} elements={}", values.len());
             }
         }
