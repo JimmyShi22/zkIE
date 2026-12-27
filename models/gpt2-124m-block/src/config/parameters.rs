@@ -7,6 +7,9 @@ pub const DEFAULT_PROBABILITY_BITS: u8 = 15;
 
 #[derive(Clone)]
 pub struct ModelParameters {
+    pub softmax_rounding: zkie_core::protocols::division::constant_floor::Rounding,
+    pub shared_rescale_rounding: zkie_core::protocols::division::constant_floor::Rounding,
+    pub output_rescale_rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub gamma: Vec<i64>,
     pub beta: Vec<i64>,
     pub ln1_precision: super::precision::Config,
@@ -70,6 +73,7 @@ impl ModelParameters {
             score_fraction_bits: 51,
             exp_fraction_bits: self.exp_bits,
             probability_fraction_bits: self.probability_bits,
+            rounding: self.softmax_rounding,
             exp_clip_magnitude: 16,
             normalization_tolerance: tolerance,
             probability_error_budget: Config::required_error_budget_for_precision(

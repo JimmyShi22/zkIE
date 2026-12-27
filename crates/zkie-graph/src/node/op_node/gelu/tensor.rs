@@ -17,10 +17,11 @@ use zkie_core::{
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Variant {
-    ReluEvenCorrectionHalfOffsetV3,
+    ReluEvenCorrectionV3,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
+    pub rounding: rescale::Rounding,
     pub variant: Variant,
     pub source_fraction_bits: u8,
     pub input_fraction_bits: u8,
@@ -64,7 +65,10 @@ impl Config {
     fn rounding(self) -> rescale::Config {
         let shift = self.source_fraction_bits - self.input_fraction_bits;
         let width = 54 - shift + 2;
-        let offset = 1i64 << (shift - 1);
+        let offset = self
+            .rounding
+            .offset(shift)
+            .expect("validated rescale shift");
         let quotient_min = -(1i64 << (width - 1));
         rescale::Config {
             shift,
@@ -662,7 +666,8 @@ mod tests {
         }
         (
             Config {
-                variant: Variant::ReluEvenCorrectionHalfOffsetV3,
+                variant: Variant::ReluEvenCorrectionV3,
+                rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
                 source_fraction_bits: 24,
                 input_fraction_bits: 10,
                 output_fraction_bits: 12,

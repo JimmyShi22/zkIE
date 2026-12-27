@@ -64,6 +64,9 @@ fn scoped(binding: &[u8], c: Config, valid_length: usize) -> Result<Vec<u8>, &'s
     out.extend_from_slice(&(valid_length as u64).to_le_bytes());
     out.extend_from_slice(&(c.heads as u64).to_le_bytes());
     out.extend_from_slice(&(c.tokens as u64).to_le_bytes());
+    out.extend_from_slice(
+        &bincode::serialize(&c.rounding).map_err(|_| "softmax rounding encoding")?,
+    );
     out.push(c.score_fraction_bits);
     out.push(c.exp_fraction_bits);
     out.push(c.probability_fraction_bits);
@@ -280,6 +283,7 @@ pub fn prove_with_length(
         tensor,
         output_wide,
         cfg.exp_fraction_bits,
+        cfg.rounding,
         cfg.probability_fraction_bits,
         &deltas,
         tables.output,
@@ -414,6 +418,7 @@ pub fn verify_with_length(
         tensor,
         output_wide,
         cfg.exp_fraction_bits,
+        cfg.rounding,
         output_table,
         &bind,
         &p.lookup,
@@ -572,6 +577,7 @@ pub fn prove_virtual_with_length(
         tensor,
         output_wide,
         cfg.exp_fraction_bits,
+        cfg.rounding,
         cfg.probability_fraction_bits,
         &deltas,
         tables.output,
@@ -686,6 +692,7 @@ pub fn verify_virtual_with_length(
         tensor,
         output_wide,
         cfg.exp_fraction_bits,
+        cfg.rounding,
         output_table,
         &bind,
         &p.lookup,

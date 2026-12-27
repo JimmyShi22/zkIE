@@ -62,6 +62,8 @@ fn fixture_for_bucket(
         score_fraction_bits: 51,
         exp_fraction_bits: f,
         probability_fraction_bits: 20,
+        rounding:
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         exp_clip_magnitude: 16,
         normalization_tolerance: Config::recommended_tolerance_for_tokens(f, tokens).unwrap(),
         probability_error_budget: Config::required_error_budget_for_tokens(
@@ -152,6 +154,8 @@ fn verifier_for_bucket(
         score_fraction_bits: 51,
         exp_fraction_bits: f,
         probability_fraction_bits: 20,
+        rounding:
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         exp_clip_magnitude: 16,
         normalization_tolerance: Config::recommended_tolerance_for_tokens(f, tokens).unwrap(),
         probability_error_budget: Config::required_error_budget_for_tokens(
@@ -652,7 +656,9 @@ fn published_fixture() -> (
         gh.update(v.to_le_bytes());
     }
     let gelu_precision = zkie_graph::node::op_node::gelu::tensor::Config {
-        variant: zkie_graph::node::op_node::gelu::tensor::Variant::ReluEvenCorrectionHalfOffsetV3,
+        variant: zkie_graph::node::op_node::gelu::tensor::Variant::ReluEvenCorrectionV3,
+        rounding:
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         source_fraction_bits: 24,
         input_fraction_bits: 12,
         output_fraction_bits: 14,
@@ -661,6 +667,12 @@ fn published_fixture() -> (
         table_sha256: gh.finalize().into(),
     };
     let p = ModelParameters {
+        softmax_rounding:
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+        shared_rescale_rounding:
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+        output_rescale_rounding:
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         mlp_output_weights: read(
             &Path::new(&std::env::var("ZKIE_MLP_OUTPUT_NUMERIC").unwrap()).join("weight-q12.i64le"),
         ),

@@ -414,6 +414,7 @@ impl CausalSoftmaxComponent {
         weights: &[zkie_core::pcs::whir::Commitment],
         bias: &[zkie_core::pcs::whir::Commitment],
         ln2_config: crate::config::Config,
+        shared_rounding: zkie_core::protocols::division::constant_floor::Rounding,
         ln2: &super::layer_norm::Commitments,
         mlp: graph::linear::Instance<'_>,
     ) -> Result<
@@ -442,6 +443,7 @@ impl CausalSoftmaxComponent {
             bias,
             graph::ln2::Instance {
                 config: ln2_config,
+                rounding: shared_rounding,
                 dag: ln2.dag_id(),
                 roots: &ln2.encode_public()?,
             },

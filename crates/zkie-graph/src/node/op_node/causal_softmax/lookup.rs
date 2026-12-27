@@ -77,6 +77,7 @@ pub fn prove_lookup(
     small: &Backend,
     wide: &Backend,
     bits: u8,
+    rounding: zkie_core::protocols::division::constant_floor::Rounding,
     delta: &[i64],
     table: &[i64],
     binding: &[u8],
@@ -90,7 +91,9 @@ pub fn prove_lookup(
     let (root, data) = wide
         .commit(&padded, &mut wide.context())
         .map_err(|_| "softmax table commit")?;
-    prove_lookup_reusing_table(small, wide, bits, delta, table, &root, &data, binding)
+    prove_lookup_reusing_table(
+        small, wide, bits, rounding, delta, table, &root, &data, binding,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -98,6 +101,7 @@ pub fn prove_lookup_reusing_table(
     small: &Backend,
     wide: &Backend,
     bits: u8,
+    rounding: zkie_core::protocols::division::constant_floor::Rounding,
     delta: &[i64],
     table: &[i64],
     table_root: &Commitment,
@@ -108,6 +112,7 @@ pub fn prove_lookup_reusing_table(
         small,
         wide,
         bits,
+        rounding,
         PROBABILITY_FRACTION_BITS,
         delta,
         table,
@@ -122,6 +127,7 @@ pub fn prove_lookup_reusing_table_precision(
     small: &Backend,
     wide: &Backend,
     bits: u8,
+    rounding: zkie_core::protocols::division::constant_floor::Rounding,
     output_bits: u8,
     delta: &[i64],
     table: &[i64],
@@ -142,7 +148,7 @@ pub fn prove_lookup_reusing_table_precision(
     {
         return Err("softmax lookup input");
     }
-    let rw = rescale::compute(delta, SCORE_FRACTION_BITS - bits)?;
+    let rw = rescale::compute(delta, SCORE_FRACTION_BITS - bits, rounding)?;
     let (rr, rd) = rescale::commit_witness(small, &rw)?;
     let rp = rescale::prove(
         &GraphBoundary,
@@ -151,6 +157,7 @@ pub fn prove_lookup_reusing_table_precision(
         &rd,
         &rw,
         SCORE_FRACTION_BITS - bits,
+        rounding,
     )?;
     let shifted: Vec<i64> = rw.quotient.iter().map(|&v| v + cutoff).collect();
     let max_config = bounded_max::Config { bits: bits + 11 };
@@ -243,6 +250,7 @@ pub fn verify_lookup(
     small: &Backend,
     wide: &Backend,
     bits: u8,
+    rounding: zkie_core::protocols::division::constant_floor::Rounding,
     expected_table: &Commitment,
     binding: &[u8],
     p: &LookupProof,
@@ -257,6 +265,7 @@ pub fn verify_lookup(
         small,
         &p.rounded,
         SCORE_FRACTION_BITS - bits,
+        rounding,
         &p.rounded_proof,
     )?;
     bounded_max::verify_public_constant(

@@ -8,7 +8,7 @@ use zkie_engine::execution::publication::{
 
 pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block0-unified-rescale-independent-buckets-v8");
+    h.update(b"gpt2-block0-instance-rounding-independent-buckets-v9");
     h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
@@ -17,6 +17,14 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     h.update((p.pow as u64).to_le_bytes());
     h.update([p.exp_bits, p.probability_bits]);
     h.update(p.table_digest);
+    h.update(
+        bincode::serialize(&(
+            p.softmax_rounding,
+            p.shared_rescale_rounding,
+            p.output_rescale_rounding,
+        ))
+        .expect("instance rounding"),
+    );
     let precision = p.output_precision;
     h.update([
         precision.context_fraction_bits,
@@ -35,6 +43,7 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
         h.update(v.to_le_bytes());
     }
     let c = p.ln1_precision;
+    h.update(bincode::serialize(&c.requantization).expect("LN1 rounding"));
     h.update(b"ln1-instance-precision-v1");
     for v in [c.fx, c.fg, c.fb, c.fy, c.k] {
         h.update(v.to_le_bytes());
@@ -44,6 +53,7 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
         h.update(v.to_le_bytes());
     }
     let c = p.ln2_precision;
+    h.update(bincode::serialize(&c.requantization).expect("LN2 rounding"));
     for v in [c.fx, c.fg, c.fb, c.fy, c.k] {
         h.update(v.to_le_bytes());
     }

@@ -16,7 +16,12 @@ pub struct Config {
     pub quotient_bits: u8,
 }
 impl Config {
-    pub fn from_source_bound(source: u8, target: u8, bound: i128) -> Result<Self, &'static str> {
+    pub fn from_source_bound(
+        source: u8,
+        target: u8,
+        bound: i128,
+        rounding: core::Rounding,
+    ) -> Result<Self, &'static str> {
         let magnitude = u64::try_from(bound).map_err(|_| "rescale bound")?;
         if magnitude == 0 || magnitude > crate::numeric::contract::CENTERED_MAX as u64 {
             return Err("rescale zero bound");
@@ -30,14 +35,20 @@ impl Config {
         if bits > 61 {
             return Err("rescale quotient width");
         }
-        let c = Self::new(source, target, -(1i64 << (bits - 1)), bits)?;
+        let c = Self::new(source, target, -(1i64 << (bits - 1)), bits, rounding)?;
         c.validate_linked_source(-(magnitude as i64), magnitude as i64)?;
         Ok(c)
     }
 
-    pub fn new(source: u8, target: u8, min: i64, bits: u8) -> Result<Self, &'static str> {
+    pub fn new(
+        source: u8,
+        target: u8,
+        min: i64,
+        bits: u8,
+        rounding: core::Rounding,
+    ) -> Result<Self, &'static str> {
         let c = Self {
-            rounding: core::Rounding::NearestTiesPositiveInfinity,
+            rounding,
             source_fraction_bits: source,
             target_fraction_bits: target,
             shift: source.checked_sub(target).ok_or("rescale precision")?,
@@ -65,8 +76,8 @@ impl Config {
         {
             return Err("rescale dimensions");
         }
-        let lo =
-            i128::from(self.quotient_min) * (1i128 << self.shift) - (1i128 << (self.shift - 1));
+        let lo = i128::from(self.quotient_min) * (1i128 << self.shift)
+            - i128::from(self.rounding.offset(self.shift)?);
         i64::try_from(lo).map_err(|_| "rescale minimum")?;
         self.core()?.validate()?;
         zkie_core::protocols::range::checked_bounds(self.quotient_min, self.quotient_bits)?;
@@ -114,8 +125,7 @@ impl Config {
     }
 }
 pub struct Witness {
-    pub quotient: Vec<i64>,
-    pub remainder: Vec<i64>,
+    len: usize,
     pub inner: core::Witness,
 }
 pub fn compute(values: &[i64], cfg: Config) -> Result<Witness, &'static str> {
@@ -126,8 +136,7 @@ pub fn compute(values: &[i64], cfg: Config) -> Result<Witness, &'static str> {
     let mut padded = values.to_vec();
     padded.resize(values.len().next_power_of_two(), 0);
     let inner = core::compute(&padded, cfg.core()?)?;
-    let quotient = inner.quotient[..values.len()].to_vec();
-    let remainder = inner.remainder[..values.len()].to_vec();
+    let quotient = &inner.quotient[..values.len()];
     let high = i128::from(cfg.quotient_min) + (1i128 << cfg.quotient_bits);
     if quotient
         .iter()
@@ -136,10 +145,17 @@ pub fn compute(values: &[i64], cfg: Config) -> Result<Witness, &'static str> {
         return Err("rescale output range");
     }
     Ok(Witness {
-        quotient,
-        remainder,
+        len: values.len(),
         inner,
     })
+}
+impl Witness {
+    pub fn quotient(&self) -> &[i64] {
+        &self.inner.quotient[..self.len]
+    }
+    pub fn remainder(&self) -> &[i64] {
+        &self.inner.remainder[..self.len]
+    }
 }
 type C = Claim<Vec<Scalar>, Scalar>;
 pub fn prepare(

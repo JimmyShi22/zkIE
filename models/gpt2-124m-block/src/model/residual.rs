@@ -1,6 +1,6 @@
 //! Request-bound residual addition using a shared public input.
 use super::block::Input;
-use crate::config::{input_min, q12_config};
+use crate::config::{input_min, Config};
 use zkie_graph::node::op_node::linear::Linear;
 
 #[derive(Clone, Copy)]
@@ -14,8 +14,8 @@ pub(crate) struct Residual {
     pub output_abs: i64,
 }
 impl Residual {
-    pub fn new(tokens: usize, projection: &Linear) -> Result<Self, &'static str> {
-        let input = q12_config();
+    pub fn new(tokens: usize, projection: &Linear, input: Config) -> Result<Self, &'static str> {
+        crate::config::validate_layer_norm(input, 768)?;
         let input_fraction = u8::try_from(input.fx).map_err(|_| "residual precision")?;
         let output_fraction = projection.config().output_fraction_bits;
         let shift = output_fraction

@@ -76,6 +76,7 @@ pub(crate) fn build(
             instance: op.0 as u64,
             relation: "gelu-tensor-lookup-v1".into(),
             parameters: vec![
+                ("rounding".into(), Parameter::Unsigned(c.rounding as u64)),
                 (
                     "source_fraction".into(),
                     Parameter::Unsigned(c.source_fraction_bits.into()),

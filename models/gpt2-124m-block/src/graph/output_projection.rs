@@ -24,6 +24,7 @@ pub(crate) fn compile(
     ln2_instance: super::ln2::Instance<'_>,
     mlp_instance: super::linear::Instance<'_>,
 ) -> Result<(ProofDagId, NodeId, NodeId, NodeId, NodeId), &'static str> {
+    let output_rounding = mlp_instance.output_rounding;
     let (mut graph, mut spec, context) =
         super::attention_value::build(graph, spec, score, soft, table, security, pow, av)?;
     let template = spec
@@ -193,6 +194,7 @@ pub(crate) fn compile(
         residual_output,
         &residual_port,
         ln2_instance.config,
+        ln2_instance.rounding,
         ln2_instance.dag,
         ln2_instance.roots,
         av.tokens,
@@ -215,6 +217,7 @@ pub(crate) fn compile(
         &mut spec,
         gelu_output,
         super::linear::Instance {
+            output_rounding,
             op: proj.0,
             weights: proj.1,
             bias: proj.2,
@@ -222,8 +225,14 @@ pub(crate) fn compile(
             projection: None,
         },
     )?;
-    let (last_rescale, add2, rounded_node, last_nodes) =
-        super::block_output::build(&mut graph, &mut spec, shared_input, mlp_proj_output, proj.0)?;
+    let (last_rescale, add2, rounded_node, last_nodes) = super::block_output::build(
+        &mut graph,
+        &mut spec,
+        shared_input,
+        mlp_proj_output,
+        proj.0,
+        output_rounding,
+    )?;
     let mut dependencies = vec![
         (add2, last_rescale),
         (add2, ln2_rescale),

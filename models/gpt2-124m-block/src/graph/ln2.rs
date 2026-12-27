@@ -8,6 +8,7 @@ use zkie_graph::{Graph, NodeId, NodeKind};
 
 pub(crate) struct Instance<'a> {
     pub config: Config,
+    pub rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub dag: ProofDagId,
     pub roots: &'a [u8],
 }
@@ -18,6 +19,7 @@ pub(super) fn build(
     residual: NodeId,
     residual_port: &NumericPort,
     config: Config,
+    rounding: zkie_core::protocols::division::constant_floor::Rounding,
     ln_dag: ProofDagId,
     static_roots: &[u8],
     tokens: usize,
@@ -30,6 +32,7 @@ pub(super) fn build(
         target,
         config::input_min(config),
         config::input_width(config),
+        rounding,
     )?;
     floor.validate_linked_source(residual_port.min, residual_port.max)?;
     let rescale = graph.add_node(NodeKind::Op);
@@ -51,7 +54,12 @@ pub(super) fn build(
         config::input_min(config),
         -config::input_min(config) - 1,
     );
-    qp.rounding = zkie_graph::numeric::contract::Rounding::NearestTiesPositiveInfinity;
+    qp.rounding = match rounding {
+        zkie_core::protocols::division::constant_floor::Rounding::Floor => {
+            zkie_graph::numeric::contract::Rounding::Floor
+        }
+        _ => zkie_graph::numeric::contract::Rounding::NearestTiesPositiveInfinity,
+    };
     let qw = link(graph, spec, q, rescale, ComputeRole::Write, qp.clone())?;
     spec.data_nodes
         .push(dataspec(q, DataSource::Virtual { producer_port: qw }, &qp));

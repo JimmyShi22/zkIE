@@ -98,6 +98,7 @@ impl DataSpec {
             Rounding::Exact => 0,
             Rounding::NearestTiesEven => 1,
             Rounding::NearestTiesPositiveInfinity => 2,
+            Rounding::Floor => 3,
         });
     }
 }
@@ -106,6 +107,7 @@ pub enum Rounding {
     Exact,
     NearestTiesEven,
     NearestTiesPositiveInfinity,
+    Floor,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Conversion {
@@ -207,6 +209,7 @@ impl NumericPort {
             Rounding::Exact => 0,
             Rounding::NearestTiesEven => 1,
             Rounding::NearestTiesPositiveInfinity => 2,
+            Rounding::Floor => 3,
         });
         match self.conversion {
             Conversion::Identity => {

@@ -7,7 +7,6 @@ use zkie_graph::node::op_node::rescale::{configured as rescale, linked};
 pub(crate) struct Component {
     tokens: usize,
     config: Config,
-    beta: Vec<i64>,
     pub(crate) inner: layer_norm::LayerNormComponent,
     pub(crate) rescale: rescale::Config,
     timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
@@ -16,7 +15,6 @@ pub(crate) struct Witness {
     pub(crate) input: Input,
     pub(crate) output: layer_norm::Output,
     pub(crate) inner: layer_norm::Witness,
-    pub(crate) remainder: Vec<i64>,
     conversions: Vec<rescale::Witness>,
 }
 impl Component {
@@ -26,6 +24,7 @@ impl Component {
         tokens: usize,
         residual_fraction_bits: u8,
         config: Config,
+        rounding: zkie_core::protocols::division::constant_floor::Rounding,
         security_bits: usize,
         pow_bits: usize,
         resources: &zkie_engine::execution::resources::ExecutionResources,
@@ -38,6 +37,7 @@ impl Component {
             target,
             min,
             crate::config::input_width(config),
+            rounding,
         )?;
         let lanes = tokens.checked_mul(256).ok_or("ln2 shape")?;
         if !lanes.is_power_of_two() {
@@ -56,7 +56,6 @@ impl Component {
         Ok(Self {
             tokens,
             config,
-            beta,
             inner,
             rescale,
             timings: std::sync::Mutex::new(Vec::new()),
@@ -111,7 +110,6 @@ impl Component {
         let start = std::time::Instant::now();
         let mut conversions = Vec::new();
         let mut quotient = vec![vec![0; features]; self.tokens];
-        let mut remainder = vec![0; residual.len()];
         for chunk in 0..layout.chunks {
             let values = linked::chunk_values(
                 residual,
@@ -124,9 +122,7 @@ impl Component {
             for row in 0..self.tokens {
                 for col in 0..layout.features_per_chunk {
                     quotient[row][chunk * layout.features_per_chunk + col] =
-                        w.quotient[row * layout.features_per_chunk + col];
-                    remainder[row * features + chunk * layout.features_per_chunk + col] =
-                        w.remainder[row * layout.features_per_chunk + col];
+                        w.quotient()[row * layout.features_per_chunk + col];
                 }
             }
             conversions.push(w);
@@ -144,7 +140,6 @@ impl Component {
                 input,
                 output,
                 inner,
-                remainder,
                 conversions,
             },
         ))
@@ -168,11 +163,11 @@ impl Component {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Proof {
     ln: layer_norm::Proof,
-    floors: Vec<FloorProof>,
+    conversions: Vec<RescaleProof>,
     merge: zkie_engine::execution::claims::Reduction,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
-struct FloorProof {
+struct RescaleProof {
     proof: rescale::Proof,
     quotient_merge: zkie_engine::execution::claims::Reduction,
 }
@@ -183,15 +178,15 @@ impl Proof {
         self.merge = zkie_engine::execution::claims::Reduction::Direct;
     }
     pub(crate) fn research_omit_floor(&mut self) {
-        self.floors.pop();
+        self.conversions.pop();
     }
     pub(crate) fn research_wrong_remainder(&mut self) {
-        if self.floors.len() > 1 {
-            self.floors.swap(0, 1);
+        if self.conversions.len() > 1 {
+            self.conversions.swap(0, 1);
         }
     }
     pub(crate) fn research_wrong_input_root(&mut self) {
-        if let Some(f) = self.floors.first_mut() {
+        if let Some(f) = self.conversions.first_mut() {
             f.quotient_merge = zkie_engine::execution::claims::Reduction::Direct;
         }
     }
@@ -238,7 +233,7 @@ impl Component {
                     let value = if row < valid {
                         output[row * features + f]
                     } else {
-                        self.beta[f]
+                        self.inner.affine_weights().1[f]
                     };
                     table.push(zkie_core::protocols::range::signed(value));
                 }
@@ -279,14 +274,14 @@ impl Component {
     }
     fn virtual_binding(
         binding: &[u8],
-        floors: impl Iterator<Item = Vec<u8>>,
+        conversions: impl Iterator<Item = Vec<u8>>,
     ) -> Result<Vec<u8>, &'static str> {
         if binding.is_empty() {
             return Err("ln2 binding");
         }
         let mut result = binding.to_vec();
         result.extend_from_slice(b"ln2-rescale-offset-virtual-quotient-v2");
-        for bytes in floors {
+        for bytes in conversions {
             result.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
             result.extend_from_slice(&bytes);
         }
@@ -294,16 +289,19 @@ impl Component {
     }
     fn prepared_binding(
         binding: &[u8],
-        floors: &[rescale::Prepared],
+        conversions: &[rescale::Prepared],
     ) -> Result<Vec<u8>, &'static str> {
-        let entries = floors
+        let entries = conversions
             .iter()
             .map(|f| bincode::serialize(&f.proof).map_err(|_| "ln2 binding encoding"))
             .collect::<Result<Vec<_>, _>>()?;
         Self::virtual_binding(binding, entries.into_iter())
     }
-    fn proof_binding(binding: &[u8], floors: &[FloorProof]) -> Result<Vec<u8>, &'static str> {
-        let entries = floors
+    fn proof_binding(
+        binding: &[u8],
+        conversions: &[RescaleProof],
+    ) -> Result<Vec<u8>, &'static str> {
+        let entries = conversions
             .iter()
             .map(|f| bincode::serialize(&f.proof.prepared).map_err(|_| "ln2 binding encoding"))
             .collect::<Result<Vec<_>, _>>()?;
@@ -376,7 +374,7 @@ impl Component {
                 .ok_or("missing rescale witness")?;
             let b = linked::chunk_binding(binding, chunk)?;
             let (p, range_claim) = rescale::prepare(&backend, self.rescale, w, &b)?;
-            quotients.push(w.quotient.clone());
+            quotients.push(w.quotient());
             prepared.push(p);
             range_claims.push(range_claim);
         }
@@ -389,7 +387,7 @@ impl Component {
         self.record("ln2_relation_prove", start);
         let start = std::time::Instant::now();
         let mut shared_merge_ns = 0u128;
-        let mut floors = Vec::new();
+        let mut conversions = Vec::new();
         let mut source_claims = Vec::new();
         if pending.len() != layout.chunks {
             return Err("ln2 pending claim count");
@@ -436,7 +434,7 @@ impl Component {
                 layout.features_per_chunk,
                 chunk,
             )?);
-            floors.push(FloorProof {
+            conversions.push(RescaleProof {
                 proof,
                 quotient_merge,
             });
@@ -454,7 +452,14 @@ impl Component {
             &table,
         )?;
         self.record("ln2_rescale_prove_including_merge", start);
-        Ok((Proof { ln, floors, merge }, claim))
+        Ok((
+            Proof {
+                ln,
+                conversions,
+                merge,
+            },
+            claim,
+        ))
     }
     pub(crate) fn verify_linked(
         &self,
@@ -492,7 +497,7 @@ impl Component {
         let start = std::time::Instant::now();
         let layout = self.inner.layout();
         let features = layout.chunks * layout.features_per_chunk;
-        if proof.floors.len() != layout.chunks {
+        if proof.conversions.len() != layout.chunks {
             return Err("ln2 floor count");
         }
         let backend = self.inner.terminal_backend("x0")?;
@@ -501,7 +506,7 @@ impl Component {
         {
             return Err("rescale quotient range");
         }
-        let scope = Self::proof_binding(binding, &proof.floors)?;
+        let scope = Self::proof_binding(binding, &proof.conversions)?;
         let pending = self
             .inner
             .verify_virtual_output(c, &proof.ln, &claims, &scope)?;
@@ -512,7 +517,7 @@ impl Component {
         let start = std::time::Instant::now();
         let mut source_claims = Vec::new();
         let mut shared_merge_ns = 0u128;
-        for (chunk, floor) in proof.floors.iter().enumerate() {
+        for (chunk, floor) in proof.conversions.iter().enumerate() {
             let b = linked::chunk_binding(binding, chunk)?;
             let range = rescale::verify_ranges(&backend, self.rescale, &floor.proof, &b)?;
             let mut consumers = pending[chunk].clone();

@@ -212,7 +212,10 @@ pub(super) fn build(
     }
     params.push((
         "requantization_offset".into(),
-        Parameter::Signed(1i64 << (cfg.score_fraction_bits - cfg.exp_fraction_bits - 1)),
+        Parameter::Signed(
+            cfg.rounding
+                .offset(cfg.score_fraction_bits - cfg.exp_fraction_bits)?,
+        ),
     ));
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {

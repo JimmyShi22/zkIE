@@ -91,6 +91,7 @@ impl ModelParameters {
 
 pub struct Gpt2Block {
     bucket: usize,
+    timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
     softmax: soft::CausalSoftmaxComponent,
     attention: AttentionValue,
     projection: projection::Component,
@@ -481,13 +482,14 @@ impl Gpt2Block {
             p.output_bias.clone(),
             softmax.score.value_backend(),
         )?;
-        let residual = super::residual::Residual::new(bucket, &projection.op)?;
+        let residual = super::residual::Residual::new(bucket, &projection.op, p.ln1_precision)?;
         let ln2 = super::ln2::Component::new(
             p.ln2_gamma.clone(),
             p.ln2_beta.clone(),
             bucket,
             residual.output_fraction,
             p.ln2_precision,
+            p.shared_rescale_rounding,
             p.security,
             p.pow,
             &p.resources,
@@ -533,12 +535,14 @@ impl Gpt2Block {
             bucket,
             &mlp_output,
             p.ln2_precision.fx as u8,
+            p.output_rescale_rounding,
             crate::config::input_min(p.ln2_precision),
             -crate::config::input_min(p.ln2_precision) - 1,
             softmax.score.value_backend(),
         )?;
         Ok(Self {
             bucket,
+            timings: std::sync::Mutex::new(Vec::new()),
             softmax,
             attention: AttentionValue::new(p.attention_value_config(bucket)?)?,
             projection,
@@ -596,8 +600,15 @@ impl Gpt2Block {
     pub fn actual_domains(&self) -> (usize, usize, usize) {
         self.softmax.actual_domains()
     }
+    fn record(&self, name: &'static str, started: std::time::Instant) {
+        self.timings
+            .lock()
+            .expect("block timings")
+            .push((name, started.elapsed().as_nanos()));
+    }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
-        let mut result = self.softmax.timings();
+        let mut result = self.timings.lock().expect("block timings").clone();
+        result.extend(self.softmax.timings());
         result.extend(self.projection.timings());
         result.extend(self.ln2.timings());
         result.extend(self.block_output.timings());
@@ -697,8 +708,10 @@ impl Gpt2Block {
                 &projection.weights,
                 &projection.bias,
                 self.parameters.ln2_precision,
+                self.parameters.shared_rescale_rounding,
                 &ln2,
                 crate::graph::linear::Instance {
+                    output_rounding: self.parameters.output_rescale_rounding,
                     op: &self.mlp.op,
                     weights: &mlp.weights,
                     bias: &mlp.bias,
@@ -822,8 +835,10 @@ impl Gpt2Block {
                 &c.projection.weights,
                 &c.projection.bias,
                 p.ln2_precision,
+                p.shared_rescale_rounding,
                 &c.ln2,
                 crate::graph::linear::Instance {
+                    output_rounding: p.output_rescale_rounding,
                     op: &mlp.op,
                     weights: &c.mlp.weights,
                     bias: &c.mlp.bias,
@@ -840,13 +855,14 @@ impl Gpt2Block {
         ) {
             return Err("projection dag mismatch");
         }
-        let residual = super::residual::Residual::new(c.bucket, &projection.op)?;
+        let residual = super::residual::Residual::new(c.bucket, &projection.op, p.ln1_precision)?;
         let mut ln2 = super::ln2::Component::new(
             p.ln2_gamma.clone(),
             p.ln2_beta.clone(),
             c.bucket,
             residual.output_fraction,
             p.ln2_precision,
+            p.shared_rescale_rounding,
             p.security,
             p.pow,
             &p.resources,
@@ -863,12 +879,14 @@ impl Gpt2Block {
             c.bucket,
             &mlp_output,
             p.ln2_precision.fx as u8,
+            p.output_rescale_rounding,
             crate::config::input_min(p.ln2_precision),
             -crate::config::input_min(p.ln2_precision) - 1,
             softmax.score.value_backend(),
         )?;
         Ok(Self {
             bucket: c.bucket,
+            timings: std::sync::Mutex::new(Vec::new()),
             softmax,
             attention: AttentionValue::new(p.attention_value_config(c.bucket)?)?,
             projection,
@@ -919,8 +937,10 @@ impl Gpt2Block {
                     &c.projection.weights,
                     &c.projection.bias,
                     self.parameters.ln2_precision,
+                    self.parameters.shared_rescale_rounding,
                     &c.ln2,
                     crate::graph::linear::Instance {
+                        output_rounding: self.parameters.output_rescale_rounding,
                         op: &self.mlp.op,
                         weights: &c.mlp.weights,
                         bias: &c.mlp.bias,
@@ -976,18 +996,18 @@ impl Model for Gpt2Block {
         let t = std::time::Instant::now();
         let table = self.softmax.prepare_exp_table()?;
         let mut graph = self.softmax.commit_reusing_exp_table(&table)?;
-        self.softmax.record("commit_with_table", t);
+        self.record("commit_with_table", t);
         let projection = self.projection.commit()?;
         let ln2 = self.ln2.commit()?;
         let started = std::time::Instant::now();
         let mlp = self.mlp.commit()?;
-        self.softmax.record("mlp_commit", started);
+        self.record("mlp_commit", started);
         let started = std::time::Instant::now();
         let gelu = self.gelu.commit()?;
-        self.softmax.record("gelu_commit", started);
+        self.record("gelu_commit", started);
         let started = std::time::Instant::now();
         let mlp_output = self.mlp_output.commit()?;
-        self.softmax.record("mlp_output_commit", started);
+        self.record("mlp_output_commit", started);
         let (dag, residual_node, gelu_node, shared_node, rounded_node) =
             self.parameters.bind_ln2_dag(
                 self.bucket,
@@ -999,8 +1019,10 @@ impl Model for Gpt2Block {
                     &projection.weights,
                     &projection.bias,
                     self.parameters.ln2_precision,
+                    self.parameters.shared_rescale_rounding,
                     &ln2,
                     crate::graph::linear::Instance {
+                        output_rounding: self.parameters.output_rescale_rounding,
                         op: &self.mlp.op,
                         weights: &mlp.weights,
                         bias: &mlp.bias,
@@ -1076,31 +1098,31 @@ impl Model for Gpt2Block {
             },
             input.0.len(),
         )?;
-        self.softmax.record("inference", start);
+        self.record("inference", start);
         let values = score.value_native(self.bucket)?;
         let probabilities = output.0;
         let av_start = std::time::Instant::now();
         let result = self
             .attention
             .compute(&probabilities, &values, input.0.len())?;
-        self.softmax.record("attention_value_inference", av_start);
+        self.record("attention_value_inference", av_start);
         let projection_start = std::time::Instant::now();
         let projected = self.projection.compute(&result, input.0.len())?;
         self.softmax
             .record("output_projection_inference", projection_start);
         let residual_start = std::time::Instant::now();
         let residual_output = self.residual.compute(input, &projected)?;
-        self.softmax.record("residual_inference", residual_start);
+        self.record("residual_inference", residual_start);
         let ln2_start = std::time::Instant::now();
         let (_ln2_output, ln2) = self.ln2.compute(&residual_output, input.0.len(), &c.ln2)?;
-        self.softmax.record("ln2_inference", ln2_start);
+        self.record("ln2_inference", ln2_start);
         let started = std::time::Instant::now();
         let mlp_output = self.mlp.compute(&ln2.output.0, input.0.len())?;
-        self.softmax.record("mlp_inference", started);
+        self.record("mlp_inference", started);
         let started = std::time::Instant::now();
         let raw_mlp = self.mlp.internal_output(&mlp_output, input.0.len())?;
         let (gelu_output, gelu) = self.gelu.compute(&raw_mlp, input.0.len())?;
-        self.softmax.record("gelu_inference", started);
+        self.record("gelu_inference", started);
         let started = std::time::Instant::now();
         let gelu_raw = self
             .gelu
@@ -1109,14 +1131,14 @@ impl Model for Gpt2Block {
             .map(|r| r.to_vec())
             .collect::<Vec<_>>();
         let projected_output = self.mlp_output.compute(&gelu_raw, input.0.len())?;
-        self.softmax.record("mlp_output_inference", started);
+        self.record("mlp_output_inference", started);
         let started = std::time::Instant::now();
         let raw = self
             .mlp_output
             .internal_output(&projected_output, input.0.len())?;
         let (final_output, block_output) =
             self.block_output.compute(&ln2.input, raw, input.0.len())?;
-        self.softmax.record("block_output_inference", started);
+        self.record("block_output_inference", started);
         let inner = soft::Witness {
             score_output,
             score,
@@ -1157,13 +1179,13 @@ impl Model for Gpt2Block {
             &bind,
             c.rounded_node,
         )?;
-        self.softmax.record("block_output_prove", started);
+        self.record("block_output_prove", started);
         let started = std::time::Instant::now();
         let (mlp_output, gelu_claims) =
             self.mlp_output
                 .prove_claims(&c.mlp_output, &w.gelu_raw, &projection_claims, &bind)?;
 
-        self.softmax.record("mlp_output_prove", started);
+        self.record("mlp_output_prove", started);
         let started = std::time::Instant::now();
         let (gelu, mlp_claims) = self.gelu.prove_claims(
             &c.gelu,
@@ -1173,12 +1195,12 @@ impl Model for Gpt2Block {
             &bind,
             c.gelu_node,
         )?;
-        self.softmax.record("gelu_prove", started);
+        self.record("gelu_prove", started);
         let started = std::time::Instant::now();
         let (mlp, ln2_claims) =
             self.mlp
                 .prove_claims(&c.mlp, &w.ln2.output.0, &mlp_claims, &bind)?;
-        self.softmax.record("mlp_prove", started);
+        self.record("mlp_prove", started);
         let ln2_start = std::time::Instant::now();
         let (ln2, residual_claim) = self.ln2.prove_claims_with_skip(
             &c.ln2,
@@ -1190,7 +1212,7 @@ impl Model for Gpt2Block {
             &skip_claims,
             c.shared_node,
         )?;
-        self.softmax.record("ln2_prove", ln2_start);
+        self.record("ln2_prove", ln2_start);
         let t = std::time::Instant::now();
         let (projection, context_claim) = self.projection.prove(
             &c.projection,
@@ -1203,7 +1225,7 @@ impl Model for Gpt2Block {
             &bind,
             Some(&residual_claim),
         )?;
-        self.softmax.record("output_projection_prove", t);
+        self.record("output_projection_prove", t);
         let av_start = std::time::Instant::now();
         let (attention, claims) = self.attention.prove_tensor_virtual_output(
             backend,
@@ -1215,7 +1237,7 @@ impl Model for Gpt2Block {
             &bind,
             &context_claim,
         )?;
-        self.softmax.record("attention_value_prove", av_start);
+        self.record("attention_value_prove", av_start);
         let v_claims = [claims.value, claims.value_range];
         let inner = self.softmax.prove_relation_virtual_with_v(
             input,
@@ -1261,7 +1283,7 @@ impl Model for Gpt2Block {
             &bind,
             c.rounded_node,
         )?;
-        self.softmax.record("block_output_verify", started);
+        self.record("block_output_verify", started);
         let started = std::time::Instant::now();
         let gelu_claims = self.mlp_output.verify_claims(
             &c.mlp_output,
@@ -1270,7 +1292,7 @@ impl Model for Gpt2Block {
             p.mlp_output.as_ref().ok_or("missing MLP output proof")?,
         )?;
 
-        self.softmax.record("mlp_output_verify", started);
+        self.record("mlp_output_verify", started);
         let started = std::time::Instant::now();
         let mlp_claims = self.gelu.verify_claims(
             &c.gelu,
@@ -1280,7 +1302,7 @@ impl Model for Gpt2Block {
             p.gelu.as_ref().ok_or("missing GELU proof")?,
             c.gelu_node,
         )?;
-        self.softmax.record("gelu_verify", started);
+        self.record("gelu_verify", started);
         let started = std::time::Instant::now();
         let ln2_claims = self.mlp.verify_claims(
             &c.mlp,
@@ -1288,7 +1310,7 @@ impl Model for Gpt2Block {
             &bind,
             p.mlp.as_ref().ok_or("missing MLP proof")?,
         )?;
-        self.softmax.record("mlp_verify", started);
+        self.record("mlp_verify", started);
         let ln2_start = std::time::Instant::now();
         let residual_claim = self.ln2.verify_claims_with_skip(
             &c.ln2,
@@ -1299,7 +1321,7 @@ impl Model for Gpt2Block {
             &skip_claims,
             c.shared_node,
         )?;
-        self.softmax.record("ln2_verify", ln2_start);
+        self.record("ln2_verify", ln2_start);
         let t = std::time::Instant::now();
         let context_claim = self.projection.verify(
             &c.projection,
@@ -1313,7 +1335,7 @@ impl Model for Gpt2Block {
                 .ok_or("missing output projection proof")?,
             Some(&residual_claim),
         )?;
-        self.softmax.record("output_projection_verify", t);
+        self.record("output_projection_verify", t);
         let av_start = std::time::Instant::now();
         let claims = self.attention.verify_tensor_virtual_output(
             backend,
@@ -1324,7 +1346,7 @@ impl Model for Gpt2Block {
                 .ok_or("missing attention value proof")?,
             &context_claim,
         )?;
-        self.softmax.record("attention_value_verify", av_start);
+        self.record("attention_value_verify", av_start);
         let v_claims = [claims.value, claims.value_range];
         self.softmax.verify_relation_virtual_with_v(
             &s.input,

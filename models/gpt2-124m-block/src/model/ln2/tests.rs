@@ -23,6 +23,7 @@ fn real_residual_to_ln2_component_matches_integer_reference() {
         64,
         51,
         ln2_q12_config(),
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         32,
         10,
         &resources,
@@ -35,8 +36,18 @@ fn real_residual_to_ln2_component_matches_integer_reference() {
     assert_eq!(out, read(&dir.join("output-q12.i64le")));
     assert_eq!(w.input.0.len(), 64);
     assert_eq!(w.output.0.len(), 64);
-    assert_eq!(w.remainder.len(), 64 * 768);
-    assert!(w.remainder.iter().all(|r| *r >= 0 && *r < (1i64 << 39)));
+    assert_eq!(
+        w.conversions
+            .iter()
+            .map(|c| c.remainder().len())
+            .sum::<usize>(),
+        64 * 768
+    );
+    assert!(w
+        .conversions
+        .iter()
+        .flat_map(|c| c.remainder().iter())
+        .all(|r| *r >= 0 && *r < (1i64 << 39)));
     let mut bad = residual.clone();
     bad[0] = 1i64 << 57;
     assert!(m.compute(&bad, 60, &c).is_err());
@@ -64,6 +75,7 @@ fn real_ln2_component_proof_matches_integer_reference() {
         64,
         51,
         ln2_q12_config(),
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         32,
         10,
         &resources,
@@ -137,6 +149,7 @@ fn ln2_floor_linked_component_produces_residual_claim() {
         64,
         51,
         ln2_q12_config(),
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         32,
         10,
         &resources,
@@ -167,6 +180,7 @@ fn ln2_floor_linked_component_produces_residual_claim() {
         64,
         51,
         ln2_q12_config(),
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         32,
         10,
         &resources,
@@ -228,7 +242,7 @@ fn ln2_floor_linked_component_produces_residual_claim() {
             zkie_graph::NodeId(0)
         )
         .is_err());
-    proof.floors.pop();
+    proof.conversions.pop();
     assert!(verifier
         .verify_linked(
             &c.public(),
@@ -253,6 +267,7 @@ fn ln2_extreme_range_component_proof_and_rejection() {
         16,
         51,
         ln2_q12_config(),
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         32,
         10,
         &resources,
@@ -292,6 +307,7 @@ fn ln2_extreme_range_component_proof_and_rejection() {
         16,
         51,
         ln2_q12_config(),
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         32,
         10,
         &resources,

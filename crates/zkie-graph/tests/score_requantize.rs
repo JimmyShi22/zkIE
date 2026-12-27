@@ -1,4 +1,5 @@
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
+use zkie_core::protocols::division::constant_floor::Rounding;
 use zkie_core::protocols::opening::{OpeningBoundary, OpeningRole};
 use zkie_core::{OpeningProver, OpeningVerifier};
 use zkie_graph::node::op_node::causal_softmax::requantize as rescale;
@@ -50,13 +51,30 @@ fn negative_q51_rounding_ties_and_bounds() {
             -((1i64 << 61) + (1i64 << 55)),
         ];
         let z: Vec<_> = (0..32).map(|i| cases[i % cases.len()]).collect();
-        let w = rescale::compute(&z, shift).unwrap();
+        let w = rescale::compute(&z, shift, Rounding::NearestTiesPositiveInfinity).unwrap();
         assert_eq!(w.quotient[2], 0);
         assert_eq!(w.quotient[5], -1);
         assert_eq!(w.quotient[6], -2);
         let (roots, data) = rescale::commit_witness(&b, &w).unwrap();
-        let proof = rescale::prove(&Direct, &b, &roots, &data, &w, shift).unwrap();
-        assert!(rescale::verify(&Direct, &b, &roots, shift, &proof).is_ok());
+        let proof = rescale::prove(
+            &Direct,
+            &b,
+            &roots,
+            &data,
+            &w,
+            shift,
+            Rounding::NearestTiesPositiveInfinity,
+        )
+        .unwrap();
+        assert!(rescale::verify(
+            &Direct,
+            &b,
+            &roots,
+            shift,
+            Rounding::NearestTiesPositiveInfinity,
+            &proof
+        )
+        .is_ok());
         let mut changed = w.numerator.clone();
         changed[0] = -1;
         let changed: Vec<_> = changed
@@ -69,13 +87,30 @@ fn negative_q51_rounding_ties_and_bounds() {
             quotient: roots.quotient.clone(),
             remainder: roots.remainder.clone(),
         };
-        assert!(rescale::verify(&Direct, &b, &wrong, shift, &proof).is_err());
-        let mut bad = rescale::compute(&z, shift).unwrap();
+        assert!(rescale::verify(
+            &Direct,
+            &b,
+            &wrong,
+            shift,
+            Rounding::NearestTiesPositiveInfinity,
+            &proof
+        )
+        .is_err());
+        let mut bad = rescale::compute(&z, shift, Rounding::NearestTiesPositiveInfinity).unwrap();
         // At -half nearest-up is zero. Trying -1 requires R=scale, excluded.
         bad.quotient[2] = -1;
         bad.remainder[2] = 2 * half;
         let (br, bd) = rescale::commit_witness(&b, &bad).unwrap();
-        assert!(rescale::prove(&Direct, &b, &br, &bd, &bad, shift).is_err());
+        assert!(rescale::prove(
+            &Direct,
+            &b,
+            &br,
+            &bd,
+            &bad,
+            shift,
+            Rounding::NearestTiesPositiveInfinity
+        )
+        .is_err());
     }
 }
 
@@ -112,13 +147,30 @@ fn real_q51_tensor_rescale() {
         pow_bits: 10,
     })
     .unwrap();
-    let w = rescale::compute(&z, shift).unwrap();
+    let w = rescale::compute(&z, shift, Rounding::NearestTiesPositiveInfinity).unwrap();
     let (roots, data) = rescale::commit_witness(&b, &w).unwrap();
     let t = std::time::Instant::now();
-    let proof = rescale::prove(&Direct, &b, &roots, &data, &w, shift).unwrap();
+    let proof = rescale::prove(
+        &Direct,
+        &b,
+        &roots,
+        &data,
+        &w,
+        shift,
+        Rounding::NearestTiesPositiveInfinity,
+    )
+    .unwrap();
     eprintln!("rne_q{bits}_prove={:?} lanes={}", t.elapsed(), z.len());
     let t = std::time::Instant::now();
-    rescale::verify(&Direct, &b, &roots, shift, &proof).unwrap();
+    rescale::verify(
+        &Direct,
+        &b,
+        &roots,
+        shift,
+        Rounding::NearestTiesPositiveInfinity,
+        &proof,
+    )
+    .unwrap();
     eprintln!("rne_q{bits}_verify={:?}", t.elapsed());
 }
 

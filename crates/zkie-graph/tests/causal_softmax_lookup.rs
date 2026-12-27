@@ -53,16 +53,51 @@ fn three_precision_real_tables_and_boundaries() {
             -((1i64 << 61) + (1i64 << 55)),
         ];
         let inputs: Vec<_> = (0..32).map(|i| cases[i % cases.len()]).collect();
-        let (output, proof, _witness) =
-            prove_lookup(&small, &wide, f, &inputs, &table, b"fixture-1").unwrap();
+        let (output, proof, _witness) = prove_lookup(
+            &small,
+            &wide,
+            f,
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+            &inputs,
+            &table,
+            b"fixture-1",
+        )
+        .unwrap();
         let mut t: Vec<_> = table.iter().map(|&x| Scalar::new(x as u64)).collect();
         t.resize(1 << wide.num_variables(), Scalar::new(0));
         let (expected, _) = wide.commit(&t, &mut wide.context()).unwrap();
-        verify_lookup(&small, &wide, f, &expected, b"fixture-1", &proof).unwrap();
-        assert!(verify_lookup(&small, &wide, f, &expected, b"wrong", &proof).is_err());
+        verify_lookup(
+            &small,
+            &wide,
+            f,
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+            &expected,
+            b"fixture-1",
+            &proof,
+        )
+        .unwrap();
+        assert!(verify_lookup(
+            &small,
+            &wide,
+            f,
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+            &expected,
+            b"wrong",
+            &proof
+        )
+        .is_err());
         t[0] = Scalar::new(1);
         let (wrong, _) = wide.commit(&t, &mut wide.context()).unwrap();
-        assert!(verify_lookup(&small, &wide, f, &wrong, b"fixture-1", &proof).is_err());
+        assert!(verify_lookup(
+            &small,
+            &wide,
+            f,
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+            &wrong,
+            b"fixture-1",
+            &proof
+        )
+        .is_err());
         for (x, y) in inputs.iter().zip(output) {
             let index = (round(*x, 51 - f) + cutoff).max(0) as usize;
             assert_eq!(y, table[index]);

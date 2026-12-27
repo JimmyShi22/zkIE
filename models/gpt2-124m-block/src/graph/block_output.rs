@@ -15,6 +15,7 @@ pub(crate) fn build(
     x: NodeId,
     m: NodeId,
     linear: &Linear,
+    rounding: zkie_core::protocols::division::constant_floor::Rounding,
 ) -> Result<(NodeId, NodeId, NodeId, Vec<NodeConfig>), &'static str> {
     let xp = s
         .ports
@@ -32,6 +33,7 @@ pub(crate) fn build(
         mp.fraction_bits,
         xp.fraction_bits,
         linear.bounds().output_abs,
+        rounding,
     )?;
     let rescale = g.add_node(NodeKind::Op);
     link(g, s, m, rescale, ComputeRole::Read, mp.clone())?;
@@ -45,7 +47,10 @@ pub(crate) fn build(
         c.quotient_min,
         c.quotient_min + (1i64 << c.quotient_bits) - 1,
     );
-    qp.rounding = Rounding::NearestTiesPositiveInfinity;
+    qp.rounding = match rounding {
+        zkie_core::protocols::division::constant_floor::Rounding::Floor => Rounding::Floor,
+        _ => Rounding::NearestTiesPositiveInfinity,
+    };
     let qw = link(g, s, m12, rescale, ComputeRole::Write, qp.clone())?;
     s.data_nodes.push(dataspec(
         m12,

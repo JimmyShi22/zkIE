@@ -28,11 +28,29 @@ fn lookup_mask_and_row_sum_are_connected() {
     let delta: Vec<_> = (0..256)
         .map(|i| -((i % 16000) as i64) * (1i64 << 41))
         .collect();
-    let (raw, lookup, lw) = prove_lookup(&t, &w, 10, &delta, &table, b"row-test").unwrap();
+    let (raw, lookup, lw) = prove_lookup(
+        &t,
+        &w,
+        10,
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+        &delta,
+        &table,
+        b"row-test",
+    )
+    .unwrap();
     let mut padded: Vec<_> = table.iter().map(|&v| Scalar::new(v as u64)).collect();
     padded.resize(1 << 15, Scalar::new(0));
     let (table_root, _) = w.commit(&padded, &mut w.context()).unwrap();
-    verify_lookup(&t, &w, 10, &table_root, b"row-test", &lookup).unwrap();
+    verify_lookup(
+        &t,
+        &w,
+        10,
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+        &table_root,
+        b"row-test",
+        &lookup,
+    )
+    .unwrap();
     let mask: Vec<i64> = (0..256).map(|i| i64::from(i % 8 <= i / 8 % 8)).collect();
     let (masked, sums, mask_root, proof, _) = prove_rows(
         &r,

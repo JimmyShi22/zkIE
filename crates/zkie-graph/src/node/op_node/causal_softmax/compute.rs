@@ -9,6 +9,7 @@ const MAX_SCORE: i128 = SCORE_BOUND as i128;
 /// Numerical contract for one tensor node; unsupported scales are rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
+    pub rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub heads: usize,
     pub tokens: usize,
     pub score_fraction_bits: u8,
@@ -95,12 +96,20 @@ pub struct Witness {
 pub struct CausalSoftmax {
     config: Config,
 }
-fn requantize(value: i128, shift: u8) -> Result<i128, &'static str> {
-    use zkie_core::protocols::division::constant_floor::{requantize, Rounding};
-    requantize(value, shift, Rounding::NearestTiesPositiveInfinity)
+fn requantize(
+    value: i128,
+    shift: u8,
+    rounding: zkie_core::protocols::division::constant_floor::Rounding,
+) -> Result<i128, &'static str> {
+    use zkie_core::protocols::division::constant_floor::requantize;
+    requantize(value, shift, rounding)
 }
 fn lookup(delta: i128, cfg: Config, table: &[i64]) -> Result<(i64, i64), &'static str> {
-    let index = requantize(delta, cfg.score_fraction_bits - cfg.exp_fraction_bits)?;
+    let index = requantize(
+        delta,
+        cfg.score_fraction_bits - cfg.exp_fraction_bits,
+        cfg.rounding,
+    )?;
     if index > 0 {
         return Err("softmax positive exp index");
     }
@@ -116,6 +125,11 @@ fn lookup(delta: i128, cfg: Config, table: &[i64]) -> Result<(i64, i64), &'stati
 }
 impl CausalSoftmax {
     pub fn new(config: Config) -> Result<Self, &'static str> {
+        if config.rounding
+            != zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity
+        {
+            return Err("softmax rounding budget unsupported");
+        }
         let minimum = Config::recommended_tolerance_for_precision(
             config.exp_fraction_bits,
             config.probability_fraction_bits,
@@ -270,7 +284,7 @@ mod tests {
             score_fraction_bits: 51,
             exp_fraction_bits: 10,
             probability_fraction_bits: 20,
-            exp_clip_magnitude: 16,
+            rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,
             normalization_tolerance: tol,
             probability_error_budget: budget,
             output_table_sha256: [0; 32],
@@ -319,7 +333,7 @@ mod tests {
                     score_fraction_bits: 51,
                     exp_fraction_bits: 14,
                     probability_fraction_bits: out,
-                    exp_clip_magnitude: 16,
+                    rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,                    exp_clip_magnitude: 16,
                     normalization_tolerance: eps,
                     probability_error_budget: budget.unwrap(),
                     output_table_sha256: [0; 32],
@@ -363,7 +377,7 @@ mod tests {
             score_fraction_bits: 51,
             exp_fraction_bits: bits,
             probability_fraction_bits: 20,
-            exp_clip_magnitude: 16,
+            rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,
             normalization_tolerance: tol,
             probability_error_budget: Config::required_error_budget_for_tokens(bits, tol, t)
                 .unwrap(),
@@ -414,7 +428,7 @@ mod tests {
             (5, 3),
             (7, 4),
         ] {
-            assert_eq!(requantize(x, 1).unwrap(), y);
+            assert_eq!(requantize(x, 1, zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity).unwrap(), y);
         }
     }
 }

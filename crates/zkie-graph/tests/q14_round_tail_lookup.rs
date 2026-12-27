@@ -1,6 +1,7 @@
 //! Component integration only: round, clamp zero tail and look up Q14.
 //! Source, causal mask, row constraints and full graph remain caller duties.
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
+use zkie_core::protocols::division::constant_floor::Rounding;
 use zkie_core::protocols::{
     arithmetic::{affine, bounded_max},
     lookup::logup_tensor as lookup,
@@ -69,9 +70,18 @@ fn rounding_zero_tail_and_real_lookup() {
         -((1i64 << 61) + (1i64 << 55)),
     ];
     let input: Vec<_> = (0..32).map(|i| patterns[i % patterns.len()]).collect();
-    let rw = rescale::compute(&input, 37).unwrap();
+    let rw = rescale::compute(&input, 37, Rounding::NearestTiesPositiveInfinity).unwrap();
     let (rr, rd) = rescale::commit_witness(&s, &rw).unwrap();
-    let rp = rescale::prove(&Direct, &s, &rr, &rd, &rw, 37).unwrap();
+    let rp = rescale::prove(
+        &Direct,
+        &s,
+        &rr,
+        &rd,
+        &rw,
+        37,
+        Rounding::NearestTiesPositiveInfinity,
+    )
+    .unwrap();
     let shifted: Vec<_> = rw.quotient.iter().map(|&v| v + 262144).collect();
     let mw =
         bounded_max::compute(&shifted, &vec![0; 32], bounded_max::Config { bits: 25 }).unwrap();
@@ -173,7 +183,15 @@ fn rounding_zero_tail_and_real_lookup() {
         19,
     )
     .unwrap();
-    rescale::verify(&Direct, &s, &rr, 37, &rp).unwrap();
+    rescale::verify(
+        &Direct,
+        &s,
+        &rr,
+        37,
+        Rounding::NearestTiesPositiveInfinity,
+        &rp,
+    )
+    .unwrap();
     bounded_max::verify(&Direct, &s, bounded_max::Config { bits: 25 }, &mr, &mp).unwrap();
     affine::verify(&Direct, affine::Version::Variables(5), &s, &connect, &cp).unwrap();
     affine::verify(&Direct, affine::Version::Variables(5), &s, &zero, &zp).unwrap();

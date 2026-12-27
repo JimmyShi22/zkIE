@@ -101,6 +101,7 @@ impl FrozenNodeConfigs {
                             Rounding::Exact => 0,
                             Rounding::NearestTiesEven => 1,
                             Rounding::NearestTiesPositiveInfinity => 2,
+                            Rounding::Floor => 3,
                         });
                     }
                     Parameter::Unsigned(v) => {

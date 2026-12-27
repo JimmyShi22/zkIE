@@ -17,8 +17,7 @@ pub struct Config {
 }
 pub fn q8_config() -> Config {
     Config {
-        requantization:
-            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+        requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
         fx: 8,
         input_bits: 12,
         sqrt_bits: 40,
@@ -33,8 +32,7 @@ pub fn q8_config() -> Config {
 }
 pub fn q12_config() -> Config {
     Config {
-        requantization:
-            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+        requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
         fx: 12,
         input_bits: 16,
         sqrt_bits: 40,
@@ -281,5 +279,21 @@ pub fn mlp_output_q26() -> LinearPrecision {
         output_fraction_bits: 26,
         quality_budget_numerator: 1,
         quality_budget_denominator: 1,
+    }
+}
+
+#[cfg(test)]
+mod rounding_contract_tests {
+    use super::*;
+    use zkie_core::protocols::division::constant_floor::Rounding;
+    #[test]
+    fn layer_norm_floor_ranges_are_implied_but_offset_crosses_lower_bound() {
+        for mut c in [q12_config(), ln2_q12_config()] {
+            assert_eq!(c.requantization, Rounding::Floor);
+            let floor = floor_config(c).unwrap();
+            assert!(floor.numerator_range_implied().unwrap());
+            c.requantization = Rounding::NearestTiesPositiveInfinity;
+            assert!(!floor_config(c).unwrap().numerator_range_implied().unwrap());
+        }
     }
 }

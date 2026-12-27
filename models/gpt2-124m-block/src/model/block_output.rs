@@ -55,6 +55,7 @@ impl Component {
         tokens: usize,
         linear: &mlp::Component,
         target: u8,
+        rounding: zkie_core::protocols::division::constant_floor::Rounding,
         skip_min: i64,
         skip_max: i64,
         source: &Backend,
@@ -64,6 +65,7 @@ impl Component {
             c.output_fraction_bits,
             target,
             linear.op.bounds().output_abs,
+            rounding,
         )?;
         let q = (linear.op.bounds().output_abs + (1i128 << config.shift) - 1) >> config.shift;
         let bound = zkie_graph::node::op_node::add::relation::checked_scaled_bound(
@@ -73,7 +75,9 @@ impl Component {
         let backend = source
             .with_num_variables((tokens * features.next_power_of_two()).trailing_zeros() as usize)
             .map_err(|_| "block output backend")?;
-        let padding = rescale::compute(linear.padding_row(), config)?.quotient;
+        let padding = rescale::compute(linear.padding_row(), config)?
+            .quotient()
+            .to_vec();
         Ok(Self {
             config,
             bound,
@@ -102,7 +106,7 @@ impl Component {
         let conversion = rescale::compute(&self.padded(&projected), self.config)?;
         let rounded: Vec<i64> = (0..self.tokens)
             .flat_map(|row| {
-                conversion.quotient[row * self.features.next_power_of_two()
+                conversion.quotient()[row * self.features.next_power_of_two()
                     ..row * self.features.next_power_of_two() + self.features]
                     .iter()
                     .copied()
@@ -200,7 +204,7 @@ impl Component {
             AddNode::reduce_scaled_public::<GoldilocksSumcheckField>(&out, &skip, &Scalar::new(1))
                 .map_err(|_| "residual2 relation")?;
         self.record("residual2_reduce_prove", started);
-        let table: Vec<_> = rw.quotient.iter().copied().map(signed).collect();
+        let table: Vec<_> = rw.quotient().iter().copied().map(signed).collect();
         let started = std::time::Instant::now();
         let (merged, merge) = claims::prove(
             &self.backend,

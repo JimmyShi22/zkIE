@@ -42,7 +42,7 @@ fn real_64_all_configs_match_independent_reference() {
             score_fraction_bits: 51,
             exp_fraction_bits: bits,
             probability_fraction_bits: 20,
-            exp_clip_magnitude: 16,
+            rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,
             normalization_tolerance: Config::recommended_tolerance(bits).unwrap(),
             probability_error_budget: Config::required_error_budget(
                 bits,
