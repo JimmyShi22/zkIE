@@ -30,15 +30,8 @@ fn native_input_model_commit_and_inference() {
         security_bits: 32,
         pow_bits: 10,
     };
-    let m = Gpt2LayerNorm::new(
-        gamma.clone(),
-        beta.clone(),
-        p,
-        zkie_gpt2_124m_block::config::q8_config(),
-        2,
-    )
-    .unwrap();
-    let mut different = zkie_gpt2_124m_block::config::q8_config();
+    let m = Gpt2LayerNorm::new(gamma.clone(), beta.clone(), p, archived_floor_config(), 2).unwrap();
+    let mut different = archived_floor_config();
     different.l_min += 1;
     assert!(Gpt2LayerNorm::new(gamma.clone(), beta.clone(), p, different, 2).is_ok());
     let mut unsupported = different;
@@ -64,15 +57,8 @@ fn native_input_model_commit_and_inference() {
     if let Ok(path) = std::env::var("ZKIE_LN1_PROOF") {
         std::fs::write(path, &bytes).unwrap();
     }
-    let verifier = Gpt2LayerNorm::verifier(
-        gamma,
-        beta,
-        p,
-        zkie_gpt2_124m_block::config::q8_config(),
-        2,
-        c.dag_id(),
-    )
-    .unwrap();
+    let verifier =
+        Gpt2LayerNorm::verifier(gamma, beta, p, archived_floor_config(), 2, c.dag_id()).unwrap();
     let proof = Ln1Proof::from_bytes(&bytes).unwrap();
     let stmt = Statement {
         input: x.clone(),
@@ -188,20 +174,14 @@ fn verify_saved_in_fresh_process() {
         gamma.clone(),
         beta.clone(),
         params,
-        zkie_gpt2_124m_block::config::q8_config(),
+        archived_floor_config(),
         2,
     )
     .unwrap();
     let c = m.commit().unwrap();
-    let verifier = Gpt2LayerNorm::verifier(
-        gamma,
-        beta,
-        params,
-        zkie_gpt2_124m_block::config::q8_config(),
-        2,
-        c.dag_id(),
-    )
-    .unwrap();
+    let verifier =
+        Gpt2LayerNorm::verifier(gamma, beta, params, archived_floor_config(), 2, c.dag_id())
+            .unwrap();
     let bytes = std::fs::read(std::env::var("ZKIE_LN1_PROOF").unwrap()).unwrap();
     let proof = Ln1Proof::from_bytes(&bytes).unwrap();
     let t = std::time::Instant::now();
@@ -287,3 +267,11 @@ fn native_q12_two_token_model() {
 }
 
 mod support;
+
+// These Q8 fixtures and saved-proof tests deliberately preserve the archived
+// Floor contract. Current half-offset Q12 is covered by batch/model tests.
+fn archived_floor_config() -> zkie_gpt2_124m_block::Config {
+    let mut config = zkie_gpt2_124m_block::config::q8_config();
+    config.requantization = zkie_core::protocols::division::constant_floor::Rounding::Floor;
+    config
+}

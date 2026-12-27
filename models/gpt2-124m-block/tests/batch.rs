@@ -24,9 +24,37 @@ fn fixture() -> Value {
 }
 fn setup(n: usize) -> (Vec<i64>, Vec<i64>, Input, Output) {
     let f = fixture();
-    let x = f["X"].as_array().unwrap().iter().take(n).map(arr).collect();
-    let y = f["Y"].as_array().unwrap().iter().take(n).map(arr).collect();
-    (arr(&f["G"]), arr(&f["beta"]), Input(x), Output(y))
+    let x: Vec<Vec<i64>> = f["X"].as_array().unwrap().iter().take(n).map(arr).collect();
+    let gamma = arr(&f["G"]);
+    let beta = arr(&f["beta"]);
+    let g: Vec<i128> = gamma.iter().map(|&v| v as i128).collect();
+    let b: Vec<i128> = beta.iter().map(|&v| v as i128).collect();
+    let mut legacy = q12_config();
+    legacy.requantization = zkie_core::protocols::division::constant_floor::Rounding::Floor;
+    let y = x
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let values: Vec<i128> = row.iter().map(|&v| v as i128).collect();
+            // Keep the archived Floor fixture verified separately; the current model
+            // uses the explicitly configured half-offset conversion.
+            let old = reference::compute_row(&values, &g, &b, legacy).unwrap();
+            assert_eq!(
+                old.y,
+                arr(&f["Y"][i])
+                    .into_iter()
+                    .map(i128::from)
+                    .collect::<Vec<_>>()
+            );
+            reference::compute_row(&values, &g, &b, q12_config())
+                .unwrap()
+                .y
+                .into_iter()
+                .map(|v| i64::try_from(v).unwrap())
+                .collect()
+        })
+        .collect();
+    (gamma, beta, Input(x), Output(y))
 }
 #[test]
 fn batch_native_model() {
