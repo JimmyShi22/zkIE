@@ -227,7 +227,24 @@ impl Witness {
                     .copy_from_slice(&trace.research_input()[row * 1024..(row + 1) * 1024]);
             }
         }
+        let (ln1, qkv) = self.inner.score.research_upstream();
+        let tokens = self.ln2.input.0.len();
+        let head_mask = |mut v: Vec<i64>, width: usize| {
+            for head in 0..12 {
+                v[(head * tokens + valid) * width..(head + 1) * tokens * width].fill(0);
+            }
+            v
+        };
         vec![
+            ("ln1", mask(ln1, 768)),
+            ("qkv", mask(qkv, 2304)),
+            (
+                "score",
+                head_mask(self.inner.score_output.0.clone(), tokens),
+            ),
+            ("probability", self.probabilities.clone()),
+            ("context", head_mask(self.context.clone(), 64)),
+            ("residual", mask(self.residual_output.clone(), 768)),
             (
                 "shared-q12",
                 mask(self.ln2.input.0.iter().flatten().copied().collect(), 768),

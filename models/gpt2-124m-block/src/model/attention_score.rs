@@ -25,6 +25,12 @@ pub struct Witness {
     q: Vec<i64>,
     k: Vec<i64>,
 }
+#[cfg(feature = "research-test-hooks")]
+impl Witness {
+    pub(super) fn research_upstream(&self) -> (Vec<i64>, Vec<i64>) {
+        (self.qkv.research_ln1(), self.qkv_output.0.clone())
+    }
+}
 pub struct Commitments {
     qkv: qkv::Commitments,
     dag: ProofDagId,
