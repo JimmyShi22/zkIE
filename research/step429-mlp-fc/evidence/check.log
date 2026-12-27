@@ -1,0 +1,134 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.26
+   Compiling serde_core v1.0.229
+   Compiling autocfg v1.5.1
+   Compiling libc v0.2.189
+    Checking cfg-if v1.0.5
+   Compiling serde v1.0.229
+    Checking either v1.18.0
+    Checking rand_core v0.10.1
+   Compiling getrandom v0.4.3
+   Compiling paste v1.0.15
+    Checking cpufeatures v0.3.1
+    Checking tracing-core v0.1.36
+    Checking p3-maybe-rayon v0.7.0
+    Checking pin-project-lite v0.2.17
+    Checking chacha20 v0.10.2
+    Checking scopeguard v1.2.0
+    Checking itertools v0.15.0
+    Checking lock_api v0.4.14
+   Compiling crossbeam-utils v0.8.23
+   Compiling crossbeam-epoch v0.9.21
+   Compiling crossbeam-deque v0.8.8
+    Checking spin v0.12.3
+   Compiling version_check v0.9.5
+   Compiling rayon-core v1.13.0
+   Compiling thiserror v2.0.20
+   Compiling num-traits v0.2.19
+    Checking typenum v1.20.1
+   Compiling libm v0.2.16
+    Checking foldhash v0.2.0
+   Compiling generic-array v0.14.7
+    Checking equivalent v1.0.2
+    Checking allocator-api2 v0.2.21
+    Checking cpufeatures v0.2.17
+   Compiling zmij v1.0.23
+   Compiling syn v3.0.6
+   Compiling syn v2.0.119
+    Checking hashbrown v0.17.1
+   Compiling serde_json v1.0.154
+    Checking memmap2 v0.9.11
+    Checking rand v0.10.3
+    Checking num-integer v0.1.47
+    Checking itoa v1.0.18
+    Checking memchr v2.8.3
+    Checking block-buffer v0.10.4
+    Checking crypto-common v0.1.7
+    Checking num-bigint v0.5.1
+    Checking rayon v1.12.0
+    Checking digest v0.10.7
+    Checking sha2 v0.10.9
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.20
+    Checking p3-pcs-rayon v0.7.0 (<private-path>)
+   Compiling tracing-attributes v0.1.31
+    Checking p3-util v0.7.0
+    Checking bincode v1.3.3
+    Checking tracing v0.1.44
+    Checking p3-field v0.7.0
+    Checking p3-matrix v0.7.0
+    Checking p3-symmetric v0.7.0
+    Checking p3-challenger v0.7.0
+    Checking p3-dft v0.7.0
+    Checking p3-multilinear-util v0.7.0
+    Checking p3-air v0.7.0
+    Checking p3-mds v0.7.0
+    Checking p3-commit v0.7.0
+    Checking p3-zk-codes v0.7.0
+    Checking p3-poseidon2 v0.7.0
+    Checking p3-poseidon1 v0.7.0
+    Checking p3-security v0.7.0
+    Checking p3-sumcheck v0.7.0
+    Checking p3-merkle-tree v0.7.0 (<private-path>)
+    Checking p3-goldilocks v0.7.0
+    Checking p3-whir v0.7.0
+    Checking zkie-core v0.1.0 (<private-path>)
+    Checking zkie-graph v0.1.0 (<private-path>)
+    Checking zkie-engine v0.1.0 (<private-path>)
+    Checking zkie-gpt2-124m-block v0.1.0 (<private-path>)
+warning: unused imports: `Conversion`, `DataSpec`, `NumericPort`, and `Rounding`
+ --> models/gpt2-124m-block/src/graph/causal_softmax.rs:7:19
+  |
+7 |     CompiledSpec, Conversion, DataSource, DataSpec, NumericPort, ProofDagId, Rounding,
+  |                   ^^^^^^^^^^              ^^^^^^^^  ^^^^^^^^^^^              ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `NumericBinding`
+ --> models/gpt2-124m-block/src/graph/causal_softmax.rs:9:37
+  |
+9 | use zkie_graph::port::{ComputeRole, NumericBinding};
+  |                                     ^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+   --> models/gpt2-124m-block/src/model/ln2.rs:360:74
+    |
+360 |                 .prove_virtual_output(&witness.input, c, &witness.inner, &claims, &scope)?;
+    |                  --------------------                                    ^^^^^^^ expected `&Vec<Vec<Claim<Vec<Goldilocks>, ...>>>`, found `&&[Vec<Claim<Vec<Goldilocks>, ...>>]`
+    |                  |
+    |                  arguments to this method are incorrect
+    |
+    = note: expected reference `&Vec<Vec<zkie_graph::Claim<Vec<p3_goldilocks::goldilocks::Goldilocks>, p3_goldilocks::goldilocks::Goldilocks>>>`
+               found reference `&&[Vec<zkie_graph::Claim<Vec<p3_goldilocks::goldilocks::Goldilocks>, p3_goldilocks::goldilocks::Goldilocks>>]`
+note: method defined here
+   --> models/gpt2-124m-block/src/model/layer_norm/proof.rs:151:19
+    |
+151 |     pub(crate) fn prove_virtual_output(
+    |                   ^^^^^^^^^^^^^^^^^^^^
+...
+156 |         claims: &OutputClaims,
+    |         ---------------------
+
+error[E0308]: mismatched types
+   --> models/gpt2-124m-block/src/model/ln2.rs:450:50
+    |
+450 |             .verify_virtual_output(c, &proof.ln, &claims, &scope)?;
+    |              ---------------------               ^^^^^^^ expected `&Vec<Vec<Claim<Vec<Goldilocks>, ...>>>`, found `&&[Vec<Claim<Vec<Goldilocks>, ...>>]`
+    |              |
+    |              arguments to this method are incorrect
+    |
+    = note: expected reference `&Vec<Vec<zkie_graph::Claim<Vec<p3_goldilocks::goldilocks::Goldilocks>, p3_goldilocks::goldilocks::Goldilocks>>>`
+               found reference `&&[Vec<zkie_graph::Claim<Vec<p3_goldilocks::goldilocks::Goldilocks>, p3_goldilocks::goldilocks::Goldilocks>>]`
+note: method defined here
+   --> models/gpt2-124m-block/src/model/layer_norm/proof.rs:220:19
+    |
+220 |     pub(crate) fn verify_virtual_output(
+    |                   ^^^^^^^^^^^^^^^^^^^^^
+...
+224 |         claims: &OutputClaims,
+    |         ---------------------
+
+For more information about this error, try `rustc --explain E0308`.
+warning: `zkie-gpt2-124m-block` (lib) generated 2 warnings
+error: could not compile `zkie-gpt2-124m-block` (lib) due to 2 previous errors; 2 warnings emitted
