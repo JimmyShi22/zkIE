@@ -299,6 +299,7 @@ docs/development/step4211-mlp-output-plan.md
 docs/development/step4212-second-residual-plan.md
 docs/development/step4213-unified-rescale-plan.md
 docs/development/step4214-block-finalization-plan.md
+docs/development/step4215-prover-plan.md
 docs/development/step422-qkv-plan.md
 docs/development/step4221-q24-plan.md
 docs/development/step423-p0-range-plan.md
@@ -1134,6 +1135,19 @@ research/step4214-block-finalization/verify_metrics.csv
 research/step4214-block-finalization/verify_scopes.csv
 research/step4215-round1/DESIGN.md
 research/step4215-round1/PLAN.md
+research/step4215-round1/REPORT.md
+research/step4215-round1/VALIDATION.md
+research/step4215-round1/commit_metrics.csv
+research/step4215-round1/log-hashes.json
+research/step4215-round1/measurement-summary.json
+research/step4215-round1/node_timings.csv
+research/step4215-round1/pcs-scope-counts.json
+research/step4215-round1/prove_metrics.csv
+research/step4215-round1/prove_scopes.csv
+research/step4215-round1/replay-hashes.json
+research/step4215-round1/verifier_node_timings.csv
+research/step4215-round1/verify_metrics.csv
+research/step4215-round1/verify_scopes.csv
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md
