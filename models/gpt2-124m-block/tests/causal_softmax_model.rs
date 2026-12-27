@@ -863,6 +863,18 @@ fn real_60_independent_bucket_model() {
             let mut changed = p.clone();
             changed.reciprocal_ln2.as_mut().unwrap().epsilon_numerator += 1;
             assert!(Gpt2Block::verifier(&changed, &c.public(), c.identity()).is_err());
+            let mut other_precision = p.clone();
+            let bits = if p.reciprocal_ln2.as_ref().unwrap().ports.b.fraction_bits == 12 {
+                19
+            } else {
+                12
+            };
+            other_precision.reciprocal_ln2 = Some(
+                zkie_gpt2_124m_block::config::reciprocal_ln2::candidate_with_fraction(bits)
+                    .unwrap(),
+            );
+            assert!(Gpt2Block::verifier(&other_precision, &c.public(), c.identity()).is_err());
+            eprintln!("reciprocal_cross_precision_commitment=rejected");
         }
         if p.reciprocal_ln1.is_some() {
             let mut changed = p.clone();
@@ -937,6 +949,7 @@ fn real_60_independent_bucket_model() {
                 Proof::research_reciprocal_omit_input_merge,
                 Proof::research_reciprocal_omit_normalized_merge,
                 Proof::research_reciprocal_omit_remainder_merge,
+                Proof::research_reciprocal_omit_middle_merge,
                 Proof::research_reciprocal_wrong_root,
                 Proof::research_reciprocal_wrong_merge,
                 Proof::research_omit_ln1,
@@ -1253,6 +1266,7 @@ fn reciprocal_saved_model_controls() {
         Proof::research_reciprocal_omit_input_merge,
         Proof::research_reciprocal_omit_normalized_merge,
         Proof::research_reciprocal_omit_remainder_merge,
+        Proof::research_reciprocal_omit_middle_merge,
         Proof::research_reciprocal_wrong_root,
         Proof::research_reciprocal_wrong_merge,
         Proof::research_omit_ln2,

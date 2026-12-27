@@ -786,6 +786,21 @@ mod shared_virtual_dag_tests {
             .0
             .verify(&backend, &roots, &out, &decoded, drive)
             .unwrap();
+        let index = decoded
+            .items
+            .iter()
+            .position(|item| {
+                item.as_ref()
+                    .and_then(|item| item.downcast_ref::<BatchedProof>())
+                    .is_some_and(|batch| batch.child.downcast_ref::<Vec<Opening>>().is_some())
+            })
+            .unwrap();
+        let mut omitted = Proof::from_bytes(&bytes).unwrap();
+        omitted.items[index] = None;
+        assert!(make_plan()
+            .0
+            .verify(&backend, &roots, &out, &omitted, drive)
+            .is_err());
         let mut wrong = out.clone();
         wrong[0] += Scalar::new(1);
         assert!(make_plan()

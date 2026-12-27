@@ -74,8 +74,12 @@ fn feature_inputs(
     let middle = match instance.strategy() {
         reciprocal_strategy::Strategy::Direct(_) => None,
         reciprocal_strategy::Strategy::Split(_) => Some([
-            (0..chunks).map(|_| g.terminal()).collect::<Vec<_>>(),
-            (0..chunks).map(|_| g.terminal()).collect::<Vec<_>>(),
+            (0..chunks)
+                .map(|_| g.deferred_terminal())
+                .collect::<Vec<_>>(),
+            (0..chunks)
+                .map(|_| g.deferred_terminal())
+                .collect::<Vec<_>>(),
         ]),
     };
     let mut remainders = Vec::with_capacity(limbs);
@@ -374,7 +378,7 @@ impl TensorPlan {
     pub fn frozen_identity(&self, instance: &Frozen) -> Result<[u8; 32], &'static str> {
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
-        h.update(b"reciprocal-tensor-plan-v8");
+        h.update(b"reciprocal-tensor-plan-v9");
         h.update([self.token_bits, self.feature_bits]);
         if usize::from(self.token_bits) < zkie_core::pcs::whir::Backend::minimum_num_variables() {
             h.update(b"constrained-zero-row-pcs-padding-v1");

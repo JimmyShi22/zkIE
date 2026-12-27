@@ -11,18 +11,24 @@ use super::{
     reciprocal_tensor_witness::TensorWitness,
 };
 use crate::{
+    node::data_node::{whir_open, whir_verify},
     plan::{
         execution::{Phase, Program, Slot},
         runtime::{Plan, Proof as GraphProof, State, Witness},
     },
-    Claim,
+    Claim, DataKind,
 };
 use std::collections::HashMap;
 use zkie_core::{
-    pcs::whir::{Backend, Commitment, Scalar},
+    pcs::whir::{Backend, Commitment, Opening, Scalar},
     Transcript,
 };
 type Evaluation = Claim<Vec<Scalar>, Scalar>;
+#[derive(serde::Serialize, serde::Deserialize)]
+struct MiddleProof {
+    merge: crate::claim::merge::Proof,
+    opening: Opening,
+}
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
     ranges: reciprocal_tensor_ranges::Proof,
@@ -30,11 +36,15 @@ pub struct Proof {
     input_merges: Vec<crate::claim::merge::Proof>,
     normalized_merges: Vec<crate::claim::merge::Proof>,
     remainder_merges: Vec<crate::claim::merge::Proof>,
+    middle_merges: Vec<MiddleProof>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub fn research_omit_relation(&mut self) {
         self.graphs.pop();
+    }
+    pub fn research_omit_middle_merge(&mut self) {
+        self.middle_merges.pop();
     }
     pub fn research_omit_remainder_merge(&mut self) {
         self.remainder_merges.pop();
@@ -146,7 +156,7 @@ fn roots_for(
 ) -> Result<HashMap<Slot, Commitment>, &'static str> {
     mapping
         .iter()
-        .filter(|(_, source)| roots.contains_key(source))
+        .filter(|(_, source)| roots.contains_key(source) && !matches!(source, Source::Middle(_, _)))
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -197,7 +207,9 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
-        .filter(|(_, source)| committed.roots.contains_key(source))
+        .filter(|(_, source)| {
+            committed.roots.contains_key(source) && !matches!(source, Source::Middle(_, _))
+        })
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -258,7 +270,9 @@ where
     let roots = roots_for(mapping, &committed.roots)?;
     let openings = mapping
         .iter()
-        .filter(|(_, source)| committed.roots.contains_key(source))
+        .filter(|(_, source)| {
+            committed.roots.contains_key(source) && !matches!(source, Source::Middle(_, _))
+        })
         .map(|(&slot, source)| {
             Ok((
                 slot,
@@ -478,6 +492,125 @@ fn statistics_claims(
     }
     Ok(result)
 }
+fn middle_entries(plan: &TensorPlan) -> Vec<(usize, usize)> {
+    let mut entries = Vec::new();
+    if let Some(groups) = &plan.product.feature.middle {
+        for (part, slots) in groups.iter().enumerate() {
+            for k in 0..slots.len() {
+                entries.push((part, k));
+            }
+        }
+    }
+    entries
+}
+fn middle_pending(
+    plan: &TensorPlan,
+    statistics: &HashMap<Slot, Vec<Evaluation>>,
+    mean: &HashMap<Slot, Vec<Evaluation>>,
+    product: &HashMap<Slot, Vec<Evaluation>>,
+    ranges: &HashMap<Source, zkie_core::protocols::multipoint::Evaluation>,
+    part: usize,
+    chunk: usize,
+) -> Result<Vec<Evaluation>, &'static str> {
+    let mut claims = Vec::new();
+    for (map, middle) in [
+        (statistics, &plan.statistics.feature.middle),
+        (mean, &plan.mean.feature.middle),
+        (product, &plan.product.feature.middle),
+    ] {
+        let slot = middle
+            .as_ref()
+            .and_then(|v| v.get(part))
+            .and_then(|v| v.get(chunk))
+            .ok_or("reciprocal middle slot")?;
+        let group = map
+            .get(slot)
+            .filter(|v| !v.is_empty())
+            .ok_or("reciprocal middle claim")?;
+        claims.extend(group.iter().cloned());
+    }
+    let range = ranges
+        .get(&Source::Middle(part, chunk))
+        .ok_or("reciprocal middle range claim")?;
+    claims.push(Claim {
+        point: range.point.clone(),
+        value: range.value,
+    });
+    Ok(claims)
+}
+fn middle_merge_context(
+    backend: &Backend,
+    global: &[u8],
+    part: usize,
+    chunk: usize,
+    root: &Commitment,
+) -> Result<zkie_core::pcs::whir::Context, &'static str> {
+    let mut ctx = backend.context();
+    ctx.append(b"reciprocal-middle-merge-v1", global);
+    ctx.append(b"part", &(part as u64).to_le_bytes());
+    ctx.append(b"chunk", &(chunk as u64).to_le_bytes());
+    backend
+        .bind_commitment(root, &mut ctx)
+        .map_err(|_| "reciprocal middle root")?;
+    Ok(ctx)
+}
+fn feature_pending_slots(feature: &super::reciprocal_tensor_plan::FeatureInputs) -> Vec<Slot> {
+    let mut slots = feature.normalized.clone();
+    for (i, group) in feature.remainders.iter().enumerate() {
+        if i == 1 && feature.middle.is_some() {
+            continue;
+        }
+        slots.extend(group.iter().copied());
+    }
+    if let Some(groups) = &feature.middle {
+        for group in groups {
+            slots.extend(group.iter().copied());
+        }
+    }
+    slots
+}
+fn require_pending(
+    actual: &HashMap<Slot, Vec<Evaluation>>,
+    expected: &[Slot],
+) -> Result<(), &'static str> {
+    let set: std::collections::HashSet<_> = expected.iter().copied().collect();
+    if set.len() != expected.len()
+        || actual.len() != set.len()
+        || actual
+            .iter()
+            .any(|(slot, claims)| !set.contains(slot) || claims.is_empty())
+    {
+        return Err("reciprocal pending claim coverage");
+    }
+    Ok(())
+}
+fn validate_pending(
+    plan: &TensorPlan,
+    row: &HashMap<Slot, Vec<Evaluation>>,
+    statistics: &HashMap<Slot, Vec<Evaluation>>,
+    mean: &HashMap<Slot, Vec<Evaluation>>,
+    affine: &HashMap<Slot, Vec<Evaluation>>,
+    product: &HashMap<Slot, Vec<Evaluation>>,
+) -> Result<(), &'static str> {
+    require_pending(
+        row,
+        if plan.statistics.virtualized {
+            &plan.row.statistics
+        } else {
+            &[]
+        },
+    )?;
+    require_pending(statistics, &feature_pending_slots(&plan.statistics.feature))?;
+    require_pending(mean, &feature_pending_slots(&plan.mean.feature))?;
+    require_pending(affine, &plan.affine.normalized)?;
+    let mut product_slots = plan.product.input.clone();
+    if let Some(groups) = &plan.product.feature.middle {
+        for group in groups {
+            product_slots.extend(group.iter().copied());
+        }
+    }
+    require_pending(product, &product_slots)
+}
 /// Prove all native source ranges and all five relation plans. Output claims
 /// are caller-owned. Returned input claims remain pending and must be closed.
 pub fn prove_grouped<D>(
@@ -672,6 +805,60 @@ where
     };
     graphs.push(product_graph);
     graphs.push(affine_graph);
+    validate_pending(
+        plan,
+        &row_pending,
+        &statistics_pending,
+        &mean_pending,
+        &affine_pending,
+        &product_closed,
+    )?;
+    let mut middle_merges = Vec::new();
+    for (part, k) in middle_entries(plan) {
+        let source = Source::Middle(part, k);
+        let root = committed
+            .roots
+            .get(&source)
+            .ok_or("reciprocal middle root")?;
+        let data = committed
+            .data
+            .get(&source)
+            .ok_or("reciprocal middle data")?
+            .clone();
+        let claims = middle_pending(
+            plan,
+            &statistics_pending,
+            &mean_pending,
+            &product_closed,
+            &range_pending,
+            part,
+            k,
+        )?;
+        let slot = plan
+            .statistics
+            .feature
+            .middle
+            .as_ref()
+            .ok_or("reciprocal middle")?[part][k];
+        let table = tables
+            .statistics
+            .get(&slot)
+            .ok_or("reciprocal middle table")?;
+        let mut ctx = middle_merge_context(backend, &global, part, k, root)?;
+        let (claim, merge) = crate::claim::merge::prove(&mut ctx, Slot(k), &claims, table)?;
+        let (opening, value) = whir_open(
+            backend,
+            DataKind::Dynamic,
+            root,
+            data,
+            &claim.point,
+            &mut ctx,
+        )?;
+        if value != claim.value {
+            return Err("reciprocal middle value");
+        }
+        middle_merges.push(MiddleProof { merge, opening });
+    }
     let mut input = Vec::with_capacity(chunks);
     let mut input_merges = Vec::with_capacity(chunks);
     for k in 0..chunks {
@@ -692,6 +879,7 @@ where
             input_merges,
             normalized_merges,
             remainder_merges,
+            middle_merges,
         },
         input,
     ))
@@ -724,6 +912,7 @@ where
         || proof.input_merges.len() != chunks
         || proof.normalized_merges.len() != chunks
         || proof.remainder_merges.len() != remainder_entries(plan).len()
+        || proof.middle_merges.len() != middle_entries(plan).len()
     {
         return Err("reciprocal tensor proof shape");
     }
@@ -873,6 +1062,39 @@ where
             &drive,
         )?
     };
+    validate_pending(
+        plan,
+        &row_pending,
+        &statistics_pending,
+        &mean_pending,
+        &affine_pending,
+        &product_closed,
+    )?;
+    for (i, (part, k)) in middle_entries(plan).into_iter().enumerate() {
+        let source = Source::Middle(part, k);
+        let root = roots.get(&source).ok_or("reciprocal middle root")?;
+        let claims = middle_pending(
+            plan,
+            &statistics_pending,
+            &mean_pending,
+            &product_closed,
+            &range_pending,
+            part,
+            k,
+        )?;
+        let mut ctx = middle_merge_context(backend, &global, part, k, root)?;
+        let claim =
+            crate::claim::merge::verify(&mut ctx, Slot(k), &claims, &proof.middle_merges[i].merge)?;
+        whir_verify(
+            backend,
+            DataKind::Dynamic,
+            root,
+            &claim.point,
+            &claim.value,
+            &proof.middle_merges[i].opening,
+            &mut ctx,
+        )?;
+    }
     let mut input = Vec::with_capacity(chunks);
     for k in 0..chunks {
         let claims = input_pending(plan, &product_closed, &range_pending, k)?;
@@ -1005,4 +1227,23 @@ pub fn public_output_claims(
         claims.push(Claim { point, value });
     }
     Ok(claims)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn row_statistic_embedding_uses_native_token_axes() {
+        let rows: Vec<_> = (0..64).map(|i| Scalar::new(i * i + 3)).collect();
+        let row_point: Vec<_> = (0..6).map(|i| Scalar::new(i + 2)).collect();
+        let row_value =
+            zkie_core::protocols::tensor::public::evaluate(&row_point, |i| rows[i]).unwrap();
+        for feature in [vec![Scalar::new(0); 8], vec![Scalar::new(9); 8]] {
+            let mut full = feature;
+            full.extend_from_slice(&row_point);
+            let broadcast_value =
+                zkie_core::protocols::tensor::public::evaluate(&full, |i| rows[i / 256]).unwrap();
+            assert_eq!(row_value, broadcast_value);
+        }
+    }
 }

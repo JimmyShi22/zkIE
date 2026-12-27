@@ -97,7 +97,7 @@ pub(crate) fn scope(
         return Err("reciprocal range source count");
     }
     let mut b = Vec::new();
-    b.extend_from_slice(b"reciprocal-tensor-ranges-v8");
+    b.extend_from_slice(b"reciprocal-tensor-ranges-v9");
     b.extend_from_slice(&(binding.len() as u64).to_le_bytes());
     b.extend_from_slice(binding);
     b.extend_from_slice(&plan.frozen_identity(instance)?);
@@ -179,7 +179,10 @@ pub fn prove(
         local.extend_from_slice(&(i as u64).to_le_bytes());
         if matches!(
             source,
-            Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+            Source::Input(_)
+                | Source::Normalized(_)
+                | Source::Remainder(_, _)
+                | Source::Middle(_, _)
         ) {
             let (proof, claim) =
                 range::prove_virtual_bound(&Boundary, &b, &values, min, bits, &local)?;
@@ -232,7 +235,10 @@ pub fn verify(
             (Some((min, bits)), Item::Virtual(p))
                 if matches!(
                     source,
-                    Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+                    Source::Input(_)
+                        | Source::Normalized(_)
+                        | Source::Remainder(_, _)
+                        | Source::Middle(_, _)
                 ) =>
             {
                 let vars = spec.variables.max(Backend::minimum_num_variables());
@@ -247,7 +253,10 @@ pub fn verify(
             (Some((min, bits)), Item::Bound(p))
                 if !matches!(
                     source,
-                    Source::Input(_) | Source::Normalized(_) | Source::Remainder(_, _)
+                    Source::Input(_)
+                        | Source::Normalized(_)
+                        | Source::Remainder(_, _)
+                        | Source::Middle(_, _)
                 ) =>
             {
                 let vars = spec.variables.max(Backend::minimum_num_variables());
