@@ -21,7 +21,7 @@ pub(super) fn build(
     ln_dag: ProofDagId,
     static_roots: &[u8],
     tokens: usize,
-) -> Result<(NodeId, NodeId, Vec<NodeConfig>), &'static str> {
+) -> Result<(NodeId, NodeId, NodeId, Vec<NodeConfig>), &'static str> {
     use zkie_graph::node::op_node::rescale::Conversion;
     config::validate_layer_norm(config, 768)?;
     let conversion = Conversion::checked_floor_down(
@@ -182,5 +182,5 @@ pub(super) fn build(
             ],
         },
     ];
-    Ok((rescale, ln, nodes))
+    Ok((rescale, ln, output, nodes))
 }

@@ -314,12 +314,23 @@ impl Component {
         binding: &[u8],
         source_node: zkie_graph::NodeId,
     ) -> Result<(Proof, Claim), &'static str> {
+        let claims = self.output_claims(output, valid, binding)?;
+        self.prove_claims(c, residual, &claims, witness, binding, source_node)
+    }
+    pub(crate) fn prove_claims(
+        &self,
+        c: &layer_norm::Commitments,
+        residual: &[i64],
+        claims: &Vec<Vec<Claim>>,
+        witness: &Witness,
+        binding: &[u8],
+        source_node: zkie_graph::NodeId,
+    ) -> Result<(Proof, Claim), &'static str> {
         let layout = self.inner.layout();
         let features = layout.chunks * layout.features_per_chunk;
         if residual.len() != self.tokens * features {
             return Err("ln2 residual shape");
         }
-        let claims = self.output_claims(output, valid, binding)?;
         let _scope = zkie_core::metrics::Scope::new("ln2");
         if self.rescale.quotient_min != crate::config::input_min(self.config)
             || self.rescale.quotient_bits != crate::config::input_width(self.config)
@@ -420,6 +431,17 @@ impl Component {
         binding: &[u8],
         source_node: zkie_graph::NodeId,
     ) -> Result<Claim, &'static str> {
+        let claims = self.output_claims(output, valid, binding)?;
+        self.verify_claims(c, &claims, proof, binding, source_node)
+    }
+    pub(crate) fn verify_claims(
+        &self,
+        c: &layer_norm::Commitments,
+        claims: &Vec<Vec<Claim>>,
+        proof: &Proof,
+        binding: &[u8],
+        source_node: zkie_graph::NodeId,
+    ) -> Result<Claim, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("ln2");
         let start = std::time::Instant::now();
         let layout = self.inner.layout();
@@ -427,7 +449,6 @@ impl Component {
         if proof.floors.len() != layout.chunks {
             return Err("ln2 floor count");
         }
-        let claims = self.output_claims(output, valid, binding)?;
         let backend = self.inner.terminal_backend("x0")?;
         if self.rescale.quotient_min != crate::config::input_min(self.config)
             || self.rescale.quotient_bits != crate::config::input_width(self.config)

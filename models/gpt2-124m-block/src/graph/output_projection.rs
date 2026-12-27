@@ -22,6 +22,7 @@ pub(crate) fn compile(
     weight_roots: &[Commitment],
     bias_roots: &[Commitment],
     ln2_instance: super::ln2::Instance<'_>,
+    mlp_instance: super::linear::Instance<'_>,
 ) -> Result<(ProofDagId, NodeId), &'static str> {
     let (mut graph, mut spec, context) =
         super::attention_value::build(graph, spec, score, soft, table, security, pow, av)?;
@@ -186,7 +187,7 @@ pub(crate) fn compile(
     ));
     let (residual, residual_output, residual_port, residual_config) =
         super::residual::build(&mut graph, &mut spec, output, &yp, op, av.tokens)?;
-    let (ln2_rescale, ln2, ln2_nodes) = super::ln2::build(
+    let (ln2_rescale, ln2, ln2_output, ln2_nodes) = super::ln2::build(
         &mut graph,
         &mut spec,
         residual_output,
@@ -196,7 +197,9 @@ pub(crate) fn compile(
         ln2_instance.roots,
         av.tokens,
     )?;
+    let (mlp, mlp_config) = super::linear::build(&mut graph, &mut spec, ln2_output, mlp_instance)?;
     let mut dependencies = vec![
+        (mlp, ln2),
         (linear, view),
         (residual, linear),
         (ln2_rescale, residual),
@@ -262,6 +265,7 @@ pub(crate) fn compile(
     });
     nodes.push(residual_config);
     nodes.extend(ln2_nodes);
+    nodes.push(mlp_config);
     nodes.push(NodeConfig {
         instance: linear.0 as u64,
         relation: "linear-direct-claim-static-column-bound-v2".into(),

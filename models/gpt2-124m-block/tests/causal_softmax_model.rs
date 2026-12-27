@@ -224,6 +224,7 @@ fn real_model_commit_inference_prove_verify() {
     eprintln!("verify_metrics={:?}", zkie_core::metrics::snapshot());
     eprintln!("prover_node_timings={:?}", m.timings());
     eprintln!("verifier_node_timings={:?}", v.timings());
+    memory("after_verify_before_controls");
     #[cfg(feature = "research-test-hooks")]
     {
         let mut x = Proof::from_bytes(&bytes).unwrap();
@@ -443,7 +444,7 @@ fn real_60_token_prefix_model() {
             }
         }
     }
-    eprintln!("reference_equal=49152 valid=21960 future=21240 padding=5952");
+    eprintln!("reference_equal=196608 valid=21960 future=21240 padding=5952");
     let bytes = p.to_bytes().unwrap();
     std::fs::write(std::env::var("ZKIE_SOFTMAX_PROOF").unwrap(), &bytes).unwrap();
     eprintln!("proof_bytes={}", bytes.len());
@@ -681,6 +682,13 @@ fn published_fixture() -> (
             zkie_gpt2_124m_block::config::precision::output_projection_natural(probability_bits)
                 .unwrap()
         },
+        mlp_weights: read(
+            &Path::new(&std::env::var("ZKIE_MLP_NUMERIC").unwrap()).join("weight-q12.i64le"),
+        ),
+        mlp_bias: read(
+            &Path::new(&std::env::var("ZKIE_MLP_NUMERIC").unwrap()).join("bias-q12.i64le"),
+        ),
+        mlp_precision: zkie_gpt2_124m_block::config::precision::mlp_projection_q24(),
         exp_bits: 14,
         probability_bits,
         table_digest,
@@ -696,6 +704,15 @@ fn published_fixture() -> (
 #[test]
 #[ignore = "requires captured GPT-2 fixture"]
 fn real_60_independent_bucket_model() {
+    let memory = |label: &str| {
+        if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
+            let lines: Vec<_> = status
+                .lines()
+                .filter(|l| l.starts_with("VmRSS:") || l.starts_with("VmHWM:"))
+                .collect();
+            eprintln!("memory_stage={label} {lines:?}");
+        }
+    };
     use std::time::Instant;
     use zkie_gpt2_124m_block::model::block::{Gpt2Block, Statement};
     let (p, input) = published_fixture();
@@ -724,6 +741,7 @@ fn real_60_independent_bucket_model() {
     );
     eprintln!("commit_domains={:?}", zkie_core::metrics::domain_snapshot());
     eprintln!("commit_scopes={:?}", zkie_core::metrics::scoped_snapshot());
+    memory("after_commit");
     std::fs::write(
         std::env::var("ZKIE_PUBLISHED_COMMITMENT").unwrap(),
         c.to_public_bytes().unwrap(),
@@ -755,6 +773,7 @@ fn real_60_independent_bucket_model() {
     );
     eprintln!("prove_domains={:?}", zkie_core::metrics::domain_snapshot());
     eprintln!("prove_scopes={:?}", zkie_core::metrics::scoped_snapshot());
+    memory("after_prove");
     assert_eq!(
         out.0,
         read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
@@ -804,35 +823,13 @@ fn real_60_independent_bucket_model() {
             &proof
         )
         .is_err());
-    let input_fraction = zkie_gpt2_124m_block::config::q12_config().fx as u8;
-    let scale = 1i64 << (p.output_precision.output_fraction_bits - input_fraction);
-    let mut omitted_input = out.clone();
-    for (i, row) in input.0.iter().enumerate() {
-        for (j, x) in row.iter().enumerate() {
-            omitted_input.0[i * 768 + j] -= x * scale;
-        }
-    }
+    let mut changed_output = out.clone();
+    changed_output.0[0] += 1;
     assert!(v
         .verify(
             &Statement {
                 input: input.clone(),
-                output: omitted_input
-            },
-            &c.public(),
-            &proof
-        )
-        .is_err());
-    let mut omitted_projection = out.clone();
-    for (i, row) in input.0.iter().enumerate() {
-        for (j, x) in row.iter().enumerate() {
-            omitted_projection.0[i * 768 + j] = x * scale;
-        }
-    }
-    assert!(v
-        .verify(
-            &Statement {
-                input: input.clone(),
-                output: omitted_projection
+                output: changed_output
             },
             &c.public(),
             &proof
@@ -868,9 +865,9 @@ fn real_60_independent_bucket_model() {
     shorter_statement.input = input.clone();
     shorter_statement.output.0[1] = 1;
     assert!(v.verify(&shorter_statement, &c.public(), &proof).is_err());
-    assert!(out.0[60 * 768..].iter().all(|&x| x == 0));
+    assert!(out.0[60 * 3072..].iter().all(|&x| x == 0));
     let mut padded = out;
-    padded.0[60 * 768] = 1;
+    padded.0[60 * 3072] = 1;
     assert!(v
         .verify(
             &Statement {
@@ -885,6 +882,8 @@ fn real_60_independent_bucket_model() {
     {
         use zkie_gpt2_124m_block::model::block::Proof;
         let mut controls: Vec<fn(&mut Proof)> = vec![
+            Proof::research_omit_mlp,
+            Proof::research_omit_mlp_relation,
             Proof::research_omit_ln2,
             Proof::research_wrong_bucket,
             Proof::research_wrong_publication,
@@ -922,6 +921,18 @@ fn real_60_independent_bucket_model() {
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
         }
+        let mut bad = p.clone();
+        bad.mlp_weights[0] += 1;
+        assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
+        let mut bad = p.clone();
+        bad.mlp_bias[0] += 1;
+        assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
+        let mut bad = p.clone();
+        bad.mlp_precision.bias_fraction_bits += 1;
+        assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
+        let mut bad = p.clone();
+        bad.mlp_precision.output_fraction_bits += 1;
+        assert!(Gpt2Block::new(&bad, 60).is_err());
         let mut bad_ln2_gamma = p.clone();
         bad_ln2_gamma.ln2_gamma[0] += 1;
         assert!(Gpt2Block::verifier(&bad_ln2_gamma, &c.public(), c.identity()).is_err());
@@ -1005,7 +1016,8 @@ fn real_60_independent_bucket_model() {
             "selected_ln2_controls_wrong_weights_config_and_existing_negative_controls=rejected"
         );
     }
-    eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");
+    memory("after_negative_controls");
+    eprintln!("reference_equal=196608 wrong_length_output_padding_cross_context=rejected");
 }
 
 #[test]
@@ -1050,8 +1062,8 @@ fn independent_bucket_saved_proof_verifier() {
         .find(|v| v.0 == "pcs_commit")
         .unwrap()
         .1;
-    assert_eq!(static_commits, 2);
-    eprintln!("projection_static_authentication_commitments={static_commits}");
+    assert_eq!(static_commits, 8);
+    eprintln!("projection_and_mlp_static_authentication_commitments={static_commits}");
     let proof =
         Proof::from_bytes(&std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap())
             .unwrap();
@@ -1113,10 +1125,10 @@ fn independent_bucket_basic_16_and_512() {
             .0
              .0;
         for i in 0..bucket {
-            for d in 0..768 {
-                let v = output[i * 768 + d];
+            for d in 0..3072 {
+                let v = output[i * 3072 + d];
                 if i < length.min(60) {
-                    assert_eq!(v, reference[i * 768 + d]);
+                    assert_eq!(v, reference[i * 3072 + d]);
                 }
                 if i >= length {
                     assert_eq!(v, 0);

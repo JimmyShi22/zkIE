@@ -1,10 +1,10 @@
 //! Output projection composition; reusable relations live in Graph and Core.
 use std::sync::Arc;
-use zkie_core::pcs::whir::{Backend, Commitment, Scalar};
+use zkie_core::pcs::whir::{Backend, Scalar};
 use zkie_core::protocols::division::constant_floor as floor;
 use zkie_graph::node::data_node::tensor_view::{self, BlockedLayout};
 use zkie_graph::node::op_node::batched_matmul::proof::TensorClaim;
-use zkie_graph::node::op_node::linear::proof::{CommittedBias, CommittedWeights, DirectClaimProof};
+use zkie_graph::node::op_node::linear::proof::DirectClaimProof;
 use zkie_graph::node::op_node::linear::{Config, Linear, Range};
 use zkie_graph::node::op_node::rescale::floor as rescaling;
 
@@ -21,22 +21,7 @@ pub(crate) struct Component {
     #[cfg(feature = "research-test-hooks")]
     omit_residual_x: bool,
 }
-pub(crate) struct Commitments {
-    pub weights: Vec<Commitment>,
-    pub bias: Vec<Commitment>,
-    pub weight_data: Option<Arc<CommittedWeights>>,
-    pub bias_data: Option<CommittedBias>,
-}
-impl Commitments {
-    pub fn public(&self) -> Self {
-        Self {
-            weights: self.weights.clone(),
-            bias: self.bias.clone(),
-            weight_data: None,
-            bias_data: None,
-        }
-    }
-}
+pub(crate) use super::linear::Commitments;
 #[derive(serde::Serialize, serde::Deserialize)]
 enum SourceProof {
     Floor {

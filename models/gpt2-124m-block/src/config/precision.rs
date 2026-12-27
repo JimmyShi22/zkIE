@@ -236,3 +236,25 @@ mod layer_norm_tests {
         );
     }
 }
+
+/// Frozen precision for natural linear projection. Bias is exactly aligned
+/// to the product scale; no runtime rounding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LinearPrecision {
+    pub input_fraction_bits: u8,
+    pub weight_fraction_bits: u8,
+    pub bias_fraction_bits: u8,
+    pub output_fraction_bits: u8,
+    pub quality_budget_numerator: u64,
+    pub quality_budget_denominator: u64,
+}
+pub fn mlp_projection_q24() -> LinearPrecision {
+    LinearPrecision {
+        input_fraction_bits: 12,
+        weight_fraction_bits: 12,
+        bias_fraction_bits: 12,
+        output_fraction_bits: 24,
+        quality_budget_numerator: 1,
+        quality_budget_denominator: 1,
+    }
+}

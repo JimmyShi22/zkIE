@@ -15,7 +15,7 @@ fn port(
             kind: EdgeKind::Claim,
             direction,
         })
-        .map_err(|_| "softmax graph port")
+        .map_err(|_| "graph graph port")
 }
 pub(super) fn link(
     graph: &mut Graph,
@@ -45,14 +45,14 @@ pub(super) fn link(
             to,
             kind: EdgeKind::Claim,
         })
-        .map_err(|_| "softmax graph edge")?;
+        .map_err(|_| "graph graph edge")?;
     graph
         .add_numeric_binding(NumericBinding {
             op_port: opport,
             data,
             role,
         })
-        .map_err(|_| "softmax numeric binding")?;
+        .map_err(|_| "graph numeric binding")?;
     template.node = data.0 as u64;
     template.port = dp.0 as u64;
     spec.ports.push(template.clone());
