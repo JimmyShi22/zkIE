@@ -48,3 +48,6 @@ Step 4.2.4.4 structure-only closeout uses the unified real Block entry and retai
 The real GPT-2 Block has one formal Model lifecycle and request-bound witness context; independent component tests use test adapters. See [single-model plan](research/step4244-buckets-logup/SINGLE-MODEL-PLAN.md) and [results](research/step4244-buckets-logup/SINGLE-MODEL-REPORT.md).
 
 Step 4.2.8 consolidates production LayerNorm A with configured LN1/LN2 and a separate Rescale: [report](research/step428-final/REPORT.md), [experiment archive](research/step428-final/ARCHIVE.md).
+
+
+Workspace ownership and extension locations are documented in [the architecture guide](docs/architecture/workspace.md); historical experiments are indexed in [research](research/README.md).

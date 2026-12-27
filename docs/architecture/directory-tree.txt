@@ -1392,6 +1392,15 @@
 ./research/step4282-layernorm-e/uniform-thresholds-output.txt
 ./research/step4282-layernorm-e/uniform_thresholds.py
 ./research/step4283-structure/PLAN.md
+./research/step4283-structure/REPORT.md
+./research/step4283-structure/evidence/buckets.log
+./research/step4283-structure/evidence/independent.log
+./research/step4283-structure/evidence/manifest.json
+./research/step4283-structure/evidence/model.log
+./research/step4283-structure/evidence/old-proof-verify.log
+./research/step4283-structure/evidence/precision.log
+./research/step4283-structure/evidence/release-build.log
+./research/step4283-structure/evidence/workspace.log
 ./research/v13-step3/ARITHMETIC.md
 ./research/v13-step3/FORWARD.md
 ./research/v13-step3/FORWARD_A4.md

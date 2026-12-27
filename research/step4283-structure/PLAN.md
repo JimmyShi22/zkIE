@@ -22,4 +22,4 @@ transcript labels, serialized proof formats and claim closure unchanged.
    identity, proof structure, counters and timings to the saved baseline.
    Record precise source version, logs, evidence hashes and limitations.
 
-Status: implementation assembled; final proof compatibility and full regression are pending. The baseline proof and fixtures were saved before refactoring.
+Status: structural implementation and final regression completed on source `ffef404db63164a73b7d45b04a49c3b34c1160c6`; see REPORT.md. Baseline proof and fixture hashes are retained in evidence/manifest.json.

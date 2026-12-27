@@ -1,0 +1,1576 @@
+   Compiling cfg-if v1.0.5
+   Compiling rand_core v0.10.1
+   Compiling either v1.18.0
+   Compiling cpufeatures v0.3.1
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.189
+   Compiling p3-maybe-rayon v0.7.0
+   Compiling pin-project-lite v0.2.17
+   Compiling tracing-core v0.1.36
+   Compiling num-traits v0.2.19
+   Compiling scopeguard v1.2.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling thiserror v2.0.20
+   Compiling libm v0.2.16
+   Compiling lock_api v0.4.14
+   Compiling equivalent v1.0.2
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.21
+   Compiling typenum v1.20.1
+   Compiling chacha20 v0.10.2
+   Compiling itertools v0.15.0
+   Compiling cpufeatures v0.2.17
+   Compiling zmij v1.0.23
+   Compiling spin v0.12.3
+   Compiling memchr v2.8.3
+   Compiling hashbrown v0.17.1
+   Compiling tracing v0.1.44
+   Compiling crossbeam-epoch v0.9.21
+   Compiling itoa v1.0.18
+   Compiling num-integer v0.1.47
+   Compiling generic-array v0.14.7
+   Compiling crossbeam-deque v0.8.8
+   Compiling num-bigint v0.5.1
+   Compiling rayon-core v1.13.0
+   Compiling getrandom v0.4.3
+   Compiling memmap2 v0.9.11
+   Compiling rand v0.10.3
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling rayon v1.12.0
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling p3-util v0.7.0
+   Compiling bincode v1.3.3
+   Compiling p3-field v0.7.0
+   Compiling p3-pcs-rayon v0.7.0 (${WORKTREE}/vendor/p3-pcs-rayon)
+   Compiling p3-matrix v0.7.0
+   Compiling p3-symmetric v0.7.0
+   Compiling p3-challenger v0.7.0
+   Compiling p3-dft v0.7.0
+   Compiling p3-multilinear-util v0.7.0
+   Compiling p3-air v0.7.0
+   Compiling p3-mds v0.7.0
+   Compiling p3-commit v0.7.0
+   Compiling p3-zk-codes v0.7.0
+   Compiling p3-poseidon2 v0.7.0
+   Compiling p3-poseidon1 v0.7.0
+   Compiling p3-security v0.7.0
+   Compiling p3-merkle-tree v0.7.0 (${WORKTREE}/vendor/p3-merkle-tree)
+   Compiling p3-sumcheck v0.7.0
+   Compiling p3-goldilocks v0.7.0
+   Compiling p3-whir v0.7.0
+   Compiling zkie-core v0.1.0 (${WORKTREE}/crates/zkie-core)
+warning: function `backend_bound` is never used
+  --> crates/zkie-core/src/test_support.rs:21:15
+   |
+21 | pub(crate) fn backend_bound(p: Parameters, binding: Vec<u8>) -> Result<Backend, Error> {
+   |               ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling zkie-graph v0.1.0 (${WORKTREE}/crates/zkie-graph)
+warning: unused import: `Backend`
+ --> crates/zkie-core/tests/multipoint_dimensions.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+  --> crates/zkie-graph/src/claim/merge.rs:48:32
+   |
+48 |     use zkie_core::pcs::whir::{Backend, Parameters};
+   |                                ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-core` (lib test) generated 1 warning
+warning: `zkie-core` (test "multipoint_dimensions") generated 1 warning (run `cargo fix --test "multipoint_dimensions" -p zkie-core` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-core/tests/serial_sumcheck.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, GoldilocksSumcheckField as F, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-core` (test "serial_sumcheck") generated 1 warning (run `cargo fix --test "serial_sumcheck" -p zkie-core` to apply 1 suggestion)
+   Compiling zkie-engine v0.1.0 (${WORKTREE}/crates/zkie-engine)
+   Compiling zkie-gpt2-block v0.1.0 (${WORKTREE}/models/gpt2-block)
+   Compiling zkie-gpt2-124m-block v0.1.0 (${WORKTREE}/models/gpt2-124m-block)
+   Compiling zkie-poc-arithmetic v0.1.0 (${WORKTREE}/models/poc-arithmetic)
+warning: unused imports: `Conversion`, `DataSpec`, `NumericPort`, and `Rounding`
+ --> models/gpt2-124m-block/src/graph/causal_softmax.rs:7:19
+  |
+7 |     CompiledSpec, Conversion, DataSource, DataSpec, NumericPort, ProofDagId, Rounding,
+  |                   ^^^^^^^^^^              ^^^^^^^^  ^^^^^^^^^^^              ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `NumericBinding`
+ --> models/gpt2-124m-block/src/graph/causal_softmax.rs:9:37
+  |
+9 | use zkie_graph::port::{ComputeRole, NumericBinding};
+  |                                     ^^^^^^^^^^^^^^
+
+warning: function `compile` is never used
+   --> models/gpt2-124m-block/src/graph/attention_value.rs:169:15
+    |
+169 | pub(crate) fn compile(
+    |               ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `attention_value_dag` is never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:391:19
+    |
+198 | impl CausalSoftmaxComponent {
+    | --------------------------- method in this implementation
+...
+391 |     pub(crate) fn attention_value_dag(
+    |                   ^^^^^^^^^^^^^^^^^^^
+
+warning: method `static_terminal` is never used
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:45:19
+   |
+43 | impl Commitments {
+   | ---------------- method in this implementation
+44 |     /// Supplies an already authenticated static tensor to an internal component.
+45 |     pub(crate) fn static_terminal(
+   |                   ^^^^^^^^^^^^^^^
+
+warning: methods `input_root` and `input_range` are never used
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:77:19
+   |
+76 | impl Proof {
+   | ---------- methods in this implementation
+77 |     pub(crate) fn input_root(&self, chunk: usize) -> Option<&Commitment> {
+   |                   ^^^^^^^^^^
+...
+81 |     pub(crate) fn input_range(
+   |                   ^^^^^^^^^^^
+
+warning: method `affine_weights` is never used
+   --> models/gpt2-124m-block/src/model/layer_norm.rs:246:19
+    |
+227 | impl LayerNormComponent {
+    | ----------------------- method in this implementation
+...
+246 |     pub(crate) fn affine_weights(&self) -> (&[i64], &[i64]) {
+    |                   ^^^^^^^^^^^^^^
+
+warning: fields `output` and `remainder` are never read
+  --> models/gpt2-124m-block/src/model/ln2.rs:17:16
+   |
+15 | pub(crate) struct Witness {
+   |                   ------- fields in this struct
+16 |     pub(crate) input: Input,
+17 |     pub(crate) output: layer_norm::Output,
+   |                ^^^^^^
+18 |     pub(crate) inner: layer_norm::Witness,
+19 |     pub(crate) remainder: Vec<i64>,
+   |                ^^^^^^^^^
+
+warning: method `precision` is never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:146:19
+    |
+ 21 | impl Component {
+    | -------------- method in this implementation
+...
+146 |     pub(crate) fn precision(&self) -> Config {
+    |                   ^^^^^^^^^
+
+warning: method `lift` is never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:236:8
+    |
+188 | impl Component {
+    | -------------- method in this implementation
+...
+236 |     fn lift(
+    |        ^^^^
+
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/plan/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/plan/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/op_node_real_fixture.rs:2:17
+  |
+2 |     pcs::whir::{Backend, Context, GoldilocksSumcheckField, Parameters, Scalar},
+  |                 ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-engine/tests/tensor_dimension_graph.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+  --> models/gpt2-block/tests/v13_block_isqrt.rs:21:32
+   |
+21 |     use zkie_core::pcs::whir::{Backend, Parameters};
+   |                                ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> models/gpt2-block/tests/v13_block_q8_gelu.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib) generated 10 warnings (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 2 suggestions)
+warning: unused import: `Backend`
+ --> models/gpt2-124m-block/tests/shape512.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-block` (test "v13_block_isqrt") generated 1 warning (run `cargo fix --test "v13_block_isqrt" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-gpt2-block` (test "v13_block_q8_gelu") generated 1 warning (run `cargo fix --test "v13_block_q8_gelu" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-graph` (test "op_node_real_fixture") generated 1 warning (run `cargo fix --test "op_node_real_fixture" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+   --> models/gpt2-124m-block/tests/batch.rs:153:40
+    |
+153 |             use zkie_core::pcs::whir::{Backend, Scalar};
+    |                                        ^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-engine` (test "tensor_dimension_graph") generated 1 warning (run `cargo fix --test "tensor_dimension_graph" -p zkie-engine` to apply 1 suggestion)
+warning: unused import: `Backend`
+   --> models/gpt2-124m-block/tests/model.rs:144:40
+    |
+144 |             use zkie_core::pcs::whir::{Backend, Scalar};
+    |                                        ^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `component_test_support::causal_softmax::Proof`
+   --> models/gpt2-124m-block/tests/causal_softmax_model.rs:190:27
+    |
+190 |         block::Statement, component_test_support::causal_softmax::Proof,
+    |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `component_test_support::causal_softmax::Proof`
+   --> models/gpt2-124m-block/tests/causal_softmax_model.rs:398:9
+    |
+398 |         component_test_support::causal_softmax::Proof,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: `zkie-gpt2-124m-block` (test "shape512") generated 1 warning (run `cargo fix --test "shape512" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: unused import: `Backend`
+   --> models/gpt2-124m-block/tests/graph_compute.rs:111:44
+    |
+111 |                 use zkie_core::pcs::whir::{Backend, Parameters};
+    |                                            ^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> models/gpt2-124m-block/tests/lmin_branch.rs:5:28
+  |
+5 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/linear_natural.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/exp_tail_research.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "batch") generated 1 warning (run `cargo fix --test "batch" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: `zkie-gpt2-124m-block` (test "model") generated 3 warnings (run `cargo fix --test "model" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: `zkie-gpt2-124m-block` (test "causal_softmax_model") generated 2 warnings (run `cargo fix --test "causal_softmax_model" -p zkie-gpt2-124m-block` to apply 2 suggestions)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/linear_rescale_real.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/softmax_proof_research.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `prove_prepared` is never used
+  --> crates/zkie-graph/tests/softmax_proof/mod.rs:72:8
+   |
+72 | pub fn prove_prepared(
+   |        ^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `verify_prepared` is never used
+   --> crates/zkie-graph/tests/softmax_proof/mod.rs:127:8
+    |
+127 | pub fn verify_prepared(
+    |        ^^^^^^^^^^^^^^^
+
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 3 warnings (1 duplicate) (run `cargo fix --test "lmin_branch" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 2 warnings (run `cargo fix --test "graph_compute" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: `zkie-graph` (test "exp_tail_research") generated 1 warning (run `cargo fix --test "exp_tail_research" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/normalize_research.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "linear_natural") generated 1 warning (run `cargo fix --test "linear_natural" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+  --> models/gpt2-block/tests/v13_block_q8_exp.rs:30:32
+   |
+30 |     use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+   |                                ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/rescale.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "linear_rescale_real") generated 1 warning (run `cargo fix --test "linear_rescale_real" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+  --> models/gpt2-block/tests/v13_block_variable_rne.rs:28:32
+   |
+28 |     use zkie_core::pcs::whir::{Backend, Parameters};
+   |                                ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "softmax_proof_research") generated 3 warnings (run `cargo fix --test "softmax_proof_research" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-engine/tests/broadcast_sum_graph.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/linear_virtual.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/exp_lookup_research.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/builder_parameters.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "normalize_research") generated 1 warning (run `cargo fix --test "normalize_research" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-gpt2-124m-block` (lib test) generated 8 warnings (8 duplicates)
+warning: `zkie-gpt2-block` (test "v13_block_q8_exp") generated 1 warning (run `cargo fix --test "v13_block_q8_exp" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-engine/tests/sub_real.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-block` (test "v13_block_variable_rne") generated 1 warning (run `cargo fix --test "v13_block_variable_rne" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-engine` (test "broadcast_sum_graph") generated 1 warning (run `cargo fix --test "broadcast_sum_graph" -p zkie-engine` to apply 1 suggestion)
+warning: `zkie-graph` (test "rescale") generated 1 warning (run `cargo fix --test "rescale" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "exp_lookup_research") generated 1 warning (run `cargo fix --test "exp_lookup_research" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/data_node_real_fixture.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/max_exp_research.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "builder_parameters") generated 1 warning (run `cargo fix --test "builder_parameters" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "linear_virtual") generated 1 warning (run `cargo fix --test "linear_virtual" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/matrix_real.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> models/gpt2-block/tests/floor_division_graph.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-engine` (test "sub_real") generated 1 warning (run `cargo fix --test "sub_real" -p zkie-engine` to apply 1 suggestion)
+warning: `zkie-graph` (test "data_node_real_fixture") generated 1 warning (run `cargo fix --test "data_node_real_fixture" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/claim_external.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "max_exp_research") generated 1 warning (run `cargo fix --test "max_exp_research" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/rescale_exp_research.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "matrix_real") generated 1 warning (run `cargo fix --test "matrix_real" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-engine/tests/composable_real.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Commitment, GoldilocksSumcheckField as F, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-block` (test "floor_division_graph") generated 1 warning (run `cargo fix --test "floor_division_graph" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-graph` (test "rescale_exp_research") generated 1 warning (run `cargo fix --test "rescale_exp_research" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "claim_external") generated 1 warning (run `cargo fix --test "claim_external" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/rescale_numeric.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/max_research.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/protocol_versions.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `backend_bound` is never used
+  --> crates/zkie-engine/src/test_support.rs:13:15
+   |
+13 | pub(crate) fn backend_bound(p: Parameters, binding: Vec<u8>) -> Result<Backend, Error> {
+   |               ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-engine` (test "composable_real") generated 1 warning (run `cargo fix --test "composable_real" -p zkie-engine` to apply 1 suggestion)
+warning: `zkie-graph` (test "max_research") generated 1 warning (run `cargo fix --test "max_research" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "rescale_numeric") generated 1 warning (run `cargo fix --test "rescale_numeric" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "protocol_versions") generated 1 warning (run `cargo fix --test "protocol_versions" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> models/gpt2-block/tests/v13_packed_layernorm_graph.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/matrix_virtual.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "matrix_virtual") generated 1 warning (run `cargo fix --test "matrix_virtual" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-engine` (lib test) generated 1 warning
+warning: `zkie-gpt2-block` (test "v13_packed_layernorm_graph") generated 1 warning (run `cargo fix --test "v13_packed_layernorm_graph" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-graph` (lib test) generated 2 warnings (run `cargo fix --lib -p zkie-graph --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 29.16s
+     Running unittests src/lib.rs (${TARGET}/debug/deps/zkie_core-1147e4334ae566d1)
+
+running 22 tests
+test polynomial::multilinear::tests::boolean_corners_match_lsb_first_table ... ok
+test polynomial::multilinear::tests::checks_dimensions_and_supports_constant ... ok
+test polynomial::multilinear::tests::non_boolean_point_matches_independent_polynomial_and_axis_order ... ok
+test protocols::arithmetic::einsum::tests::padded_batch_returns_two_tensor_claims ... ok
+test protocols::arithmetic::matrix::tests::matrix_statement_and_openings_roundtrip ... ok
+test protocols::arithmetic::matrix::virtual_pair::tests::routes_both_virtual_claims_and_rejects_wrong_statement ... ok
+test protocols::division::wide_floor::tests::euclidean_wide_division_and_ranges ... ok
+test protocols::division::wide_floor::tests::rejects_capacity_that_could_wrap ... ok
+test protocols::lookup::public::indexed_tests::trusted_table_rejects_outputs_from_same_shape_wrong_table ... ok
+test protocols::lookup::public::indexed_tests::unique_mapping_repeats_and_rejects_wrong_rows_or_padding ... ok
+test protocols::lookup::public::tests::checked_public_addition_can_feed_exact_lookup_without_rounding ... ok
+test protocols::lookup::public::tests::checks_every_exact_pair_and_rejects_shape_errors ... ok
+test protocols::lookup::public::tests::duplicate_and_nonfunctional_rows_have_explicit_set_semantics ... ok
+test protocols::range::tests::supported_widths_and_endpoints ... ok
+test protocols::range::tests::tensor_ranges_and_negatives ... ok
+test protocols::range::tests::virtual_input_returns_bound_claim_and_rejects_tampering ... ok
+test protocols::shape::tests::validates_shape_without_overflow ... ok
+test protocols::sumcheck::equality::tests::lsb_basis_matches_independent_product_including_empty_point ... ok
+test protocols::tensor::axis_map::axis_map_tests::maps_rows_columns_and_permuted_bits ... ok
+test protocols::tensor::limbs::tests::borrow_trace_checks_comparison_and_underflow ... ok
+test protocols::tensor::limbs::tests::larger_than_u128_remains_checked_by_columns ... ok
+test protocols::tensor::limbs::tests::product_carries_match_integer_and_reject_tampering ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.60s
+
+     Running tests/add_mul_fixture.rs (${TARGET}/debug/deps/add_mul_fixture-69e106f864578507)
+
+running 1 test
+test exact_addition_feeds_authenticated_multiplication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/bounded_max.rs (${TARGET}/debug/deps/bounded_max-8fe5107c143a6c73)
+
+running 3 tests
+test max_proof_handles_q51_bounds_and_rejects_wrong_roots ... ok
+test public_constant_max_proof_rejects_changed_constant_and_output ... ok
+test real_score_max_first_layer ... ignored, requires original 64-token score tensor; large serial proof
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.53s
+
+     Running tests/constant_divisor.rs (${TARGET}/debug/deps/constant_divisor-1c397cbe1f3efcfe)
+
+running 1 test
+test euclidean_floor_bounded_and_authenticated ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.51s
+
+     Running tests/constant_floor.rs (${TARGET}/debug/deps/constant_floor-7a628b84c5873ab6)
+
+running 4 tests
+test numerator_range_is_reused_only_when_mathematically_implied ... ok
+test q51_to_q12_floor_preserves_signed_remainder_and_boundaries ... ok
+test signed_floor_and_batched_dimensions ... ok
+test virtual_floor_returns_a_claim_bound_to_its_numerator ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.02s
+
+     Running tests/logup_tensor.rs (${TARGET}/debug/deps/logup_tensor-8c7007547346536b)
+
+running 4 tests
+test heterogeneous_query_and_table_domains ... ok
+test indexed_tensor_dimensions_and_wrong_entries ... ok
+test real_q14_table_roundtrip ... ignored, requires the real Q14 EXP table and substantial serial resources
+test tensor_and_legacy_domains_are_distinct ... ok
+
+test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.58s
+
+     Running tests/metrics_scopes.rs (${TARGET}/debug/deps/metrics_scopes-84057581d2de03a7)
+
+running 1 test
+test scoped_counts_are_exclusive_and_sum_to_global ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/multipoint_dimensions.rs (${TARGET}/debug/deps/multipoint_dimensions-08298a4ffecfcfb6)
+
+running 1 test
+test merge_checks_dimensions_and_roundtrips_multiple_shapes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/native_broadcast.rs (${TARGET}/debug/deps/native_broadcast-c8bebf47a8d922e1)
+
+running 3 tests
+test affine_broadcast_handles_backend_padding_and_active_region ... ok
+test native_broadcast_opening_binds_axis_and_claim ... ok
+test supported_small_native_backend_dimensions ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/pcs_execution.rs (${TARGET}/debug/deps/pcs_execution-c64de5076ec01636)
+
+running 1 test
+test pcs_pool_configuration_preserves_commitment_and_opening ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/q14_lookup_link.rs (${TARGET}/debug/deps/q14_lookup_link-8c253dcc2a7a2256)
+
+running 1 test
+test q14_tensor_lookup_links_and_checks_valid_indices ... ignored, requires the real Q14 EXP table and serial resources
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/range_dimensions.rs (${TARGET}/debug/deps/range_dimensions-1f34a15afac035d0)
+
+running 1 test
+test ranges_use_backend_shape_and_reject_mismatches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/row_sum.rs (${TARGET}/debug/deps/row_sum-e11dae01481ff532)
+
+running 1 test
+test sums_and_statement_are_bound ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/serial_sumcheck.rs (${TARGET}/debug/deps/serial_sumcheck-e9c38ff8a9da14f7)
+
+running 1 test
+test serial_mul_reduction_matches_independent_evaluation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/tensor_projection.rs (${TARGET}/debug/deps/tensor_projection-d54a099d430cff0e)
+
+running 2 tests
+test real_q14_table_slice ... ignored, requires the real Q14 EXP table and serial resources
+test tensor_slices_bind_values_dimensions_and_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/tensor_range_fixture.rs (${TARGET}/debug/deps/tensor_range_fixture-bcda1c3b7f46d6b4)
+
+running 1 test
+test real_64k_tensor_range ... ignored, requires externally supplied 12-head integer tensor
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tensor_views.rs (${TARGET}/debug/deps/tensor_views-4b96a524cfd5b39e)
+
+running 3 tests
+test bit_slice_is_repeated_and_bound ... ok
+test broadcast_connects_rows_and_tensor ... ok
+test virtual_affine_column_routes_to_its_producer ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
+
+     Running tests/two_mul_chain_fixture.rs (${TARGET}/debug/deps/two_mul_chain_fixture-19635e257fa2ef3d)
+
+running 1 test
+test two_real_reductions_share_the_intermediate_claim ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/wide_floor.rs (${TARGET}/debug/deps/wide_floor-75cea4ca1a53c274)
+
+running 2 tests
+test wide_real_t64_chunk_measurement ... ignored, real-input component measurement; requires saved fixture
+test wide_relation_roundtrip_and_binding ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 14.66s
+
+     Running unittests src/lib.rs (${TARGET}/debug/deps/zkie_engine-06ba06a24f456a59)
+
+running 13 tests
+test execution::buckets::tests::every_length_selects_the_minimal_enabled_bucket ... ok
+test execution::buckets::tests::rejects_malformed_build_configurations ... ok
+test execution::claims::tests::collection_and_reduction ... ok
+test execution::context::model_tests::model_flow_reuses_only_bound_integer_compute ... ok
+test execution::context::tests::only_the_exact_request_reuses_computed_context ... ok
+test execution::publication::independent_bucket_tests::approved_selection_is_independent_and_canonical ... ok
+test execution::publication::tests::static_set_is_order_independent_but_binds_each_field ... ok
+test execution::verifier::tests::dispatch_is_whitelisted_and_uses_verifier_statement ... ok
+test execution::verifier::tests::public_fixture_requires_statement_relation_and_terminal ... ok
+test scheduler::serial::extensibility_tests::a_new_node_kind_of_behavior_needs_no_engine_change ... ok
+test scheduler::serial::fail_closed_program_tests::unknown_node_and_unsupported_phases_fail_closed ... ok
+test scheduler::serial::tests::rejects_missing_order_and_propagates_failure ... ok
+test storage::weights::tests::maps_static_data_and_checks_slices ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/broadcast_sum_graph.rs (${TARGET}/debug/deps/broadcast_sum_graph-8ca67042263dd66c)
+
+running 1 test
+test engine_proves_broadcast_sum_and_rejects_wrong_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/composable_real.rs (${TARGET}/debug/deps/composable_real-8b9fffd77bd56c21)
+
+running 7 tests
+test configured_plan_binds_metadata_and_rejects_legacy_injection ... ok
+test different_real_trees_and_independently_constructed_verifiers ... ok
+test missing_transcript_edges_rejected_and_shared_claim_allowed ... ok
+test substituted_virtual_witness_is_rejected_after_terminal_compute ... ok
+test terminal_only_compute_rejects_injected_intermediates ... ok
+test transcript_edge_transfers_upstream_message_into_real_downstream_challenge ... ok
+test untrusted_leaf_cannot_replace_a_committed_terminal ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+
+     Running tests/scheduler.rs (${TARGET}/debug/deps/scheduler-0bfcef6c5072d21b)
+
+running 4 tests
+test custom_strategy_also_drives_observed_execution ... ok
+test external_strategy_drives_the_same_generic_program ... ok
+test observed_dispatch_reports_and_propagates_node_failure ... ok
+test observed_dispatch_reports_each_node_without_changing_execution ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/sub_real.rs (${TARGET}/debug/deps/sub_real-949a4ed396ab6f8a)
+
+running 1 test
+test serial_engine_proves_sub_mul_graph_and_rejects_changed_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/tensor_dimension_graph.rs (${TARGET}/debug/deps/tensor_dimension_graph-793f1eb1f4ab6dbd)
+
+running 1 test
+test tensor_axis_bits_above_eight_are_proved ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running unittests src/lib.rs (${TARGET}/debug/deps/zkie_gpt2_124m_block-f2cf333b5d9085d9)
+
+running 9 tests
+test config::precision::layer_norm_tests::separate_instances_accept_valid_ranges_and_reject_inconsistent_precision ... ok
+test model::attention_score::tests::every_head_maps_to_its_fused_qkv_column_and_token ... ok
+test model::layer_norm::static_cache_tests::cached_static_roots_remain_bound_to_configuration ... ok
+test model::layer_norm::virtual_input_tests::deferred_layer_norm_claims_close_against_public_input ... ok
+test model::layer_norm::virtual_input_tests::virtual_public_input_model_path_binds_request_and_closes_claims ... ok
+test model::ln2::tests::ln2_extreme_range_component_proof_and_rejection ... ok
+test model::ln2::tests::ln2_floor_linked_component_produces_residual_claim ... ignored, requires GPT-2 fixtures; intermediate linked component proof only
+test model::ln2::tests::real_ln2_component_proof_matches_integer_reference ... ignored, requires GPT-2 fixtures; component proof only
+test model::ln2::tests::real_residual_to_ln2_component_matches_integer_reference ... ignored, requires GPT-2 fixtures
+
+test result: ok. 6 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 142.46s
+
+     Running tests/attention_score_model.rs (${TARGET}/debug/deps/attention_score_model-e8cf396c10d845ab)
+
+running 3 tests
+test real_64_score_inference ... ignored, requires captured real-weight fixtures
+test real_64_score_model ... ignored, requires captured real-weight fixtures and substantial resources
+test verify_saved_score_proof ... ignored, requires captured fixtures and saved proof
+
+test result: ok. 0 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/batch.rs (${TARGET}/debug/deps/batch-20582e495d3b814c)
+
+running 9 tests
+test batch_native_model ... ok
+test batch_saved_proof ... ignored, run with saved proof in a fresh process
+test q12_extreme_input_domain_proves_without_wrap ... ok
+test q12_zero_variance_epsilon ... ok
+test reference::tests::errors ... ok
+test reference::tests::nondefault_normalization_shift_is_rescaled ... ok
+test reference::tests::q8_constants_follow_scales ... ok
+test reference::tests::signed_floor ... ok
+test reference::tests::sqrt_neighbors ... ok
+
+test result: ok. 8 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 53.01s
+
+     Running tests/causal_softmax_inference.rs (${TARGET}/debug/deps/causal_softmax_inference-9eac90f10c92a228)
+
+running 1 test
+test real_score_to_softmax_inference ... ignored, requires real 64-token score, weight and numerical-reference artifacts
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/causal_softmax_model.rs (${TARGET}/debug/deps/causal_softmax_model-881cd7ea49e4cbff)
+
+running 18 tests
+test block_16_component_pipeline_roundtrip ... ignored, requires captured GPT-2 fixture
+test execution_configuration_preserves_model_identity_and_output ... ignored, requires captured real 64-token fixtures
+test exp_table_commitment_is_equal_across_buckets ... ignored, requires captured GPT-2 fixture
+test independent_bucket_basic_16_and_512 ... ignored, requires captured GPT-2 fixture; 512 is inference only
+test independent_bucket_saved_proof_verifier ... ignored, requires saved independent bucket proof and captured GPT-2 fixture
+test independent_saved_60_token_verify ... ignored, requires saved 60-token proof and captured real fixtures
+test independent_saved_softmax_verify ... ignored, requires saved proof and captured real fixtures
+test previous_proof_format_is_explicitly_rejected ... ignored, requires an earlier serialized proof
+test projection_precision_budget_changes_dag ... ignored, requires captured GPT-2 fixture
+test q10_512_bucket_tolerance_is_rejected ... ignored, requires the real Q10 table and captured weights
+test real_16_bucket_rectangular_proof ... ignored, requires captured GPT-2 fixture
+test real_512_bucket_construct ... ignored, requires captured GPT-2 fixture
+test real_60_independent_bucket_model ... ignored, requires captured GPT-2 fixture
+test real_60_token_prefix_model ... ignored, requires captured real fixtures, 60-token independent reference, and substantial resources
+test real_model_commit_and_inference_three_configs ... ignored, requires captured real 64-token fixtures
+test real_model_commit_inference_prove_verify ... ignored, requires real fixtures and substantial serial resources
+test rejects_output_beyond_declared_probability_budget ... ignored, requires saved proof and captured real fixtures
+test unsafe_natural_precision_is_rejected ... ignored, requires real table and projection weights at an unsafe natural precision
+
+test result: ok. 0 passed; 0 failed; 18 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/config_binding.rs (${TARGET}/debug/deps/config_binding-3617dc7c7ab258f2)
+
+running 1 test
+test q8_and_q12_instances_reject_cross_configuration_proof ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.44s
+
+     Running tests/graph_compute.rs (${TARGET}/debug/deps/graph_compute-55d51d1d179b0482)
+
+running 1 test
+test real_two_rows_match_all_graphs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.47s
+
+     Running tests/graph_inventory.rs (${TARGET}/debug/deps/graph_inventory-67c24419f7aca7b0)
+
+running 1 test
+test tensor_internal_graph_inventory ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lmin_branch.rs (${TARGET}/debug/deps/lmin_branch-0e0590d7e869608c)
+
+running 1 test
+test small_variance_uses_lmin_and_proves ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.34s
+
+     Running tests/ln2_wide_numeric.rs (${TARGET}/debug/deps/ln2_wide_numeric-92c23845437bf371)
+
+running 3 tests
+test ln2_q12_wide_extreme_inputs_are_checked ... ok
+test ln2_wide_bucket_construction_and_computation ... ignored, requires captured GPT-2 fixtures
+test real_60_ln2_wide_numeric_matches_reference ... ignored, requires captured GPT-2 fixtures
+
+test result: ok. 1 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/model.rs (${TARGET}/debug/deps/model-dbdb284df7e7d9a7)
+
+running 3 tests
+test native_input_model_commit_and_inference ... ok
+test native_q12_two_token_model ... ok
+test verify_saved_in_fresh_process ... ignored, run separately with saved proof
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 37.26s
+
+     Running tests/numeric_reference.rs (${TARGET}/debug/deps/numeric_reference-e61135c2b2dfee73)
+
+running 6 tests
+test native_capture_matches_independent_integer_reference ... ok
+test reference::tests::errors ... ok
+test reference::tests::nondefault_normalization_shift_is_rescaled ... ok
+test reference::tests::q8_constants_follow_scales ... ok
+test reference::tests::signed_floor ... ok
+test reference::tests::sqrt_neighbors ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/qkv_compute.rs (${TARGET}/debug/deps/qkv_compute-3d6029eebd1e2911)
+
+running 2 tests
+test layer_norm_closes_multiple_virtual_output_claims ... ok
+test real_64_ln_and_fused_qkv_match_integer_reference ... ignored, requires external verified GPT-2 weight fixture
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 18.44s
+
+     Running tests/qkv_model.rs (${TARGET}/debug/deps/qkv_model-191bed167282225e)
+
+running 3 tests
+test real_64_qkv_inference ... ignored, requires verified external real-weight fixture
+test real_64_qkv_model ... ignored, requires verified external real-weight fixture and substantial resources
+test verify_saved_qkv_proof ... ignored, requires saved proof and verified external real-weight fixture
+
+test result: ok. 0 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/shape512.rs (${TARGET}/debug/deps/shape512-0838e4126da0db15)
+
+running 3 tests
+test backend_512_supports_reused_integer_relations ... ok
+test layernorm_512_layout_compiles_and_commits ... ignored, large 512-token commitment; run separately when resources permit
+test token_sizes_keep_tensor_proof_layout_constant ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.97s
+
+     Running unittests src/lib.rs (${TARGET}/debug/deps/zkie_gpt2_block-7c14c82b2646b4cb)
+
+running 9 tests
+test config::instance_tests::individually_changed_instances_are_never_silently_accepted ... ok
+test config::instance_tests::instance_sources_are_independent_and_unsupported_mixes_are_rejected ... ok
+test model::prepared_tests::cached_plan_requires_exact_roots_and_frozen_configuration ... ok
+test numeric::tests::deterministic ... ok
+test numeric::tests::explicit_input_is_checked ... ok
+test numeric::tests::later_input_does_not_change_earlier_attention ... ok
+test numeric::tests::recorded_integer_witness_matches_numeric_inputs_and_is_consistent ... ok
+test numeric::tests::rne_sign_and_ties ... ok
+test numeric::tests::softmax_is_causal_and_valid ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/claim_bridge.rs (${TARGET}/debug/deps/claim_bridge-6341b7a06c060156)
+
+running 1 test
+test bridge_binds_request_slot_and_root ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/floor_division_graph.rs (${TARGET}/debug/deps/floor_division_graph-e341a42c2312f333)
+
+running 1 test
+test signed_floor_graph_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.48s
+
+     Running tests/limb_carry.rs (${TARGET}/debug/deps/limb_carry-471e615525eb1f0f)
+
+running 3 tests
+test limb_borrow_column_proof_and_negative ... ok
+test limb_convolution_column_proof_and_negative ... ok
+test signed_column_proof_and_negative_output ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running tests/model.rs (${TARGET}/debug/deps/model-9c8fe54d87242d22)
+
+running 1 test
+test supported_configuration_uses_common_model_and_rejects_unsupported_shapes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/multi_output_claims.rs (${TARGET}/debug/deps/multi_output_claims-ebc2a15476a09c7f)
+
+running 1 test
+test all_multi_output_claims_are_required_and_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/range_shared_bits.rs (${TARGET}/debug/deps/range_shared_bits-614b148a35abf102)
+
+running 3 tests
+test range_merges_weighted_slice_claims_without_extra_bit_openings ... ok
+test reuse_range_bit_tensor_without_recommitment ... ok
+test weighted_slice_routes_to_same_range_bit_roots ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+
+     Running tests/reciprocal_product.rs (${TARGET}/debug/deps/reciprocal_product-b641b3d79aff14cb)
+
+running 1 test
+test split_product_candidate_component_and_negatives ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.23s
+
+     Running tests/reciprocal_product_remainders.rs (${TARGET}/debug/deps/reciprocal_product_remainders-4ce564f1801013ea)
+
+running 1 test
+test product_quotient_and_both_remainders_bound ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.39s
+
+     Running tests/row_product.rs (${TARGET}/debug/deps/row_product-81b1d4c9e83ce359)
+
+running 1 test
+test row_product_reduces_to_two_pending_inputs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/v13_block_isqrt.rs (${TARGET}/debug/deps/v13_block_isqrt-b7b92cc98477215c)
+
+running 2 tests
+test recorded_block_roots_have_component_proof ... ok
+test sampled_block_roots_fit_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.52s
+
+     Running tests/v13_block_q8_exp.rs (${TARGET}/debug/deps/v13_block_q8_exp-716df8d84d51806c)
+
+running 2 tests
+test recorded_attention_rows_have_standalone_exp_proof ... ok
+test sampled_attention_rows_match_fixed_exp_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.27s
+
+     Running tests/v13_block_q8_gelu.rs (${TARGET}/debug/deps/v13_block_q8_gelu-c9f0877462a9db63)
+
+running 2 tests
+test actual_generated_rows_match ... ok
+test actual_rows_component_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.13s
+
+     Running tests/v13_block_variable_rne.rs (${TARGET}/debug/deps/v13_block_variable_rne-c2ad91134ad685eb)
+
+running 2 tests
+test recorded_block_rounding_batch_has_component_proof ... ok
+test sampled_block_rounding_records_fit_variable_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.00s
+
+     Running tests/v13_full_block_graph.rs (${TARGET}/debug/deps/v13_full_block_graph-6fe4d00caa32fbbe)
+
+running 2 tests
+test full_graph_compute_matches_each_numeric_stage ... ok
+test full_graph_proof_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 108.18s
+
+     Running tests/v13_full_block_model.rs (${TARGET}/debug/deps/v13_full_block_model-0133d730adea3362)
+
+running 2 tests
+test full_model_four_phases_and_rejection ... ok
+test model_commit_inference_and_request_binding ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 126.09s
+
+     Running tests/v13_packed_layernorm_graph.rs (${TARGET}/debug/deps/v13_packed_layernorm_graph-07b34e9cd405cfff)
+
+running 1 test
+test first_layernorm_graph_matches_block_and_proves ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.54s
+
+     Running tests/v13_packed_softmax_graph.rs (${TARGET}/debug/deps/v13_packed_softmax_graph-3392dd99e5f2bbf3)
+
+running 2 tests
+test real_block_causal_softmax_graph_merged ... ok
+test real_block_causal_softmax_graph_unmerged ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.69s
+
+     Running tests/wide_floor_graph.rs (${TARGET}/debug/deps/wide_floor_graph-33d74e6ca9ea17a1)
+
+running 1 test
+test wide_floor_graph_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.02s
+
+     Running unittests src/lib.rs (${TARGET}/debug/deps/zkie_graph-509c21c372db82c5)
+
+running 118 tests
+test builder::data_identity_tests::repeated_uses_have_distinct_ports_and_shared_data ... ok
+test builder::data_identity_tests::same_operator_output_uses_one_virtual_value ... ok
+test claim::merge::tests::merged_claim_matches_table_and_binds_inputs ... ok
+test claim::terminal::committed_terminal_tests::committed_terminal_checks_every_verifier_claim_against_the_same_expected_root ... ok
+test claim::terminal::committed_terminal_tests::committed_terminal_rejects_missing_extra_or_wrong_claims_and_openings ... ok
+test claim::terminal::product_terminal_tests::requires_both_openings_and_their_product ... ok
+test claim::terminal::public_multilinear_tests::evaluates_verifier_table_and_rejects_wrong_claim_or_shape ... ok
+test claim::terminal::public_multilinear_tests::exact_scaling_commutes_with_multilinear_evaluation ... ok
+test claim::terminal::public_multilinear_tests::scale_does_not_authorize_a_nonmatching_target ... ok
+test claim::terminal::public_terminal_tests::terminal_checks_claim_against_caller_owned_public_data ... ok
+test edge::transcript::tests::inputs_are_deterministic_and_require_each_source ... ok
+test graph::tests::accepts_acyclic_claim_and_transcript_dependencies ... ok
+test graph::tests::op_transcript_ports_are_unique_but_allow_fan_in_and_out ... ok
+test graph::tests::rejects_bad_endpoints_and_duplicate ... ok
+test graph::tests::rejects_joint_cycle ... ok
+test graph::tests::rejects_transcript_to_data_and_claim_between_ops ... ok
+test node::config::tests::permits_wide_signed_config_only_inside_centered_field ... ok
+test node::config::tests::rejects_bad_or_ambiguous_configuration ... ok
+test node::data_node::affine_adapter::tests::rounding_decomposition_affine_relation ... ok
+test node::data_node::dot_product_direct::linear_tests::shared_input_and_verifier_owned_row_order ... ok
+test node::data_node::dot_product_direct::tests::independent_statement_and_authenticated_terminals ... ok
+test node::data_node::linear512::tests::rounding_decomposition_affine_relation ... ok
+test node::data_node::lookup_adapter::tests::indexed_pairs_bind_to_all_three_commitments ... ok
+test node::data_node::product512::tests::authenticates_pointwise_product ... ok
+test node::data_node::product_adapter::tests::authenticates_pointwise_product ... ok
+test node::data_node::projection_adapter::tests::row_links_share_one_wide_commitment ... ok
+test node::data_node::public_tensor::tests::causal_and_active_rules_cover_padding_and_axis_order ... ok
+test node::data_node::range_adapter::tests::verifies_committed_values_and_rejects_wrong_root ... ok
+test node::data_node::shape::tests::every_length_obeys_causal_and_padding_domain ... ok
+test node::data_node::shape::tests::fixed_layouts_keep_token_and_feature_axes_distinct ... ok
+test node::data_node::tensor_view::tests::blocked_slice_maps_to_original_padded_tensor ... ok
+test node::data_node::tensor_view::tests::slices_across_chunks_and_padded_batches ... ok
+test node::data_node::tensor_view::tests::transpose_claim_preserves_evaluation_for_rectangular_axes ... ok
+test node::data_node::tensor_view::tests::transpose_heads_and_tokens_preserves_padded_mle ... ok
+test node::data_node::tensor_view::tests::wrong_block_mapping_is_rejected_by_claim_merge ... ok
+test node::op_node::add::relation::tests::exact_relation_requires_same_point_and_values ... ok
+test node::op_node::add::relation::tests::integer_bound_checks_centered_field ... ok
+test node::op_node::attention_value::tests::bucket_shapes_and_range ... ok
+test node::op_node::attention_value::tests::rectangular_causal_and_padding ... ok
+test node::op_node::batched_matmul::proof::tensor_tests::whole_tensor_and_range_claims ... ok
+test node::op_node::batched_matmul::proof::tests::reduction_and_range_return_authenticated_obligations ... ok
+test node::op_node::batched_matmul::tests::rectangular_row_major_and_q44_bounds ... ok
+test node::op_node::batched_matmul::tests::rejects_wrap_shape_range ... ok
+test node::op_node::batched_matmul::tests::signed_batch ... ok
+test node::op_node::causal_softmax::compute::tests::configuration_rejects_understated_budget_and_incompatible_scales ... ok
+test node::op_node::causal_softmax::compute::tests::output_precision_and_bucket_tolerance_are_checked ... ok
+test node::op_node::causal_softmax::compute::tests::padded_rows_and_future_positions_are_zero_in_integer_compute ... ok
+test node::op_node::causal_softmax::compute::tests::signed_half_even ... ok
+test node::op_node::causal_softmax::compute::tests::token_capacity_controls_tolerance_and_budget ... ok
+test node::op_node::causal_softmax::mask::virtual_tests::causal_mask_reduces_claim_to_score ... ok
+test node::op_node::causal_softmax::mask::virtual_tests::public_active_padding_binds_inactive_rows ... ok
+test node::op_node::causal_softmax::normalization::tests::rejects_excess_row_deviation_and_wrong_sum_root ... ok
+test node::op_node::causal_softmax::rows::virtual_tests::virtual_probability_claim_is_merged_and_reduced ... ok
+test node::op_node::exponential::relation::tests::cutoff_uses_original_input_not_rounded_grid ... ok
+test node::op_node::exponential::relation::tests::q8_exp_component_roundtrip ... ok
+test node::op_node::floor_division::relation::tests::component_roundtrip ... ok
+test node::op_node::floor_division::relation::tests::configured_24_bit_denominator_roundtrip_and_version_binding ... ok
+test node::op_node::floor_division::relation::tests::euclidean_boundaries ... ok
+test node::op_node::floor_division::relation::tests::inconsistent_remainder_is_rejected ... ok
+test node::op_node::gelu::relation::tests::boundary_values ... ok
+test node::op_node::gelu::relation::tests::component_roundtrip ... ok
+test node::op_node::integer_sqrt::relation::tests::configured_48_bit_radicand_roundtrip_and_version_binding ... ok
+test node::op_node::integer_sqrt::relation::tests::floor_root_component_roundtrip ... ok
+test node::op_node::integer_sqrt::relation::tests::root_boundaries ... ok
+test node::op_node::limb_carry::tests::rejects_invalid_and_overflowing_columns ... ok
+test node::op_node::linear::compute::tests::rejects_invalid_shapes_ranges_and_wrap ... ok
+test node::op_node::linear::compute::tests::signed_floor_and_bias_for_fused_columns ... ok
+test node::op_node::linear::proof::direct_tests::direct_claim_routes_to_inputs ... ok
+test node::op_node::linear::proof::tests::committed_linear_floor_and_bias ... ok
+test node::op_node::maximum::tamper_tests::rejects_wrong_max_and_hit ... ok
+test node::op_node::nearest_rounding::tests::signed_half_even_rounding_with_linked_commitments ... ok
+test node::op_node::normalize::tamper_tests::rejects_wrong_remainder_binding_and_missing_constraint ... ok
+test node::op_node::pair_max::relation::tests::boundaries_and_component_roundtrip ... ok
+test node::op_node::rescale::floor::virtual_quotient_tests::virtual_quotient_q51_to_q12_routes_claim_and_checks_remainder ... ok
+test node::op_node::rescale::floor::virtual_quotient_tests::virtual_quotient_reduces_negative_floor_and_rejects_wrong_remainder ... ok
+test node::op_node::rescale::linked::tests::chunk_mapping_preserves_point_evaluation_and_rejects_invalid_shapes ... ok
+test node::op_node::rescale::linked::tests::linked_floor_preserves_negative_floor_and_rejects_changed_binding ... ok
+test node::op_node::rescale::tests::checked_floor_configuration_derives_q51_to_q12_and_rejects_invalid_widths ... ok
+test node::op_node::rescale::tests::frozen_instance_rejects_wrong_precision_and_ranges ... ok
+test node::op_node::rounded_division::relation::tests::signed_ties_and_domain_are_deterministic ... ok
+test node::op_node::rounded_division::relation::tests::variable_denominator_rne_component_roundtrip ... ok
+test numeric::bounds::tests::rejects_invalid_or_overflowing_input_bounds ... ok
+test numeric::contract::tests::accumulator_bounds_reject_field_wrap_and_host_overflow ... ok
+test numeric::contract::tests::identity_binds_numeric_metadata_and_other_components ... ok
+test numeric::contract::tests::wide_signed_port_still_enforces_centered_field_limit ... ok
+test numeric::softmax_integer::tests::equal_and_masked_rows_follow_per_item_rounding ... ok
+test numeric::softmax_integer::tests::ties_and_cutoff_use_quantized_index ... ok
+test plan::arithmetic_program::compute_wiring_tests::compute_rejects_disconnected_data_and_ambiguous_ports ... ok
+test plan::arithmetic_program::compute_wiring_tests::compute_rejects_duplicate_data_slot_and_incomplete_or_reordered_execution ... ok
+test plan::arithmetic_program::compute_wiring_tests::compute_remembers_swallowed_node_errors_and_does_not_overwrite ... ok
+test plan::arithmetic_program::compute_wiring_tests::compute_requires_all_operator_ports_and_correct_edges ... ok
+test plan::arithmetic_program::tests::real_nodes_reuse_different_slots_and_virtual_must_close ... ok
+test plan::arithmetic_program::tests::verifier_plan_rejects_wrong_slot_and_missing_edge ... ok
+test plan::runtime::plan::port_position_tests::duplicate_operands_keep_distinct_positions ... ok
+test plan::runtime::tests::bit_permutation_tests::permutation_routes_and_binds ... ok
+test plan::runtime::tests::bit_reduction_tests::bit_reduction_proves_both_claims ... ok
+test plan::runtime::tests::broadcast_sum_tests::broadcast_sum_authenticates_terminal_and_rejects_invalid_proofs ... ok
+test plan::runtime::tests::gelu_graph_tests::gelu_relation_routes_and_opens_graph_claims ... ok
+test plan::runtime::tests::intermediate_fixture_tests::substituted_intermediate_root_is_rejected ... ok
+test plan::runtime::tests::linked_static_lookup_tests::lookup_static_ports_are_routed_and_bound ... ok
+test plan::runtime::tests::merged_identity_tests::relation_configuration_changes_merged_identity_descriptor ... ok
+test plan::runtime::tests::merged_identity_tests::relation_configuration_changes_unmerged_identity_descriptor ... ok
+test plan::runtime::tests::operator_owned_range_tests::new_relation_can_supply_bounds_without_central_type_registration ... ok
+test plan::runtime::tests::packed_linear_tests::packed_3_by_4_to_16_linear_reference_and_proof ... ok
+test plan::runtime::tests::pair_max_graph_tests::maximum_routes_both_inputs ... ok
+test plan::runtime::tests::q8_exp_graph_tests::exp_relation_routes_and_opens_graph_claims ... ok
+test plan::runtime::tests::root_div_graph_tests::division_and_root_route_claims ... ok
+test plan::runtime::tests::runtime_inactive_tests::guarded_inactive_edges_and_shared_terminal ... ok
+test plan::runtime::tests::shared_terminal_tests::shared_committed_node_has_two_independently_authenticated_claims ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::deferred_terminal_remains_an_explicit_obligation ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::full_domain_terminal_claims_merge_and_verify ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::native_terminal_merges_multiple_projected_claims ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::scaled_difference_binds_factor_and_both_sources ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::shared_virtual_claims_merge_and_still_close ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::shared_virtual_intermediate_reduces_each_claim_and_roundtrips ... ok
+test plan::runtime::tests::shared_virtual_dag_tests::weighted_add_binds_factor_and_both_sources ... ok
+test plan::runtime::tests::sub_relation_tests::field_subtraction_binds_ordered_inputs_and_output_to_whir_terminals ... ok
+test plan::runtime::tests::transcript_handoff_tests::edge_handoff_is_required_and_only_target_can_receive_it ... ok
+
+test result: ok. 118 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.22s
+
+     Running tests/attention_value_tensor.rs (${TARGET}/debug/deps/attention_value_tensor-9e68b49e807a8051)
+
+running 1 test
+test rectangular_proof_emits_claims_for_original_operands ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/blocked_tensor_opening.rs (${TARGET}/debug/deps/blocked_tensor_opening-0b3394fd0502bdc3)
+
+running 1 test
+test every_blocked_claim_is_opened_and_bound ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/builder_parameters.rs (${TARGET}/debug/deps/builder_parameters-8e116ec909cd244b)
+
+running 5 tests
+test feature_axis_width_controls_layernorm ... ok
+test invalid_primitive_layouts_return_errors_before_building ... ok
+test key_axis_width_controls_softmax ... ok
+test primitive_builders_reject_unknown_slots ... ok
+test unsupported_linear_layout_returns_error ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/causal_softmax_compute.rs (${TARGET}/debug/deps/causal_softmax_compute-01d6c344828e98bf)
+
+running 1 test
+test real_64_all_configs_match_independent_reference ... ignored, requires original score and offline reference artifacts
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/causal_softmax_lookup.rs (${TARGET}/debug/deps/causal_softmax_lookup-ca3e602f61e69493)
+
+running 1 test
+test three_precision_real_tables_and_boundaries ... ignored, requires generated real EXP tables
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/causal_softmax_rows.rs (${TARGET}/debug/deps/causal_softmax_rows-c13c086928ef8f2d)
+
+running 1 test
+test lookup_mask_and_row_sum_are_connected ... ignored, requires generated real EXP table
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/causal_softmax_tensor.rs (${TARGET}/debug/deps/causal_softmax_tensor-47c5f66e90d0accd)
+
+running 2 tests
+test tensor_node_all_precisions ... ignored, requires generated real EXP tables
+test tensor_nonvirtual_q12_roundtrip ... ignored, requires the directly generated Q14-to-Q12 table
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/claim_external.rs (${TARGET}/debug/deps/claim_external-171dca04843bbcd4)
+
+running 1 test
+test multiple_external_root_claims_are_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/claim_orientation.rs (${TARGET}/debug/deps/claim_orientation-37db2deac67a444c)
+
+running 2 tests
+test ambiguous_data_to_data_claim_is_rejected ... ok
+test committed_claims_flow_from_operators_to_authenticating_data ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/data_node_real_fixture.rs (${TARGET}/debug/deps/data_node_real_fixture-08581024611a2767)
+
+running 1 test
+test real_static_dynamic_and_virtual_terminals_fail_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/exp_lookup_research.rs (${TARGET}/debug/deps/exp_lookup_research-d7452b3de8ba91d3)
+
+running 1 test
+test certified_research_exp_table_lookup ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/exp_tail_research.rs (${TARGET}/debug/deps/exp_tail_research-99b51fdbf490f5b3)
+
+running 1 test
+test table_and_zero_tail_share_constrained_branches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.71s
+
+     Running tests/linear_natural.rs (${TARGET}/debug/deps/linear_natural-a43bdf1bab536086)
+
+running 1 test
+test natural_projection_claims_close_through_upstream_graphs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/linear_rescale_real.rs (${TARGET}/debug/deps/linear_rescale_real-78b078eb67fe335d)
+
+running 1 test
+test real_64_q_chunk_rescale ... ignored, requires external real fixture and substantial resources
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/linear_static_bound_checkpoint.rs (${TARGET}/debug/deps/linear_static_bound_checkpoint-41e8a49db25ba7eb)
+
+running 2 tests
+test exact_static_columns_tighten_bound_and_reject_changed_parameters ... ok
+test uniform_maximum_weight_check_rejects_q51_candidate ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/linear_virtual.rs (${TARGET}/debug/deps/linear_virtual-f4edc4a267557e21)
+
+running 1 test
+test projection_claims_close_through_upstream_graphs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+
+     Running tests/matrix_real.rs (${TARGET}/debug/deps/matrix_real-a0f0f32f07552840)
+
+running 1 test
+test real_64_q_chunk_field_product ... ignored, requires external verified 64-token GPT-2 fixture and substantial resources
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/matrix_virtual.rs (${TARGET}/debug/deps/matrix_virtual-6ecaef4069c105be)
+
+running 1 test
+test deferred_input_claims_require_upstream_authentication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/max_exp_research.rs (${TARGET}/debug/deps/max_exp_research-bef7a9a92c0364ca)
+
+running 1 test
+test row_max_to_exp_closes_shared_z ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.61s
+
+     Running tests/max_research.rs (${TARGET}/debug/deps/max_research-82951a90fe4e1083)
+
+running 1 test
+test row_max_and_subtraction_bind_same_input ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+
+     Running tests/native_broadcast.rs (${TARGET}/debug/deps/native_broadcast-a4a8a96b84b2e585)
+
+running 3 tests
+test native_source_routes_multiple_axes_and_rejects_wrong_output ... ok
+test shared_native_source_closes_distinct_broadcast_claims ... ok
+test verifier_owned_constant_needs_no_commitment_and_is_bound ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/normalize_research.rs (${TARGET}/debug/deps/normalize_research-ba35cc0cbff12708)
+
+running 1 test
+test integer_normalization_binds_input_and_output ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s
+
+     Running tests/op_node_real_fixture.rs (${TARGET}/debug/deps/op_node_real_fixture-1410dae7a44bd298)
+
+running 1 test
+test mul_reduction_authenticates_real_terminals ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/port_binding.rs (${TARGET}/debug/deps/port_binding-c017585754aec515)
+
+running 3 tests
+test bad_or_duplicate_data_bindings_are_rejected ... ok
+test shared_data_accepts_compatible_port_contracts_and_rejects_different_representations ... ok
+test v15_data_node_owns_shape_and_ports_are_derived ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/protocol_versions.rs (${TARGET}/debug/deps/protocol_versions-7c06488834e97ee9)
+
+running 1 test
+test legacy_256_proofs_are_not_accepted_as_512_versions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/q14_round_tail_lookup.rs (${TARGET}/debug/deps/q14_round_tail_lookup-68bd3bbdce857247)
+
+running 1 test
+test rounding_zero_tail_and_real_lookup ... ignored, requires the real Q14 EXP table
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/repeated_prefix.rs (${TARGET}/debug/deps/repeated_prefix-cd772294056fa75b)
+
+running 1 test
+test repeated_static_with_zero_padding_and_tamper ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests/rescale.rs (${TARGET}/debug/deps/rescale-19d8780020256eb8)
+
+running 4 tests
+test different_source_or_conversion_is_not_reused ... ok
+test euclidean_floor_down_and_exact_up_prove_end_to_end ... ok
+test rejects_invalid_precision_and_wrap_bounds ... ok
+test shared_q12_with_two_q8_consumers_and_q12_branch ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.33s
+
+     Running tests/rescale_exp_research.rs (${TARGET}/debug/deps/rescale_exp_research-c83e40dce8cc3fae)
+
+running 1 test
+test linked_rescale_to_committed_exp_table ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.07s
+
+     Running tests/rescale_numeric.rs (${TARGET}/debug/deps/rescale_numeric-497c79fe3becb379)
+
+running 1 test
+test frozen_mixed_precision_branch_proves_and_binds_configuration ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+
+     Running tests/rne_score.rs (${TARGET}/debug/deps/rne_score-42b94dca3e839ef5)
+
+running 2 tests
+test negative_q51_rounding_ties_and_bounds ... ok
+test real_q51_tensor_rne ... ignored, requires real score and C fixtures; large serial proof
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.12s
+
+     Running tests/softmax_proof_research.rs (${TARGET}/debug/deps/softmax_proof_research-2f993152709055e4)
+
+running 1 test
+test committed_softmax_full_row_inside_table ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.61s
+
+     Running tests/whir_shared_transcript_fixture.rs (${TARGET}/debug/deps/whir_shared_transcript_fixture-b6df7a0c4c2381e6)
+
+running 8 tests
+test context_framing_distinguishes_different_labels_and_messages ... ok
+test core_linear_sumcheck_authenticates_whir_terminal ... ok
+test elementwise_mul_output_reduces_to_two_authenticated_inputs ... ok
+test product_sumcheck_two_authenticated_whir_terminals ... ok
+test prover_data_cannot_be_opened_in_an_unbound_context ... ok
+test same_committed_node_verifies_two_independent_openings_in_order ... ok
+test shared_context_sumcheck_and_whir_roundtrip_and_rejections ... ok
+test unsupported_versions_and_bad_shapes_reject ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running unittests src/lib.rs (${TARGET}/debug/deps/zkie_poc_arithmetic-722226afc945fd0a)
+
+running 1 test
+test model::same_data_config_tests::configuration_alone_changes_identity_and_proofs_are_not_cross_accepted ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/instance_precision.rs (${TARGET}/debug/deps/instance_precision-788a4c99ae29f208)
+
+running 1 test
+test independent_precision_instances_are_bound_and_execute ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/model_benchmark.rs (${TARGET}/debug/deps/model_benchmark-809a61ad6442bd85)
+
+running 1 test
+test generic_integer_benchmark_uses_real_model_and_public_verifier ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/v13_arithmetic_research.rs (${TARGET}/debug/deps/v13_arithmetic_research-5939d6160bc43bb0)
+
+running 1 test
+test bounded_mul_and_addmul_use_computed_request_context ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+   Doc-tests zkie_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_gpt2_124m_block
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_gpt2_block
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_graph
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_poc_arithmetic
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
