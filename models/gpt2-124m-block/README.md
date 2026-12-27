@@ -1,6 +1,6 @@
 # GPT-2 124M Block 0 experiments
 
-The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score, causal Softmax, Attention×V, head concatenation, output projection, the first residual addition, LayerNorm 2, and the first MLP projection (c_fc). They do not implement embeddings, GELU, the second MLP projection, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
+The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score, causal Softmax, Attention×V, head concatenation, output projection, the first residual addition, LayerNorm 2, the first MLP projection (c_fc), and gelu_new. They do not implement embeddings, the second MLP projection, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
 
 The internal LayerNorm component is accessible to standalone research tests via `model::component_test_support` when the `component-test-support` feature is enabled; its constructor accepts the token count and explicit instance configuration. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
 
@@ -70,10 +70,14 @@ handles QKV, attention output projection and c_fc. See the
 
 The current Block output is GELU [T,3072] Q14 with zero padding. The checkpoint
 uses gelu_new. ModelParameters.gelu_precision and gelu_table freeze signed Q24
-to Q12 nearest-even conversion, a signed [-5,5] table, Q14 values and constrained
+to Q12 nearest-even conversion, an even correction table on [0,5], Q14 values and constrained
 identity/zero tails. The table is static and native-sized, shared by all feature
 chunks; each input claim reduces through the existing Linear direct-claim path.
 Inference retains the GELU trace in the request witness context. The old fixed-Q8
 GELU remains a historical reduced-model relation, not this model's activation.
 See [Step 4.2.10](../../research/step4210-gelu/REPORT.md) for numerical bounds,
 full-model evidence and limitations. No mlp.c_proj is included.
+
+The selected GELU Q12/Q14 instance uses the nonnegative correction table,
+domain32768, with output integers unchanged. Its new relation/publication
+identity is intentionally distinct from the signed-table baseline.

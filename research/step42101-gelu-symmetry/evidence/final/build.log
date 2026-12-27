@@ -1,0 +1,125 @@
+   Compiling p3-merkle-tree v0.7.0 (<workspace>/vendor/p3-merkle-tree)
+   Compiling p3-whir v0.7.0
+   Compiling zkie-core v0.1.0 (<workspace>/crates/zkie-core)
+   Compiling zkie-graph v0.1.0 (<workspace>/crates/zkie-graph)
+   Compiling zkie-engine v0.1.0 (<workspace>/crates/zkie-engine)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<workspace>/models/gpt2-124m-block)
+warning: unused imports: `Conversion`, `DataSpec`, `NumericPort`, and `Rounding`
+ --> models/gpt2-124m-block/src/graph/causal_softmax.rs:7:19
+  |
+7 |     CompiledSpec, Conversion, DataSource, DataSpec, NumericPort, ProofDagId, Rounding,
+  |                   ^^^^^^^^^^              ^^^^^^^^  ^^^^^^^^^^^              ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `NumericBinding`
+ --> models/gpt2-124m-block/src/graph/causal_softmax.rs:9:37
+  |
+9 | use zkie_graph::port::{ComputeRole, NumericBinding};
+  |                                     ^^^^^^^^^^^^^^
+
+warning: function `compile` is never used
+   --> models/gpt2-124m-block/src/graph/attention_value.rs:169:15
+    |
+169 | pub(crate) fn compile(
+    |               ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `attention_value_dag` is never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:391:19
+    |
+198 | impl CausalSoftmaxComponent {
+    | --------------------------- method in this implementation
+...
+391 |     pub(crate) fn attention_value_dag(
+    |                   ^^^^^^^^^^^^^^^^^^^
+
+warning: method `static_terminal` is never used
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:45:19
+   |
+43 | impl Commitments {
+   | ---------------- method in this implementation
+44 |     /// Supplies an already authenticated static tensor to an internal component.
+45 |     pub(crate) fn static_terminal(
+   |                   ^^^^^^^^^^^^^^^
+
+warning: methods `input_root` and `input_range` are never used
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:77:19
+   |
+76 | impl Proof {
+   | ---------- methods in this implementation
+77 |     pub(crate) fn input_root(&self, chunk: usize) -> Option<&Commitment> {
+   |                   ^^^^^^^^^^
+...
+81 |     pub(crate) fn input_range(
+   |                   ^^^^^^^^^^^
+
+warning: method `affine_weights` is never used
+   --> models/gpt2-124m-block/src/model/layer_norm.rs:246:19
+    |
+227 | impl LayerNormComponent {
+    | ----------------------- method in this implementation
+...
+246 |     pub(crate) fn affine_weights(&self) -> (&[i64], &[i64]) {
+    |                   ^^^^^^^^^^^^^^
+
+warning: field `beta` is never read
+  --> models/gpt2-124m-block/src/model/ln2.rs:10:5
+   |
+ 7 | pub(crate) struct Component {
+   |                   --------- field in this struct
+...
+10 |     beta: Vec<i64>,
+   |     ^^^^
+
+warning: field `remainder` is never read
+  --> models/gpt2-124m-block/src/model/ln2.rs:19:16
+   |
+15 | pub(crate) struct Witness {
+   |                   ------- field in this struct
+...
+19 |     pub(crate) remainder: Vec<i64>,
+   |                ^^^^^^^^^
+
+warning: method `precision` is never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:146:19
+    |
+ 21 | impl Component {
+    | -------------- method in this implementation
+...
+146 |     pub(crate) fn precision(&self) -> Config {
+    |                   ^^^^^^^^^
+
+warning: methods `output_claims`, `lift`, `prove_linked`, and `verify_linked` are never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:189:8
+    |
+188 | impl Component {
+    | -------------- methods in this implementation
+189 |     fn output_claims(
+    |        ^^^^^^^^^^^^^
+...
+236 |     fn lift(
+    |        ^^^^
+...
+307 |     pub(crate) fn prove_linked(
+    |                   ^^^^^^^^^^^^
+...
+425 |     pub(crate) fn verify_linked(
+    |                   ^^^^^^^^^^^^^
+
+warning: methods `prove` and `verify` are never used
+   --> models/gpt2-124m-block/src/model/mlp.rs:200:12
+    |
+ 26 | impl Component {
+    | -------------- methods in this implementation
+...
+200 |     pub fn prove(
+    |            ^^^^^
+...
+239 |     pub fn verify(
+    |            ^^^^^^
+
+warning: `zkie-gpt2-124m-block` (lib) generated 12 warnings (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 2 suggestions)
+    Finished `release` profile [optimized] target(s) in 22.00s
+  Executable tests/causal_softmax_model.rs (<target>/release/deps/causal_softmax_model-affbcc9d0a1750fd)

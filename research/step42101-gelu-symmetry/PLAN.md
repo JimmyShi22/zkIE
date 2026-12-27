@@ -7,3 +7,5 @@ Run component boundaries and negatives before one final real-model proof,
 independent verifier, integer/FP32 comparison and Workspace ordinary regression.
 Preserve research security, frozen instance config, explicit variant binding,
 three native query chunks and one static table. Report retained PCS and limits.
+
+Final source 70b00985 passed selected full-model and separate-process validation, old integer equality, T16/T512 basics, Workspace314/0/49, Release/default/fmt. See VALIDATION.md.

@@ -119,3 +119,10 @@ observed input histogram. Return virtual input claims to their existing producer
 authenticate a native-sized static table once, and keep all branch/index/remainder
 constraints. Numerical table-generation certificates and native FP32 comparisons
 belong in research; production Compute consumes deterministic integers.
+
+For symmetric lookup transformations, prove integer rounding compatibility,
+including tie parity, before replacing the table. Reuse authenticated bit
+roots through Core adapters; a derived sign must refer to the rounded value,
+not the original input. Padded lookup domains do not remove valid-index
+requirements. Report actual nested PCS/range counts rather than table-size
+reductions alone.

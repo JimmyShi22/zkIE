@@ -141,3 +141,10 @@ binds ports, shapes, the approved table and frozen configuration; model/gelu
 composes feature chunks and the existing c_fc producer. Engine has no GELU case.
 The real Block remains the only Model entry. Research step4210-gelu contains
 the numerical reference, table rounding certificate and measurements.
+
+### GELU symmetric correction
+The formal Tensor GELU instance uses its frozen even-correction variant.
+Core range bit slices authenticate existing range bit planes; Graph combines
+RNE, sign reuse, exact bounded saturation and native indexed lookup.
+The model binds the approved table and precision; Engine remains generic.
+See research/step42101-gelu-symmetry for measured costs and configuration limits.

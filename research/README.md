@@ -20,3 +20,7 @@ models, while `models/gpt2-124m-block` is the real-input implementation.
 Existing directories, links and reproduction scripts remain in place. For a
 historical result, use the specific source revision and fixtures cited by its
 report.
+
+- [Step 4.2.10.1: symmetric GELU](step42101-gelu-symmetry/REPORT.md):
+  exact baseline integer equality, reused quotient sign bit, bounded clipping;
+  old signed-table experiment retained in step4210-gelu.
