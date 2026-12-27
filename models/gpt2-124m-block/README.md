@@ -2,7 +2,7 @@
 
 The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score, causal Softmax, Attention×V, head concatenation, output projection, the first residual addition, and LayerNorm 2. They do not implement embeddings, MLP, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
 
-The internal LayerNorm component is accessible to standalone research tests via `model::component_test_support`; its constructor accepts the token count and explicit instance configuration. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
+The internal LayerNorm component is accessible to standalone research tests via `model::component_test_support` when the `component-test-support` feature is enabled; its constructor accepts the token count and explicit instance configuration. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
 
 The verifier checks the integer calculation and its committed ranges. Native floating-point inputs and outputs are offline calibration and quality data, never execution witnesses. The proof configuration uses experimental security parameters; no FP32 bit-exactness or production-security claim is made.
 
@@ -18,7 +18,7 @@ integer. See `docs/development/step423-score-plan.md` and
 `research/step423-attention-score/DESIGN.md` for the supported domain,
 proof composition and reproducibility.
 
-The internal causal Softmax component composes the fixed-capacity score relation with the reusable tensor-level causal Softmax. Scores remain Q51 until the single EXP-index rounding. Q10/Q12/Q14 EXP indices produce Q20 outputs. Inference selects a per-row approximate C; the proof checks the EXP and bounded normalization relations rather than the C search procedure. The input, static table, mask and instance configuration are bound by the model's ProofDAGId. See the [numerical design](../../research/step424-causal-softmax/DESIGN.md), [results and evidence](../../research/step424-causal-softmax/REPORT.md), and [stage plan](../../docs/development/step424-causal-softmax-plan.md). The proof attests the fixed integer relation; native FP32 and offline Attention×V are quality comparisons only.
+The internal causal Softmax component composes the fixed-capacity score relation with the reusable tensor-level causal Softmax. Scores remain Q51 until the single EXP-index rounding. The earlier Q10/Q12/Q14 index experiment used Q20 output; the current model configures output precision per instance. Inference selects a per-row approximate C; the proof checks the EXP and bounded normalization relations rather than the C search procedure. The input, static table, mask and instance configuration are bound by the model's ProofDAGId. See the [numerical design](../../research/step424-causal-softmax/DESIGN.md), [results and evidence](../../research/step424-causal-softmax/REPORT.md), and [stage plan](../../docs/development/step424-causal-softmax-plan.md). The proof attests the fixed integer relation; native FP32 and offline Attention×V are quality comparisons only.
 
 Execution settings are independent of precision. `config::execution::ExecutionConfig` defaults to 16 PCS workers; choose `pcs_threads: 1` for serial operation. Build resources once with `resources()` and place them in `ModelParameters.resources` before constructing the Block or verifier. Model graph specifications are organized under `graph/` and each model lifecycle entry under `model/`.
 
@@ -46,7 +46,11 @@ LN2 uses its own Block 0 gamma, beta and frozen configuration. The Q51
 residual is converted using signed Euclidean floor to a constrained 19-bit Q12
 input; outputs outside that range are rejected. LN2 uses a configured 48-bit
 square-root radicand and 24-bit positive divisor; LN1 retains its previous
-40/20-bit settings. The graph routes the residual through the conversion to
-LN2; the existing LN input terminals are materialized as three committed chunks
-and those roots are reused by the conversion proof. Thus the input is not yet
-fully commitment-free; see the Step 4.2.8 report for counts and limits.
+40/20-bit settings. The graph routes the residual through the independent conversion to LN2.
+The three converted chunks are virtual: LayerNorm input claims and the
+quotient-range claim reduce through Rescale to the Residual producer. Public
+LN1 input claims are evaluated directly by the verifier. A/B, the Rescale
+remainder, and necessary internal witnesses retain their commitments and
+constraints. See the [final A report](../../research/step428-final/REPORT.md)
+for actual counts and coverage; archived B/D/E experiments are not production
+model paths.

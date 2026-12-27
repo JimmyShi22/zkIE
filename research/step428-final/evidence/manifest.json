@@ -1,0 +1,45 @@
+{
+  "source_commit": "17a493eeb152eb1eb30dbba441ce017859d08df2",
+  "source_tree": "2f1635836c8db53a92ac77c9a7e3789f06399bc9",
+  "security_bits": 32,
+  "pow_bits": 10,
+  "pcs_threads": 16,
+  "artifacts": {
+    "proof.bin": {
+      "sha256": "a8ca236b713434301c72fab1777d0f81f2c0a575fd24b1c3946b025a2fe3d29f",
+      "bytes": 13426896
+    },
+    "commitment.bin": {
+      "sha256": "77d121594153dd7c6bf9a2987216d9cbb8a608ec888ab509f32b39cc56e1336d",
+      "bytes": 1897
+    },
+    "identity.bin": {
+      "sha256": "90d08bf2abc230e84a1b5400a75f9027d180f7e429ad8975dfd28adcb7b764ee",
+      "bytes": 32
+    },
+    "test-binary": {
+      "sha256": "255889ac5247deeda51a50bd35398b30877bbae958a25da377d78e8f8bb40020",
+      "bytes": 5791672
+    }
+  },
+  "dag_id": "a5b25d0f25f0d7881b3bdb5cd4b195036a0e4fcea9cb11a8b6bb5366a5b28379",
+  "workspace_test_commit": "0b42efb33e3b8d9b717dc2c31752475db88eb3c4",
+  "difference_from_benchmark_commit": "one test-only assertion, no executable model source changed",
+  "bucket_identity": "7884e5f106bb073b1d35ee38c9cae9e3609f31fc1fd91823eb97d1992d27a49b",
+  "previous_A_bucket_identity": "457283dc85834f2f723f054900aa772ed02853f30872759ca16f39466db3eed9",
+  "evidence_sha256": {
+    "buckets.log": "a81479faa3a0b257e9b62acd27b1f4fe87b4ed87a5acace97d949d23b3e18d58",
+    "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "independent.log": "1af7965461931611a9f4268fddaaaf7a58fac843eb5099f0f5daa6975fa613c0",
+    "model.log": "45f965ad350cc35887c0617f213b709bc48a57029d9aa73ada602dcdb3ede790",
+    "precision.log": "59e71903f3da543fbfbcb662d02e13ed10cdc181337e5b78bd9e9ae66ca6226e",
+    "workspace-corrected-test.log": "03a136a702b134e04d876a69875bc4219dfc632e905e5ff7bdaafe191871e7fb",
+    "workspace-debug-no-run.log": "e4e1a199bd0a4b62646ad25a5ef80112d33161ee13ed32f1de1f70755279e190",
+    "workspace-doc.log": "2f8742a1e72a2f922eff4209a26a53a9018b7a044174943bd26bace01cdc54fb",
+    "workspace-first.log": "ae78effa92f6ce6f76d8fbcb4e4f5b9e93503fbab331eb36bc0c49c3548eff45",
+    "workspace-launch-retry.log": "5fdf03370ed63b1b2dedd0118d4951d5f133b8c2c8d7070fb8769d90bf137a26",
+    "workspace-release-no-run.log": "e876a0fe645cd0e0b7c9a34e84ee0c68404488a66ee426e68aa3b6c07d11fa19",
+    "workspace-remaining.log": "a94eb768e69e9f9308eace7de21110c36470c36fcfb50275a40f32b34b07fd49",
+    "workspace-summary.json": "8d40a963fb8491f06fd133dd0fe348ca39acba5ab7b793d1386537a1c78e9584"
+  }
+}

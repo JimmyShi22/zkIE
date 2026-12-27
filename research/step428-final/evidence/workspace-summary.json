@@ -1,0 +1,12 @@
+{
+  "workspace_test_commit": "0b42efb33e3b8d9b717dc2c31752475db88eb3c4",
+  "benchmark_commit": "17a493eeb152eb1eb30dbba441ce017859d08df2",
+  "workspace_test_targets": 97,
+  "passed": 311,
+  "failed_after_fix": 0,
+  "ignored": 49,
+  "details": "35 targets completed, one target had one assertion failure after another test passed; corrected failed test alone; executed remaining 61 targets. Original ignored tests were not run. Historical B/D tests moved to research archive are excluded.",
+  "workspace_doc_exit": 0,
+  "workspace_release_all_targets_no_run_exit": 0,
+  "fmt_exit": 0
+}

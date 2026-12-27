@@ -27,6 +27,8 @@ remain. B/D model implementations and their experiments are archived, and
 generic Core protocols remain. The proof encoding and bound graph identity
 change; earlier proof bytes are not claimed compatible.
 
-The real 60-token candidate, independent verifier, controls and T16/T512
-inference checks passed before the final code cleanup. Final-source Workspace
-regression and the final benchmark remain to be recorded separately.
+The final source passed the real 60-token model, separate-process proof
+verification, controls and T16/T512 build/commit/inference. Workspace
+regression passed as a documented split run after correcting one obsolete
+test assertion; Release test-target compilation and formatting passed.
+See REPORT.md for counts, identities, artifact hashes and limitations.

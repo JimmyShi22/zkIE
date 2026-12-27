@@ -81,3 +81,15 @@ semantics that differ between instances or from an older operator must be
 reported and bound to the graph identity; sharing an interface does not imply
 identical output. Core supplies reusable relations, Graph owns the operator and
 claim wiring, Engine owns general execution, and Models compose instances.
+
+## LayerNorm and deferred input claims
+
+The real Block configures LN1 and LN2 as instances of the same Tensor
+LayerNorm. A separate Rescale node performs the signed floor conversion into
+LN2; derive its shift and checked range from the frozen ports. A deferred
+input represents an obligation returned to the caller, not an already closed
+claim. The enclosing execution must merge all claims of the same source and
+route them to its producer, or evaluate an authenticated public input. Keep
+remainder and range constraints and the request binding intact. The historic
+B/D experiments and their original buildable revision are indexed in
+[the archive](../../research/step428-final/ARCHIVE.md).

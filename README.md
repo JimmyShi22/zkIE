@@ -31,7 +31,7 @@ use the commit recorded by a report when reproducing a historical command.
 Native Hint files and calibration research are offline quality evidence, not
 inputs to the deterministic proof-mode execution.
 
-The real GPT-2 124M Block 0 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It includes LN1, fused QKV, scaled attention score, causal Softmax, Attention×V, head concatenation and output projection for the real 60-token input in the 64-token bucket; residual and later operators remain outside the current scope. See the [score plan](docs/development/step423-score-plan.md) and [results](research/step423-attention-score/RESULTS.md). The earlier LN-only 2/16/32/64-token studies are retained.
+The real GPT-2 124M Block 0 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It includes LN1, fused QKV, scaled attention score, causal Softmax, Attention×V, head concatenation, output projection, residual and LN2 for the real 60-token input in the 64-token bucket; MLP and later operators remain outside the current scope. See the [score plan](docs/development/step423-score-plan.md) and [results](research/step423-attention-score/RESULTS.md). The earlier LN-only 2/16/32/64-token studies are retained.
 
 The [PCS execution and directory study](research/step4241-pcs/PLAN.md) records the configurable PCS worker pool and the serial and parallel measurements.
 
@@ -46,3 +46,5 @@ Step 4.2.4.4 uses independent bucket commitments and native tensor domains: see 
 Step 4.2.4.4 structure-only closeout uses the unified real Block entry and retains independent buckets: [plan](research/step4244-buckets-logup/ARCHITECTURE-FINISH-PLAN.md), [reproduction](research/step4244-buckets-logup/REPRODUCE-ARCHITECTURE.md), [results](research/step4244-buckets-logup/ARCHITECTURE-FINISH-REPORT.md).
 
 The real GPT-2 Block has one formal Model lifecycle and request-bound witness context; independent component tests use test adapters. See [single-model plan](research/step4244-buckets-logup/SINGLE-MODEL-PLAN.md) and [results](research/step4244-buckets-logup/SINGLE-MODEL-REPORT.md).
+
+Step 4.2.8 consolidates production LayerNorm A with configured LN1/LN2 and a separate Rescale: [report](research/step428-final/REPORT.md), [experiment archive](research/step428-final/ARCHIVE.md).

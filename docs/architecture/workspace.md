@@ -97,3 +97,7 @@ semantics that differ between instances or from an older operator must be
 reported and bound to the graph identity; sharing an interface does not imply
 identical output. Core supplies reusable relations, Graph owns the operator and
 claim wiring, Engine owns general execution, and Models compose instances.
+
+### LayerNorm A and conversion
+
+The Block composes one configured Tensor LayerNorm implementation for LN1 and LN2. LN2 uses a separate generic signed-floor Rescale. Its quotient is virtual: LayerNorm consumers and the quotient range claim are merged and reduced to the residual producer. Public LN1 input claims close by direct evaluation. Necessary auxiliary, remainder and protocol witness commitments remain. The enclosing graph must close every deferred claim; a local relation verifier does not constitute closure. See [the measured report](../../research/step428-final/REPORT.md).
