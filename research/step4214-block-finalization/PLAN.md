@@ -12,3 +12,5 @@ Baseline: 5ba9a7c9ffa54186846ff218bdead13085655b6a.
 - Final report must identify tested source, actual coverage, retained costs, replay manifest and limitations. Native fast-forward update of existing V2 only; release resources and wait for review.
 
 Status: baseline and architecture read; implementation in progress. No new acceptance claimed.
+
+Final status: all scheduled single-Block acceptance completed on e8eaeb7; see REPORT.md/VALIDATION.md. Delivery awaiting normal V2 push and resource release receipt. No multilayer work.

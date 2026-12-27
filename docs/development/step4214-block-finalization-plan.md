@@ -11,11 +11,4 @@ Baseline: 5ba9a7c9ffa54186846ff218bdead13085655b6a.
 - After source freeze: real60/T64 full Model, saved-proof independent process, integer reference and negative controls; workspace ordinary runtime tests, fmt, Debug/Release targets, T16/T512 basic checks. No full proofs for intermediate candidates.
 - Final report must identify tested source, actual coverage, retained costs, replay manifest and limitations. Native fast-forward update of existing V2 only; release resources and wait for review.
 
-Status: baseline and architecture read; implementation in progress. No new acceptance claimed.
-
-Implementation checkpoint: explicit policies and definition binding; Floor LN;
-flat Block ownership with borrowed execution views; no repeated verifier subtree
-construction; Block timing ownership; Core Witness slices; actual residual input
-configuration; explicit layer publication identity; old RNE research namespace.
-Mixed offline oracle and same-coordinate four-strategy comparison are saved.
-Final full Model/workspace/replay acceptance is pending source freeze.
+Status: implemented and verified on frozen source e8eaeb7e894728f211111d929a71f6df13f3b8bc. Real60/T64 complete Model, separate saved-proof verification, integer references, controls, ordinary Workspace runtime, Debug/Release targets, fmt and T16/T512 basics passed. Final report/evidence commit follows; no new executable changes after acceptance. See research/step4214-block-finalization/REPORT.md and VALIDATION.md. Delivery receipt records remote head and resource release. No multilayer execution; output/input range incompatibility remains a documented future decision.

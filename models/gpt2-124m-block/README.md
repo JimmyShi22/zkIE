@@ -119,3 +119,5 @@ Inference stores conversion witnesses for Prove reuse. Only PCS is parallel.
 See [Step 4.2.12](../../research/step4212-second-residual/REPORT.md) for the
 final measured acceptance scope, numerical migration and reproduction.
 This is one Block only; no multilayer execution is implemented.
+
+Step 4.2.14 keeps one `Gpt2Block` with flat local component ownership and explicit instance rounding. See [finalization report](../../research/step4214-block-finalization/REPORT.md) for validation and separate sampled/static I/O contracts.

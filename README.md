@@ -51,3 +51,5 @@ Step 4.2.8 consolidates production LayerNorm A with configured LN1/LN2 and a sep
 
 
 Workspace ownership and extension locations are documented in [the architecture guide](docs/architecture/workspace.md); historical experiments are indexed in [research](research/README.md).
+
+Current single-Block finalization: [Step 4.2.14 report](research/step4214-block-finalization/REPORT.md). LN product conversions use Floor; external requantization uses nearest ties toward positive infinity. Q12 I/O does not by itself guarantee next-layer range compatibility; no multilayer execution is included.
