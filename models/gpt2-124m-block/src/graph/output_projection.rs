@@ -23,7 +23,7 @@ pub(crate) fn compile(
     bias_roots: &[Commitment],
     ln2_instance: super::ln2::Instance<'_>,
     mlp_instance: super::linear::Instance<'_>,
-) -> Result<(ProofDagId, NodeId, NodeId), &'static str> {
+) -> Result<(ProofDagId, NodeId, NodeId, NodeId, NodeId), &'static str> {
     let (mut graph, mut spec, context) =
         super::attention_value::build(graph, spec, score, soft, table, security, pow, av)?;
     let template = spec
@@ -187,7 +187,7 @@ pub(crate) fn compile(
     ));
     let (residual, residual_output, residual_port, residual_config) =
         super::residual::build(&mut graph, &mut spec, output, &yp, op, av.tokens)?;
-    let (ln2_rescale, ln2, ln2_output, ln2_nodes) = super::ln2::build(
+    let (ln2_rescale, ln2, ln2_output, shared_input, ln2_nodes) = super::ln2::build(
         &mut graph,
         &mut spec,
         residual_output,
@@ -210,7 +210,7 @@ pub(crate) fn compile(
         activation.0,
         activation.1,
     )?;
-    let (mlp_proj, _, mlp_proj_config) = super::linear::build(
+    let (mlp_proj, mlp_proj_output, mlp_proj_config) = super::linear::build(
         &mut graph,
         &mut spec,
         gelu_output,
@@ -222,7 +222,12 @@ pub(crate) fn compile(
             projection: None,
         },
     )?;
+    let (last_rescale, add2, rounded_node, last_nodes) =
+        super::block_output::build(&mut graph, &mut spec, shared_input, mlp_proj_output, proj.0)?;
     let mut dependencies = vec![
+        (add2, last_rescale),
+        (add2, ln2_rescale),
+        (last_rescale, mlp_proj),
         (mlp_proj, gelu),
         (gelu, mlp),
         (mlp, ln2),
@@ -236,28 +241,42 @@ pub(crate) fn compile(
     } else {
         dependencies.push((view, upstream));
     }
+    let mut outputs = std::collections::HashMap::new();
+    let mut inputs = std::collections::HashMap::new();
     for (consumer, producer) in dependencies {
-        let from = graph
-            .add_port(Port {
-                node: consumer,
-                kind: EdgeKind::Transcript,
-                direction: Direction::Output,
-            })
-            .map_err(|_| "projection transcript")?;
-        let to = graph
-            .add_port(Port {
-                node: producer,
-                kind: EdgeKind::Transcript,
-                direction: Direction::Input,
-            })
-            .map_err(|_| "projection transcript")?;
+        let from = if let Some(&p) = outputs.get(&consumer) {
+            p
+        } else {
+            let p = graph
+                .add_port(Port {
+                    node: consumer,
+                    kind: EdgeKind::Transcript,
+                    direction: Direction::Output,
+                })
+                .map_err(|_| "projection transcript output")?;
+            outputs.insert(consumer, p);
+            p
+        };
+        let to = if let Some(&p) = inputs.get(&producer) {
+            p
+        } else {
+            let p = graph
+                .add_port(Port {
+                    node: producer,
+                    kind: EdgeKind::Transcript,
+                    direction: Direction::Input,
+                })
+                .map_err(|_| "projection transcript input")?;
+            inputs.insert(producer, p);
+            p
+        };
         graph
             .add_edge(Edge {
                 from,
                 to,
                 kind: EdgeKind::Transcript,
             })
-            .map_err(|_| "projection transcript")?;
+            .map_err(|_| "projection transcript edge")?;
     }
     let mut nodes = spec.node_configs.nodes().to_vec();
     if let Some(rescale) = rescale {
@@ -294,6 +313,7 @@ pub(crate) fn compile(
     nodes.push(mlp_config);
     nodes.push(gelu_config);
     nodes.push(mlp_proj_config);
+    nodes.extend(last_nodes);
     nodes.push(NodeConfig {
         instance: linear.0 as u64,
         relation: "linear-direct-claim-static-column-bound-v2".into(),
@@ -346,5 +366,7 @@ pub(crate) fn compile(
         spec.id().map_err(|_| "projection dag")?,
         residual_output,
         gelu_output,
+        shared_input,
+        rounded_node,
     ))
 }

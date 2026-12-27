@@ -1,4 +1,4 @@
-//! LN2 graph assembly: configured floor conversion and independent LN instance.
+//! LN2 graph assembly: configured nearest-even conversion and independent LN instance.
 use super::builder::{dataspec, link, numerics};
 use crate::config::{self, Config};
 use zkie_graph::node::config::{NodeConfig, Parameter};
@@ -21,19 +21,24 @@ pub(super) fn build(
     ln_dag: ProofDagId,
     static_roots: &[u8],
     tokens: usize,
-) -> Result<(NodeId, NodeId, NodeId, Vec<NodeConfig>), &'static str> {
-    use zkie_graph::node::op_node::rescale::Conversion;
+) -> Result<(NodeId, NodeId, NodeId, NodeId, Vec<NodeConfig>), &'static str> {
+    use zkie_graph::node::op_node::rescale::nearest_even::Config as RneConfig;
     config::validate_layer_norm(config, 768)?;
-    let conversion = Conversion::checked_floor_down(
+    let target = u8::try_from(config.fx).map_err(|_| "ln2 precision")?;
+    let shift = residual_port
+        .fraction_bits
+        .checked_sub(target)
+        .ok_or("ln2 rescale precision")?;
+    let floor = RneConfig::new(
         residual_port.fraction_bits,
-        u8::try_from(config.fx).map_err(|_| "ln2 precision")?,
+        target,
+        config::input_width(config)
+            .checked_add(shift)
+            .ok_or("ln2 rescale width")?,
         config::input_min(config),
         config::input_width(config),
     )?;
-    conversion.validate_linked_source(residual_port.min, residual_port.max)?;
-    let Conversion::FloorDown(floor) = conversion else {
-        return Err("ln2 rescale");
-    };
+    floor.validate_linked_source(residual_port.min, residual_port.max)?;
     let rescale = graph.add_node(NodeKind::Op);
     link(
         graph,
@@ -44,7 +49,7 @@ pub(super) fn build(
         residual_port.clone(),
     )?;
     let q = graph.add_node(NodeKind::Data);
-    let qp = numerics(
+    let mut qp = numerics(
         residual_port.clone(),
         vec![tokens as u64, 768],
         "ln2-input-fixed-v2",
@@ -53,6 +58,10 @@ pub(super) fn build(
         config::input_min(config),
         -config::input_min(config) - 1,
     );
+    qp.rounding = zkie_graph::numeric::contract::Rounding::NearestTiesEven;
+    qp.conversion = zkie_graph::numeric::contract::Conversion::Requantize {
+        divisor: 1u64 << floor.shift,
+    };
     let qw = link(graph, spec, q, rescale, ComputeRole::Write, qp.clone())?;
     spec.data_nodes
         .push(dataspec(q, DataSource::Virtual { producer_port: qw }, &qp));
@@ -120,11 +129,11 @@ pub(super) fn build(
     spec.static_commitments.extend_from_slice(static_roots);
     spec.rules.extend_from_slice(&ln_dag.0);
     spec.relation_versions
-        .extend(b";ln2-rescale-signed-floor-v1;ln2-tensor-v1");
+        .extend(b";ln2-rescale-nearest-even-v1;ln2-tensor-v1");
     let nodes = vec![
         NodeConfig {
             instance: rescale.0 as u64,
-            relation: "rescale-floor-virtual-quotient-v3".into(),
+            relation: "rescale-rne-virtual-quotient-v1".into(),
             parameters: vec![
                 (
                     "source_fraction".into(),
@@ -137,11 +146,11 @@ pub(super) fn build(
                 ("shift".into(), Parameter::Unsigned(u64::from(floor.shift))),
                 (
                     "numerator_min".into(),
-                    Parameter::Signed(floor.numerator_min),
+                    Parameter::Signed(-(1i64 << floor.input_bits)),
                 ),
                 (
                     "numerator_bits".into(),
-                    Parameter::Unsigned(u64::from(floor.numerator_bits)),
+                    Parameter::Unsigned(u64::from(floor.input_bits)),
                 ),
                 ("quotient_min".into(), Parameter::Signed(floor.quotient_min)),
                 (
@@ -182,5 +191,5 @@ pub(super) fn build(
             ],
         },
     ];
-    Ok((rescale, ln, output, nodes))
+    Ok((rescale, ln, output, q, nodes))
 }

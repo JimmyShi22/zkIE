@@ -26,6 +26,18 @@ impl Proof {
     }
 }
 impl Component {
+    pub fn output_columns(&self) -> Result<usize, &'static str> {
+        let c = self.op.config();
+        let lanes = 1usize
+            .checked_shl(self.backend.num_variables() as u32)
+            .ok_or("linear capacity")?;
+        Ok(c.output_features.next_power_of_two().min(
+            lanes
+                / c.rows
+                    .next_power_of_two()
+                    .max(c.input_features.next_power_of_two()),
+        ))
+    }
     pub fn padding_row(&self) -> &[i64] {
         &self.padding_row
     }

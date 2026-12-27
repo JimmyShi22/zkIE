@@ -19,3 +19,5 @@ pub(crate) mod residual;
 pub(crate) mod linear;
 
 mod gelu;
+
+mod block_output;

@@ -423,3 +423,5 @@ pub mod reciprocal_product;
 pub mod linked;
 
 pub mod floor;
+
+pub mod nearest_even;

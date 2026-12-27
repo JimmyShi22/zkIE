@@ -105,6 +105,12 @@ pub struct Trace {
     rounded: rne::Witness,
     columns: Vec<Vec<i64>>,
 }
+#[cfg(feature = "research-test-hooks")]
+impl Trace {
+    pub fn research_input(&self) -> &[i64] {
+        &self.rounded.columns[0]
+    }
+}
 // Nonnegative bit, ReLU, clipped absolute index, correction, tail difference,
 // shifted index. The absolute tensor itself is only an affine expression.
 const SIGN: usize = 0;

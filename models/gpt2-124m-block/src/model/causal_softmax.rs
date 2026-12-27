@@ -416,7 +416,16 @@ impl CausalSoftmaxComponent {
         ln2_config: crate::config::Config,
         ln2: &super::layer_norm::Commitments,
         mlp: graph::linear::Instance<'_>,
-    ) -> Result<(ProofDagId, zkie_graph::NodeId, zkie_graph::NodeId), &'static str> {
+    ) -> Result<
+        (
+            ProofDagId,
+            zkie_graph::NodeId,
+            zkie_graph::NodeId,
+            zkie_graph::NodeId,
+            zkie_graph::NodeId,
+        ),
+        &'static str,
+    > {
         let (g, s, n) = self.score.compiled_graph_for(&c.score)?;
         graph::output_projection::compile(
             g,

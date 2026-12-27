@@ -386,3 +386,5 @@ pub fn rounded_width(config: Config) -> Result<u8, &'static str> {
 pub fn rounded_bit_roots(proof: &Proof) -> &[Commitment] {
     proof.ranges[0].bit_roots()
 }
+
+pub mod virtual_output;

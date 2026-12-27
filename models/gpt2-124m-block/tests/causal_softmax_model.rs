@@ -787,7 +787,17 @@ fn real_60_independent_bucket_model() {
             w.research_gelu_output(input.0.len()),
             read(Path::new(&std::env::var("ZKIE_GELU_REFERENCE").unwrap()))
         );
-        eprintln!("unchanged_gelu_reference_equal=196608");
+        eprintln!("gelu_independent_reference_equal=196608");
+        if let Ok(dir) = std::env::var("ZKIE_STAGE_REFERENCE") {
+            for (name, values) in w.research_stages(input.0.len()) {
+                assert_eq!(
+                    values,
+                    read(&Path::new(&dir).join(format!("{name}.i64le"))),
+                    "stage {name}"
+                );
+                eprintln!("stage_reference_equal={name} elements={}", values.len());
+            }
+        }
     }
 
     eprintln!("inference_metrics={:?}", zkie_core::metrics::snapshot());
@@ -921,6 +931,9 @@ fn real_60_independent_bucket_model() {
     {
         use zkie_gpt2_124m_block::model::block::Proof;
         let mut controls: Vec<fn(&mut Proof)> = vec![
+            Proof::research_wrong_residual2_skip,
+            Proof::research_omit_residual2_branch,
+            Proof::research_wrong_residual2_merge,
             Proof::research_omit_mlp_output,
             Proof::research_omit_mlp_output_relation,
             Proof::research_omit_gelu_merge,
