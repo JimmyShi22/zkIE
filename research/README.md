@@ -48,3 +48,7 @@ report.
   functional range adaptation, independent two-bucket baselines, static-range
   reuse and native-row LayerNorm; conservative chunk-lookup experiments retained,
   with explicit implementation limits and saved-proof reproduction.
+
+## Fixed WHIR configuration comparison
+
+[Step 4.2.16 WHIR parameters](step4216-whir-parameters/REPORT.md): retained32/10 baseline, measured90/17 and recorded128/20 backend rejection. Same real L60/T64 model; no change to operator mathematics or default configuration.

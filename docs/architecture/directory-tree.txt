@@ -1207,6 +1207,15 @@ research/step4216-single-block/reference.py
 research/step4216-single-block/results.json
 research/step4216-single-block/static-fixture-pins.json
 research/step4216-single-block/static_ranges.py
+research/step4216-whir-parameters/PLAN.md
+research/step4216-whir-parameters/REFERENCES.md
+research/step4216-whir-parameters/REPLAY.md
+research/step4216-whir-parameters/REPORT.md
+research/step4216-whir-parameters/artifact-hashes.json
+research/step4216-whir-parameters/collect.py
+research/step4216-whir-parameters/operators.csv
+research/step4216-whir-parameters/pcs.csv
+research/step4216-whir-parameters/results.json
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

@@ -18,3 +18,5 @@ security-level certification, or T512 experiment.
 
 The configured targets are library inputs, not measured or certified security
 of the complete proof system. This work checks execution and interoperability.
+
+Completed:90/17 full Model, controls and independent replay;32/10 baseline reused and old proof replayed.128/20 rejected at initialization without parameter adjustment. Relevant PCS test, Release/default build and fmt completed; regular fixture target has21 ignored cases (not runtime coverage). Final report records unavailable128/20 results. No architecture rule or private design edit was needed.

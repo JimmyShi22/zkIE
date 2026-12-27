@@ -233,3 +233,7 @@ producers without committing expanded statistics. Returned claims remain
 obligations of the parent model. T16 uses the validated feature-domain fallback
 because PCS requires at least 32 lanes. Shape selection does not change numeric
 semantics. Research comparisons remain under research/step4216-single-block.
+
+### Explicit WHIR experiment parameters
+
+The real model already owns explicit ModelParameters.security/pow fields, bound to definition/DAG/publication identities. Derived Core PCS domains inherit them and the shared execution resources. Research-only constructor diagnostics and the real-model test fixture support fixed-parameter execution/replay comparisons; they do not select a different backend, change operator relations, or certify end-to-end security. See research/step4216-whir-parameters for actual acceptance and performance results.
