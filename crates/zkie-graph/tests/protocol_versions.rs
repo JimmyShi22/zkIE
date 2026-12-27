@@ -1,7 +1,7 @@
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 use zkie_graph::{
-    node::op_node::linear512, node::op_node::linear_relation as linear, node::op_node::product512,
-    node::op_node::product_relation as product,
+    node::data_node::affine_adapter as linear, node::data_node::linear512,
+    node::data_node::product512, node::data_node::product_adapter as product,
 };
 
 #[test]

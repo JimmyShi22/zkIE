@@ -12,15 +12,15 @@ pub struct GuardedSelect {
 pub(crate) struct GuardProof {
     root: Commitment,
     pub(crate) bit: u8,
-    constant: crate::node::op_node::linear_relation::Proof,
+    constant: crate::node::data_node::affine_adapter::Proof,
     opening: Opening,
 }
 impl GuardedSelect {
     fn constant_statement(
         root: &Commitment,
         bit: u8,
-    ) -> crate::node::op_node::linear_relation::Statement {
-        crate::node::op_node::linear_relation::Statement {
+    ) -> crate::node::data_node::affine_adapter::Statement {
+        crate::node::data_node::affine_adapter::Statement {
             roots: vec![root.clone()],
             coefficients: vec![Scalar::new(1)],
             constant: Scalar::new(0) - Scalar::new(bit as u64),
@@ -105,7 +105,7 @@ impl Relation for GuardedSelect {
         let (root, data) = b
             .commit(&guard, &mut b.context())
             .map_err(|_| "guard commit")?;
-        let constant = crate::node::op_node::linear_relation::prove(
+        let constant = crate::node::data_node::affine_adapter::prove(
             b,
             &Self::constant_statement(&root, bit),
             &[data.clone()],
@@ -134,7 +134,7 @@ impl Relation for GuardedSelect {
         }
         let claim = s.take(self.out)?;
         let b = s.backend;
-        crate::node::op_node::linear_relation::verify(
+        crate::node::data_node::affine_adapter::verify(
             b,
             &Self::constant_statement(&p.root, p.bit),
             &p.constant,

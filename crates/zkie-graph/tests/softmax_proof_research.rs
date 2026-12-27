@@ -1,6 +1,7 @@
 //! Full 256-item row inside the fixed table domain. Not a complete Model.
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
-use zkie_graph::node::op_node::softmax_proof as sm;
+mod softmax_proof;
+use softmax_proof as sm;
 fn signed(x: i64) -> Scalar {
     if x >= 0 {
         Scalar::new(x as u64)

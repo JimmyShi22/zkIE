@@ -5,8 +5,8 @@ pub use zkie_core::protocols::division::rounded_division::*;
 // relations. It is not a complete Model, approved proof DAG or production
 // security claim. The caller must bind the N, D and Q roots to its own graph.
 use crate::{
-    node::op_node::linear_relation as linear, node::op_node::product_relation as product,
-    node::op_node::range8 as range,
+    node::data_node::affine_adapter as linear, node::data_node::product_adapter as product,
+    node::data_node::range_adapter as range,
 };
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 

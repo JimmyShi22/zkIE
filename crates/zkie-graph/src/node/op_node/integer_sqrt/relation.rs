@@ -2,8 +2,8 @@ pub use zkie_core::protocols::division::integer_sqrt::*;
 // Bounded per-lane floor square root, built from existing graph components.
 // Research component only: input/output roots must be bound by a caller.
 use crate::{
-    node::op_node::linear_relation as linear, node::op_node::product_relation as product,
-    node::op_node::range8 as range,
+    node::data_node::affine_adapter as linear, node::data_node::product_adapter as product,
+    node::data_node::range_adapter as range,
 };
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 fn lanes(b: &Backend) -> Result<usize, &'static str> {

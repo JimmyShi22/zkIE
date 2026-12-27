@@ -6,7 +6,6 @@
 mod compute;
 pub mod matrix;
 pub mod proof;
-pub mod rescaling;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Range {

@@ -1,10 +1,10 @@
 //! Fixed full 256-item row maximum and centered subtraction proof.
 //! No mask support or complete Softmax Model; unaudited research component.
+use crate::{node::data_node::affine_adapter as linear, node::data_node::range_adapter as range};
 use crate::{
     node::data_node::{whir_open, whir_verify},
     DataKind,
 };
-use crate::{node::op_node::linear_relation as linear, node::op_node::range8 as range};
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, ProverData, Scalar};
 use zkie_core::Transcript;
 fn signed(x: i64) -> Scalar {

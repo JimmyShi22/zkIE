@@ -1,0 +1,20 @@
+# Research index
+
+Research records preserve their own revisions, assumptions, measurements and
+reproduction instructions; their numbers are not current acceptance results.
+The reduced `models/gpt2-block` and `models/poc-arithmetic` are regression
+models, while `models/gpt2-124m-block` is the real-input implementation.
+
+| Area | Records and status |
+| --- | --- |
+| Early Softmax, EXP, interval and calibration | `softmax-*`, `interval-*`, `gpt2-*`: historical numerical studies. |
+| Step 4.1 and framework engineering | `step41-*`, `step411-*` through `step414-*`: archived POCs and refactoring evidence. |
+| Real LN1, QKV and attention score | `step421-*`, `step422-*`, `step423-*`: historical real-model milestones and reports. |
+| Causal Softmax and tensor shape | `step424-*`: retained proof and architecture experiments. |
+| Attention value, projection and residual | `step425-*`, `step426-*`, `step427-*`: retained model and precision studies. |
+| LayerNorm 2 | `step428-ln2`, `step4281-ln-opt`, `step4282-layernorm-e`: A/B/D/E comparisons and recorded limitations; A is the selected production path. See `step428-final/ARCHIVE.md` and `step428-final/REPORT.md`. |
+| Workspace structure | `step4283-structure`: current organization and compatibility evidence. |
+
+Existing directories, links and reproduction scripts remain in place. For a
+historical result, use the specific source revision and fixtures cited by its
+report.

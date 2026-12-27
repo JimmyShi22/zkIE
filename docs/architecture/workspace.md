@@ -101,3 +101,22 @@ claim wiring, Engine owns general execution, and Models compose instances.
 ### LayerNorm A and conversion
 
 The Block composes one configured Tensor LayerNorm implementation for LN1 and LN2. LN2 uses a separate generic signed-floor Rescale. Its quotient is virtual: LayerNorm consumers and the quotient range claim are merged and reduced to the residual producer. Public LN1 input claims close by direct evaluation. Necessary auxiliary, remainder and protocol witness commitments remain. The enclosing graph must close every deferred claim; a local relation verifier does not constitute closure. See [the measured report](../../research/step428-final/REPORT.md).
+
+
+## Placement of reusable components
+
+Each production tensor OpNode owns a directory and its mathematical relations.
+Graph-wide DataNode, commitment, opening and Claim adapters belong in
+`node/data_node`; protocol-independent graph planning belongs in `plan`.
+The reusable signed-floor conversion is in `node/op_node/rescale`, not in
+Linear. Public lookup mathematics that does not use graph objects is in
+Core. Dimension-specific adapters and the live LayerNorm range adapter remain
+available: their names do not imply arbitrary-size protocol support.
+
+The real model uses `graph/builder.rs` for common model graph wiring,
+`graph/layer_norm.rs` for LN instances and `graph/qkv.rs` for QKV topology.
+`model/layer_norm/proof.rs` owns the internal component proof routing; component
+tests live under their corresponding model directories. The research-only
+historical Softmax relation is retained alongside its regression test.
+The reduced `gpt2-block` and `poc-arithmetic` crates are regression models;
+`gpt2-124m-block` is the real-data model. See the [research index](../../research/README.md).

@@ -1,12 +1,12 @@
 //! 256-item 22-bit integer normalization research proof. No mask support.
 //! Unaudited; not an end-to-end Model or production security claim.
 use crate::{
-    node::data_node::{whir_open, whir_verify},
-    DataKind,
+    node::data_node::affine_adapter as linear, node::data_node::product_adapter as product,
+    node::data_node::range_adapter as range,
 };
 use crate::{
-    node::op_node::linear_relation as linear, node::op_node::product_relation as product,
-    node::op_node::range8 as range,
+    node::data_node::{whir_open, whir_verify},
+    DataKind,
 };
 use zkie_core::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,

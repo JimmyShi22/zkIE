@@ -1,5 +1,5 @@
 //! LN2 graph assembly: configured floor conversion and independent LN instance.
-use super::causal_softmax::{dataspec, link, numerics};
+use super::builder::{dataspec, link, numerics};
 use crate::config::{self, Config};
 use zkie_graph::node::config::{NodeConfig, Parameter};
 use zkie_graph::numeric::contract::{CompiledSpec, DataSource, NumericPort, ProofDagId};

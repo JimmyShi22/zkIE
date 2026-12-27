@@ -5,8 +5,8 @@ use zkie_core::protocols::division::constant_floor as floor;
 use zkie_graph::node::data_node::tensor_view::{self, BlockedLayout};
 use zkie_graph::node::op_node::batched_matmul::proof::TensorClaim;
 use zkie_graph::node::op_node::linear::proof::{CommittedBias, CommittedWeights, DirectClaimProof};
-use zkie_graph::node::op_node::linear::rescaling;
 use zkie_graph::node::op_node::linear::{Config, Linear, Range};
+use zkie_graph::node::op_node::rescale::floor as rescaling;
 
 pub(crate) struct Component {
     pub op: Linear,

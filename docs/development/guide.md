@@ -93,3 +93,20 @@ route them to its producer, or evaluate an authenticated public input. Keep
 remainder and range constraints and the request binding intact. The historic
 B/D experiments and their original buildable revision are indexed in
 [the archive](../../research/step428-final/ARCHIVE.md).
+
+
+## Where new code goes
+
+Put a new general protocol in Core; a DataNode or binding adapter in Graph
+`node/data_node`; a tensor OpNode and its relations in its own Graph
+`node/op_node/<operator>/` directory; a generic execution or request-claim
+facility in Engine; and model-specific configuration, graph wiring and
+lifecycle composition in the appropriate model crate. Put experimental
+implementations, evidence and reproduction instructions in `research/`.
+Use standard Rust module declarations matching the physical paths. Prefer one
+Tensor OpNode per mathematical operation, with explicit instance configuration;
+split it only for a demonstrated execution, sharing or proof benefit. Reduce
+virtual claims to their producers where supported, and retain any terminal or
+protocol commitments required for binding. A module move must preserve protocol
+identifiers, transcript labels and serialized formats unless a separate
+protocol change is explicitly approved.

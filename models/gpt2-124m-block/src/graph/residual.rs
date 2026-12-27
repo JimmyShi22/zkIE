@@ -1,5 +1,5 @@
 //! Residual graph wiring reuses the original LN1 input DataNode.
-use super::causal_softmax::{dataspec, link, numerics};
+use super::builder::{dataspec, link, numerics};
 use zkie_graph::node::config::{NodeConfig, Parameter};
 use zkie_graph::node::op_node::linear::Linear;
 use zkie_graph::numeric::contract::{CompiledSpec, DataSource, NumericPort};

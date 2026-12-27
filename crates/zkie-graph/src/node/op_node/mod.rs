@@ -1,27 +1,15 @@
-pub mod arithmetic_program;
-pub mod dot_product;
-pub mod dot_relation;
 pub mod exp_tail;
 pub mod floor_division;
 pub mod integer_sqrt;
 pub mod layer_norm;
 pub mod linear;
-pub mod linear512;
-pub mod linear_relation;
-pub mod link512;
-pub mod logup;
 pub mod maximum;
 pub mod maximum_exp;
+pub mod nearest_rounding;
 pub mod normalize;
 pub mod pair_max;
-pub mod product512;
-pub mod product_relation;
-pub mod public_lookup;
-pub mod range8;
 pub mod rescale_exp;
-pub mod rne512;
 pub mod rounded_division;
-pub mod softmax_proof;
 
 pub mod add;
 

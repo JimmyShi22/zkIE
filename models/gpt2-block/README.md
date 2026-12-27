@@ -9,3 +9,6 @@ Run `cargo test --locked --offline -p zkie-gpt2-block` for its tests. The
 `gpt2_step41_verify_saved` example verifies a saved proof in a new process
 using an independently supplied approved graph identity. See
 `research/step413-architecture` for the current acceptance record.
+
+
+This crate is retained as a historical regression model. The real-input GPT-2 Block entry point is in `models/gpt2-124m-block`.

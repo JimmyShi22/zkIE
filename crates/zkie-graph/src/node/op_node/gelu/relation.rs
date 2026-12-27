@@ -1,8 +1,8 @@
 //! Fixed-Q8 GELU research component. The verifier must bind inputs and approved tables.
 use crate::{
-    node::op_node::linear_relation as linear, node::op_node::logup as lookup,
-    node::op_node::product_relation as product, node::op_node::range8 as range,
-    node::op_node::rne512 as rne,
+    node::data_node::affine_adapter as linear, node::data_node::lookup_adapter as lookup,
+    node::data_node::product_adapter as product, node::data_node::range_adapter as range,
+    node::op_node::nearest_rounding as rne,
 };
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 const L: usize = 0;

@@ -1,5 +1,5 @@
 //! Frozen model composition for the tensor attention-value relation.
-use super::causal_softmax::{dataspec, link, numerics};
+use super::builder::{dataspec, link, numerics};
 use zkie_core::pcs::whir::Commitment;
 use zkie_graph::node::config::{FrozenNodeConfigs, NodeConfig, Parameter};
 use zkie_graph::node::op_node::attention_value::Config;

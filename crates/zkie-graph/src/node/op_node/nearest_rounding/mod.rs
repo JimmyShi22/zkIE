@@ -1,8 +1,8 @@
 //! Composite committed RNE power-of-two division. Research-only 256 rows.
 //! No graph integration, no production security audit, no general division.
 use crate::{
-    node::op_node::linear_relation as linear, node::op_node::product_relation as product,
-    node::op_node::range8 as range,
+    node::data_node::affine_adapter as linear, node::data_node::product_adapter as product,
+    node::data_node::range_adapter as range,
 };
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 const Z: usize = 0;

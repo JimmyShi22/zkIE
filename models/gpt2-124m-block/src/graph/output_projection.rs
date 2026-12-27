@@ -1,5 +1,5 @@
 //! Model graph wiring for Context rescale, head view and Linear projection.
-use super::causal_softmax::{dataspec, link, numerics};
+use super::builder::{dataspec, link, numerics};
 use zkie_core::pcs::whir::Commitment;
 use zkie_graph::node::config::{FrozenNodeConfigs, NodeConfig, Parameter};
 use zkie_graph::node::op_node::{attention_value, causal_softmax, linear::Linear};

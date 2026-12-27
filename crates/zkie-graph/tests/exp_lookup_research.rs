@@ -1,6 +1,6 @@
 //! Complete static 256-entry EXP-table membership component, not Softmax.
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
-use zkie_graph::node::op_node::logup::{self, Data, Roots};
+use zkie_graph::node::data_node::lookup_adapter::{self as logup, Data, Roots};
 #[test]
 fn certified_research_exp_table_lookup() {
     let raw = include_bytes!("../../../research/v13-step3/results/table-a4-b22.u64le");

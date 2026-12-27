@@ -1,10 +1,10 @@
 //! Restricted 256-item full-row Softmax relation research proof.
 //! No causal mask or complete attention Model.
-use crate::{
+use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
+use zkie_graph::{
     node::op_node::exp_tail as tail, node::op_node::maximum as max,
     node::op_node::maximum_exp as exp, node::op_node::normalize as norm,
 };
-use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 pub struct Statement {
     pub x: Commitment,
     pub y: Commitment,

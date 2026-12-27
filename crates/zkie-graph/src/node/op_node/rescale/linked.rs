@@ -1,6 +1,6 @@
 //! Reusable signed-floor conversion linked to an authenticated quotient.
 //! The caller must bind the quotient and close the returned numerator claim.
-pub use crate::node::op_node::linear::rescaling::{
+pub use super::floor::{
     prepare_virtual_quotient, prove_virtual_quotient_opening, verify_virtual_quotient_opening,
     verify_virtual_quotient_ranges, VirtualQuotientPrepared, VirtualQuotientProof,
 };
@@ -33,6 +33,22 @@ pub fn chunk_values(
                 .copied()
         })
         .collect())
+}
+
+/// Form the padded scalar table used to combine claims over feature chunks.
+pub fn padded_scalar_table(
+    values: &[i64],
+    tokens: usize,
+    features: usize,
+) -> Vec<zkie_core::pcs::whir::Scalar> {
+    let padded_features = features.next_power_of_two();
+    let mut table = vec![zkie_core::pcs::whir::Scalar::new(0); tokens * padded_features];
+    for row in 0..tokens {
+        for col in 0..features {
+            table[row * padded_features + col] = range::signed(values[row * features + col]);
+        }
+    }
+    table
 }
 
 /// Extend a chunk-local MLE point to the padded full feature axis.

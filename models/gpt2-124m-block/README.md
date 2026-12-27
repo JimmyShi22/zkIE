@@ -54,3 +54,6 @@ remainder, and necessary internal witnesses retain their commitments and
 constraints. See the [final A report](../../research/step428-final/REPORT.md)
 for actual counts and coverage; archived B/D/E experiments are not production
 model paths.
+
+
+The model graph shares helpers in `src/graph/builder.rs`; LayerNorm and QKV graph instances are organized in their respective graph modules. Internal LayerNorm proof routing is in `src/model/layer_norm/proof.rs`. The sole production Model entry remains `src/model/block.rs`.
