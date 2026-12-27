@@ -76,3 +76,12 @@ pub fn verify(
         &p.nonpositive,
     )
 }
+
+/// The same quotient interval is authenticated by the Core relation on both sides.
+pub fn quotient_bounds(shift: u8, rounding: core::Rounding) -> Result<(i64, i64), &'static str> {
+    let c = config(shift, rounding)?;
+    Ok((
+        c.quotient_min,
+        c.quotient_min + (1i64 << c.quotient_bits) - 1,
+    ))
+}

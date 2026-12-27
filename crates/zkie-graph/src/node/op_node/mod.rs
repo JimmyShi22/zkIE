@@ -1,12 +1,15 @@
+#[cfg(feature = "legacy-research")]
 pub mod exp_tail;
 pub mod floor_division;
 pub mod integer_sqrt;
 pub mod layer_norm;
 pub mod linear;
 pub mod maximum;
+#[cfg(feature = "legacy-research")]
 pub mod maximum_exp;
 pub mod normalize;
 pub mod pair_max;
+#[cfg(feature = "legacy-research")]
 pub mod rescale_exp;
 pub mod rounded_division;
 
@@ -20,6 +23,7 @@ pub mod broadcast_sum;
 
 pub mod gelu;
 
+#[cfg(feature = "legacy-research")]
 pub mod exponential;
 
 pub mod constant_floor;

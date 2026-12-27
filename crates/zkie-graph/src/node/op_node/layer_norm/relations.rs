@@ -120,8 +120,12 @@ pub(super) fn build_mode(
             let r = g.sqrt_with_bits(q, config.sqrt_bits)?;
             let one = public_value(&mut g, &mut slots, "one", 1);
             let rp = g.add_op(r, one)?;
-            let min = public_value(&mut g, &mut slots, "lmin", config.l_min as u64);
-            let l = g.max(rp, min)?;
+            let l = if lower_max_is_redundant(layout, config) {
+                rp
+            } else {
+                let min = public_value(&mut g, &mut slots, "lmin", config.l_min as u64);
+                g.max(rp, min)?
+            };
             let t = public_value(&mut g, &mut slots, "target", config.target as u64);
             let expected = g.floor_div_with_bits(t, l, config.sqrt_bits / 2)?;
             let b = row_value(&mut g, &mut slots, "b", layout)?;
@@ -145,4 +149,30 @@ pub(super) fn build_mode(
         None => g.finish(root, true)?,
     };
     Ok(Built { plan, slots, root })
+}
+
+/// Static producer-contract implication, never a sampled range. Input and A
+/// ports are authenticated by the enclosing numeric graph/public terminal.
+pub(super) fn lower_max_is_redundant(layout: Layout, config: Config) -> bool {
+    let d = (i128::from(config.ports.x.max) - i128::from(config.ports.a.min))
+        .unsigned_abs()
+        .max((i128::from(config.ports.x.min) - i128::from(config.ports.a.max)).unsigned_abs());
+    let n = (layout.chunks * layout.features_per_chunk) as u128;
+    let Some(total) = d
+        .checked_mul(d)
+        .and_then(|v| v.checked_mul(n))
+        .and_then(|v| v.checked_add(config.epsilon))
+    else {
+        return false;
+    };
+    let center = ((1u128 << 64) - (1u128 << 32)) / 2;
+    if total > center || config.epsilon == 0 {
+        return false;
+    }
+    // isqrt(epsilon)+1 >= l_min iff epsilon >= (l_min-1)^2.
+    config
+        .l_min
+        .checked_sub(1)
+        .and_then(|v| v.checked_mul(v))
+        .is_some_and(|minimum| config.epsilon >= minimum)
 }

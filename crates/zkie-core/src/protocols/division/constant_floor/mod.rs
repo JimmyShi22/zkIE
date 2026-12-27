@@ -130,8 +130,8 @@ pub fn compute(values: &[i64], cfg: Config) -> Result<Witness, &'static str> {
                 .map_err(|_| "rescale remainder overflow")?,
         );
     }
-    range::decompose(values, cfg.numerator_min, cfg.numerator_bits)?;
-    range::decompose(&q, cfg.quotient_min, cfg.quotient_bits)?;
+    range::check_values(values, cfg.numerator_min, cfg.numerator_bits)?;
+    range::check_values(&q, cfg.quotient_min, cfg.quotient_bits)?;
     Ok(Witness {
         numerator: values.to_vec(),
         quotient: q,

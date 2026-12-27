@@ -1,3 +1,4 @@
+#![cfg(feature = "legacy-research")]
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 use zkie_graph::{
     builder::Builder,

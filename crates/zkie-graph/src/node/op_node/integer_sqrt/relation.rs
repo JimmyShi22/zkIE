@@ -123,13 +123,7 @@ pub fn prove_with_bits(
         linears.push(linear::prove(b, &statement, &opening_data)?);
     }
     let values: Vec<_> = w.columns[S].iter().map(|&x| signed(x)).collect();
-    let proof = product::prove(
-        b,
-        &product_roots(roots),
-        &product_data(data),
-        &values,
-        &values,
-    )?;
+    let proof = product::prove_square(b, &product_roots(roots), &product_data(data), &values)?;
     Ok(Proof {
         ranges,
         linears,
@@ -158,7 +152,7 @@ pub fn verify_with_bits(
     for (form, p) in forms().into_iter().zip(&proof.linears) {
         linear::verify(b, &affine(roots, &form), p)?;
     }
-    product::verify(b, &product_roots(roots), &proof.product)
+    product::verify_square(b, &product_roots(roots), &proof.product)
 }
 
 #[cfg(test)]

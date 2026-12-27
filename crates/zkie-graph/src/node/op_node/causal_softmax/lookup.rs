@@ -19,8 +19,6 @@ pub struct LookupProof {
     clamped: bounded_max::PublicConstantRoots,
     clamped_proof: bounded_max::PublicConstantProof,
     offset_proof: affine::Proof,
-    index_low: range::Proof,
-    index_high: range::Proof,
     lookup_roots: lookup::Roots,
     lookup_proof: lookup::HeterogeneousProof,
     value_root: Commitment,
@@ -59,6 +57,20 @@ fn checked(bits: u8, small: &Backend, wide: &Backend) -> Result<(usize, usize, i
         return Err("softmax lookup backend");
     }
     Ok((n, wide_len, cutoff as i64))
+}
+// Q is authenticated in [-(2^(bits+11)-1),0]. A=Q+K uses an
+// authenticated affine relation without wrap; max(A,0) is therefore in [0,K].
+// The original delta nonpositivity, selection constraints and lookup binding stay.
+fn shifted_bounds(
+    bits: u8,
+    rounding: zkie_core::protocols::division::constant_floor::Rounding,
+) -> Result<(i64, i64), &'static str> {
+    let (lo, hi) = rescale::quotient_bounds(SCORE_FRACTION_BITS - bits, rounding)?;
+    let k = i64::from(EXP_CLIP_MAGNITUDE) << bits;
+    if hi != 0 || k <= 0 {
+        return Err("softmax quotient contract");
+    }
+    Ok((lo.checked_add(k).ok_or("softmax offset")?, k))
 }
 fn offset_statement(
     r: &rescale::Roots,
@@ -163,8 +175,16 @@ pub fn prove_lookup_reusing_table_precision(
     let max_config = bounded_max::Config { bits: bits + 11 };
     let mw = bounded_max::compute(&shifted, &vec![0; n], max_config)?;
     let (mr, md) = bounded_max::commit_public_constant(small, &mw, max_config, 0)?;
-    let mp =
-        bounded_max::prove_public_constant(&GraphBoundary, small, max_config, 0, &mr, &md, &mw)?;
+    let mp = bounded_max::prove_public_constant_with_bound(
+        &GraphBoundary,
+        small,
+        max_config,
+        0,
+        Some(shifted_bounds(bits, rounding)?),
+        &mr,
+        &md,
+        &mw,
+    )?;
     let offset = offset_statement(&rr, &mr, cutoff)?;
     let cp = affine::prove(
         &GraphBoundary,
@@ -183,24 +203,6 @@ pub fn prove_lookup_reusing_table_precision(
     let (value_root, value_data) = small
         .commit(&small_value, &mut small.context())
         .map_err(|_| "softmax output commit")?;
-    let low = range::prove(
-        &GraphBoundary,
-        small,
-        mr.column(bounded_max::OUTPUT)?,
-        md.column(bounded_max::OUTPUT)?.clone(),
-        index_i64,
-        0,
-        bits + 5,
-    )?;
-    let high = range::prove(
-        &GraphBoundary,
-        small,
-        mr.column(bounded_max::OUTPUT)?,
-        md.column(bounded_max::OUTPUT)?.clone(),
-        index_i64,
-        -(cutoff - 1),
-        bits + 5,
-    )?;
     let mut padded_table: Vec<Scalar> = table.iter().map(|&v| Scalar::new(v as u64)).collect();
     padded_table.resize(wide_len, Scalar::new(0));
     let roots = lookup::Roots {
@@ -236,8 +238,6 @@ pub fn prove_lookup_reusing_table_precision(
             clamped: mr,
             clamped_proof: mp,
             offset_proof: cp,
-            index_low: low,
-            index_high: high,
             lookup_roots: roots,
             lookup_proof: lp,
             value_root,
@@ -268,11 +268,12 @@ pub fn verify_lookup(
         rounding,
         &p.rounded_proof,
     )?;
-    bounded_max::verify_public_constant(
+    bounded_max::verify_public_constant_with_bound(
         &GraphBoundary,
         small,
         bounded_max::Config { bits: bits + 11 },
         0,
+        Some(shifted_bounds(bits, rounding)?),
         &p.clamped,
         &p.clamped_proof,
     )?;
@@ -282,22 +283,6 @@ pub fn verify_lookup(
         small,
         &offset_statement(&p.rounded, &p.clamped, cutoff)?,
         &p.offset_proof,
-    )?;
-    range::verify(
-        &GraphBoundary,
-        small,
-        p.clamped.column(bounded_max::OUTPUT)?,
-        0,
-        bits + 5,
-        &p.index_low,
-    )?;
-    range::verify(
-        &GraphBoundary,
-        small,
-        p.clamped.column(bounded_max::OUTPUT)?,
-        -(cutoff - 1),
-        bits + 5,
-        &p.index_high,
     )?;
     if &p.lookup_roots.index != p.clamped.column(bounded_max::OUTPUT)?
         || p.lookup_roots.value != p.value_root

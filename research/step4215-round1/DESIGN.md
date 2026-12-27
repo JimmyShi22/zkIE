@@ -1,0 +1,12 @@
+# Round-one implementation and static premises
+
+Base: f8bc895eb239aee716737d17640019d7a7ef5e4b. No numerical configuration or integer output change.
+
+* Softmax: the existing rescale quotient range authenticates Q in [-(2^(f+11)-1),0], f=10/12/14. K=16*2^f is positive. The affine binding A=Q+K and existing Max selection prove I=max(A,0), hence 0<=I<=K. These integers are far below the centered Goldilocks limit. Only duplicate A range checks and I lower/upper range checks are removed. Delta nonpositivity, Max flag/product/sign constraints, query/table/index and mask bindings remain. Core accepts an explicit caller-authenticated input contract; its ordinary Max entry still proves its own ranges.
+* LayerNorm: authenticated X/A port bounds bound each squared difference and N times their maximum plus epsilon below the centered field limit. Thus the square sum is a nonnegative integer. If epsilon >= (l_min-1)^2, isqrt(sum+epsilon)+1 >= l_min. Both current instances satisfy isqrt(epsilon)+1=359 >=64. The graph omits Max only for this static implication; a larger l_min retains the original branch. No sampled extremum is used.
+* Square: a dedicated domain-separated same-source version checks equal roots and opens the repeated input once at the same Sumcheck point. Both operands use the same returned value. Ordinary product still opens both inputs. A distinct source or ordinary/square encoding mismatch is rejected. The optional second opening changes proof encoding; publication definition v10 and proof header v23 make this explicit.
+* Compute-only range validation checks exactly the decomposition interval using i128; it no longer allocates and discards bit planes. Actual proof-stage bit witnesses and range proofs are unchanged.
+
+Legacy Q8/RNE code is feature-gated behind Graph legacy-research. Historical reduced models explicitly enable it; production real-Block default does not. All-feature Workspace validation retains those tests. The proof enum keeps uninhabited historical slots when the feature is absent, preserving variant positions without exposing a usable legacy proof. General field conversions moved to Graph support, not to a model.
+
+Local test corrections are retained in validation logs: PCS fixtures require at least five variables; the extended 32-lane fixture initially retained an eight-element expected array. The archived Softmax boundary oracle still used RNE despite the explicit half-offset policy; it now independently computes that declared policy. None changes production numerical semantics.

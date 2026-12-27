@@ -874,11 +874,11 @@ fn real_60_independent_bucket_model() {
     eprintln!("verifier_node_timings={:?}", v.timings());
     memory("after_verify_before_controls");
     if let Ok(path) = std::env::var("ZKIE_PREVIOUS_BLOCK_PROOF") {
-        let old =
-            zkie_gpt2_124m_block::model::block::Proof::from_bytes(&std::fs::read(path).unwrap())
-                .unwrap();
-        assert!(v.verify(&statement, &c.public(), &old).is_err());
-        eprintln!("previous_uniform_half_offset_proof_binding=rejected");
+        match zkie_gpt2_124m_block::model::block::Proof::from_bytes(&std::fs::read(path).unwrap()) {
+            Ok(old) => assert!(v.verify(&statement, &c.public(), &old).is_err()),
+            Err(_) => (), // Explicit protocol-format version mismatch is rejection.
+        }
+        eprintln!("previous_round_proof_binding=rejected");
     }
 
     let contract = m.io_contract();

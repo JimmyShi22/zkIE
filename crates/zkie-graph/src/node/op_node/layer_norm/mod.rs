@@ -265,7 +265,10 @@ impl LayerNorm {
                     for c in 0..self.layout.chunks {
                         expected.insert(format!("x{c}"));
                     }
-                    for n in ["a", "b", "epsilon", "one", "lmin", "target"] {
+                    if !relations::lower_max_is_redundant(self.layout, self.config) {
+                        expected.insert("lmin".into());
+                    }
+                    for n in ["a", "b", "epsilon", "one", "target"] {
                         expected.insert(n.into());
                     }
                 }

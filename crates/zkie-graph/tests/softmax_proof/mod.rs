@@ -1,3 +1,4 @@
+#![cfg(feature = "legacy-research")]
 //! Restricted 256-item full-row Softmax relation research proof.
 //! No causal mask or complete attention Model.
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};

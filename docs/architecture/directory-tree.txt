@@ -1132,6 +1132,8 @@ research/step4214-block-finalization/reference.py
 research/step4214-block-finalization/verifier_node_timings.csv
 research/step4214-block-finalization/verify_metrics.csv
 research/step4214-block-finalization/verify_scopes.csv
+research/step4215-round1/DESIGN.md
+research/step4215-round1/PLAN.md
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

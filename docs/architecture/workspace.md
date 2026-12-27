@@ -100,7 +100,7 @@ claim wiring, Engine owns general execution, and Models compose instances.
 
 ### LayerNorm A and conversion
 
-The Block composes one configured Tensor LayerNorm implementation for LN1 and LN2. LN2 uses a separate generic signed-floor Rescale. Its quotient is virtual: LayerNorm consumers and the quotient range claim are merged and reduced to the residual producer. Public LN1 input claims close by direct evaluation. Necessary auxiliary, remainder and protocol witness commitments remain. The enclosing graph must close every deferred claim; a local relation verifier does not constitute closure. See [the measured report](../../research/step428-final/REPORT.md).
+The Block composes one configured Tensor LayerNorm implementation for LN1 and LN2. LN2 uses a separate configured Rescale with a half-scale offset (nearest, ties toward positive infinity); LN normalization/affine retain Floor. Its quotient is virtual: LayerNorm consumers and the quotient range claim are merged and reduced to the residual producer. Public LN1 input claims close by direct evaluation. Necessary auxiliary, remainder and protocol witness commitments remain. The enclosing graph must close every deferred claim; a local relation verifier does not constitute closure. See [the measured report](../../research/step428-final/REPORT.md).
 
 
 ## Placement of reusable components
@@ -108,7 +108,7 @@ The Block composes one configured Tensor LayerNorm implementation for LN1 and LN
 Each production tensor OpNode owns a directory and its mathematical relations.
 Graph-wide DataNode, commitment, opening and Claim adapters belong in
 `node/data_node`; protocol-independent graph planning belongs in `plan`.
-The reusable signed-floor conversion is in `node/op_node/rescale`, not in
+The reusable configured Floor/half-offset conversion is in `node/op_node/rescale`, not in
 Linear. Public lookup mathematics that does not use graph objects is in
 Core. Dimension-specific adapters and the live LayerNorm range adapter remain
 available: their names do not imply arbitrary-size protocol support.
@@ -132,8 +132,9 @@ Q24 [T,3072] public output is the current initial Claim source.
 
 ### Configured GELU
 
-Core protocols/division/nearest_even composes the existing integer range,
-affine and product relations for signed nearest-even constant shifts. It returns
+Core protocols/division/constant_floor composes the existing integer range,
+affine and product relations for configured signed constant shifts. The formal
+GELU grid uses half-offset Floor (ties toward positive infinity). It returns
 a pending numerator evaluation; Graph/model routing must close that evaluation.
 Graph node/op_node/gelu/tensor organizes the configured activation, constrained
 tail selection, native static table and heterogeneous Lookup. Model graph/gelu
@@ -203,3 +204,12 @@ weights/configuration. This does not run multiple layers. Q12 output scale alone
 does not establish compatibility with the next layer: compare the authenticated
 producer interval with the consumer interval, separately from sampled outputs.
 Gpt2Block::io_contract exposes the existing bounds without adding clamps.
+
+
+### Historical arithmetic feature
+`zkie-graph/legacy-research` gates the old fixed-Q8 GELU/EXP and nearest-even
+research implementations and their construction APIs. Reduced regression models
+explicitly enable it; the production 124M model does not. All-feature Workspace
+tests preserve historical coverage. Wire enum slots remain stable through
+uninhabited disabled payloads; disabled legacy proofs cannot be constructed or
+decoded. General signed field conversions live in Graph node support, not GELU.

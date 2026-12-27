@@ -1,7 +1,11 @@
+#[cfg(feature = "legacy-research")]
 mod node;
+#[cfg(feature = "legacy-research")]
 pub use node::Gelu;
-pub(crate) use node::{signed_field, to_signed, GeluProof};
+#[cfg(feature = "legacy-research")]
+pub(crate) use node::GeluProof;
 
+#[cfg(feature = "legacy-research")]
 pub mod relation;
 
 pub mod tensor;

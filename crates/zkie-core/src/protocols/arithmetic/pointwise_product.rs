@@ -22,7 +22,7 @@ pub struct Proof {
     left_value: Scalar,
     left_open: Opening,
     right_value: Scalar,
-    right_open: Opening,
+    right_open: Option<Opening>,
 }
 impl Proof {
     #[doc(hidden)]
@@ -36,9 +36,12 @@ fn start(version: Version, b: &Backend, r: &Roots) -> Result<(Context, Vec<Scala
     {
         return Err("shape");
     }
+    if matches!(version, Version::SquareVariables(_)) && r.left != r.right {
+        return Err("square source binding");
+    }
     let mut ctx = b.context();
     ctx.append(version.domain(), version.message());
-    if let Version::Variables(n) = version {
+    if let Version::Variables(n) | Version::SquareVariables(n) = version {
         ctx.append(b"variables", &(n as u64).to_le_bytes());
     }
     for root in [&r.left, &r.right, &r.output] {
@@ -124,16 +127,24 @@ fn prove_with_right_kind(
             &mut ctx,
         )
         .map_err(|_| "left")?;
-    let (right_open, right_value) = boundary
-        .open(
-            b,
-            right_kind,
-            &r.right,
-            d.right.clone(),
-            &end.claim.point,
-            &mut ctx,
-        )
-        .map_err(|_| "right")?;
+    let (right_open, right_value) = if matches!(version, Version::SquareVariables(_)) {
+        if left != right {
+            return Err("square input");
+        }
+        (None, left_value)
+    } else {
+        let (opening, value) = boundary
+            .open(
+                b,
+                right_kind,
+                &r.right,
+                d.right.clone(),
+                &end.claim.point,
+                &mut ctx,
+            )
+            .map_err(|_| "right")?;
+        (Some(opening), value)
+    };
     if end.left != left_value || end.right != right_value {
         return Err("input");
     }
@@ -199,17 +210,23 @@ fn verify_with_right_kind(
             &mut ctx,
         )
         .map_err(|_| "left")?;
-    boundary
-        .verify(
-            b,
-            right_kind,
-            &r.right,
-            &end.point,
-            &p.right_value,
-            &p.right_open,
-            &mut ctx,
-        )
-        .map_err(|_| "right")?;
+    if matches!(version, Version::SquareVariables(_)) {
+        if p.right_open.is_some() || p.right_value != p.left_value {
+            return Err("square opening");
+        }
+    } else {
+        boundary
+            .verify(
+                b,
+                right_kind,
+                &r.right,
+                &end.point,
+                &p.right_value,
+                p.right_open.as_ref().ok_or("right opening")?,
+                &mut ctx,
+            )
+            .map_err(|_| "right")?;
+    }
     if end.claim != end.weight * p.left_value * p.right_value {
         return Err("product");
     }
@@ -222,6 +239,8 @@ pub enum Version {
     Rows256,
     Rows512,
     Variables(usize),
+    /// Same source and reduction point; one dynamic opening in this context.
+    SquareVariables(usize),
 }
 impl Version {
     fn domain(self) -> &'static [u8] {
@@ -229,20 +248,21 @@ impl Version {
             Self::Rows256 => b"zkie-pointwise-product-research-v1",
             Self::Rows512 => b"zkie-pointwise-product-batch2-v1",
             Self::Variables(_) => b"zkie-pointwise-product-variable-v2",
+            Self::SquareVariables(_) => b"zkie-pointwise-square-variable-v3",
         }
     }
     fn message(self) -> &'static [u8] {
         match self {
             Self::Rows256 => b"256",
             Self::Rows512 => b"512",
-            Self::Variables(_) => b"variable",
+            Self::Variables(_) | Self::SquareVariables(_) => b"variable",
         }
     }
     fn variables(self) -> usize {
         match self {
             Self::Rows256 => 8,
             Self::Rows512 => 9,
-            Self::Variables(n) => n,
+            Self::Variables(n) | Self::SquareVariables(n) => n,
         }
     }
     fn rows(self) -> usize {

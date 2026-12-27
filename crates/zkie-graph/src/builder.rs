@@ -461,6 +461,7 @@ impl Builder {
         })
     }
     /// Scores layout: key bits 0..1, query bits 2..3, head bit 4.
+    #[cfg(feature = "legacy-research")]
     pub fn softmax(
         &mut self,
         x: Slot,
@@ -470,6 +471,7 @@ impl Builder {
     ) -> Result<Slot, &'static str> {
         self.softmax_impl(x, mask, q, b, None, 2)
     }
+    #[cfg(feature = "legacy-research")]
     pub fn softmax_with_table(
         &mut self,
         x: Slot,
@@ -481,6 +483,7 @@ impl Builder {
         self.softmax_impl(x, mask, q, b, Some(table), 2)
     }
     /// The caller is responsible for binding a compatible mask and packed layout.
+    #[cfg(feature = "legacy-research")]
     pub fn softmax_with_key_bits(
         &mut self,
         x: Slot,
@@ -492,6 +495,7 @@ impl Builder {
     ) -> Result<Slot, &'static str> {
         self.softmax_impl(x, mask, q, b, Some(table), key_bits)
     }
+    #[cfg(feature = "legacy-research")]
     fn softmax_impl(
         &mut self,
         x: Slot,
@@ -554,6 +558,7 @@ impl Builder {
             input_bits,
         })))
     }
+    #[cfg(feature = "legacy-research")]
     pub fn exp(&mut self, a: Slot, b: &Backend) -> Result<Slot, &'static str> {
         if b.num_variables() != 8 || !self.kind.contains_key(&a) {
             return Err("unsupported exp configuration");
@@ -562,6 +567,7 @@ impl Builder {
         let out = self.slot();
         Ok(self.add(Box::new(crate::node::Q8Exp::new(b, out, input)?)))
     }
+    #[cfg(feature = "legacy-research")]
     pub fn exp_with_table(
         &mut self,
         a: Slot,
@@ -577,6 +583,7 @@ impl Builder {
             crate::node::Q8Exp::new(b, out, input)?.with_table_slot(table),
         )))
     }
+    #[cfg(feature = "legacy-research")]
     pub fn gelu_with_tables(
         &mut self,
         a: Slot,
@@ -593,6 +600,7 @@ impl Builder {
             crate::node::Gelu::new(b, out, input)?.with_table_slots(ta, tb),
         )))
     }
+    #[cfg(feature = "legacy-research")]
     pub fn gelu(&mut self, a: Slot, b: &Backend) -> Result<Slot, &'static str> {
         if b.num_variables() != 8 || !self.kind.contains_key(&a) {
             return Err("unsupported gelu configuration");

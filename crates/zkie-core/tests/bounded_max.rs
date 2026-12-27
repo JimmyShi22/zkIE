@@ -147,3 +147,43 @@ fn public_constant_max_proof_rejects_changed_constant_and_output() {
         assert!(max::commit_public_constant(&b, &w, cfg, constant + 1).is_err());
     }
 }
+
+#[test]
+fn authenticated_input_max_keeps_both_branches_and_output_binding() {
+    let b = support::backend(Parameters {
+        version: 1,
+        num_variables: 5,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    let cfg = max::Config { bits: 8 };
+    let input: Vec<_> = [-255, -1, 0, 1, 63, 64, 127, 128].repeat(4);
+    let w = max::compute(&input, &[0; 32], cfg).unwrap();
+    let (r, d) = max::commit_public_constant(&b, &w, cfg, 0).unwrap();
+    let p =
+        max::prove_public_constant_with_bound(&Direct, &b, cfg, 0, Some((-255, 128)), &r, &d, &w)
+            .unwrap();
+    max::verify_public_constant_with_bound(&Direct, &b, cfg, 0, Some((-255, 128)), &r, &p).unwrap();
+    assert!(max::verify_public_constant(&Direct, &b, cfg, 0, &r, &p).is_err());
+    assert!(
+        max::verify_public_constant_with_bound(&Direct, &b, cfg, 0, Some((-257, 128)), &r, &p)
+            .is_err()
+    );
+    assert_eq!(
+        w.columns[max::OUTPUT],
+        [0, 0, 0, 1, 63, 64, 127, 128].repeat(4)
+    );
+    let full = max::prove_public_constant(&Direct, &b, cfg, 0, &r, &d, &w).unwrap();
+    max::verify_public_constant(&Direct, &b, cfg, 0, &r, &full).unwrap();
+    assert!(max::verify_public_constant_with_bound(
+        &Direct,
+        &b,
+        cfg,
+        0,
+        Some((-255, 128)),
+        &r,
+        &full
+    )
+    .is_err());
+}

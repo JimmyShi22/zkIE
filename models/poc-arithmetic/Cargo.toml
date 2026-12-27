@@ -6,7 +6,7 @@ license = "Apache-2.0"
 
 [dependencies]
 zkie-core = { path = "../../crates/zkie-core" }
-zkie-graph = { path = "../../crates/zkie-graph" }
+zkie-graph = { path = "../../crates/zkie-graph", features = ["legacy-research"] }
 zkie-engine = { path = "../../crates/zkie-engine" }
 p3-field = "=0.7.0"
 sha2 = "=0.10.9"

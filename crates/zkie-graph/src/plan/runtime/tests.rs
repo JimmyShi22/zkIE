@@ -1,7 +1,6 @@
 use super::*;
-use crate::node::op_node::{
-    broadcast_sum::BroadcastSumProof, gelu::signed_field, guarded_select::GuardProof,
-};
+use crate::node::op_node::{broadcast_sum::BroadcastSumProof, guarded_select::GuardProof};
+use crate::node::support::signed_field;
 use crate::node::*;
 use zkie_core::pcs::whir::Opening;
 #[cfg(test)]

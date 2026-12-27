@@ -14,7 +14,7 @@ fn round(x: i64, shift: u8) -> i64 {
     let d = 1i64 << shift;
     let q = x.div_euclid(d);
     let r = x.rem_euclid(d);
-    q + i64::from(r > d / 2 || (r == d / 2 && q.rem_euclid(2) != 0))
+    q + i64::from(r >= d / 2)
 }
 #[test]
 #[ignore = "requires generated real EXP tables"]

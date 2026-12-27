@@ -1,3 +1,4 @@
+#![cfg(feature = "legacy-research")]
 //! Linked restricted rescaling and EXP table lookup, not a Softmax Model.
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 use zkie_graph::node::op_node::rescale_exp as stage;

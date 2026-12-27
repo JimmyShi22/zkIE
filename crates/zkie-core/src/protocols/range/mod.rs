@@ -22,6 +22,21 @@ pub fn signed(x: i64) -> Scalar {
     }
 }
 
+/// Check an integer interval without allocating bit witnesses.
+/// This is a Compute check, never a substitute for a Range Proof.
+pub fn check_values(values: &[i64], min: i64, width: u8) -> Result<(), &'static str> {
+    checked_bounds(min, width)?;
+    let lo = i128::from(min);
+    let hi = lo + (1i128 << width);
+    if values
+        .iter()
+        .any(|&x| i128::from(x) < lo || i128::from(x) >= hi)
+    {
+        return Err("out of range");
+    }
+    Ok(())
+}
+
 pub fn decompose(values: &[i64], min: i64, width: u8) -> Result<Vec<Vec<Scalar>>, &'static str> {
     checked_bounds(min, width)?;
     let offsets: Vec<u64> = values

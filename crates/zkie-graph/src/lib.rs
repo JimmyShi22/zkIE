@@ -17,4 +17,5 @@ pub mod port;
 mod test_support;
 
 #[doc(hidden)]
+#[cfg(feature = "legacy-research")]
 pub mod research;

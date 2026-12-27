@@ -322,3 +322,29 @@ pub(crate) fn build_with_input_mode(
 ) -> Result<Built, &'static str> {
     op_with_input_mode(layout, config, virtual_inputs)?.plan(kind, spec)
 }
+
+#[cfg(test)]
+mod static_max_tests {
+    use super::*;
+    #[test]
+    fn epsilon_selects_static_max_path_and_fallback() {
+        use zkie_graph::node::op_node::layer_norm::Kind;
+        for config in [crate::config::q12_config(), crate::config::ln2_q12_config()] {
+            let layout = Layout::new(64, 768).unwrap();
+            let operator = op(layout, config).unwrap();
+            assert!(!operator
+                .plan(Kind::Scale, None)
+                .unwrap()
+                .slots
+                .contains_key("lmin"));
+            let mut fallback = config;
+            fallback.l_min = 1024;
+            let operator = op(layout, fallback).unwrap();
+            assert!(operator
+                .plan(Kind::Scale, None)
+                .unwrap()
+                .slots
+                .contains_key("lmin"));
+        }
+    }
+}

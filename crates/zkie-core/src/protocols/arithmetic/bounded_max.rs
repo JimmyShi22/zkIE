@@ -348,6 +348,18 @@ fn public_form(
         constant: signed(i64::try_from(offset).map_err(|_| "public max offset")?),
     })
 }
+fn checked_input_bound(config: Config, supplied: Option<(i64, i64)>) -> Result<bool, &'static str> {
+    config.ranges()?;
+    if let Some((lo, hi)) = supplied {
+        let b = 1i64 << config.bits;
+        if lo > hi || lo < -b || hi > b {
+            return Err("max authenticated input bound");
+        }
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 pub fn prove_public_constant(
     boundary: &impl OpeningBoundary,
     b: &Backend,
@@ -357,8 +369,23 @@ pub fn prove_public_constant(
     d: &PublicConstantData,
     w: &Witness,
 ) -> Result<PublicConstantProof, &'static str> {
+    prove_public_constant_with_bound(boundary, b, config, public, None, r, d, w)
+}
+
+/// Bounds must already be authenticated for LEFT by the enclosing relation.
+pub fn prove_public_constant_with_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    config: Config,
+    public: i64,
+    authenticated_input: Option<(i64, i64)>,
+    r: &PublicConstantRoots,
+    d: &PublicConstantData,
+    w: &Witness,
+) -> Result<PublicConstantProof, &'static str> {
     let _scope = crate::metrics::Scope::new("public-constant-max");
     public_constant_check(config, public)?;
+    let reuse = checked_input_bound(config, authenticated_input)?;
     let n = len(b)?;
     if r.columns.len() != COUNT - 1
         || d.columns.len() != COUNT - 1
@@ -369,7 +396,11 @@ pub fn prove_public_constant(
         return Err("public max shape");
     }
     let mut ranges = Vec::new();
-    for (i, min, width) in config.ranges()?.into_iter().filter(|(i, _, _)| *i != B) {
+    for (i, min, width) in config
+        .ranges()?
+        .into_iter()
+        .filter(|(i, _, _)| *i != B && !(reuse && *i == A))
+    {
         ranges.push(range::prove(
             boundary,
             b,
@@ -434,12 +465,26 @@ pub fn verify_public_constant(
     r: &PublicConstantRoots,
     p: &PublicConstantProof,
 ) -> Result<(), &'static str> {
+    verify_public_constant_with_bound(boundary, b, config, public, None, r, p)
+}
+
+/// Bounds must already be authenticated for LEFT by the enclosing relation.
+pub fn verify_public_constant_with_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    config: Config,
+    public: i64,
+    authenticated_input: Option<(i64, i64)>,
+    r: &PublicConstantRoots,
+    p: &PublicConstantProof,
+) -> Result<(), &'static str> {
     let _scope = crate::metrics::Scope::new("public-constant-max");
     public_constant_check(config, public)?;
+    let reuse = checked_input_bound(config, authenticated_input)?;
     let ranges: Vec<_> = config
         .ranges()?
         .into_iter()
-        .filter(|(i, _, _)| *i != B)
+        .filter(|(i, _, _)| *i != B && !(reuse && *i == A))
         .collect();
     if r.columns.len() != COUNT - 1
         || p.ranges.len() != ranges.len()

@@ -297,3 +297,17 @@ fn half_offset_signed_ties_and_virtual_claim_roundtrip() {
     }
     assert!(requantize(i128::MAX, 1, Rounding::NearestTiesPositiveInfinity).is_err());
 }
+
+#[test]
+fn allocation_free_range_check_matches_bit_decomposition() {
+    use zkie_core::protocols::range;
+    for (lo, bits) in [(-128, 8), (0, 1), (-(1i64 << 61), 62)] {
+        let hi = (i128::from(lo) + (1i128 << bits) - 1) as i64;
+        for x in [lo - 1, lo, lo + 1, hi - 1, hi, hi + 1, i64::MIN, i64::MAX] {
+            assert_eq!(
+                range::check_values(&[x], lo, bits).is_ok(),
+                range::decompose(&[x], lo, bits).is_ok()
+            );
+        }
+    }
+}

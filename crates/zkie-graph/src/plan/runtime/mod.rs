@@ -26,4 +26,5 @@ use crate::claim::serialization;
 pub use plan::Plan;
 pub use serialization::Proof;
 #[cfg(test)]
+#[cfg(feature = "legacy-research")]
 mod tests;

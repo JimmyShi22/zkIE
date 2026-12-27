@@ -72,3 +72,81 @@ mod tests {
         assert!(verify(&b, &roots, &p).is_err());
     }
 }
+
+/// The same root is opened only once at the same reduction point and context.
+pub fn prove_square(
+    b: &Backend,
+    r: &Roots,
+    d: &Data,
+    values: &[Scalar],
+) -> Result<Proof, &'static str> {
+    core::prove(
+        &GraphBoundary,
+        Version::SquareVariables(b.num_variables()),
+        b,
+        r,
+        d,
+        values,
+        values,
+    )
+}
+pub fn verify_square(b: &Backend, r: &Roots, p: &Proof) -> Result<(), &'static str> {
+    core::verify(
+        &GraphBoundary,
+        Version::SquareVariables(b.num_variables()),
+        b,
+        r,
+        p,
+    )
+}
+
+#[cfg(test)]
+mod square_tests {
+    use super::*;
+    #[test]
+    fn same_source_square_opens_once_and_rejects_different_source() {
+        let b = crate::test_support::backend(zkie_core::pcs::whir::Parameters {
+            version: 1,
+            num_variables: 5,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let x: Vec<_> = (0..32).map(Scalar::new).collect();
+        let z: Vec<_> = x.iter().map(|v| *v * *v).collect();
+        let (r, d) = b.commit(&x, &mut b.context()).unwrap();
+        let (o, od) = b.commit(&z, &mut b.context()).unwrap();
+        let roots = Roots {
+            left: r.clone(),
+            right: r,
+            output: o,
+        };
+        let data = Data {
+            left: d.clone(),
+            right: d,
+            output: od,
+        };
+        zkie_core::metrics::enable(true);
+        zkie_core::metrics::reset();
+        let mut p = prove_square(&b, &roots, &data, &x).unwrap();
+        assert_eq!(
+            zkie_core::metrics::snapshot()
+                .iter()
+                .find(|(n, _, _)| *n == "pcs_open")
+                .unwrap()
+                .1,
+            2
+        );
+        verify_square(&b, &roots, &p).unwrap();
+        assert!(verify(&b, &roots, &p).is_err());
+        let mut wrong = Roots {
+            left: roots.left.clone(),
+            right: roots.output.clone(),
+            output: roots.output.clone(),
+        };
+        assert!(verify_square(&b, &wrong, &p).is_err());
+        wrong.right = roots.right.clone();
+        p.research_shift_left_value(Scalar::new(1));
+        assert!(verify_square(&b, &wrong, &p).is_err());
+    }
+}

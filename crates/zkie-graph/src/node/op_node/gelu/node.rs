@@ -19,23 +19,6 @@ pub(crate) struct GeluProof {
     component: crate::node::op_node::gelu::relation::Proof,
     table_openings: Vec<(Opening, Scalar)>,
 }
-pub(crate) fn signed_field(x: i64) -> Scalar {
-    if x >= 0 {
-        Scalar::new(x as u64)
-    } else {
-        Scalar::new(0) - Scalar::new(x.unsigned_abs())
-    }
-}
-pub(crate) fn to_signed(v: Scalar) -> i64 {
-    use p3_field::PrimeField64;
-    let n = v.as_canonical_u64();
-    const P: u64 = 18446744069414584321;
-    if n > P / 2 {
-        (i128::from(n) - i128::from(P)) as i64
-    } else {
-        n as i64
-    }
-}
 impl Gelu {
     pub fn new(backend: &Backend, out: Slot, input: Slot) -> Result<Self, &'static str> {
         let (a, b) = crate::node::op_node::gelu::relation::tables();

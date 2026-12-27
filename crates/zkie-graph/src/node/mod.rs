@@ -22,8 +22,10 @@ pub use data_node::{
 pub use op_node::{
     add::Add, bit_permutation::BitPermute, broadcast_bit::BroadcastBit,
     broadcast_sum::BroadcastSum, constant_divisor::ConstantDivisor, constant_floor::ConstantFloor,
-    exponential::Q8Exp, floor_division::DivFloor, gelu::Gelu, guarded_select::GuardedSelect,
-    integer_sqrt::ISqrt, multiply::Mul, pair_max::PairMax, rounded_division::DivRne, subtract::Sub,
-    sum_bit::SumBit,
+    floor_division::DivFloor, guarded_select::GuardedSelect, integer_sqrt::ISqrt, multiply::Mul,
+    pair_max::PairMax, rounded_division::DivRne, subtract::Sub, sum_bit::SumBit,
 };
 pub(crate) mod support;
+
+#[cfg(feature = "legacy-research")]
+pub use op_node::{exponential::Q8Exp, gelu::Gelu};

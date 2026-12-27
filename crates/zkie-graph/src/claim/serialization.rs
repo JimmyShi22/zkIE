@@ -2,10 +2,12 @@ use crate::node::op_node::rescale::ExactUpProof;
 use crate::node::op_node::wide_floor::WideFloorProof;
 use crate::node::op_node::{
     broadcast_sum::BroadcastSumProof, constant_divisor::ConstantDivisorProof,
-    constant_floor::ConstantFloorProof, exponential::Q8ExpProof, floor_division::DivFloorProof,
-    gelu::GeluProof, guarded_select::GuardProof, integer_sqrt::ISqrtProof, multiply::MulProof,
-    pair_max::PairMaxProof, rounded_division::DivRneProof,
+    constant_floor::ConstantFloorProof, floor_division::DivFloorProof, guarded_select::GuardProof,
+    integer_sqrt::ISqrtProof, multiply::MulProof, pair_max::PairMaxProof,
+    rounded_division::DivRneProof,
 };
+#[cfg(feature = "legacy-research")]
+use crate::node::op_node::{exponential::Q8ExpProof, gelu::GeluProof};
 use crate::node::support::*;
 use crate::plan::runtime::{BatchedProof, Skipped};
 pub struct Proof {
@@ -114,6 +116,7 @@ impl Proof {
         Ok(())
     }
     #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
+    #[cfg(feature = "legacy-research")]
     pub fn research_replace_intermediate_root(&mut self) -> Result<(), &'static str> {
         fn exp_root(item: &Item) -> Option<Commitment> {
             if let Some(p) = item.as_ref().downcast_ref::<Q8ExpProof>() {
@@ -530,3 +533,11 @@ impl Proof {
         })
     }
 }
+
+#[cfg(not(feature = "legacy-research"))]
+#[derive(serde::Serialize, serde::Deserialize)]
+enum DisabledLegacyProof {}
+#[cfg(not(feature = "legacy-research"))]
+type GeluProof = DisabledLegacyProof;
+#[cfg(not(feature = "legacy-research"))]
+type Q8ExpProof = DisabledLegacyProof;
