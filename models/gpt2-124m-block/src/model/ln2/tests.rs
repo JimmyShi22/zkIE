@@ -259,12 +259,18 @@ fn ln2_extreme_range_component_proof_and_rejection() {
     )
     .unwrap();
     let c = m.commit().unwrap();
+    let scale = 1i64 << m.rescale.shift;
+    let half = scale / 2;
+    let qmin = m.rescale.quotient_min;
+    let qmax = qmin + (1i64 << m.rescale.quotient_bits) - 1;
+    // The even negative endpoint admits a half tie; the odd positive endpoint
+    // must stay one integer below its half tie to avoid rounding out of range.
     let residual: Vec<i64> = (0..16 * 768)
         .map(|i| {
             if i % 2 == 0 {
-                -(1i64 << 57)
+                qmin * scale - half
             } else {
-                (1i64 << 57) - 1
+                qmax * scale + half - 1
             }
         })
         .collect();
@@ -306,6 +312,11 @@ fn ln2_extreme_range_component_proof_and_rejection() {
     assert_eq!(source.point, checked.point);
     assert_eq!(source.value, checked.value);
     let mut bad = residual;
-    bad[0] = 1i64 << 57;
+    bad[0] = qmax * scale + half;
+    assert!(m.compute(&bad, 16, &c).is_err());
+    bad[0] = qmin * scale - half - 1;
+    assert!(m.compute(&bad, 16, &c).is_err());
+    // Historical floor-positive endpoint is now correctly rejected by RNE.
+    bad[0] = (qmax + 1) * scale - 1;
     assert!(m.compute(&bad, 16, &c).is_err());
 }
