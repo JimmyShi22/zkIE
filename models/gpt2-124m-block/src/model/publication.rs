@@ -8,7 +8,7 @@ use zkie_engine::execution::publication::{
 
 pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block0-mlp-fc-independent-buckets-v4");
+    h.update(b"gpt2-block0-gelu-independent-buckets-v5");
     h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
@@ -61,6 +61,7 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     for v in p.mlp_weights.iter().chain(&p.mlp_bias) {
         h.update(v.to_le_bytes());
     }
+    h.update(bincode::serialize(&p.gelu_precision).expect("GELU config encoding"));
     ModelDefinitionId(h.finalize().into())
 }
 pub(super) fn identity(
@@ -70,6 +71,7 @@ pub(super) fn identity(
     projection: &output_projection::Commitments,
     ln2: &super::layer_norm::Commitments,
     mlp: &super::linear::Commitments,
+    gelu: &super::gelu::Commitments,
     dag: zkie_graph::numeric::contract::ProofDagId,
 ) -> Result<BucketCommitment, &'static str> {
     let record = StaticRecord {
@@ -98,10 +100,16 @@ pub(super) fn identity(
         commitment: bincode::serialize(&(&mlp.weights, &mlp.bias))
             .map_err(|_| "MLP roots encoding")?,
     };
+    let gelu_record = StaticRecord {
+        name: "gelu-table".into(),
+        encoding: b"gelu-new-signed-i64-rne-v1".to_vec(),
+        pcs_parameters: format!("security={};pow={}", p.security, p.pow).into_bytes(),
+        commitment: bincode::serialize(&gelu.root).map_err(|_| "GELU root encoding")?,
+    };
     BucketCommitment::derive(
         definition(p),
         bucket,
         dag,
-        StaticSetId::from_records(&[record, output_record, ln2_record, mlp_record])?,
+        StaticSetId::from_records(&[record, output_record, ln2_record, mlp_record, gelu_record])?,
     )
 }

@@ -644,7 +644,24 @@ fn published_fixture() -> (
         table_hash.update(value.to_le_bytes());
     }
     let table_digest = table_hash.finalize().into();
+    let gelu_table = read(Path::new(
+        &std::env::var("ZKIE_GELU_TABLE").expect("GELU table path"),
+    ));
+    let mut gh = Sha256::new();
+    for v in &gelu_table {
+        gh.update(v.to_le_bytes());
+    }
+    let gelu_precision = zkie_graph::node::op_node::gelu::tensor::Config {
+        source_fraction_bits: 24,
+        input_fraction_bits: 12,
+        output_fraction_bits: 14,
+        cutoff: 5,
+        input_abs_bound: 12586235205000288,
+        table_sha256: gh.finalize().into(),
+    };
     let p = ModelParameters {
+        gelu_table,
+        gelu_precision,
         gamma: values("G"),
         beta: values("beta"),
         ln1_precision: zkie_gpt2_124m_block::config::q12_config(),
@@ -882,6 +899,10 @@ fn real_60_independent_bucket_model() {
     {
         use zkie_gpt2_124m_block::model::block::Proof;
         let mut controls: Vec<fn(&mut Proof)> = vec![
+            Proof::research_wrong_gelu_index,
+            Proof::research_wrong_gelu_rounding,
+            Proof::research_omit_gelu,
+            Proof::research_omit_gelu_chunk,
             Proof::research_omit_mlp,
             Proof::research_omit_mlp_relation,
             Proof::research_omit_ln2,
@@ -921,6 +942,12 @@ fn real_60_independent_bucket_model() {
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
         }
+        let mut bad = p.clone();
+        bad.gelu_precision.output_fraction_bits = 16;
+        assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
+        let mut bad = p.clone();
+        bad.gelu_table[1] += 1;
+        assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
         let mut bad = p.clone();
         bad.mlp_weights[0] += 1;
         assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
@@ -1062,7 +1089,7 @@ fn independent_bucket_saved_proof_verifier() {
         .find(|v| v.0 == "pcs_commit")
         .unwrap()
         .1;
-    assert_eq!(static_commits, 8);
+    assert_eq!(static_commits, 9);
     eprintln!("projection_and_mlp_static_authentication_commitments={static_commits}");
     let proof =
         Proof::from_bytes(&std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap())

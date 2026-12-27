@@ -91,6 +91,7 @@ pub struct Gpt2Block {
     residual: super::residual::Residual,
     ln2: super::ln2::Component,
     mlp: super::mlp::Component,
+    gelu: super::gelu::Component,
     parameters: ModelParameters,
     approved: Option<BucketCommitment>,
 }
@@ -100,6 +101,7 @@ pub struct Commitments {
     projection: projection::Commitments,
     ln2: super::layer_norm::Commitments,
     mlp: super::linear::Commitments,
+    gelu: super::gelu::Commitments,
     residual_node: zkie_graph::NodeId,
     dag: zkie_graph::numeric::contract::ProofDagId,
     identity: BucketCommitment,
@@ -125,13 +127,14 @@ impl Commitments {
             projection: self.projection.public(),
             ln2: self.ln2.public(),
             mlp: self.mlp.public(),
+            gelu: self.gelu.public(),
             residual_node: self.residual_node,
             dag: self.dag,
             identity: self.identity,
         }
     }
     pub fn to_public_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-bucket-v5-mlp-fc".to_vec();
+        let mut bytes = b"zkie-independent-bucket-v6-gelu".to_vec();
         bytes.extend(
             bincode::serialize(&(
                 self.bucket,
@@ -141,6 +144,7 @@ impl Commitments {
                 self.ln2.encode_public()?,
                 &self.mlp.weights,
                 &self.mlp.bias,
+                &self.gelu.root,
                 self.residual_node.0 as u64,
                 self.dag.0,
                 self.identity.0,
@@ -158,6 +162,7 @@ pub struct Witness {
     projected: Vec<i64>,
     residual_output: Vec<i64>,
     ln2: super::ln2::Witness,
+    gelu: super::gelu::Witness,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
@@ -169,9 +174,28 @@ pub struct Proof {
     projection: Option<projection::Proof>,
     ln2: Option<super::ln2::Proof>,
     mlp: Option<super::mlp::Proof>,
+    gelu: Option<super::gelu::Proof>,
 }
 impl Proof {
     #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_gelu_index(&mut self) {
+        if let Some(p) = &mut self.gelu {
+            p.chunks[0].research_wrong_index();
+        }
+    }
+    pub fn research_wrong_gelu_rounding(&mut self) {
+        if let Some(p) = &mut self.gelu {
+            p.chunks[0].research_wrong_rounding();
+        }
+    }
+    pub fn research_omit_gelu(&mut self) {
+        self.gelu = None;
+    }
+    pub fn research_omit_gelu_chunk(&mut self) {
+        if let Some(p) = &mut self.gelu {
+            p.chunks.pop();
+        }
+    }
     pub fn research_omit_mlp(&mut self) {
         self.mlp = None;
     }
@@ -322,14 +346,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v17-mlp-fc".to_vec();
+        let mut bytes = b"zkie-independent-proof-v18-gelu".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v17-mlp-fc")
+            .strip_prefix(b"zkie-independent-proof-v18-gelu")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -373,6 +397,20 @@ impl Gpt2Block {
             &p.ln2_beta,
             softmax.score.value_backend(),
         )?;
+        if p.gelu_precision.source_fraction_bits != p.mlp_precision.output_fraction_bits
+            || i128::from(p.gelu_precision.input_abs_bound) < mlp.op.bounds().output_abs as i128
+        {
+            return Err("GELU upstream capacity");
+        }
+        let gelu = super::gelu::Component::new(
+            bucket,
+            p.mlp_bias.len(),
+            1024,
+            p.gelu_precision,
+            p.gelu_table.clone(),
+            mlp.padding_row(),
+            softmax.score.value_backend(),
+        )?;
         Ok(Self {
             bucket,
             softmax,
@@ -381,6 +419,7 @@ impl Gpt2Block {
             residual,
             ln2,
             mlp,
+            gelu,
             parameters: p.clone(),
             approved: None,
         })
@@ -429,7 +468,7 @@ impl Gpt2Block {
     ) -> Result<Commitments, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-independent-bucket-v5-mlp-fc")
+            .strip_prefix(b"zkie-independent-bucket-v6-gelu")
             .ok_or("bucket publication version")?;
         let (
             bucket,
@@ -439,6 +478,7 @@ impl Gpt2Block {
             ln2_bytes,
             mlp_weights,
             mlp_bias,
+            gelu_root,
             residual_node,
             dag,
             id,
@@ -450,6 +490,7 @@ impl Gpt2Block {
             Vec<u8>,
             Vec<zkie_core::pcs::whir::Commitment>,
             Vec<zkie_core::pcs::whir::Commitment>,
+            zkie_core::pcs::whir::Commitment,
             u64,
             [u8; 32],
             [u8; 32],
@@ -479,6 +520,10 @@ impl Gpt2Block {
             weight_data: None,
             bias_data: None,
         };
+        let gelu = super::gelu::Commitments {
+            root: gelu_root,
+            data: None,
+        };
         if self.parameters.bind_ln2_dag(
             bucket,
             self.softmax.output_projection_dag(
@@ -494,6 +539,7 @@ impl Gpt2Block {
                     op: &self.mlp.op,
                     weights: &mlp.weights,
                     bias: &mlp.bias,
+                    activation: (self.parameters.gelu_precision, &gelu.root),
                 },
             )?,
         )? != (dag, residual_node)
@@ -504,6 +550,7 @@ impl Gpt2Block {
                 &projection,
                 &ln2,
                 &mlp,
+                &gelu,
                 dag,
             )? != expected
             || graph.publication() != Some(id)
@@ -516,6 +563,7 @@ impl Gpt2Block {
             projection,
             ln2,
             mlp,
+            gelu,
             residual_node,
             dag,
             identity: expected,
@@ -528,7 +576,16 @@ impl Gpt2Block {
     ) -> Result<Self, &'static str> {
         if !TOKEN_BUCKETS.contains(&c.bucket)
             || c.identity != expected
-            || identity(p, c.bucket, &c.graph, &c.projection, &c.ln2, &c.mlp, c.dag)? != expected
+            || identity(
+                p,
+                c.bucket,
+                &c.graph,
+                &c.projection,
+                &c.ln2,
+                &c.mlp,
+                &c.gelu,
+                c.dag,
+            )? != expected
             || c.graph.publication() != Some(expected.0)
         {
             return Err("unapproved bucket publication");
@@ -554,7 +611,22 @@ impl Gpt2Block {
             &p.ln2_beta,
             softmax.score.value_backend(),
         )?;
+        if p.gelu_precision.source_fraction_bits != p.mlp_precision.output_fraction_bits
+            || i128::from(p.gelu_precision.input_abs_bound) < mlp.op.bounds().output_abs as i128
+        {
+            return Err("GELU upstream capacity");
+        }
+        let gelu = super::gelu::Component::new(
+            c.bucket,
+            p.mlp_bias.len(),
+            1024,
+            p.gelu_precision,
+            p.gelu_table.clone(),
+            mlp.padding_row(),
+            softmax.score.value_backend(),
+        )?;
         mlp.check_static(&c.mlp)?;
+        gelu.check_static(&c.gelu)?;
         if p.bind_ln2_dag(
             c.bucket,
             softmax.output_projection_dag(
@@ -570,6 +642,7 @@ impl Gpt2Block {
                     op: &mlp.op,
                     weights: &c.mlp.weights,
                     bias: &c.mlp.bias,
+                    activation: (p.gelu_precision, &c.gelu.root),
                 },
             )?,
         )? != (c.dag, c.residual_node)
@@ -603,6 +676,7 @@ impl Gpt2Block {
             residual,
             ln2,
             mlp,
+            gelu,
             parameters: p.clone(),
             approved: Some(expected),
         })
@@ -630,6 +704,7 @@ impl Gpt2Block {
                 &c.projection,
                 &c.ln2,
                 &c.mlp,
+                &c.gelu,
                 c.dag,
             )? != c.identity
             || self.parameters.bind_ln2_dag(
@@ -647,6 +722,7 @@ impl Gpt2Block {
                         op: &self.mlp.op,
                         weights: &c.mlp.weights,
                         bias: &c.mlp.bias,
+                        activation: (self.parameters.gelu_precision, &c.gelu.root),
                     },
                 )?,
             )? != (c.dag, c.residual_node)
@@ -659,7 +735,7 @@ impl Gpt2Block {
 }
 fn request_binding(input: &Input, output: &Output, c: &Commitments) -> Vec<u8> {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block-mlp-fc-request-v1");
+    h.update(b"gpt2-block-gelu-request-v1");
     h.update(c.identity.0);
     h.update(c.dag.0);
     h.update((input.0.len() as u64).to_le_bytes());
@@ -693,6 +769,9 @@ impl Model for Gpt2Block {
         let started = std::time::Instant::now();
         let mlp = self.mlp.commit()?;
         self.softmax.record("mlp_commit", started);
+        let started = std::time::Instant::now();
+        let gelu = self.gelu.commit()?;
+        self.softmax.record("gelu_commit", started);
         let (dag, residual_node) = self.parameters.bind_ln2_dag(
             self.bucket,
             self.softmax.output_projection_dag(
@@ -708,6 +787,7 @@ impl Model for Gpt2Block {
                     op: &self.mlp.op,
                     weights: &mlp.weights,
                     bias: &mlp.bias,
+                    activation: (self.parameters.gelu_precision, &gelu.root),
                 },
             )?,
         )?;
@@ -718,6 +798,7 @@ impl Model for Gpt2Block {
             &projection,
             &ln2,
             &mlp,
+            &gelu,
             dag,
         )?;
         graph.set_publication(id.0);
@@ -727,6 +808,7 @@ impl Model for Gpt2Block {
             projection,
             ln2,
             mlp,
+            gelu,
             residual_node,
             dag,
             identity: id,
@@ -788,13 +870,17 @@ impl Model for Gpt2Block {
         let started = std::time::Instant::now();
         let mlp_output = self.mlp.compute(&ln2.output.0, input.0.len())?;
         self.softmax.record("mlp_inference", started);
+        let started = std::time::Instant::now();
+        let raw_mlp = self.mlp.internal_output(&mlp_output, input.0.len())?;
+        let (gelu_output, gelu) = self.gelu.compute(&raw_mlp, input.0.len())?;
+        self.softmax.record("gelu_inference", started);
         let inner = soft::Witness {
             score_output,
             score,
             softmax,
         };
         Ok((
-            Output(mlp_output),
+            Output(gelu_output),
             Witness {
                 inner,
                 probabilities,
@@ -803,6 +889,7 @@ impl Model for Gpt2Block {
                 projected,
                 residual_output,
                 ln2,
+                gelu,
             },
         ))
     }
@@ -817,9 +904,14 @@ impl Model for Gpt2Block {
         let bind = request_binding(input, expected, c);
         let backend = self.softmax.score.value_backend();
         let started = std::time::Instant::now();
+        let (gelu, mlp_claims) =
+            self.gelu
+                .prove(&c.gelu, &w.gelu, &expected.0, input.0.len(), &bind)?;
+        self.softmax.record("gelu_prove", started);
+        let started = std::time::Instant::now();
         let (mlp, ln2_claims) =
             self.mlp
-                .prove(&c.mlp, &w.ln2.output.0, &expected.0, input.0.len(), &bind)?;
+                .prove_claims(&c.mlp, &w.ln2.output.0, &mlp_claims, &bind)?;
         self.softmax.record("mlp_prove", started);
         let ln2_start = std::time::Instant::now();
         let (ln2, residual_claim) = self.ln2.prove_claims(
@@ -875,6 +967,7 @@ impl Model for Gpt2Block {
             projection: Some(projection),
             ln2: Some(ln2),
             mlp: Some(mlp),
+            gelu: Some(gelu),
         })
     }
     fn verify(&self, s: &Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
@@ -889,10 +982,18 @@ impl Model for Gpt2Block {
         let bind = request_binding(&s.input, &s.output, c);
         let backend = self.softmax.score.value_backend();
         let started = std::time::Instant::now();
-        let ln2_claims = self.mlp.verify(
-            &c.mlp,
+        let mlp_claims = self.gelu.verify(
+            &c.gelu,
             &s.output.0,
             s.input.0.len(),
+            &bind,
+            p.gelu.as_ref().ok_or("missing GELU proof")?,
+        )?;
+        self.softmax.record("gelu_verify", started);
+        let started = std::time::Instant::now();
+        let ln2_claims = self.mlp.verify_claims(
+            &c.mlp,
+            &mlp_claims,
             &bind,
             p.mlp.as_ref().ok_or("missing MLP proof")?,
         )?;

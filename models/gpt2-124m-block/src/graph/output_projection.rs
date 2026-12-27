@@ -197,8 +197,18 @@ pub(crate) fn compile(
         ln2_instance.roots,
         av.tokens,
     )?;
-    let (mlp, mlp_config) = super::linear::build(&mut graph, &mut spec, ln2_output, mlp_instance)?;
+    let activation = mlp_instance.activation;
+    let (mlp, mlp_output, mlp_config) =
+        super::linear::build(&mut graph, &mut spec, ln2_output, mlp_instance)?;
+    let (gelu, gelu_config) = super::gelu::build(
+        &mut graph,
+        &mut spec,
+        mlp_output,
+        activation.0,
+        activation.1,
+    )?;
     let mut dependencies = vec![
+        (gelu, mlp),
         (mlp, ln2),
         (linear, view),
         (residual, linear),
@@ -266,6 +276,7 @@ pub(crate) fn compile(
     nodes.push(residual_config);
     nodes.extend(ln2_nodes);
     nodes.push(mlp_config);
+    nodes.push(gelu_config);
     nodes.push(NodeConfig {
         instance: linear.0 as u64,
         relation: "linear-direct-claim-static-column-bound-v2".into(),

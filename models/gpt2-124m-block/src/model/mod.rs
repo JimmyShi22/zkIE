@@ -29,3 +29,5 @@ pub mod component_test_support {
         pub use super::super::qkv::*;
     }
 }
+
+mod gelu;

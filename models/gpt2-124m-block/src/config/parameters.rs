@@ -20,6 +20,8 @@ pub struct ModelParameters {
     pub output_precision: super::precision::OutputProjectionPrecision,
     pub mlp_weights: Vec<i64>,
     pub mlp_bias: Vec<i64>,
+    pub gelu_precision: zkie_graph::node::op_node::gelu::tensor::Config,
+    pub gelu_table: Vec<i64>,
     pub mlp_precision: super::precision::LinearPrecision,
     pub exp_bits: u8,
     pub probability_bits: u8,

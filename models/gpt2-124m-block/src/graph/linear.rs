@@ -7,6 +7,10 @@ use zkie_graph::numeric::contract::{CompiledSpec, DataSource};
 use zkie_graph::port::ComputeRole;
 use zkie_graph::{Graph, NodeId, NodeKind};
 pub(crate) struct Instance<'a> {
+    pub activation: (
+        zkie_graph::node::op_node::gelu::tensor::Config,
+        &'a Commitment,
+    ),
     pub op: &'a Linear,
     pub weights: &'a [Commitment],
     pub bias: &'a [Commitment],
@@ -16,7 +20,7 @@ pub(crate) fn build(
     s: &mut CompiledSpec,
     input: NodeId,
     i: Instance<'_>,
-) -> Result<(NodeId, NodeConfig), &'static str> {
+) -> Result<(NodeId, NodeId, NodeConfig), &'static str> {
     let c = i.op.config();
     let template = s
         .ports
@@ -93,6 +97,7 @@ pub(crate) fn build(
         .extend(b";linear-direct-claim-valid-prefix-v1");
     Ok((
         op,
+        output,
         NodeConfig {
             instance: op.0 as u64,
             relation: "linear-direct-claim-static-column-bound-v2".into(),

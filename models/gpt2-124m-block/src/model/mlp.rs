@@ -24,6 +24,10 @@ impl Proof {
     }
 }
 impl Component {
+    pub fn padding_row(&self) -> &[i64] {
+        &self.padding_row
+    }
+
     pub fn new(
         tokens: usize,
         ln: LnConfig,
@@ -155,7 +159,7 @@ impl Component {
         y[valid * c.output_features..].fill(0);
         Ok(y)
     }
-    fn internal_output(&self, output: &[i64], valid: usize) -> Result<Vec<i64>, &'static str> {
+    pub fn internal_output(&self, output: &[i64], valid: usize) -> Result<Vec<i64>, &'static str> {
         let c = self.op.config();
         if valid == 0
             || valid > c.rows
@@ -257,6 +261,92 @@ impl Component {
             let claim = self
                 .op
                 .public_output_claim(&self.backend, &internal, binding, chunk)?;
+            let claims = self.op.verify_direct_claim(
+                &self.backend,
+                &c.weights,
+                &c.bias,
+                binding,
+                crate::config::INPUT_CHUNK_BITS,
+                &claim,
+                p,
+            )?;
+            if claims.len() != all.len() {
+                return Err("MLP input claims");
+            }
+            for (dst, claim) in all.iter_mut().zip(claims) {
+                dst.push(claim);
+            }
+        }
+        Ok(all)
+    }
+    pub fn prove_claims(
+        &self,
+        c: &Commitments,
+        input: &[Vec<i64>],
+        external: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
+        binding: &[u8],
+    ) -> Result<(Proof, Vec<Vec<Claim>>), &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("mlp-projection");
+        if external.len() != c.weights.len() {
+            return Err("MLP output claim count");
+        }
+        let inputs = self.inputs(input)?;
+        let mut all = vec![Vec::new(); inputs.len()];
+        let mut proofs = Vec::new();
+        if c.weights.is_empty() || c.weights.len() != c.bias.len() {
+            return Err("MLP static chunks");
+        }
+        for chunk in 0..c.weights.len() {
+            let claim = &external[chunk];
+            if claim.chunk != chunk {
+                return Err("MLP output claim chunk");
+            }
+            let (proof, claims) = self.op.prove_direct_claim(
+                &self.backend,
+                c.weight_data.as_ref().ok_or("MLP weights")?,
+                c.bias_data.as_ref().ok_or("MLP bias")?,
+                binding,
+                crate::config::INPUT_CHUNK_BITS,
+                &inputs,
+                &claim,
+            )?;
+            if claims.len() != all.len() {
+                return Err("MLP input claims");
+            }
+            for (dst, claim) in all.iter_mut().zip(claims) {
+                dst.push(claim);
+            }
+            proofs.push(proof);
+        }
+        Ok((Proof { linear: proofs }, all))
+    }
+    pub fn verify_claims(
+        &self,
+        c: &Commitments,
+        external: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
+        binding: &[u8],
+        proof: &Proof,
+    ) -> Result<Vec<Vec<Claim>>, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("mlp-projection");
+        if external.len() != c.weights.len() {
+            return Err("MLP output claim count");
+        }
+        if c.weights.is_empty()
+            || proof.linear.len() != c.weights.len()
+            || c.weights.len() != c.bias.len()
+        {
+            return Err("MLP relation count");
+        }
+        let mut all = vec![
+            Vec::new();
+            self.op.config().input_features
+                / (1usize << crate::config::INPUT_CHUNK_BITS)
+        ];
+        for (chunk, p) in proof.linear.iter().enumerate() {
+            let claim = &external[chunk];
+            if claim.chunk != chunk {
+                return Err("MLP output claim chunk");
+            }
             let claims = self.op.verify_direct_claim(
                 &self.backend,
                 &c.weights,

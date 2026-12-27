@@ -7,3 +7,5 @@ pub mod floor_division;
 
 pub mod rounded_division;
 pub mod wide_floor;
+
+pub mod nearest_even;
