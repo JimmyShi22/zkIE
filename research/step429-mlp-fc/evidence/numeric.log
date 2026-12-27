@@ -1,0 +1,83 @@
+{
+  "source": {
+    "snapshot": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "weights": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+    "capture": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5",
+    "ln2": "9213d4c5c12a51c80f81963b8f93a190a07500c7abaa9db67649a69027c7543d"
+  },
+  "native_evidence": "same-run captured layer0.mlp.c_fc input/output; first 60 causal tokens",
+  "valid_elements": 184320,
+  "padding_elements": 12288,
+  "precision": {
+    "input": 12,
+    "weight": 12,
+    "bias": 12,
+    "output": 24,
+    "bias_shift": 12
+  },
+  "capacity": {
+    "input_abs_bound": 17179899920,
+    "max_weight_abs": 18791,
+    "max_column_l1": 732614,
+    "max_aligned_bias": 12517376,
+    "product_abs_bound": 322827499396720,
+    "max_partial_accumulator_bound": 12586235199990880,
+    "output_abs_bound": 12586235205000288,
+    "centered_field_limit": 9223372034707292160,
+    "margin": 9210785799502291872,
+    "token_buckets": [
+      16,
+      64,
+      512
+    ],
+    "token_axis_not_reduced": true
+  },
+  "end_to_end_vs_native": {
+    "count": 184320,
+    "max": 0.012791097164154053,
+    "mean": 0.0012906721037953478,
+    "p99": 0.004733792543411254,
+    "p999": 0.006558711349964249
+  },
+  "propagated_upstream": {
+    "count": 184320,
+    "max": 0.013405344775544226,
+    "mean": 0.0012605628624251114,
+    "p99": 0.0046534341683548575,
+    "p999": 0.006529172172546282
+  },
+  "operator_quantization": {
+    "count": 184320,
+    "max": 0.0015399912162705753,
+    "mean": 0.00024656501590020874,
+    "p99": 0.0008052491245419445,
+    "p999": 0.0010317631851859657
+  },
+  "weight_quantization": {
+    "count": 184320,
+    "max": 0.0015671895340005904,
+    "mean": 0.00024006877050722973,
+    "p99": 0.0007842817875789353,
+    "p999": 0.0010089067123330905
+  },
+  "bias_quantization": {
+    "count": 184320,
+    "max": 0.00012206286191940308,
+    "mean": 6.130078321013126e-05,
+    "p99": 0.00012127310037612915,
+    "p999": 0.00012202560901641846
+  },
+  "native_kernel_vs_float64": {
+    "count": 184320,
+    "max": 2.6836283106845826e-06,
+    "mean": 1.7691722916373709e-07,
+    "p99": 8.567111385526786e-07,
+    "p999": 1.4120404937871859e-06
+  },
+  "integer_mac_rounding_error": 0,
+  "files": {
+    "output-q24.i64le": "cd7ea5c8d5cdefb1391b707f75ac9eb8e207b6a97533c52f0f9cad6de3ffe804",
+    "weight-q12.i64le": "1ed2b508bdaf4626d0d58c0aa1a8dc9234c7410d45068243b1a85c1a43fd6e14",
+    "bias-q12.i64le": "8d1b4bb74414905a80e662606f75689bfb77a0d3c7927685b5f439668f3f9839"
+  }
+}

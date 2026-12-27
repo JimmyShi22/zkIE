@@ -1,0 +1,20 @@
+   Compiling zkie-graph v0.1.0 ([local-artifact])
+   Compiling zkie-engine v0.1.0 ([local-artifact])
+   Compiling zkie-gpt2-124m-block v0.1.0 ([local-artifact])
+warning: unused import: `plan::runtime as comp`
+  --> models/gpt2-124m-block/src/model.rs:19:65
+   |
+19 | use zkie_graph::{numeric::bounds::Bound, plan::execution::Slot, plan::runtime as comp};
+   |                                                                 ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib) generated 1 warning (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 8.11s
+     Running tests/qkv_model.rs ([local-artifact])
+
+running 1 test
+test verify_saved_qkv_proof ... independent_verify=4.007893227s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 8.66s

@@ -1,0 +1,16 @@
+[package]
+name = "zkie-engine"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[features]
+claim-diagnostics = []
+
+[dependencies]
+zkie-core = { path = "../zkie-core" }
+zkie-graph = { path = "../zkie-graph" }
+memmap2 = "=0.9.11"
+serde = { version = "=1.0.229", features = ["derive"] }
+rayon = "=1.12.0"
+sha2 = "=0.10.9"

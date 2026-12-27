@@ -1,0 +1,12 @@
+   Compiling zkie-poc-mul v0.1.0 (<workspace>/models/poc-mul)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.98s
+     Running tests/v13_packed_layernorm_graph.rs (<target>/debug/deps/v13_packed_layernorm_graph-c8cb73e7eba2472b)
+
+running 1 test
+test first_layernorm_graph_matches_block_and_proves ... compute=993.13µs; first LayerNorm matches all 12 trace entries
+prove=82.542071426s
+verify=9.958848983s
+proof_bytes=13235666
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.80s

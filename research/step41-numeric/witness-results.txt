@@ -1,0 +1,1 @@
+200 forwards: 52800 rounds, 1400 square roots, 1200 attention rows verified

@@ -1,0 +1,45 @@
+# Research index
+
+Research records preserve their own revisions, assumptions, measurements and
+reproduction instructions; their numbers are not current acceptance results.
+The reduced `models/gpt2-block` and `models/poc-arithmetic` are regression
+models, while `models/gpt2-124m-block` is the real-input implementation.
+
+| Area | Records and status |
+| --- | --- |
+| Early Softmax, EXP, interval and calibration | `softmax-*`, `interval-*`, `gpt2-*`: historical numerical studies. |
+| Step 4.1 and framework engineering | `step41-*`, `step411-*` through `step414-*`: archived POCs and refactoring evidence. |
+| Real LN1, QKV and attention score | `step421-*`, `step422-*`, `step423-*`: historical real-model milestones and reports. |
+| Causal Softmax and tensor shape | `step424-*`: retained proof and architecture experiments. |
+| Attention value, projection and residual | `step425-*`, `step426-*`, `step427-*`: retained model and precision studies. |
+| LayerNorm 2 | `step428-ln2`, `step4281-ln-opt`, `step4282-layernorm-e`: A/B/D/E comparisons and recorded limitations; A is the selected production path. See `step428-final/ARCHIVE.md` and `step428-final/REPORT.md`. |
+| GELU activation | step4210-gelu: configured gelu_new after c_fc; selected Q12 grid/Q14 output, no mlp.c_proj. |
+| First MLP projection | step429-mlp-fc: real Q24 c_fc integration; no GELU. |
+| Workspace structure | `step4283-structure`: current organization and compatibility evidence. |
+
+Existing directories, links and reproduction scripts remain in place. For a
+historical result, use the specific source revision and fixtures cited by its
+report.
+
+- [Step 4.2.10.1: symmetric GELU](step42101-gelu-symmetry/REPORT.md):
+  exact baseline integer equality, reused quotient sign bit, bounded clipping;
+  old signed-table experiment retained in step4210-gelu.
+
+- [Step 4.2.11: MLP output projection](step4211-mlp-output/REPORT.md):
+  native Q26 c_proj, generic Linear reuse and GELU virtual output reduction.
+  No second residual addition.
+
+- [Step 4.2.12: complete Q12 Block](step4212-second-residual/REPORT.md):
+  shared RNE input, second residual, archived floor comparison and internal
+  saved-proof replay checklist. No multilayer execution.
+
+- [Step 4.2.13: unified lightweight rescale](step4213-unified-rescale/REPORT.md):
+  frozen half-offset/Floor Core relation, shared-bit and virtual adapters,
+  final selected-model evidence, fixed-input rounding attribution, explicit
+  numerical tradeoffs and preserved RNE/Floor archives.
+
+- [Step 4.2.14: single Block finalization](step4214-block-finalization/REPORT.md):
+  per-instance mixed rounding, flat ownership, range/PCS accounting and strict
+  I/O contract versus sampled values. Prior three-strategy evidence is retained.
+
+- [Step 4.2.15 round one](step4215-round1/REPORT.md): authenticated range reuse, static LN branch, square openings and explicit legacy isolation; exact mixed-policy output preserved. Round-two comparisons are a separate decision-gated stage.

@@ -1,0 +1,14 @@
+   Compiling zkie-core v0.1.0 (<path>)
+   Compiling zkie-graph v0.1.0 (<path>)
+   Compiling zkie-engine v0.1.0 (<path>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<path>)
+error[E0277]: `Commitment` doesn't implement `Debug`
+   --> models/poc-arithmetic/src/model.rs:173:3
+    |
+173 |   assert_eq!(ca.root,cb.root,"static data and backend are identical");
+    |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `Commitment`
+    |
+    = note: this error originates in the macro `assert_eq` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `zkie-poc-arithmetic` (lib test) due to 2 previous errors

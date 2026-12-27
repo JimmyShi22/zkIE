@@ -1,0 +1,15 @@
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+error[E0507]: cannot move out of an `Rc`
+  --> models/gpt2-block/src/model/prover.rs:11:13
+   |
+11 |   let inner=prepared.plan.prove(&self.backend,&roots,witness,&output,|p,s,phase|self.drive(p,s,phase))?;
+   |             ^^^^^^^^^^^^^ move occurs because value has type `zkie_graph::composable::Plan`, which does not implement the `Copy` trait
+
+error[E0507]: cannot move out of an `Rc`
+  --> models/gpt2-block/src/model/verifier.rs:10:3
+   |
+10 |   prepared.plan.verify(&self.backend,&roots,&output,&proof.inner,|p,s,phase|self.drive(p,s,phase))
+   |   ^^^^^^^^^^^^^ move occurs because value has type `zkie_graph::composable::Plan`, which does not implement the `Copy` trait
+
+For more information about this error, try `rustc --explain E0507`.
+error: could not compile `zkie-gpt2-block` (lib test) due to 2 previous errors

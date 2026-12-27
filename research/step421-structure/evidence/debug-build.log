@@ -1,0 +1,117 @@
+   Compiling zkie-core v0.1.0 (<test-path>)
+   Compiling zkie-graph v0.1.0 (<test-path>)
+   Compiling zkie-engine v0.1.0 (<test-path>)
+   Compiling zkie-gpt2-block v0.1.0 (<test-path>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<test-path>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<test-path>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1227:13
+     |
+1227 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1200:25: 1200:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1227 -             drop(check);
+1227 +             let _ = check;
+     |
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 1 warning
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (lib test) generated 1 warning
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 2 warnings (1 duplicate)
+warning: `zkie-gpt2-124m-block` (test "model") generated 2 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.12s
+  Executable unittests src/lib.rs (<test-path>)
+  Executable tests/add_mul_fixture.rs (<test-path>)
+  Executable tests/constant_divisor.rs (<test-path>)
+  Executable tests/constant_floor.rs (<test-path>)
+  Executable tests/multipoint_dimensions.rs (<test-path>)
+  Executable tests/range_dimensions.rs (<test-path>)
+  Executable tests/two_mul_chain_fixture.rs (<test-path>)
+  Executable unittests src/lib.rs (<test-path>)
+  Executable tests/broadcast_sum_graph.rs (<test-path>)
+  Executable tests/composable_real.rs (<test-path>)
+  Executable tests/scheduler.rs (<test-path>)
+  Executable tests/sub_real.rs (<test-path>)
+  Executable tests/tensor_dimension_graph.rs (<test-path>)
+  Executable unittests src/lib.rs (<test-path>)
+  Executable tests/batch.rs (<test-path>)
+  Executable tests/config_binding.rs (<test-path>)
+  Executable tests/graph_compute.rs (<test-path>)
+  Executable tests/lmin_branch.rs (<test-path>)
+  Executable tests/model.rs (<test-path>)
+  Executable tests/numeric_reference.rs (<test-path>)
+  Executable tests/shape512.rs (<test-path>)
+  Executable unittests src/lib.rs (<test-path>)
+  Executable tests/floor_division_graph.rs (<test-path>)
+  Executable tests/model.rs (<test-path>)
+  Executable tests/v13_block_isqrt.rs (<test-path>)
+  Executable tests/v13_block_q8_exp.rs (<test-path>)
+  Executable tests/v13_block_q8_gelu.rs (<test-path>)
+  Executable tests/v13_block_variable_rne.rs (<test-path>)
+  Executable tests/v13_full_block_graph.rs (<test-path>)
+  Executable tests/v13_full_block_model.rs (<test-path>)
+  Executable tests/v13_packed_layernorm_graph.rs (<test-path>)
+  Executable tests/v13_packed_softmax_graph.rs (<test-path>)
+  Executable unittests src/lib.rs (<test-path>)
+  Executable tests/builder_parameters.rs (<test-path>)
+  Executable tests/claim_orientation.rs (<test-path>)
+  Executable tests/data_node_real_fixture.rs (<test-path>)
+  Executable tests/exp_lookup_research.rs (<test-path>)
+  Executable tests/exp_tail_research.rs (<test-path>)
+  Executable tests/max_exp_research.rs (<test-path>)
+  Executable tests/max_research.rs (<test-path>)
+  Executable tests/normalize_research.rs (<test-path>)
+  Executable tests/op_node_real_fixture.rs (<test-path>)
+  Executable tests/protocol_versions.rs (<test-path>)
+  Executable tests/rescale_exp_research.rs (<test-path>)
+  Executable tests/softmax_proof_research.rs (<test-path>)
+  Executable tests/whir_shared_transcript_fixture.rs (<test-path>)
+  Executable unittests src/lib.rs (<test-path>)
+  Executable tests/instance_precision.rs (<test-path>)
+  Executable tests/model_benchmark.rs (<test-path>)
+  Executable tests/v13_arithmetic_research.rs (<test-path>)

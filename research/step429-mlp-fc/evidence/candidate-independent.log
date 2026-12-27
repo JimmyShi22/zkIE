@@ -1,0 +1,18 @@
+
+running 1 test
+test independent_bucket_saved_proof_verifier ... saved_publication_loaded_without_recommit=true
+
+thread 'independent_bucket_saved_proof_verifier' (322310) panicked at models/gpt2-124m-block/tests/causal_softmax_model.rs:1052:5:
+assertion `left == right` failed
+  left: 8
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    independent_bucket_saved_proof_verifier
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.70s
+

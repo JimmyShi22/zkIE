@@ -1,0 +1,103 @@
+
+running 1 test
+test real_64_score_model ... commit=4.566752512s dag=[ff, 33, e8, b8, 1b, 41, e0, 88, f8, 42, d6, a8, 2b, 5d, 33, 3b, 49, 69, e7, 34, 00, 48, d9, 86, 4a, c3, 4a, 61, 59, 4c, c8, 28] qkv_dag=[ba, 23, 94, 4c, 02, ab, ba, c7, 07, 00, 60, ea, 12, ef, f3, 55, 26, bc, 10, 31, 4b, 7f, 43, 9f, ec, 10, 45, b4, 7c, a8, a2, 0d]
+commit_metrics=[("pcs_commit", 16, 4553469538), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 0, 0), ("equality_basis", 0, 0), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)]
+inference=518.087473ms
+inference_metrics=[("pcs_commit", 30, 295990471), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 0, 0), ("equality_basis", 0, 0), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)]
+tensor_range variables=16 width=28 bit_elements=1835008 chunks=[(0, 16), (16, 8), (24, 4)]
+tensor_range_done variables=16 width=28 elapsed_ns=3291834463
+tensor_range variables=16 width=28 bit_elements=1835008 chunks=[(0, 16), (16, 8), (24, 4)]
+tensor_range_done variables=16 width=28 elapsed_ns=3280819618
+tensor_range variables=14 width=16 bit_elements=262144 chunks=[(0, 16)]
+tensor_range_done variables=14 width=16 elapsed_ns=475549825
+tensor_range variables=14 width=16 bit_elements=262144 chunks=[(0, 16)]
+tensor_range_done variables=14 width=16 elapsed_ns=478963042
+tensor_range variables=14 width=16 bit_elements=262144 chunks=[(0, 16)]
+tensor_range_done variables=14 width=16 elapsed_ns=473254028
+tensor_range variables=14 width=16 bit_elements=262144 chunks=[(0, 16)]
+tensor_range_done variables=14 width=16 elapsed_ns=467912784
+tensor_range variables=14 width=23 bit_elements=376832 chunks=[(0, 16), (16, 4), (20, 2), (22, 1)]
+tensor_range_done variables=14 width=23 elapsed_ns=591235873
+tensor_range variables=14 width=24 bit_elements=393216 chunks=[(0, 16), (16, 8)]
+tensor_range_done variables=14 width=24 elapsed_ns=703861280
+tensor_range variables=14 width=10 bit_elements=163840 chunks=[(0, 8), (8, 2)]
+tensor_range_done variables=14 width=10 elapsed_ns=296447489
+tensor_range variables=14 width=10 bit_elements=163840 chunks=[(0, 8), (8, 2)]
+tensor_range_done variables=14 width=10 elapsed_ns=290324627
+tensor_range variables=14 width=44 bit_elements=720896 chunks=[(0, 32), (32, 8), (40, 4)]
+tensor_range_done variables=14 width=44 elapsed_ns=1169830667
+tensor_range variables=14 width=20 bit_elements=327680 chunks=[(0, 16), (16, 4)]
+tensor_range_done variables=14 width=20 elapsed_ns=533475609
+tensor_range variables=14 width=24 bit_elements=393216 chunks=[(0, 16), (16, 8)]
+tensor_range_done variables=14 width=24 elapsed_ns=689211960
+tensor_range variables=14 width=20 bit_elements=327680 chunks=[(0, 16), (16, 4)]
+tensor_range_done variables=14 width=20 elapsed_ns=533650763
+tensor_range variables=14 width=44 bit_elements=720896 chunks=[(0, 32), (32, 8), (40, 4)]
+tensor_range_done variables=14 width=44 elapsed_ns=1180962153
+tensor_range variables=14 width=20 bit_elements=327680 chunks=[(0, 16), (16, 4)]
+tensor_range_done variables=14 width=20 elapsed_ns=544166362
+tensor_range variables=14 width=31 bit_elements=507904 chunks=[(0, 16), (16, 8), (24, 4), (28, 2), (30, 1)]
+tensor_range_done variables=14 width=31 elapsed_ns=754237906
+tensor_range variables=14 width=31 bit_elements=507904 chunks=[(0, 16), (16, 8), (24, 4), (28, 2), (30, 1)]
+tensor_range_done variables=14 width=31 elapsed_ns=758474227
+tensor_range variables=14 width=1 bit_elements=16384 chunks=[(0, 1)]
+tensor_range_done variables=14 width=1 elapsed_ns=39344369
+tensor_range variables=14 width=31 bit_elements=507904 chunks=[(0, 16), (16, 8), (24, 4), (28, 2), (30, 1)]
+tensor_range_done variables=14 width=31 elapsed_ns=751987116
+tensor_range variables=14 width=31 bit_elements=507904 chunks=[(0, 16), (16, 8), (24, 4), (28, 2), (30, 1)]
+tensor_range_done variables=14 width=31 elapsed_ns=600971352
+tensor_range variables=14 width=40 bit_elements=655360 chunks=[(0, 32), (32, 8)]
+tensor_range_done variables=14 width=40 elapsed_ns=1087937729
+tensor_range variables=14 width=20 bit_elements=327680 chunks=[(0, 16), (16, 4)]
+tensor_range_done variables=14 width=20 elapsed_ns=536651158
+tensor_range variables=14 width=40 bit_elements=655360 chunks=[(0, 32), (32, 8)]
+tensor_range_done variables=14 width=40 elapsed_ns=1081902663
+tensor_range variables=14 width=21 bit_elements=344064 chunks=[(0, 16), (16, 4), (20, 1)]
+tensor_range_done variables=14 width=21 elapsed_ns=568695131
+tensor_range variables=14 width=21 bit_elements=344064 chunks=[(0, 16), (16, 4), (20, 1)]
+tensor_range_done variables=14 width=21 elapsed_ns=571772377
+tensor_range variables=14 width=32 bit_elements=524288 chunks=[(0, 32)]
+tensor_range_done variables=14 width=32 elapsed_ns=930437953
+tensor_range variables=14 width=12 bit_elements=196608 chunks=[(0, 8), (8, 4)]
+tensor_range_done variables=14 width=12 elapsed_ns=338532836
+tensor_range variables=14 width=32 bit_elements=524288 chunks=[(0, 32)]
+tensor_range_done variables=14 width=32 elapsed_ns=930164236
+tensor_range variables=14 width=12 bit_elements=196608 chunks=[(0, 8), (8, 4)]
+tensor_range_done variables=14 width=12 elapsed_ns=342350463
+tensor_range variables=14 width=32 bit_elements=524288 chunks=[(0, 32)]
+tensor_range_done variables=14 width=32 elapsed_ns=929931397
+tensor_range variables=14 width=12 bit_elements=196608 chunks=[(0, 8), (8, 4)]
+tensor_range_done variables=14 width=12 elapsed_ns=348429985
+tensor_range variables=14 width=32 bit_elements=524288 chunks=[(0, 32)]
+tensor_range_done variables=14 width=32 elapsed_ns=930037815
+tensor_range variables=14 width=12 bit_elements=196608 chunks=[(0, 8), (8, 4)]
+tensor_range_done variables=14 width=12 elapsed_ns=344943049
+tensor_range variables=14 width=32 bit_elements=524288 chunks=[(0, 32)]
+tensor_range_done variables=14 width=32 elapsed_ns=929637546
+tensor_range variables=14 width=12 bit_elements=196608 chunks=[(0, 8), (8, 4)]
+tensor_range_done variables=14 width=12 elapsed_ns=345405829
+tensor_range variables=14 width=32 bit_elements=524288 chunks=[(0, 32)]
+tensor_range_done variables=14 width=32 elapsed_ns=931385871
+tensor_range variables=14 width=12 bit_elements=196608 chunks=[(0, 8), (8, 4)]
+tensor_range_done variables=14 width=12 elapsed_ns=345909927
+prove=36.259795155s
+prove_metrics=[("pcs_commit", 165, 12539121322), ("pcs_open", 239, 22048296318), ("pcs_verify_open", 0, 0), ("range_prove", 38, 29401901046), ("range_verify", 0, 0), ("affine_prove", 16, 591276879), ("affine_verify", 0, 0), ("product_prove", 4, 166713046), ("product_verify", 0, 0), ("merge_prove", 139, 504489076), ("merge_verify", 0, 0), ("floor_prove", 6, 7876730395), ("floor_verify", 0, 0), ("constant_divisor_prove", 1, 1360683192), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 99, 459560258), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 226, 661274314), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 85, 468436190), ("range_bit_merge_verify", 0, 0), ("equality_basis", 521, 146177292), ("range_tensor", 85, 11485479), ("range_weights", 85, 13047686), ("range_reconstruction", 85, 297413467), ("range_boolean", 85, 448201265)]
+proof_bytes=5418377
+verify=550.562476ms
+verify_metrics=[("pcs_commit", 14, 178325516), ("pcs_open", 0, 0), ("pcs_verify_open", 239, 198209686), ("range_prove", 0, 0), ("range_verify", 38, 184152723), ("affine_prove", 0, 0), ("affine_verify", 16, 35644080), ("product_prove", 0, 0), ("product_verify", 4, 9786403), ("merge_prove", 0, 0), ("merge_verify", 139, 31310054), ("floor_prove", 0, 0), ("floor_verify", 6, 59161902), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 1, 17217028), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 99, 27821836), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 226, 33613477), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 85, 20169197), ("equality_basis", 87, 32903), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)]
+prover_node_timings=[("qkv_commit", 4566653121), ("qkv_inference", 514815508), ("score_inference", 2453111), ("score_tensor_prove", 93919445), ("operand_tensor_ranges_prove", 6664180954), ("view_claim_merge_prove", 12762840), ("qkv_direct_prove", 29487817982)]
+verifier_node_timings=[("score_tensor_verify", 46909320), ("operand_tensor_ranges_verify", 15890965), ("view_claim_merge_verify", 738993), ("qkv_direct_verify", 485858180)]
+missing_score=rejected
+operand_view_swap=rejected
+missing_range=rejected
+missing_view=rejected
+wrong_bias_opening=rejected
+missing_qkv=rejected
+missing_ln=rejected
+wrong_output=rejected
+wrong_input=rejected
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 42.57s
+
+MEASURE exit=0 wall_s=42.577951 cpu_user_s=43.001011 cpu_sys_s=0.153619 maxrss_kib=454520

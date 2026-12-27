@@ -1,0 +1,1427 @@
+{
+  "input_sha256": "cd7ea5c8d5cdefb1391b707f75ac9eb8e207b6a97533c52f0f9cad6de3ffe804",
+  "capture_sha256": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5",
+  "activation": "gelu_new",
+  "valid_elements": 184320,
+  "padding_elements": 12288,
+  "native_input": {
+    "min": -6.518185138702393,
+    "max": 11.749874114990234,
+    "abs_p99": 2.971629509925842,
+    "abs_p999": 4.216746938228799,
+    "abs_p9999": 5.171653999328935
+  },
+  "native_kernel_vs_float64": {
+    "max": 2.4378367591282313e-07,
+    "mean": 9.381711755552973e-09,
+    "p99": 4.221077646110457e-08,
+    "p999": 7.848863916093452e-08
+  },
+  "candidates": [
+    {
+      "fin": 10,
+      "fout": 12,
+      "cutoff": 4,
+      "signed_entries": 8193,
+      "signed_domain": 16384,
+      "nonnegative_entries": 4097,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 0.00012199788088665398,
+        "mean": 6.062526340110158e-05,
+        "p99": 0.00012080016394072635,
+        "p999": 0.00012197496715909972
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.000662287852636112,
+        "mean": 0.00010385809049228639,
+        "p99": 0.0004398706639725654,
+        "p999": 0.0005557884137776873
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00034354528590443566,
+        "p99": 0.002099914252758026,
+        "p999": 0.0033065918087959324
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005447022152198581,
+      "zero_count": 423
+    },
+    {
+      "fin": 10,
+      "fout": 12,
+      "cutoff": 5,
+      "signed_entries": 10241,
+      "signed_domain": 16384,
+      "nonnegative_entries": 5121,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 0.00012199788088665398,
+        "mean": 6.062526340110158e-05,
+        "p99": 0.00012080016394072635,
+        "p999": 0.00012197496715909972
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.000662287852636112,
+        "mean": 0.00010385809049228639,
+        "p99": 0.0004398706639725654,
+        "p999": 0.0005557884137776873
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00034354528590443566,
+        "p99": 0.002099914252758026,
+        "p999": 0.0033065918087959324
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 1.2607052915365432e-06,
+      "zero_count": 423
+    },
+    {
+      "fin": 10,
+      "fout": 12,
+      "cutoff": 6,
+      "signed_entries": 12289,
+      "signed_domain": 16384,
+      "nonnegative_entries": 6145,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 0.00012199788088665398,
+        "mean": 6.062526340110158e-05,
+        "p99": 0.00012080016394072635,
+        "p999": 0.00012197496715909972
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.000662287852636112,
+        "mean": 0.00010385809049228639,
+        "p99": 0.0004398706639725654,
+        "p999": 0.0005557884137776873
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00034354528590443566,
+        "p99": 0.002099914252758026,
+        "p999": 0.0033065918087959324
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 4.755007959643745e-11,
+      "zero_count": 423
+    },
+    {
+      "fin": 10,
+      "fout": 12,
+      "cutoff": 8,
+      "signed_entries": 16385,
+      "signed_domain": 32768,
+      "nonnegative_entries": 8193,
+      "nonnegative_domain": 16384,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 0.00012199788088665398,
+        "mean": 6.062526340110158e-05,
+        "p99": 0.00012080016394072635,
+        "p999": 0.00012197496715909972
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.000662287852636112,
+        "mean": 0.00010385809049228639,
+        "p99": 0.0004398706639725654,
+        "p999": 0.0005557884137776873
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00034354528590443566,
+        "p99": 0.002099914252758026,
+        "p999": 0.0033065918087959324
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.0,
+      "zero_count": 423
+    },
+    {
+      "fin": 10,
+      "fout": 14,
+      "cutoff": 4,
+      "signed_entries": 8193,
+      "signed_domain": 16384,
+      "nonnegative_entries": 4097,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 6.830744381590306e-05,
+        "mean": 1.490592589457811e-05,
+        "p99": 3.0305310705552868e-05,
+        "p999": 3.0485379479736063e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0005680998501853551,
+        "mean": 7.80742716539541e-05,
+        "p99": 0.0004139029784584762,
+        "p999": 0.000511625015016088
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00033393420241270165,
+        "p99": 0.002093061581254005,
+        "p999": 0.00329360097646717
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005447022152198581,
+      "zero_count": 364
+    },
+    {
+      "fin": 10,
+      "fout": 14,
+      "cutoff": 5,
+      "signed_entries": 10241,
+      "signed_domain": 16384,
+      "nonnegative_entries": 5121,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.05158451210652e-05,
+        "mean": 1.4892974559346326e-05,
+        "p99": 3.0305310705525113e-05,
+        "p999": 3.0462974431155754e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0005680998501853551,
+        "mean": 7.806133956198209e-05,
+        "p99": 0.0004139029784584762,
+        "p999": 0.000511625015016088
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.0003339216793760298,
+        "p99": 0.002093061581254005,
+        "p999": 0.00329360097646717
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 1.2607052915365432e-06,
+      "zero_count": 291
+    },
+    {
+      "fin": 10,
+      "fout": 14,
+      "cutoff": 6,
+      "signed_entries": 12289,
+      "signed_domain": 16384,
+      "nonnegative_entries": 6145,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.05158451210652e-05,
+        "mean": 1.4892974559346326e-05,
+        "p99": 3.0305310705525113e-05,
+        "p999": 3.0462974431155754e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0005680998501853551,
+        "mean": 7.806133956198209e-05,
+        "p99": 0.0004139029784584762,
+        "p999": 0.000511625015016088
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.0003339216793760298,
+        "p99": 0.002093061581254005,
+        "p999": 0.00329360097646717
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 4.755007959643745e-11,
+      "zero_count": 291
+    },
+    {
+      "fin": 10,
+      "fout": 14,
+      "cutoff": 8,
+      "signed_entries": 16385,
+      "signed_domain": 32768,
+      "nonnegative_entries": 8193,
+      "nonnegative_domain": 16384,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.05158451210652e-05,
+        "mean": 1.4892974559346326e-05,
+        "p99": 3.0305310705525113e-05,
+        "p999": 3.0462974431155754e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0005680998501853551,
+        "mean": 7.806133956198209e-05,
+        "p99": 0.0004139029784584762,
+        "p999": 0.000511625015016088
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.0003339216793760298,
+        "p99": 0.002093061581254005,
+        "p999": 0.00329360097646717
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.0,
+      "zero_count": 291
+    },
+    {
+      "fin": 10,
+      "fout": 16,
+      "cutoff": 4,
+      "signed_entries": 8193,
+      "signed_domain": 16384,
+      "nonnegative_entries": 4097,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 6.830744381590306e-05,
+        "mean": 3.8375794111851015e-06,
+        "p99": 7.569395169548798e-06,
+        "p999": 7.629156619344546e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0005556154944450498,
+        "mean": 7.539877766182012e-05,
+        "p99": 0.0004113556168250081,
+        "p999": 0.0005080352951081885
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00033310083948207773,
+        "p99": 0.002092964649200439,
+        "p999": 0.0032987712025642647
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005447022152198581,
+      "zero_count": 364
+    },
+    {
+      "fin": 10,
+      "fout": 16,
+      "cutoff": 5,
+      "signed_entries": 10241,
+      "signed_domain": 16384,
+      "nonnegative_entries": 5121,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.629156619344546e-06,
+        "mean": 3.813040905316606e-06,
+        "p99": 7.566557249122363e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0005556154944450498,
+        "mean": 7.53742472125831e-05,
+        "p99": 0.0004113556168250081,
+        "p999": 0.0005080352951081885
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00033307671559267807,
+        "p99": 0.002092964649200439,
+        "p999": 0.0032987712025642647
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 1.2607052915365432e-06,
+      "zero_count": 193
+    },
+    {
+      "fin": 10,
+      "fout": 16,
+      "cutoff": 6,
+      "signed_entries": 12289,
+      "signed_domain": 16384,
+      "nonnegative_entries": 6145,
+      "nonnegative_domain": 8192,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.629156619344546e-06,
+        "mean": 3.813040905316606e-06,
+        "p99": 7.566557249122363e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0005556154944450498,
+        "mean": 7.53742472125831e-05,
+        "p99": 0.0004113556168250081,
+        "p999": 0.0005080352951081885
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00033307671559267807,
+        "p99": 0.002092964649200439,
+        "p999": 0.0032987712025642647
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 4.755007959643745e-11,
+      "zero_count": 193
+    },
+    {
+      "fin": 10,
+      "fout": 16,
+      "cutoff": 8,
+      "signed_entries": 16385,
+      "signed_domain": 32768,
+      "nonnegative_entries": 8193,
+      "nonnegative_domain": 16384,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.629156619344546e-06,
+        "mean": 3.813040905316606e-06,
+        "p99": 7.566557249122363e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0005556154944450498,
+        "mean": 7.53742472125831e-05,
+        "p99": 0.0004113556168250081,
+        "p999": 0.0005080352951081885
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.006710052490234375,
+        "mean": 0.00033307671559267807,
+        "p99": 0.002092964649200439,
+        "p999": 0.0032987712025642647
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.0,
+      "zero_count": 193
+    },
+    {
+      "fin": 12,
+      "fout": 12,
+      "cutoff": 4,
+      "signed_entries": 32769,
+      "signed_domain": 65536,
+      "nonnegative_entries": 16385,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 0.00012205457478708936,
+        "mean": 6.148549703418219e-05,
+        "p99": 0.00012059536246347702,
+        "p999": 0.00012185630320304573
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0002501242222051614,
+        "mean": 6.523365262849307e-05,
+        "p99": 0.00017632555112142287,
+        "p999": 0.0002173377854113359
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064353346824646,
+        "mean": 0.00033718011886778743,
+        "p99": 0.0020676088333129866,
+        "p999": 0.003288059814833108
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005445704067659042,
+      "zero_count": 377
+    },
+    {
+      "fin": 12,
+      "fout": 12,
+      "cutoff": 5,
+      "signed_entries": 40961,
+      "signed_domain": 65536,
+      "nonnegative_entries": 20481,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 0.00012205457478708936,
+        "mean": 6.148549703418219e-05,
+        "p99": 0.00012059536246347702,
+        "p999": 0.00012185630320304573
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0002501242222051614,
+        "mean": 6.523365262849307e-05,
+        "p99": 0.00017632555112142287,
+        "p999": 0.0002173377854113359
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064353346824646,
+        "mean": 0.00033718011886778743,
+        "p99": 0.0020676088333129866,
+        "p999": 0.003288059814833108
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 1.262062313584579e-06,
+      "zero_count": 377
+    },
+    {
+      "fin": 12,
+      "fout": 12,
+      "cutoff": 6,
+      "signed_entries": 49153,
+      "signed_domain": 65536,
+      "nonnegative_entries": 24577,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 0.00012205457478708936,
+        "mean": 6.148549703418219e-05,
+        "p99": 0.00012059536246347702,
+        "p999": 0.00012185630320304573
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0002501242222051614,
+        "mean": 6.523365262849307e-05,
+        "p99": 0.00017632555112142287,
+        "p999": 0.0002173377854113359
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064353346824646,
+        "mean": 0.00033718011886778743,
+        "p99": 0.0020676088333129866,
+        "p999": 0.003288059814833108
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 4.744182293108662e-11,
+      "zero_count": 377
+    },
+    {
+      "fin": 12,
+      "fout": 12,
+      "cutoff": 8,
+      "signed_entries": 65537,
+      "signed_domain": 131072,
+      "nonnegative_entries": 32769,
+      "nonnegative_domain": 65536,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 0.00012205457478708936,
+        "mean": 6.148549703418219e-05,
+        "p99": 0.00012059536246347702,
+        "p999": 0.00012185630320304573
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0002501242222051614,
+        "mean": 6.523365262849307e-05,
+        "p99": 0.00017632555112142287,
+        "p999": 0.0002173377854113359
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064353346824646,
+        "mean": 0.00033718011886778743,
+        "p99": 0.0020676088333129866,
+        "p999": 0.003288059814833108
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.0,
+      "zero_count": 377
+    },
+    {
+      "fin": 12,
+      "fout": 14,
+      "cutoff": 4,
+      "signed_entries": 32769,
+      "signed_domain": 65536,
+      "nonnegative_entries": 16385,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 6.84670815135035e-05,
+        "mean": 1.5255614954687044e-05,
+        "p99": 3.0305887951137533e-05,
+        "p999": 3.0511183383291618e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.00016423183871183689,
+        "mean": 2.6059652816983724e-05,
+        "p99": 0.00011115851173602918,
+        "p999": 0.000138493451152885
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064963698387146,
+        "mean": 0.0003265248178063769,
+        "p99": 0.0020562787353992458,
+        "p999": 0.003285448610782624
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005445704067659042,
+      "zero_count": 298
+    },
+    {
+      "fin": 12,
+      "fout": 14,
+      "cutoff": 5,
+      "signed_entries": 40961,
+      "signed_domain": 65536,
+      "nonnegative_entries": 20481,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.05158451210652e-05,
+        "mean": 1.5242682531369683e-05,
+        "p99": 3.0305310705525113e-05,
+        "p999": 3.0485916662159607e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.00016423183871183689,
+        "mean": 2.604672072501171e-05,
+        "p99": 0.00011115851173602918,
+        "p999": 0.000138493451152885
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064963698387146,
+        "mean": 0.00032651229476970506,
+        "p99": 0.0020562787353992458,
+        "p999": 0.003285448610782624
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 1.262062313584579e-06,
+      "zero_count": 225
+    },
+    {
+      "fin": 12,
+      "fout": 14,
+      "cutoff": 6,
+      "signed_entries": 49153,
+      "signed_domain": 65536,
+      "nonnegative_entries": 24577,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.05158451210652e-05,
+        "mean": 1.5242682531369683e-05,
+        "p99": 3.0305310705525113e-05,
+        "p999": 3.0485916662159607e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.00016423183871183689,
+        "mean": 2.604672072501171e-05,
+        "p99": 0.00011115851173602918,
+        "p999": 0.000138493451152885
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064963698387146,
+        "mean": 0.00032651229476970506,
+        "p99": 0.0020562787353992458,
+        "p999": 0.003285448610782624
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 4.744182293108662e-11,
+      "zero_count": 225
+    },
+    {
+      "fin": 12,
+      "fout": 14,
+      "cutoff": 8,
+      "signed_entries": 65537,
+      "signed_domain": 131072,
+      "nonnegative_entries": 32769,
+      "nonnegative_domain": 65536,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.05158451210652e-05,
+        "mean": 1.5242682531369683e-05,
+        "p99": 3.0305310705525113e-05,
+        "p999": 3.0485916662159607e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.00016423183871183689,
+        "mean": 2.604672072501171e-05,
+        "p99": 0.00011115851173602918,
+        "p999": 0.000138493451152885
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064963698387146,
+        "mean": 0.00032651229476970506,
+        "p99": 0.0020562787353992458,
+        "p999": 0.003285448610782624
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.0,
+      "zero_count": 225
+    },
+    {
+      "fin": 12,
+      "fout": 16,
+      "cutoff": 4,
+      "signed_entries": 32769,
+      "signed_domain": 65536,
+      "nonnegative_entries": 16385,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 6.84670815135035e-05,
+        "mean": 3.860262601901134e-06,
+        "p99": 7.568971806232172e-06,
+        "p999": 7.628025665146199e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.00014376841332297552,
+        "mean": 1.9672138166706338e-05,
+        "p99": 0.00010361037668442651,
+        "p999": 0.0001263247749953486
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064811110496521,
+        "mean": 0.00032583889974474866,
+        "p99": 0.0020586976408958433,
+        "p999": 0.0032884740680456568
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005445704067659042,
+      "zero_count": 298
+    },
+    {
+      "fin": 12,
+      "fout": 16,
+      "cutoff": 5,
+      "signed_entries": 40961,
+      "signed_domain": 65536,
+      "nonnegative_entries": 20481,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.629156619344546e-06,
+        "mean": 3.835731947754825e-06,
+        "p99": 7.566088373614499e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.00014376841332297552,
+        "mean": 1.9647607717469325e-05,
+        "p99": 0.00010361037668442651,
+        "p999": 0.0001263247749953486
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064811110496521,
+        "mean": 0.000325814775855349,
+        "p99": 0.0020586976408958433,
+        "p999": 0.0032884740680456568
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 1.262062313584579e-06,
+      "zero_count": 127
+    },
+    {
+      "fin": 12,
+      "fout": 16,
+      "cutoff": 6,
+      "signed_entries": 49153,
+      "signed_domain": 65536,
+      "nonnegative_entries": 24577,
+      "nonnegative_domain": 32768,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.629156619344546e-06,
+        "mean": 3.835731947754825e-06,
+        "p99": 7.566088373614499e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.00014376841332297552,
+        "mean": 1.9647607717469325e-05,
+        "p99": 0.00010361037668442651,
+        "p999": 0.0001263247749953486
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064811110496521,
+        "mean": 0.000325814775855349,
+        "p99": 0.0020586976408958433,
+        "p999": 0.0032884740680456568
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 4.744182293108662e-11,
+      "zero_count": 127
+    },
+    {
+      "fin": 12,
+      "fout": 16,
+      "cutoff": 8,
+      "signed_entries": 65537,
+      "signed_domain": 131072,
+      "nonnegative_entries": 32769,
+      "nonnegative_domain": 65536,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.629156619344546e-06,
+        "mean": 3.835731947754825e-06,
+        "p99": 7.566088373614499e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.00014376841332297552,
+        "mean": 1.9647607717469325e-05,
+        "p99": 0.00010361037668442651,
+        "p999": 0.0001263247749953486
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0064811110496521,
+        "mean": 0.000325814775855349,
+        "p99": 0.0020586976408958433,
+        "p999": 0.0032884740680456568
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.0,
+      "zero_count": 127
+    },
+    {
+      "fin": 14,
+      "fout": 12,
+      "cutoff": 4,
+      "signed_entries": 131073,
+      "signed_domain": 262144,
+      "nonnegative_entries": 65537,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 0.00012206871142050879,
+        "mean": 6.131296439669207e-05,
+        "p99": 0.00012078194758809169,
+        "p999": 0.00012190505668113853
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0001513903424072982,
+        "mean": 6.156803864456669e-05,
+        "p99": 0.0001264093132081251,
+        "p999": 0.00014047337935393114
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066794753074646,
+        "mean": 0.0003365058662186569,
+        "p99": 0.0020593448728322976,
+        "p999": 0.0032741222828626747
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005506581230841261,
+      "zero_count": 384
+    },
+    {
+      "fin": 14,
+      "fout": 12,
+      "cutoff": 5,
+      "signed_entries": 163841,
+      "signed_domain": 262144,
+      "nonnegative_entries": 81921,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 0.00012206871142050879,
+        "mean": 6.131296439669207e-05,
+        "p99": 0.00012078194758809169,
+        "p999": 0.00012190505668113853
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0001513903424072982,
+        "mean": 6.156803864456669e-05,
+        "p99": 0.0001264093132081251,
+        "p999": 0.00014047337935393114
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066794753074646,
+        "mean": 0.0003365058662186569,
+        "p99": 0.0020593448728322976,
+        "p999": 0.0032741222828626747
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 6.2297122753287e-05,
+      "zero_count": 384
+    },
+    {
+      "fin": 14,
+      "fout": 12,
+      "cutoff": 6,
+      "signed_entries": 196609,
+      "signed_domain": 262144,
+      "nonnegative_entries": 98305,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 0.00012206871142050879,
+        "mean": 6.131296439669207e-05,
+        "p99": 0.00012078194758809169,
+        "p999": 0.00012190505668113853
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0001513903424072982,
+        "mean": 6.156803864456669e-05,
+        "p99": 0.0001264093132081251,
+        "p999": 0.00014047337935393114
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066794753074646,
+        "mean": 0.0003365058662186569,
+        "p99": 0.0020593448728322976,
+        "p999": 0.0032741222828626747
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 6.103520366572307e-05,
+      "zero_count": 384
+    },
+    {
+      "fin": 14,
+      "fout": 12,
+      "cutoff": 8,
+      "signed_entries": 262145,
+      "signed_domain": 524288,
+      "nonnegative_entries": 131073,
+      "nonnegative_domain": 262144,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 0.00012206871142050879,
+        "mean": 6.131296439669207e-05,
+        "p99": 0.00012078194758809169,
+        "p999": 0.00012190505668113853
+      },
+      "gelu_total_same_integer_input": {
+        "max": 0.0001513903424072982,
+        "mean": 6.156803864456669e-05,
+        "p99": 0.0001264093132081251,
+        "p999": 0.00014047337935393114
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066794753074646,
+        "mean": 0.0003365058662186569,
+        "p99": 0.0020593448728322976,
+        "p999": 0.0032741222828626747
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 6.103515625e-05,
+      "zero_count": 384
+    },
+    {
+      "fin": 14,
+      "fout": 14,
+      "cutoff": 4,
+      "signed_entries": 131073,
+      "signed_domain": 262144,
+      "nonnegative_entries": 65537,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 6.842713986557455e-05,
+        "mean": 1.521846676045606e-05,
+        "p99": 3.025122345321143e-05,
+        "p999": 3.0505312314757504e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 6.842928462262872e-05,
+        "mean": 1.6141966234488152e-05,
+        "p99": 4.380014585894165e-05,
+        "p999": 5.4443744724459435e-05
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066184401512146,
+        "mean": 0.000326167883945894,
+        "p99": 0.002051915545016527,
+        "p999": 0.003277022451162361
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005445546074591261,
+      "zero_count": 286
+    },
+    {
+      "fin": 14,
+      "fout": 14,
+      "cutoff": 5,
+      "signed_entries": 163841,
+      "signed_domain": 262144,
+      "nonnegative_entries": 81921,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.0516901018767806e-05,
+        "mean": 1.5205534993189465e-05,
+        "p99": 3.023808388441518e-05,
+        "p999": 3.0496483893267565e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 6.372032734858202e-05,
+        "mean": 1.6129034142516137e-05,
+        "p99": 4.369905467972182e-05,
+        "p999": 5.3915879458990294e-05
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066184401512146,
+        "mean": 0.00032615536090922217,
+        "p99": 0.002051915545016527,
+        "p999": 0.003277022451162361
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 1.2619665032870138e-06,
+      "zero_count": 213
+    },
+    {
+      "fin": 14,
+      "fout": 14,
+      "cutoff": 6,
+      "signed_entries": 196609,
+      "signed_domain": 262144,
+      "nonnegative_entries": 98305,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.0516901018767806e-05,
+        "mean": 1.5205534993189465e-05,
+        "p99": 3.023808388441518e-05,
+        "p999": 3.0496483893267565e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 6.372032734858202e-05,
+        "mean": 1.6129034142516137e-05,
+        "p99": 4.369905467972182e-05,
+        "p999": 5.3915879458990294e-05
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066184401512146,
+        "mean": 0.00032615536090922217,
+        "p99": 0.002051915545016527,
+        "p999": 0.003277022451162361
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 4.741572307110178e-11,
+      "zero_count": 213
+    },
+    {
+      "fin": 14,
+      "fout": 14,
+      "cutoff": 8,
+      "signed_entries": 262145,
+      "signed_domain": 524288,
+      "nonnegative_entries": 131073,
+      "nonnegative_domain": 262144,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 3.0516901018767806e-05,
+        "mean": 1.5205534993189465e-05,
+        "p99": 3.023808388441518e-05,
+        "p999": 3.0496483893267565e-05
+      },
+      "gelu_total_same_integer_input": {
+        "max": 6.372032734858202e-05,
+        "mean": 1.6129034142516137e-05,
+        "p99": 4.369905467972182e-05,
+        "p999": 5.3915879458990294e-05
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066184401512146,
+        "mean": 0.00032615536090922217,
+        "p99": 0.002051915545016527,
+        "p999": 0.003277022451162361
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.0,
+      "zero_count": 213
+    },
+    {
+      "fin": 14,
+      "fout": 16,
+      "cutoff": 4,
+      "signed_entries": 131073,
+      "signed_domain": 262144,
+      "nonnegative_entries": 65537,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 7.110512950077503e-05,
+      "tail_rounding_identical_on_grid": false,
+      "gelu_same_quantized_input": {
+        "max": 6.842713986557455e-05,
+        "mean": 3.832844362258979e-06,
+        "p99": 7.5637373247450235e-06,
+        "p999": 7.629163936928585e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 6.842928462262872e-05,
+        "mean": 6.519860911520313e-06,
+        "p99": 2.7826131188720404e-05,
+        "p999": 3.58912895271945e-05
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066031813621521,
+        "mean": 0.00032541273770338906,
+        "p99": 0.002056533396244049,
+        "p999": 0.0032831430435180664
+      },
+      "negative_tail": 276,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.005445546074591261,
+      "zero_count": 280
+    },
+    {
+      "fin": 14,
+      "fout": 16,
+      "cutoff": 5,
+      "signed_entries": 163841,
+      "signed_domain": 262144,
+      "nonnegative_entries": 81921,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 2.3351352524211175e-07,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.6292583831433225e-06,
+        "mean": 3.8083140914154824e-06,
+        "p99": 7.554478600144137e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 4.1742615914719394e-05,
+        "mean": 6.495330462283302e-06,
+        "p99": 2.764456584548935e-05,
+        "p999": 3.499684246124025e-05
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066031813621521,
+        "mean": 0.00032538861381398935,
+        "p99": 0.002056533396244049,
+        "p999": 0.0032831430435180664
+      },
+      "negative_tail": 25,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 1.2619665032870138e-06,
+      "zero_count": 109
+    },
+    {
+      "fin": 14,
+      "fout": 16,
+      "cutoff": 6,
+      "signed_entries": 196609,
+      "signed_domain": 262144,
+      "nonnegative_entries": 98305,
+      "nonnegative_domain": 131072,
+      "strict_tail_bound": 8.676707462923825e-11,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.6292583831433225e-06,
+        "mean": 3.8083140914154824e-06,
+        "p99": 7.554478600144137e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 4.1742615914719394e-05,
+        "mean": 6.495330462283302e-06,
+        "p99": 2.764456584548935e-05,
+        "p999": 3.499684246124025e-05
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066031813621521,
+        "mean": 0.00032538861381398935,
+        "p99": 0.002056533396244049,
+        "p999": 0.0032831430435180664
+      },
+      "negative_tail": 2,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 4.741572307110178e-11,
+      "zero_count": 109
+    },
+    {
+      "fin": 14,
+      "fout": 16,
+      "cutoff": 8,
+      "signed_entries": 262145,
+      "signed_domain": 524288,
+      "nonnegative_entries": 131073,
+      "nonnegative_domain": 262144,
+      "strict_tail_bound": 3.282367545364168e-21,
+      "tail_rounding_identical_on_grid": true,
+      "gelu_same_quantized_input": {
+        "max": 7.6292583831433225e-06,
+        "mean": 3.8083140914154824e-06,
+        "p99": 7.554478600144137e-06,
+        "p999": 7.622806244611535e-06
+      },
+      "gelu_total_same_integer_input": {
+        "max": 4.1742615914719394e-05,
+        "mean": 6.495330462283302e-06,
+        "p99": 2.764456584548935e-05,
+        "p999": 3.499684246124025e-05
+      },
+      "upstream_propagated": {
+        "max": 0.006591486234511723,
+        "mean": 0.0003252490574847825,
+        "p99": 0.0020537973822038215,
+        "p999": 0.003283414883050006
+      },
+      "end_to_end_native": {
+        "max": 0.0066031813621521,
+        "mean": 0.00032538861381398935,
+        "p99": 0.002056533396244049,
+        "p999": 0.0032831430435180664
+      },
+      "negative_tail": 0,
+      "positive_tail": 1,
+      "tail_absolute_error_sum": 0.0,
+      "zero_count": 109
+    }
+  ],
+  "scope": "offline numerical measurements only; no GELU Model proof yet"
+}

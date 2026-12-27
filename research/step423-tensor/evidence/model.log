@@ -1,0 +1,29 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/attention_score_model.rs (<local-artifact>)
+
+running 1 test
+test real_64_score_model ... commit=4.56482205s dag=[c3, c0, 45, 7e, fe, ce, e6, 76, 09, 4b, 27, e5, 80, 16, b8, d6, 8a, 70, 44, 06, e8, e2, bb, 7c, bb, b4, a4, 77, 77, a4, 3a, 30] qkv_dag=[f8, a0, 79, 31, 61, 6b, fc, 4e, d6, eb, 91, 41, 2e, 1a, 1e, 0f, c5, f4, 5f, db, 6e, 6b, d2, 20, 00, 98, a7, 98, 5c, 98, 9a, ea]
+commit_metrics=[("pcs_commit", 16, 4550643205), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0)]
+inference=521.884511ms
+inference_metrics=[("pcs_commit", 30, 296144879), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0)]
+prove=71.657853445s
+prove_metrics=[("pcs_commit", 970, 12156368652), ("pcs_open", 1934, 32063605374), ("pcs_verify_open", 0, 0), ("range_prove", 38, 64257757436), ("range_verify", 0, 0), ("affine_prove", 16, 592165417), ("affine_verify", 0, 0), ("product_prove", 4, 261502643), ("product_verify", 0, 0), ("merge_prove", 54, 164374549), ("merge_verify", 0, 0), ("floor_prove", 6, 16987682640), ("floor_verify", 0, 0), ("constant_divisor_prove", 1, 2844547919), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 904, 26789116626), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 56, 24781520), ("product_sumcheck_verify", 0, 0)]
+proof_bytes=37704369
+verify=1.93278586s
+verify_metrics=[("pcs_commit", 14, 178082247), ("pcs_open", 0, 0), ("pcs_verify_open", 1934, 1383853831), ("range_prove", 0, 0), ("range_verify", 38, 1542270387), ("affine_prove", 0, 0), ("affine_verify", 16, 35470944), ("product_prove", 0, 0), ("product_verify", 4, 9759997), ("merge_prove", 0, 0), ("merge_verify", 54, 11077096), ("floor_prove", 0, 0), ("floor_verify", 6, 491327567), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 1, 83800488), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 904, 215688677), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 56, 7119354)]
+prover_node_timings=[("qkv_commit", 4564715754), ("qkv_inference", 518607917), ("score_inference", 2458232), ("score_tensor_prove", 94529167), ("operand_tensor_ranges_prove", 13920474287), ("view_claim_merge_prove", 48123920), ("qkv_direct_prove", 57593601568)]
+verifier_node_timings=[("score_tensor_verify", 46822704), ("operand_tensor_ranges_verify", 121415566), ("view_claim_merge_verify", 732410), ("qkv_direct_verify", 1762459204)]
+missing_score=rejected
+operand_view_swap=rejected
+missing_range=rejected
+missing_view=rejected
+wrong_bias_opening=rejected
+missing_qkv=rejected
+missing_ln=rejected
+wrong_output=rejected
+wrong_input=rejected
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 80.21s
+
+wall_seconds= 80.27804613113403 maxrss_kib= 694704 exit= 0

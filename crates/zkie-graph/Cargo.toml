@@ -1,0 +1,28 @@
+[package]
+name = "zkie-graph"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[features]
+legacy-research = []
+research-test-hooks = ["zkie-core/research-test-hooks"]
+
+[dependencies]
+zkie-core = { path = "../zkie-core" }
+
+sha2 = "=0.10.9"
+p3-field = "=0.7.0"
+num-bigint = "=0.5.1"
+
+serde = { version = "=1.0.229", features = ["derive"] }
+
+bincode = "=1.3.3"
+
+[dev-dependencies]
+rayon = "=1.12.0"
+
+[[example]]
+name = "step4215_exp_compare"
+path = "../../research/step4215-round2/exp_compare.rs"
+required-features = ["research-test-hooks"]

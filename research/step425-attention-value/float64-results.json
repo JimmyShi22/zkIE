@@ -1,0 +1,36 @@
+{
+  "scope": "Native FP32 QKV captured from same forward pass; scores, Softmax and Attention x V reconstructed offline in float64. Not a native Softmax or AV capture, and not bit exact.",
+  "length": 60,
+  "heads": 12,
+  "features": 64,
+  "sha256": {
+    "validation-q12.npz": "d093b733586930f1b1d0cb72b323d2cbed2b9bd28e8c771d7eed6aae4ed67302",
+    "reference60-qkv.i64le": "87afd4259a472eaf6ee2b890c4e19e06a0d01666c32afab3929d3c881a873818",
+    "reference60.i64le": "fbc638015266db071a66fbcca171e4a412cc458248d126ea18d3a0f6f0996d95",
+    "reference-attention60.i64le": "375f4fe15dcb581750db622d2c31a78e1d475cc5de7285f4bba8c77a9a34f628"
+  },
+  "probability_error_vs_reconstructed_native": {
+    "max_abs": 0.0014977330999665917,
+    "mean_abs": 2.2502814049257093e-05,
+    "p99_abs": 0.000270682233872957,
+    "p999_abs": 0.0007634736564656186
+  },
+  "upstream_error": {
+    "max_abs": 0.0017697811126708984,
+    "mean_abs": 0.0002061854446818188,
+    "p99_abs": 0.0007891813211868826,
+    "p999_abs": 0.001122616638378704
+  },
+  "attention_value_added_error": {
+    "max_abs": 0.0,
+    "mean_abs": 0.0,
+    "p99_abs": 0.0,
+    "p999_abs": 0.0
+  },
+  "end_to_end_error": {
+    "max_abs": 0.0017697811126708984,
+    "mean_abs": 0.0002061854446818188,
+    "p99_abs": 0.0007891813211868826,
+    "p999_abs": 0.001122616638378704
+  }
+}

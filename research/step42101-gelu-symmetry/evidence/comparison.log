@@ -1,0 +1,16 @@
+{
+  "grid_compared": 40961,
+  "real_elements": 196608,
+  "valid_elements": 184320,
+  "padding_elements": 12288,
+  "identical": true,
+  "table_entries": 20481,
+  "table_domain": 32768,
+  "table_variables": 15,
+  "raw_field_bytes": 262144,
+  "table_sha256": "d439f46e70a994088efe4d7e1a1d54f8f1ae3772bd7f86420f24f5d624df6076",
+  "output_sha256": "b97f06319c376f43516d741faf86bf756b4dbdb34fb7b02665107e7519c2f68b",
+  "source_table_sha256": "b4103a65303511abef7a00678881690f64c2cac83de566283bb818ca43b7472e",
+  "rounding": "signed Euclidean quotient; nearest even, ties use quotient parity",
+  "note": "No new floating/native reconstruction; output is byte-identical to archived independent reference."
+}

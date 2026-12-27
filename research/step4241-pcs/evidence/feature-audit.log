@@ -1,0 +1,2 @@
+p3-maybe-rayon parallel: disabled
+p3-pcs-rayon parallel: enabled for PCS Merkle tree

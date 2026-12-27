@@ -1,0 +1,5 @@
+   Compiling zkie-graph v0.1.0 (<authorized-storage>)
+   Compiling zkie-engine v0.1.0 (<authorized-storage>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<authorized-storage>)
+    Finished `release` profile [optimized] target(s) in 8.67s
+  Executable tests/attention_score_model.rs (<authorized-storage>)

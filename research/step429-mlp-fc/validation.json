@@ -1,0 +1,15 @@
+{
+  "result_suites": 103,
+  "passed": 312,
+  "failed": 0,
+  "ignored": 49,
+  "running_targets": 97,
+  "doc_targets": 6,
+  "proof_mutation_controls": 31,
+  "source_manifest_sha256": "6d219c59b7c69000d49d351cfd21f086afd4b2229b74ccc2db8712d084aa4754",
+  "source_commit": "83d68363485245a5aa4148584a1e924bbb96d13b",
+  "workspace_exit": 0,
+  "release_build_exit": 0,
+  "fmt_exit": 0,
+  "final_entrypoint_exit": 0
+}

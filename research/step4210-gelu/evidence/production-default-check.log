@@ -1,0 +1,421 @@
+    Checking zkie-core v0.1.0 (<workspace>/crates/zkie-core)
+    Checking zkie-graph v0.1.0 (<workspace>/crates/zkie-graph)
+    Checking zkie-engine v0.1.0 (<workspace>/crates/zkie-engine)
+    Checking zkie-gpt2-124m-block v0.1.0 (<workspace>/models/gpt2-124m-block)
+warning: unused imports: `Conversion`, `DataSpec`, `NumericPort`, and `Rounding`
+ --> models/gpt2-124m-block/src/graph/causal_softmax.rs:7:19
+  |
+7 |     CompiledSpec, Conversion, DataSource, DataSpec, NumericPort, ProofDagId, Rounding,
+  |                   ^^^^^^^^^^              ^^^^^^^^  ^^^^^^^^^^^              ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `NumericBinding`
+ --> models/gpt2-124m-block/src/graph/causal_softmax.rs:9:37
+  |
+9 | use zkie_graph::port::{ComputeRole, NumericBinding};
+  |                                     ^^^^^^^^^^^^^^
+
+warning: function `compile` is never used
+   --> models/gpt2-124m-block/src/graph/attention_value.rs:169:15
+    |
+169 | pub(crate) fn compile(
+    |               ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Statement` is never constructed
+  --> models/gpt2-124m-block/src/model/attention_score.rs:17:12
+   |
+17 | pub struct Statement {
+   |            ^^^^^^^^^
+
+warning: associated items `to_bytes` and `from_bytes` are never used
+  --> models/gpt2-124m-block/src/model/attention_score.rs:59:12
+   |
+58 | impl Proof {
+   | ---------- associated items in this implementation
+59 |     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
+   |            ^^^^^^^^
+...
+64 |     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+   |            ^^^^^^^^^^
+
+warning: function `binding` is never used
+   --> models/gpt2-124m-block/src/model/attention_score.rs:136:4
+    |
+136 | fn binding(
+    |    ^^^^^^^
+
+warning: methods `prove_witness_for_test` and `verify_for_test` are never used
+   --> models/gpt2-124m-block/src/model/attention_score.rs:331:12
+    |
+289 | impl AttentionScoreComponent {
+    | ---------------------------- methods in this implementation
+...
+331 |     pub fn prove_witness_for_test(
+    |            ^^^^^^^^^^^^^^^^^^^^^^
+...
+384 |     pub fn verify_for_test(
+    |            ^^^^^^^^^^^^^^^
+
+warning: methods `prove_for_consumer_with_v` and `verify_for_consumer_with_v` are never used
+   --> models/gpt2-124m-block/src/model/attention_score.rs:481:19
+    |
+455 | impl AttentionScoreComponent {
+    | ---------------------------- methods in this implementation
+...
+481 |     pub(crate) fn prove_for_consumer_with_v(
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+597 |     pub(crate) fn verify_for_consumer_with_v(
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `output_root` is never used
+   --> models/gpt2-124m-block/src/model/attention_score.rs:701:19
+    |
+700 | impl Proof {
+    | ---------- method in this implementation
+701 |     pub(crate) fn output_root(&self) -> Result<&Commitment, &'static str> {
+    |                   ^^^^^^^^^^^
+
+warning: method `output_table_commitment` is never used
+  --> models/gpt2-124m-block/src/model/causal_softmax.rs:56:12
+   |
+35 | impl Commitments {
+   | ---------------- method in this implementation
+...
+56 |     pub fn output_table_commitment(&self) -> &Commitment {
+   |            ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: associated items `to_bytes` and `from_bytes` are never used
+  --> models/gpt2-124m-block/src/model/causal_softmax.rs:85:12
+   |
+84 | impl Proof {
+   | ---------- associated items in this implementation
+85 |     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
+   |            ^^^^^^^^
+...
+90 |     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+   |            ^^^^^^^^^^
+
+warning: function `mask` is never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:142:4
+    |
+142 | fn mask(cfg: Config, valid_length: usize) -> Result<Vec<Scalar>, &'static str> {
+    |    ^^^^
+
+warning: function `binding` is never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:166:4
+    |
+166 | fn binding(c: &Commitments, input: &Input, output: &Output) -> Result<Vec<u8>, &'static str> {
+    |    ^^^^^^^
+
+warning: methods `execution_resources` and `attention_value_dag` are never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:284:12
+    |
+198 | impl CausalSoftmaxComponent {
+    | --------------------------- methods in this implementation
+...
+284 |     pub fn execution_resources(&self) -> zkie_engine::execution::resources::ExecutionResources {
+    |            ^^^^^^^^^^^^^^^^^^^
+...
+391 |     pub(crate) fn attention_value_dag(
+    |                   ^^^^^^^^^^^^^^^^^^^
+
+warning: methods `prove_relation` and `prove_relation_with_v` are never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:450:19
+    |
+449 | impl CausalSoftmaxComponent {
+    | --------------------------- methods in this implementation
+450 |     pub(crate) fn prove_relation(
+    |                   ^^^^^^^^^^^^^^
+...
+462 |     pub(crate) fn prove_relation_with_v(
+    |                   ^^^^^^^^^^^^^^^^^^^^^
+
+warning: methods `commit_for_test`, `request_key_for_test`, `compute_for_test`, `prove_witness_for_test`, `verify_relation`, and `verify_relation_with_v` are never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:640:12
+    |
+638 | impl CausalSoftmaxComponent {
+    | --------------------------- methods in this implementation
+639 |     #[doc(hidden)]
+640 |     pub fn commit_for_test(&self) -> Result<Commitments, &'static str> {
+    |            ^^^^^^^^^^^^^^^
+...
+648 |     pub fn request_key_for_test(
+    |            ^^^^^^^^^^^^^^^^^^^^
+...
+667 |     pub fn compute_for_test(
+    |            ^^^^^^^^^^^^^^^^
+...
+694 |     pub fn prove_witness_for_test(
+    |            ^^^^^^^^^^^^^^^^^^^^^^
+...
+703 |     pub fn verify_relation(
+    |            ^^^^^^^^^^^^^^^
+...
+726 |     pub(crate) fn verify_relation_with_v(
+    |                   ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `Statement` is never constructed
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:28:12
+   |
+28 | pub struct Statement {
+   |            ^^^^^^^^^
+
+warning: method `static_terminal` is never used
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:45:19
+   |
+43 | impl Commitments {
+   | ---------------- method in this implementation
+44 |     /// Supplies an already authenticated static tensor to an internal component.
+45 |     pub(crate) fn static_terminal(
+   |                   ^^^^^^^^^^^^^^^
+
+warning: multiple associated items are never used
+   --> models/gpt2-124m-block/src/model/layer_norm.rs:77:19
+    |
+ 76 | impl Proof {
+    | ---------- associated items in this implementation
+ 77 |     pub(crate) fn input_root(&self, chunk: usize) -> Option<&Commitment> {
+    |                   ^^^^^^^^^^
+...
+ 81 |     pub(crate) fn input_range(
+    |                   ^^^^^^^^^^^
+...
+100 |     pub fn internal_graph_count(&self) -> usize {
+    |            ^^^^^^^^^^^^^^^^^^^^
+...
+105 |     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
+    |            ^^^^^^^^
+...
+110 |     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+    |            ^^^^^^^^^^
+...
+123 |     pub fn omit_graph(&mut self) -> Result<(), &'static str> {
+    |            ^^^^^^^^^^
+...
+131 |     pub fn replace_dynamic(&mut self, name: &str, root: Commitment) -> Result<(), &'static str> {
+    |            ^^^^^^^^^^^^^^^
+...
+139 |     pub fn omit_item(&mut self, index: usize, item: usize) -> Result<(), &'static str> {
+    |            ^^^^^^^^^
+...
+147 |     pub fn wrong_opening(&mut self, index: usize) -> Result<(), &'static str> {
+    |            ^^^^^^^^^^^^^
+
+warning: fields `graph`, `phase`, `node`, and `nanos` are never read
+   --> models/gpt2-124m-block/src/model/layer_norm.rs:157:9
+    |
+156 | pub struct Timing {
+    |            ------ fields in this struct
+157 |     pub graph: String,
+    |         ^^^^^
+158 |     pub phase: &'static str,
+    |         ^^^^^
+159 |     pub node: u64,
+    |         ^^^^
+160 |     pub nanos: u128,
+    |         ^^^^^
+    |
+    = note: `Timing` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: methods `affine_weights` and `timings` are never used
+   --> models/gpt2-124m-block/src/model/layer_norm.rs:246:19
+    |
+227 | impl LayerNormComponent {
+    | ----------------------- methods in this implementation
+...
+246 |     pub(crate) fn affine_weights(&self) -> (&[i64], &[i64]) {
+    |                   ^^^^^^^^^^^^^^
+...
+348 |     pub fn timings(&self) -> Vec<Timing> {
+    |            ^^^^^^^
+
+warning: methods `request_key_for_test`, `prove_witness_for_test`, and `verify_for_test` are never used
+   --> models/gpt2-124m-block/src/model/layer_norm.rs:630:12
+    |
+583 | impl LayerNormComponent {
+    | ----------------------- methods in this implementation
+...
+630 |     pub fn request_key_for_test(
+    |            ^^^^^^^^^^^^^^^^^^^^
+...
+683 |     pub fn prove_witness_for_test(
+    |            ^^^^^^^^^^^^^^^^^^^^^^
+...
+756 |     pub fn verify_for_test(
+    |            ^^^^^^^^^^^^^^^
+
+warning: method `prove_output_claims` is never used
+ --> models/gpt2-124m-block/src/model/layer_norm/proof.rs:6:12
+  |
+4 | impl LayerNormComponent {
+  | ----------------------- method in this implementation
+5 |     /// Prove claims from a downstream operator using the matching LN inference context.
+6 |     pub fn prove_output_claims(
+  |            ^^^^^^^^^^^^^^^^^^^
+
+warning: field `beta` is never read
+  --> models/gpt2-124m-block/src/model/ln2.rs:10:5
+   |
+ 7 | pub(crate) struct Component {
+   |                   --------- field in this struct
+...
+10 |     beta: Vec<i64>,
+   |     ^^^^
+
+warning: field `remainder` is never read
+  --> models/gpt2-124m-block/src/model/ln2.rs:19:16
+   |
+15 | pub(crate) struct Witness {
+   |                   ------- field in this struct
+...
+19 |     pub(crate) remainder: Vec<i64>,
+   |                ^^^^^^^^^
+
+warning: method `precision` is never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:146:19
+    |
+ 21 | impl Component {
+    | -------------- method in this implementation
+...
+146 |     pub(crate) fn precision(&self) -> Config {
+    |                   ^^^^^^^^^
+
+warning: methods `output_claims`, `lift`, `prove_linked`, and `verify_linked` are never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:189:8
+    |
+188 | impl Component {
+    | -------------- methods in this implementation
+189 |     fn output_claims(
+    |        ^^^^^^^^^^^^^
+...
+236 |     fn lift(
+    |        ^^^^
+...
+307 |     pub(crate) fn prove_linked(
+    |                   ^^^^^^^^^^^^
+...
+425 |     pub(crate) fn verify_linked(
+    |                   ^^^^^^^^^^^^^
+
+warning: methods `prove` and `verify` are never used
+   --> models/gpt2-124m-block/src/model/mlp.rs:200:12
+    |
+ 26 | impl Component {
+    | -------------- methods in this implementation
+...
+200 |     pub fn prove(
+    |            ^^^^^
+...
+239 |     pub fn verify(
+    |            ^^^^^^
+
+warning: struct `Statement` is never constructed
+  --> models/gpt2-124m-block/src/model/qkv.rs:25:12
+   |
+25 | pub struct Statement {
+   |            ^^^^^^^^^
+
+warning: field `accumulators` is never read
+  --> models/gpt2-124m-block/src/model/qkv.rs:32:5
+   |
+29 | pub struct Witness {
+   |            ------- field in this struct
+...
+32 |     accumulators: Vec<i64>,
+   |     ^^^^^^^^^^^^
+
+warning: enum `ProjectionProof` is never used
+  --> models/gpt2-124m-block/src/model/qkv.rs:70:6
+   |
+70 | enum ProjectionProof {
+   |      ^^^^^^^^^^^^^^^
+
+warning: struct `Proof` is never constructed
+  --> models/gpt2-124m-block/src/model/qkv.rs:75:12
+   |
+75 | pub struct Proof {
+   |            ^^^^^
+
+warning: associated items `component_sizes`, `to_bytes`, and `from_bytes` are never used
+   --> models/gpt2-124m-block/src/model/qkv.rs:91:12
+    |
+ 79 | impl Proof {
+    | ---------- associated items in this implementation
+...
+ 91 |     pub fn component_sizes(&self) -> Result<(usize, usize), &'static str> {
+    |            ^^^^^^^^^^^^^^^
+...
+ 98 |     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
+    |            ^^^^^^^^
+...
+112 |     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+    |            ^^^^^^^^^^
+
+warning: associated items `new`, `verifier`, and `binding` are never used
+   --> models/gpt2-124m-block/src/model/qkv.rs:267:12
+    |
+198 | impl ProjectionComponent {
+    | ------------------------ associated items in this implementation
+...
+267 |     pub fn new(
+    |            ^^^
+...
+375 |     pub fn verifier(
+    |            ^^^^^^^^
+...
+515 |     fn binding(&self, c: &Commitments, input: &Input, output: &Output) -> Vec<u8> {
+    |        ^^^^^^^
+
+warning: methods `prove_witness_for_test` and `verify_for_test` are never used
+   --> models/gpt2-124m-block/src/model/qkv.rs:588:12
+    |
+533 | impl ProjectionComponent {
+    | ------------------------ methods in this implementation
+...
+588 |     pub fn prove_witness_for_test(
+    |            ^^^^^^^^^^^^^^^^^^^^^^
+...
+652 |     pub fn verify_for_test(
+    |            ^^^^^^^^^^^^^^^
+
+warning: methods `prove_output_claims` and `verify_output_claims` are never used
+   --> models/gpt2-124m-block/src/model/qkv.rs:714:12
+    |
+711 | impl ProjectionComponent {
+    | ------------------------ methods in this implementation
+...
+714 |     pub fn prove_output_claims(
+    |            ^^^^^^^^^^^^^^^^^^^
+...
+727 |     pub fn verify_output_claims(
+    |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: method `private_output_roots` is never used
+   --> models/gpt2-124m-block/src/model/qkv.rs:744:12
+    |
+742 | impl Proof {
+    | ---------- method in this implementation
+743 |     /// Commitments for the natural-precision intermediate; values remain private.
+744 |     pub fn private_output_roots(&self) -> Result<Vec<Commitment>, &'static str> {
+    |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: methods `private_binding`, `prove_private`, and `verify_private` are never used
+   --> models/gpt2-124m-block/src/model/qkv.rs:752:8
+    |
+751 | impl ProjectionComponent {
+    | ------------------------ methods in this implementation
+752 |     fn private_binding(
+    |        ^^^^^^^^^^^^^^^
+...
+773 |     pub fn prove_private(
+    |            ^^^^^^^^^^^^^
+...
+821 |     pub fn verify_private(
+    |            ^^^^^^^^^^^^^^
+
+warning: `zkie-gpt2-124m-block` (lib) generated 38 warnings (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 2 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.05s

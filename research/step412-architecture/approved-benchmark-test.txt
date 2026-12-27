@@ -1,0 +1,32 @@
+   Compiling libc v0.2.189
+   Compiling getrandom v0.4.3
+   Compiling memmap2 v0.9.11
+   Compiling rand v0.10.3
+   Compiling p3-field v0.7.0
+   Compiling p3-matrix v0.7.0
+   Compiling p3-symmetric v0.7.0
+   Compiling p3-challenger v0.7.0
+   Compiling p3-dft v0.7.0
+   Compiling p3-multilinear-util v0.7.0
+   Compiling p3-commit v0.7.0
+   Compiling p3-mds v0.7.0
+   Compiling p3-zk-codes v0.7.0
+   Compiling p3-air v0.7.0
+   Compiling p3-sumcheck v0.7.0
+   Compiling p3-security v0.7.0
+   Compiling p3-merkle-tree v0.7.0
+   Compiling p3-poseidon1 v0.7.0
+   Compiling p3-poseidon2 v0.7.0
+   Compiling p3-whir v0.7.0
+   Compiling p3-goldilocks v0.7.0
+   Compiling zkie-core v0.1.0 (<path>)
+   Compiling zkie-graph v0.1.0 (<path>)
+   Compiling zkie-engine v0.1.0 (<path>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.85s
+     Running tests/model_benchmark.rs (<path>)
+
+running 1 test
+test generic_integer_benchmark_uses_real_model_and_public_verifier ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s

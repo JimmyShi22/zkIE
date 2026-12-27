@@ -1,0 +1,25 @@
+baseline cycle=1
+sample=0 total_ns=150087460 node_ns=3704188 node_count=244
+sample=1 total_ns=150153973 node_ns=3746507 node_count=244
+sample=2 total_ns=150123156 node_ns=3712896 node_count=244
+segments key_ns=57551147 compute_ns=92337973
+baseline cycle=2
+sample=0 total_ns=149511255 node_ns=3846223 node_count=244
+sample=1 total_ns=149515995 node_ns=3800526 node_count=244
+sample=2 total_ns=149438697 node_ns=3805943 node_count=244
+segments key_ns=57416614 compute_ns=92571981
+baseline cycle=3
+sample=0 total_ns=149546388 node_ns=3808166 node_count=244
+sample=1 total_ns=149428754 node_ns=3799150 node_count=244
+sample=2 total_ns=149352681 node_ns=3783974 node_count=244
+segments key_ns=57924989 compute_ns=93000467
+baseline cycle=4
+sample=0 total_ns=150383402 node_ns=3704911 node_count=244
+sample=1 total_ns=149812356 node_ns=3735331 node_count=244
+sample=2 total_ns=150003247 node_ns=3720623 node_count=244
+segments key_ns=57466996 compute_ns=91807795
+baseline cycle=5
+sample=0 total_ns=150115388 node_ns=3756072 node_count=244
+sample=1 total_ns=150011872 node_ns=3768743 node_count=244
+sample=2 total_ns=150130193 node_ns=3764235 node_count=244
+segments key_ns=57184465 compute_ns=92427363

@@ -1,0 +1,221 @@
+# Workspace architecture
+
+The dependency direction is Models → Engine → Graph → Core. Upper layers may call lower layers directly; reverse and circular dependencies are not permitted.
+
+* `crates/zkie-core` contains the field and polynomial interfaces, PCS backend and reusable protocols. Protocol source is grouped under `protocols/arithmetic`, `division`, `range` and `lookup`; graph data binding and operator semantics stay outside Core.
+* `crates/zkie-graph` defines graph topology, nodes, ports, edges, numeric contracts, claims, planning and the graph adapters for relations. `node/op_node/layer_norm` separates relation assembly, Compute, Prove and Verify. The generic plan runtime retains its existing internal adapter interfaces and closure rules. Graph describes dependencies; changing the Engine execution interface is outside this organization-only change.
+* `crates/zkie-engine` supplies the `Model` contract, execution context and verifier, scheduler strategies, storage and metrics. It has no GPT-2-specific dispatch.
+* `models` holds model configuration and graph composition. `gpt2-124m-block` composes LN, QKV, attention score, causal Softmax, Attention×V, head view and output projection, including a fixed-bucket publication entry. The separate integer reference and legacy graph comparison helpers are test-only. The reduced Block and arithmetic POC remain regression models.
+
+The default OpNode represents a complete tensor mathematical operation. Split it only for a concrete scheduling, sharing, commitment or claim-reduction benefit. Each instance receives an explicit numeric configuration; compilation freezes effective values and binds them to its ProofDAGId. Range assumptions require enforced constraints.
+
+Existing version identifiers and transcript domain labels are verification semantics, not cosmetic names. Dimension-specific historical adapters remain where their existing protocol version or layout requires them; they are not claims of arbitrary-shape support. Historical reports describe their recorded commits.
+
+The complete tracked workspace file inventory for this revision is in [directory-tree.txt](directory-tree.txt). The [development guide](../development/guide.md) describes changes by layer.
+
+## Rust module ownership
+
+The module tree follows the files: Core owns its polynomial, transcript, PCS and grouped protocols; Node declares its own DataNode and OpNode modules; Plan calls their interfaces and does not load their source files by path. `node/op_node/layer_norm` exports `LayerNorm`; the GPT-2 Block exports `model::block::Gpt2Block`. Node, Port, Edge and terminal Claim definitions live in their respective modules. The four bounded integer witness computations reside in Core; graph-specific commitment, opening and Claim adapters remain in Graph.
+
+The existing versioned proof serialization in `claim::serialization` still enumerates the proof variants, and the current planner still identifies committed-terminal kinds. Those existing coupling points are retained to preserve the wire format and execution behavior; removing them needs a separately designed interface change. Graph adapter proofs that rely on `GraphBoundary` also remain in Graph; only their graph-independent integer witness computations moved to Core. These limitations are not claims of a completed protocol redesign.
+
+## Tensor protocols and execution resources
+
+The reusable tensor relations, including repeated-prefix static binding, are grouped in `zkie-core/src/protocols/tensor/`. The reusable offset rescale relation and virtual quotient/bit-sharing variants belong to Core division/constant_floor/. Graph Rescale adapts it to node boundaries; Softmax retains only its nonpositive Score contract. Generic affine, product and range relations remain in Core. Historical graph adapters with current test or model dependencies are retained.
+
+Engine `execution::resources` owns the generic shared worker pool. Core PCS runs Merkle commitment work in the supplied pool, while the Core Sumcheck and graph scheduler remain serial. Execution settings are not part of the numeric configuration or proof identity. The real model separates `config/{precision,execution}`, `graph/` specifications and `model/` lifecycle entry points. The formal real-model entry is `model/block.rs`; parameters are in `config/parameters.rs` and model-specific commitment binding is in `model/publication.rs`. Independent operator components remain available for targeted tests.
+
+See [fixed tensor shapes and publication](tensor-shape.md) for the v1.5 shape authority, selection, static sharing and verifier lifecycle.
+
+Native-dimension broadcasting and independently dimensioned lookup belong to Core tensor and lookup protocols. Graph binds native data, axes, public constants, masks and operator semantics; Engine holds verifier-owned bucket registration and execution resources. See tensor-shape.md for current publication rules.
+
+The old all-bucket PublishedGraphs/ModelCommitment types were removed after a workspace reference audit; Engine retains StaticSetId and the verifier-owned ApprovedBuckets registry. Core tensor/axis_map.rs owns reusable axis mapping; tensor/broadcast.rs owns the broadcast protocol. Graph data_node/native_terminal.rs owns native terminal binding and op_node/broadcast owns the mapped broadcast operator. Separate bit-broadcast, broadcast-sum and repeated-prefix relations retain their distinct semantics and protocol labels.
+
+## One Model per GPT-2 Block
+
+The real GPT-2 Block has one production Model implementation, in model/block.rs. Block provides all model-level API types and holds one request-bound engine execution context. LayerNorm, projection, score and Softmax are internal components which compose graph and proof relations without nested Model implementations or nested stage execution contexts. Component-only regression uses the hidden component_test_support namespace and adapters defined under tests/common; these are not public Model entry points. Later operators extend the same Block and graph.
+
+## Continuous claim reduction
+
+Start with the requested output and route claims toward their producers. A
+produced intermediate is virtual by default: one consumer passes its claim;
+multiple consumers use the shared equality-polynomial, transcript-bound
+random-linear merge and sumcheck, then route the merged claim through the
+producer. Merging is not a terminal opening. Compute may retain intermediate
+data for reuse without committing it. A commitment boundary is justified by
+an authenticated terminal, a protocol requirement, absence of a producer, or
+a measured concrete benefit; in every case the graph must close all claims and
+preserve request and transcript binding.
+
+For the GPT-2 Block, Attention×V and the Softmax row sum contribute probability
+claims. The virtual probability claim reduces through the pointwise EXP/mask
+relation; the original EXP lookup, mask and normalization obligations remain.
+The standalone Softmax component test interface retains a committed output for
+its own public output statement; the production Block uses the virtual route.
+
+## Public tensors and virtual inputs
+
+A public deterministic tensor is evaluated directly from its request-bound
+shape, axis order and valid region. Static data uses authenticated reusable
+commitments. Auxiliary witnesses A/B/C retain their declared commitments and
+constraints. A produced intermediate routes its claims to its producer; range
+proof input claims can join other consumer claims while the protocol-internal
+bit tensors keep their required bindings. Core provides general virtual input
+and public tensor relations, Graph defines the data rule and claim wiring,
+Engine manages generic execution and resources, and Models compose the graph.
+The current indexed lookup and bounded integer protocols retain the internal
+commitment boundaries required by their implemented interfaces; see the
+Step 4.2.5.2 design and measured report for concrete scope and limitations.
+
+The output projection derives its static per-column numerical bounds from the
+exact authenticated weight and bias values; these values and the bound are
+frozen into the graph identity. The verifier authenticates the static roots.
+The Q44 Context claim is reduced upstream without a Context commitment. A
+committed rescale quotient is a protocol witness, routed through blocked
+tensor views to the general Linear relation. Padded rows are zero in the
+public output and excluded from valid-row evaluation.
+
+### Shared public inputs and consumers
+
+Consumers of the same input reference one DataNode and one frozen numeric
+representation. If a request-bound input is public and the verifier can
+evaluate it in the identical native layout and padding, its claims can be
+closed directly at their respective points. No duplicate PCS commitment,
+opening or artificial merge is needed. Nonpublic multi-consumer claims use
+the existing same-polynomial merge and continue to the producer or bound
+terminal. Distinct sources and repeated input positions remain distinct.
+Exact scale alignment and bounds are frozen and checked independently of
+sample observations.
+
+## Tensor operator instances and bounded implementations
+
+A mathematical tensor operator should use a shared OpNode implementation. Each
+model instance supplies an independently frozen precision, shape and numeric
+contract. Graph compilation selects an available direct or limb implementation
+from the enforced ranges, and rejects unsupported configurations. Numerical
+semantics that differ between instances or from an older operator must be
+reported and bound to the graph identity; sharing an interface does not imply
+identical output. Core supplies reusable relations, Graph owns the operator and
+claim wiring, Engine owns general execution, and Models compose instances.
+
+### LayerNorm A and conversion
+
+The Block composes one configured Tensor LayerNorm implementation for LN1 and LN2. LN2 uses a separate configured Rescale with a half-scale offset (nearest, ties toward positive infinity); LN normalization/affine retain Floor. Its quotient is virtual: LayerNorm consumers and the quotient range claim are merged and reduced to the residual producer. Public LN1 input claims close by direct evaluation. Necessary auxiliary, remainder and protocol witness commitments remain. The enclosing graph must close every deferred claim; a local relation verifier does not constitute closure. See [the measured report](../../research/step428-final/REPORT.md).
+
+
+## Placement of reusable components
+
+Each production tensor OpNode owns a directory and its mathematical relations.
+Graph-wide DataNode, commitment, opening and Claim adapters belong in
+`node/data_node`; protocol-independent graph planning belongs in `plan`.
+The reusable configured Floor/half-offset conversion is in `node/op_node/rescale`, not in
+Linear. Public lookup mathematics that does not use graph objects is in
+Core. Dimension-specific adapters and the live LayerNorm range adapter remain
+available: their names do not imply arbitrary-size protocol support.
+
+The real model uses `graph/builder.rs` for common model graph wiring,
+`graph/layer_norm.rs` for LN instances and `graph/qkv.rs` for QKV topology.
+`model/layer_norm/proof.rs` owns the internal component proof routing; component
+tests live under their corresponding model directories. The research-only
+historical Softmax relation is retained alongside its regression test.
+The reduced `gpt2-block` and `poc-arithmetic` crates are regression models;
+`gpt2-124m-block` is the real-data model. See the [research index](../../research/README.md).
+
+
+The real Block currently extends through LN2 A and first MLP Linear.
+model/mlp.rs composes the existing Graph Linear direct relation;
+model/linear.rs shares static commitment storage, and graph/linear.rs provides
+configured wiring. Shape and precision remain instance data. No MLP-specific
+Core protocol or Engine dispatch is introduced. LN2 stays virtual, and
+Q24 [T,3072] public output is the current initial Claim source.
+
+
+### Configured GELU
+
+Core protocols/division/constant_floor composes the existing integer range,
+affine and product relations for configured signed constant shifts. The formal
+GELU grid uses half-offset Floor (ties toward positive infinity). It returns
+a pending numerator evaluation; Graph/model routing must close that evaluation.
+Graph node/op_node/gelu/tensor organizes the configured activation, constrained
+tail selection, native static table and heterogeneous Lookup. Model graph/gelu
+binds ports, shapes, the approved table and frozen configuration; model/gelu
+composes feature chunks and the existing c_fc producer. Engine has no GELU case.
+The real Block remains the only Model entry. Research step4210-gelu contains
+the numerical reference, table rounding certificate and measurements.
+
+### GELU symmetric correction
+The formal Tensor GELU instance uses its frozen even-correction variant.
+Core range bit slices authenticate existing range bit planes; Graph combines
+configured requantization, sign reuse, exact bounded saturation and native indexed lookup.
+The model binds the approved table and precision; Engine remains generic.
+See research/step42101-gelu-symmetry for measured costs and configuration limits.
+
+
+## MLP projection instances
+The real Block's two MLP projections use the same internal Linear composition
+and Graph Linear/Direct Claim implementation, with explicit instance precision,
+shape, input contract, padding row and input chunk layout. Native backend
+capacity is derived from row and input dimensions. Core's affine evaluation
+adapter can authenticate native columns at a downstream evaluation point;
+Graph GELU organizes its use, Engine reduces same-source consumer claims, and
+the Block composes the instances. No intermediate GELU/Linear output PCS is
+introduced. The model publication binds both projections' static parameters
+and the compiled graph; that stage published Q26 mlp.c_proj. The current complete Block publishes Q12 after the shared second residual and configured rescale relations.
+
+## Unified dynamic rescale
+The real Block uses Core's frozen x+b=2^s q+r relation: Floor has b=0;
+nearest-up has b=2^(s-1), with signed ties toward positive infinity.
+Graph Rescale is the standalone conversion node. Tensor operators invoke
+the same Core relation internally rather than mechanically expanding the DAG.
+Mathematical mean/root/inverse floor division and static table/weight rounding
+are separate semantics. Identity/upscale is exact affine reduction, with
+authenticated producer bounds and no added conversion range proof.
+A quotient's authenticated bit tensors may be reused for sign consumers;
+every virtual range/consumer claim must still close upstream. See
+../../research/step4213-unified-rescale/MATHEMATICS.md and ARCHIVE.md.
+
+
+## Single Block ownership and numerical interface (Step 4.2.14)
+The Block owns LN1, QKV, Score and Softmax local states separately, just as it
+owns the later operators. Borrowed model-composition views connect those states
+for request execution; they neither own nor recreate upstream operators.
+Construction bundles are consumed at Block initialization. Standalone stage
+adapters remain behind component-test-support and are not Model entry points.
+Block-level timings belong to Block, not to Softmax. Verification construction
+does not rebuild the QKV/LN subtree repeatedly.
+
+Rounding belongs to each model instance: LN normalization and Gamma-product
+conversions use Floor; shared input, final MLP, Softmax-grid and GELU-grid
+conversions use nearest ties toward positive infinity. Core Rounding derives
+the offset once; Graph consumes explicit configuration. Mathematical Floor
+(mean/root/inverse) and static table quantization stay separate. Model definition
+v9, node parameters, compiled DAG and request binding cover the effective policies.
+No implicit operator-type or global rounding override is introduced.
+
+The Rescale configured adapter borrows quotient/remainder slices from its single
+Core Witness owner. LN2 no longer also stores a reordered remainder copy.
+Graph rescale/relation.rs is the binding adapter; its protocol identifiers are
+unchanged by the file move. Historical research nearest-even is under
+zkie-graph/src/research/nearest_even.rs because reduced-model regression nodes
+still use its different tie semantics. The production Block does not call it.
+
+ModelParameters includes an explicit layer_index and caller-supplied per-instance
+weights/configuration. This does not run multiple layers. Q12 output scale alone
+does not establish compatibility with the next layer: compare the authenticated
+producer interval with the consumer interval, separately from sampled outputs.
+Gpt2Block::io_contract exposes the existing bounds without adding clamps.
+
+
+### Historical arithmetic feature
+`zkie-graph/legacy-research` gates the old fixed-Q8 GELU/EXP and nearest-even
+research implementations and their construction APIs. Reduced regression models
+explicitly enable it; the production 124M model does not. All-feature Workspace
+tests preserve historical coverage. Wire enum slots remain stable through
+uninhabited disabled payloads; disabled legacy proofs cannot be constructed or
+decoded. General signed field conversions live in Graph node support, not GELU.
+
+### Step 4.2.15 reusable components
+
+Core arithmetic positive_part proves the positive/negative parts of an authenticated bounded source plus a public offset, retaining both ranges and the zero-product relation. Pointwise product supports a statement-bound constant offset on one full-domain input without a shifted-copy commitment. Graph adapters supply and discharge source bounds and claim bindings. Immutable PCS prover data is shared between callers; each consuming backend opening still receives owned data. This does not introduce batched PCS or change execution parallelism.
+
+GELU range layout derives from authenticated instance input bounds and encodes every aligned bit, including the sign. EXP support is an explicit model instance parameter. Shortening a published table requires an exact zero prefix including the new endpoint and identical retained entries; other precisions retain a supported range. Table contents, support and relation versions remain identity-bound. Optional Engine claim diagnostics are test-feature-only. Research comparison programs remain under research, not production exports.

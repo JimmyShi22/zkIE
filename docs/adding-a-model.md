@@ -1,3 +1,6 @@
+> Historical guide for the pre-V2 implementation. For the current deterministic
+> workspace, see [the V2 model guide](v13-adding-model.md).
+
 # Adding a new model
 
 How to bring a new model into zkIE end to end: get the weights, extract

@@ -1,0 +1,4 @@
+c74b5ebe09f742af8643767f5756f040ea6d3064c20f4876d3d7f9b3ad189e32  research/step41-isqrt/check_roots.py
+b58509f742808bc69d60fcb6b2db204b4f7923a8160a8c432d01e6ac3ae1b8c0  research/step41-isqrt/reference-results.txt
+9231e487994d946d399783dac7fc19f7b42f1a14b7eb12257520e83a83aac1c6  research/step41-isqrt/component-timing.txt
+d46519c378d535f7e37ec533f2d09662b910dc93645246402b2119147e96ac27  crates/zkie-graph/examples/isqrt_rows.rs

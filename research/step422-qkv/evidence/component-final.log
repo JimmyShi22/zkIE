@@ -1,0 +1,37 @@
+   Compiling zkie-graph v0.1.0 (<workspace>/crates/zkie-graph)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 14.77s
+     Running unittests src/lib.rs (<target>/release/deps/zkie_graph-607aee0c53f09525)
+
+running 5 tests
+test node::op_node::linear512::tests::rounding_decomposition_affine_relation ... ok
+test node::op_node::linear::compute::tests::rejects_invalid_shapes_ranges_and_wrap ... ok
+test node::op_node::linear::compute::tests::signed_floor_and_bias_for_fused_columns ... ok
+test node::op_node::linear::proof::tests::committed_linear_floor_and_bias ... ok
+test node::op_node::linear_relation::tests::rounding_decomposition_affine_relation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 76 filtered out; finished in 0.09s
+
+   Compiling zkie-core v0.1.0 (<workspace>/crates/zkie-core)
+    Finished `release` profile [optimized] target(s) in 18.65s
+     Running unittests src/lib.rs (<target>/release/deps/zkie_core-7c7d6263d2eec11b)
+
+running 1 test
+test protocols::arithmetic::matrix::tests::matrix_statement_and_openings_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.01s

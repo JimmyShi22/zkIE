@@ -1,0 +1,102 @@
+[
+  {
+    "file": "bucket-basics.log",
+    "sha256": "339cb422a51f027c387365ca47283af2e7bff00dd410c9d72c9bd555b83c7498",
+    "bytes": 740
+  },
+  {
+    "file": "check1.log",
+    "sha256": "cd32ef72f797cf098f2b842ea76a846c4231d1b377fcb7ece964456047be04ae",
+    "bytes": 24505
+  },
+  {
+    "file": "check3.log",
+    "sha256": "64b92f2b00b82ee8b80cf6654a6963f9c0933c634b3e66fdfbdd9eea7e1f36c3",
+    "bytes": 21530
+  },
+  {
+    "file": "debug-targets.log",
+    "sha256": "5830ca3a82f8beb3bb4e277be18540cb52a6794208c8a8919f6cb264ab10cfca",
+    "bytes": 35888
+  },
+  {
+    "file": "default-check.log",
+    "sha256": "06bc46a48499e41f643f0949d7b5af2773e92ad1329bf462ecebe19f5d43a7e6",
+    "bytes": 1627
+  },
+  {
+    "file": "default-check2.log",
+    "sha256": "87ecd0d759fe10b1d1489e64e32b24e715c3bebc0b51ad8dc6bd7f56986c24ad",
+    "bytes": 17507
+  },
+  {
+    "file": "final-model.log",
+    "sha256": "d70d7ea4c8baf7b43e72305d2d00db09c0ccb0ae8c62c49a37cf0c476de975cc",
+    "bytes": 65329
+  },
+  {
+    "file": "fmt.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "file": "independent-verifier.log",
+    "sha256": "475a29dcf23215ad3c611b1d8db05bcfb349a25375196ca8f951647dfb444265",
+    "bytes": 308
+  },
+  {
+    "file": "ln-local.log",
+    "sha256": "ca3ec78e7ff6c7ac88b26377abb2779d6c9f333695076614f21ba008b25e73f3",
+    "bytes": 6832
+  },
+  {
+    "file": "lookup-local.log",
+    "sha256": "6bbb61d9b1b92017189a7b8b679a7f0f5b87dfa65965eb582e54e33958cafa77",
+    "bytes": 715
+  },
+  {
+    "file": "max-local.log",
+    "sha256": "1376b8e2e1ce90f65d93556424a5fac730f95cf07397135e1745a20837811ef3",
+    "bytes": 1157
+  },
+  {
+    "file": "max-local2.log",
+    "sha256": "89fa2befa91e1f7b2a69f55a2d6d1fb8db3fc1aa46e3bf8366da076308aefdd4",
+    "bytes": 1044
+  },
+  {
+    "file": "max-local3.log",
+    "sha256": "24f73d978b5699fa7f1e91aba6d4cb3d9e92d10813fe015cb2df83dec654e8f2",
+    "bytes": 461
+  },
+  {
+    "file": "model-build.log",
+    "sha256": "e4590adc10d41a20d780e929163ba78c45c5daf8d23caefeabe0ba4ed0ad19f1",
+    "bytes": 5886
+  },
+  {
+    "file": "production-default.log",
+    "sha256": "4775436acc65d8f7535654d6dabec83c7e4aa91b92e96184241ff2e1896afad6",
+    "bytes": 19610
+  },
+  {
+    "file": "range-local.log",
+    "sha256": "20659cda5538d9ce847cd1e43b9dd3d9f7fee1a985ace7b26c3ccb667df7885d",
+    "bytes": 458
+  },
+  {
+    "file": "release-default-targets.log",
+    "sha256": "c477680a2458f529899fd1b7067a160cad2e2f7aaa483b494f41383d4a47f5cf",
+    "bytes": 36521
+  },
+  {
+    "file": "square-local.log",
+    "sha256": "a7577e0be3ab07309273815922951eb653b3d6aa019e2486a7a536888335667f",
+    "bytes": 1720
+  },
+  {
+    "file": "workspace.log",
+    "sha256": "f01c5a12a2cd678c629db10131d1f22d7b24eceae7de50f232e6c7b7c2335819",
+    "bytes": 78370
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "artifact": "range-build.log",
+    "bytes": 166,
+    "sha256": "5944f83417a410f43a15783bd7fd5b5959b0b7886bb5e4e97967c230c7ff3675"
+  },
+  {
+    "artifact": "range-comparison.log",
+    "bytes": 25145,
+    "sha256": "1de318b1e5034ffe69010225f0fc89299d3a6d807efe13273535db35c6a9d9ab"
+  },
+  {
+    "artifact": "range-comparison.json",
+    "bytes": 320,
+    "sha256": "f14fe94446cf17fabe76334924fdf4f459270426dd3682fce5adb32a733439c5"
+  },
+  {
+    "artifact": "range_compare.rs",
+    "bytes": 4412,
+    "sha256": "cc09f566b87868a49b2b1941f3dff715d80ce4b45a9d6b75c9ef8e1f734f30f0"
+  },
+  {
+    "artifact": "fc-q24.i64le",
+    "bytes": 1572864,
+    "sha256": "66d33f63af3c40f55d4b69d49dd3fe10f1c5d516e9f42378d9c041893885d840"
+  },
+  {
+    "artifact": "step4215_range_compare",
+    "bytes": 1834048,
+    "sha256": "acf1341d4ec713ed0fd6503713e0a31246f2ac09d90893c3a569825c2d7a7d4e"
+  }
+]

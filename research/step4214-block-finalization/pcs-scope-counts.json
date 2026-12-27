@@ -1,0 +1,60 @@
+{
+  "attention-score": {
+    "merge_prove": 14,
+    "pcs_commit": 13,
+    "pcs_open": 19,
+    "range_prove": 4
+  },
+  "LN1": {
+    "pcs_commit": 113,
+    "pcs_open": 197,
+    "range_prove": 31,
+    "merge_prove": 123
+  },
+  "attention-value": {
+    "pcs_commit": 3,
+    "pcs_open": 3,
+    "range_prove": 1,
+    "merge_prove": 3
+  },
+  "Final rescale/Add2": {
+    "merge_prove": 9,
+    "pcs_commit": 9,
+    "pcs_open": 10,
+    "range_prove": 2
+  },
+  "GELU": {
+    "pcs_commit": 87,
+    "pcs_open": 144,
+    "range_prove": 15,
+    "merge_prove": 54
+  },
+  "ln2": {
+    "pcs_commit": 2
+  },
+  "LN2 and shared input": {
+    "pcs_commit": 156,
+    "pcs_open": 245,
+    "range_prove": 39,
+    "merge_prove": 167
+  },
+  "merge": {
+    "merge_prove": 3
+  },
+  "mlp-output-projection": {
+    "pcs_open": 6
+  },
+  "mlp-projection": {
+    "pcs_open": 6
+  },
+  "output-projection": {
+    "pcs_open": 2,
+    "merge_prove": 1
+  },
+  "Softmax": {
+    "pcs_commit": 76,
+    "pcs_open": 104,
+    "range_prove": 17,
+    "merge_prove": 61
+  }
+}

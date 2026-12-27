@@ -1,0 +1,26 @@
+   Compiling zkie-graph v0.1.0 (<test-workspace>)
+   Compiling zkie-engine v0.1.0 (<test-workspace>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<test-workspace>)
+warning: unused import: `plan::runtime as comp`
+  --> models/gpt2-124m-block/src/model.rs:18:65
+   |
+18 | use zkie_graph::{numeric::bounds::Bound, plan::execution::Slot, plan::runtime as comp};
+   |                                                                 ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib) generated 1 warning (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 6.60s
+     Running tests/graph_inventory.rs (<test-workspace>)
+
+running 1 test
+Mean: nodes=75 claim_edges=98 transcript_edges=35 claim_ports=196 bindings=98
+Scale: nodes=116 claim_edges=144 transcript_edges=53 claim_ports=288 bindings=144
+Output(0): nodes=48 claim_edges=47 transcript_edges=21 claim_ports=94 bindings=47
+Output(1): nodes=48 claim_edges=47 transcript_edges=21 claim_ports=94 bindings=47
+Output(2): nodes=48 claim_edges=47 transcript_edges=21 claim_ports=94 bindings=47
+total: nodes=335 claim_edges=383 transcript_edges=151 claim_ports=766 bindings=383
+test tensor_internal_graph_inventory ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

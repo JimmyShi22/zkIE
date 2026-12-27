@@ -1,0 +1,30 @@
+{
+  "cpu_model": "Intel(R) Xeon(R) 6982P-C",
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "pcs_threads": 16,
+  "other_execution": "serial",
+  "mode": "Release",
+  "security_bits": 32,
+  "pow_bits": 10,
+  "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11) (1.93.1-1.alnx4)",
+  "architecture": "x86_64",
+  "design_revision": "bd5f3d305377e1905a556d8b7fd9d4c9b476122f",
+  "design_modified": false
+}

@@ -1,0 +1,45 @@
+{
+  "scope": "Native FP32 QKV captured in the same GPT-2 forward pass; FP32 scores, causal Softmax and attention-value were rerun offline with PyTorch CPU from that capture. These outputs are not same-pass native Softmax/attention captures and are not asserted bit-exact to the original inference.",
+  "torch_version": "2.9.1+cpu",
+  "threads": 1,
+  "length": 60,
+  "heads": 12,
+  "features": 64,
+  "valid_probability_elements": 21960,
+  "sha256": {
+    "validation-q12.npz": "d093b733586930f1b1d0cb72b323d2cbed2b9bd28e8c771d7eed6aae4ed67302",
+    "reference60-qkv.i64le": "87afd4259a472eaf6ee2b890c4e19e06a0d01666c32afab3929d3c881a873818",
+    "reference60.i64le": "fbc638015266db071a66fbcca171e4a412cc458248d126ea18d3a0f6f0996d95",
+    "reference-attention60.i64le": "375f4fe15dcb581750db622d2c31a78e1d475cc5de7285f4bba8c77a9a34f628"
+  },
+  "probability_vs_offline_fp32": {
+    "max_abs": 0.0014977455139160156,
+    "mean_abs": 2.2502766773165638e-05,
+    "p99_abs": 0.0002705179154872894,
+    "p999_abs": 0.0007631758004426959
+  },
+  "upstream_vs_offline_fp32": {
+    "max_abs": 0.0017697811126708984,
+    "mean_abs": 0.00020618532257970685,
+    "p99_abs": 0.0007889515609247152,
+    "p999_abs": 0.0011223561454446057
+  },
+  "attention_value_added_vs_float64_same_inputs": {
+    "max_abs": 0.0,
+    "mean_abs": 0.0,
+    "p99_abs": 0.0,
+    "p999_abs": 0.0
+  },
+  "q44_vs_fp32_matmul_same_quantized_inputs": {
+    "max_abs": 2.2892839979249402e-07,
+    "mean_abs": 4.443047347319546e-09,
+    "p99_abs": 3.3969440664805005e-08,
+    "p999_abs": 8.546472048465225e-08
+  },
+  "end_to_end_vs_offline_fp32": {
+    "max_abs": 0.0017697811126708984,
+    "mean_abs": 0.00020618532257970685,
+    "p99_abs": 0.0007889515609247152,
+    "p999_abs": 0.0011223561454446057
+  }
+}

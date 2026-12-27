@@ -1,0 +1,104 @@
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_full_graph_rows` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_full_graph_rows` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_full_graph_rows` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_full_graph_rows` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_numeric` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_numeric` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_numeric` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_numeric` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_verify_saved` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_verify_saved` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_verify_saved` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_verify_saved` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_witness` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_witness` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_witness` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_witness` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+   Compiling libc v0.2.189
+   Compiling getrandom v0.4.3
+   Compiling memmap2 v0.9.11
+   Compiling rand v0.10.3
+   Compiling p3-field v0.7.0
+   Compiling p3-matrix v0.7.0
+   Compiling p3-symmetric v0.7.0
+   Compiling p3-challenger v0.7.0
+   Compiling p3-dft v0.7.0
+   Compiling p3-multilinear-util v0.7.0
+   Compiling p3-air v0.7.0
+   Compiling p3-mds v0.7.0
+   Compiling p3-zk-codes v0.7.0
+   Compiling p3-poseidon1 v0.7.0
+   Compiling p3-commit v0.7.0
+   Compiling p3-poseidon2 v0.7.0
+   Compiling p3-goldilocks v0.7.0
+   Compiling p3-merkle-tree v0.7.0
+   Compiling p3-security v0.7.0
+   Compiling p3-sumcheck v0.7.0
+   Compiling p3-whir v0.7.0
+   Compiling zkie-core v0.1.0 (<path>)
+   Compiling zkie-graph v0.1.0 (<path>)
+   Compiling zkie-engine v0.1.0 (<path>)
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+   Compiling zkie-poc-two-query v0.1.0 (<path>)
+   Compiling zkie-poc-attention v0.1.0 (<path>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+   --> crates/zkie-graph/src/arithmetic_program.rs:450:4
+    |
+450 |    drop(check);
+    |    ^^^^^-----^
+    |         |
+    |         argument has type `{closure@crates/zkie-graph/src/arithmetic_program.rs:436:14: 436:24}`
+    |
+    = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+    |
+450 -    drop(check);
+450 +    let _ = check;
+    |
+
+   Compiling zkie-poc-arithmetic v0.1.0 (<path>)
+   Compiling zkie-poc-linear-lookup v0.1.0 (<path>)
+   Compiling zkie-legacy-research v0.1.0 (<path>)
+   Compiling zkie-poc-mul v0.1.0 (<path>)
+warning: `zkie-graph` (lib test) generated 1 warning
+error[E0753]: expected outer doc comment
+ --> models/poc-mul/examples/../../gpt2-block/examples/step41_full_graph_rows.rs:1:1
+  |
+1 | //! Emits packed graph stages for the independent integer replay.
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2 | use p3_field::PrimeField64;
+  | --------------------------- the inner doc comment doesn't annotate this `use` import
+  |
+help: to annotate the `use` import, change the doc comment from inner to outer style
+  |
+1 - //! Emits packed graph stages for the independent integer replay.
+1 + /// Emits packed graph stages for the independent integer replay.
+  |
+
+For more information about this error, try `rustc --explain E0753`.
+error: could not compile `zkie-poc-mul` (example "step41_full_graph_rows") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

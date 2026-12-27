@@ -1,0 +1,31 @@
+2026-12-24T23:17:49+08:00 start debug-build
+debug-build PASS
+2026-12-24T23:17:57+08:00 start release-build
+release-build PASS
+2026-12-24T23:18:21+08:00 start core
+core PASS
+2026-12-24T23:18:24+08:00 start graph-structure
+graph-structure PASS
+2026-12-24T23:18:33+08:00 start graph-claims
+graph-claims PASS
+2026-12-24T23:18:33+08:00 start graph-runtime
+graph-runtime PASS
+2026-12-24T23:18:47+08:00 start sqrt
+sqrt PASS
+2026-12-24T23:18:48+08:00 start floor
+floor PASS
+2026-12-24T23:18:50+08:00 start rounded
+rounded PASS
+2026-12-24T23:18:52+08:00 start maximum
+maximum PASS
+2026-12-24T23:18:53+08:00 start builder
+builder PASS
+2026-12-24T23:19:00+08:00 start engine
+engine PASS
+2026-12-24T23:19:00+08:00 start model-reference
+model-reference PASS
+2026-12-24T23:19:00+08:00 start model-graph
+model-graph PASS
+2026-12-24T23:19:06+08:00 start saved-proof
+saved-proof PASS
+ALL PASS 2026-12-24T23:19:17+08:00

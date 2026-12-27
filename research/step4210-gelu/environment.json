@@ -1,0 +1,10 @@
+{
+  "cpu_model": "Intel(R) Xeon(R) 6982P-C",
+  "affinity": "0-15",
+  "pcs_threads": 16,
+  "other_arithmetic": "serial",
+  "security_bits": 32,
+  "pow_bits": 10,
+  "mode": "release",
+  "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11) (1.93.1-1.alnx4)"
+}

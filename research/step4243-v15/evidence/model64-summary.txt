@@ -1,0 +1,11 @@
+inference=274.734689ms
+prove=32.394325702s metrics=[("pcs_commit", 296, 7021270417), ("pcs_open", 428, 15664947407), ("pcs_verify_open", 0, 0), ("range_prove", 63, 18389407832), ("range_verify", 0, 0), ("affine_prove", 32, 451614585), ("affine_verify", 0, 0), ("product_prove", 11, 259715622), ("product_verify", 0, 0), ("merge_prove", 229, 1509211055), ("merge_verify", 0, 0), ("floor_prove", 6, 1625780837), ("floor_verify", 0, 0), ("constant_divisor_prove", 1, 288125768), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 198, 3693213353), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 1, 28620637), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 407, 2031467542), ("product_sumcheck_verify", 0, 0), ("range_bit_merge_prove", 175, 1472685617), ("range_bit_merge_verify", 0, 0), ("equality_basis", 915, 482011422), ("range_tensor", 175, 36817774), ("range_weights", 175, 102468607), ("range_reconstruction", 175, 883351803), ("range_boolean", 175, 3037597513)]
+verifier_init=210.190333ms
+verify=669.132886ms metrics=[("pcs_commit", 17, 29060026), ("pcs_open", 0, 0), ("pcs_verify_open", 428, 374444671), ("range_prove", 0, 0), ("range_verify", 63, 374005273), ("affine_prove", 0, 0), ("affine_verify", 32, 66433908), ("product_prove", 0, 0), ("product_verify", 11, 29747534), ("merge_prove", 0, 0), ("merge_verify", 229, 52511106), ("floor_prove", 0, 0), ("floor_verify", 6, 59038016), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 1, 17247739), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 198, 55508050), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 1, 154636), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 407, 61730324), ("range_bit_merge_prove", 0, 0), ("range_bit_merge_verify", 175, 41387904), ("equality_basis", 177, 64666), ("range_tensor", 0, 0), ("range_weights", 0, 0), ("range_reconstruction", 0, 0), ("range_boolean", 0, 0)] proof_bytes=10166489
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 37.12s
+measurement_wall_seconds=37.145696
+measurement_user_seconds=280.522380
+measurement_system_seconds=1.820983
+measurement_cpu_percent=760.10
+measurement_peak_rss_kib=2513128
+measurement_exit_code=0

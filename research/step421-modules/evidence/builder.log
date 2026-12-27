@@ -1,0 +1,19 @@
+   Compiling zkie-graph v0.1.0 (<test-path>)
+    Finished `release` profile [optimized] target(s) in 7.58s
+     Running tests/builder_parameters.rs (<test-path>)
+
+running 5 tests
+test feature_axis_width_controls_layernorm ... ok
+test invalid_primitive_layouts_return_errors_before_building ... ok
+test key_axis_width_controls_softmax ... ok
+test primitive_builders_reject_unknown_slots ... ok
+test unsupported_linear_layout_returns_error ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/protocol_versions.rs (<test-path>)
+
+running 1 test
+test legacy_256_proofs_are_not_accepted_as_512_versions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s

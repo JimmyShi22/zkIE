@@ -1,0 +1,24 @@
+[
+  {
+    "case": "random_0_512",
+    "capture_sha256": "b0ae794d11c8eb20bf63bd410771af7271723a80bd6ce7d834d90c172fb95fdd",
+    "manifest_sha256": "878da4ed39fa8a9f89be7fdd39ee09f4d439722d967ddb0f3a20ae7ba67b9954",
+    "valid_scores": 3151872,
+    "scores_outside_model_range": 0,
+    "max_abs_score_integer": 6047496192,
+    "value_entries": 786432,
+    "values_outside_model_range": 0,
+    "max_abs_value_integer": 20969
+  },
+  {
+    "case": "random_0_1024",
+    "capture_sha256": "f36f40621798efe595c4114ba0e23f97d77a21f191502fec38b6b48b1e500423",
+    "manifest_sha256": "878da4ed39fa8a9f89be7fdd39ee09f4d439722d967ddb0f3a20ae7ba67b9954",
+    "valid_scores": 12595200,
+    "scores_outside_model_range": 0,
+    "max_abs_score_integer": 8007656448,
+    "value_entries": 1572864,
+    "values_outside_model_range": 0,
+    "max_abs_value_integer": 20587
+  }
+]

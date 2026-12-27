@@ -1,0 +1,20 @@
+
+running 1 test
+test independent_bucket_basic_16_and_512 ... mlp_output_contract_t16=(16, 3072, 768, 1346373000, 3441523265712000, 3441523364982656)
+residual_contract_t16=(12, 51, 549755813888, 6597555342974910464, 6579540944465428480)
+bucket=16 length=16 domains=(4096, 524288, 524288) initialized=[16] commit_and_inference=ok 512_proof_not_run
+mlp_output_contract_t512=(512, 3072, 768, 1346373000, 3441523265712000, 3441523364982656)
+residual_contract_t512=(12, 51, 549755813888, 6697077410329788416, 6679063011820306432)
+
+thread 'independent_bucket_basic_16_and_512' (379165) panicked at models/gpt2-124m-block/tests/causal_softmax_model.rs:1187:32:
+called `Result::unwrap()` on an `Err` value: "linear backend shape"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    independent_bucket_basic_16_and_512
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 18 filtered out; finished in 3.00s
+

@@ -1,0 +1,14 @@
+{
+  "elements": 196608,
+  "valid_elements": 184320,
+  "padding_zero": 12288,
+  "output_sha256": "b97f06319c376f43516d741faf86bf756b4dbdb34fb7b02665107e7519c2f68b",
+  "input_sha256": "cd7ea5c8d5cdefb1391b707f75ac9eb8e207b6a97533c52f0f9cad6de3ffe804",
+  "table_sha256": "b4103a65303511abef7a00678881690f64c2cac83de566283bb818ca43b7472e",
+  "fp32": {
+    "max": 0.0064963698387146,
+    "mean": 0.00032651229476970506,
+    "p99": 0.0020562787353992458,
+    "p999": 0.003285448610782624
+  }
+}

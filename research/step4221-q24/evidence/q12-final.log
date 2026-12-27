@@ -1,0 +1,27 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/qkv_model.rs (<target>/release/deps/qkv_model-3eecc6312e5e3a9c)
+
+running 1 test
+test real_64_qkv_model ... commit=4.594761119s dag=[cf, f4, 0e, 65, 81, 5b, 11, 32, da, 54, e8, 71, 7c, 66, c0, 23, d8, 96, b2, 79, a0, 18, 55, fb, 18, db, 97, b5, eb, 24, 64, ee]
+commit_metrics=[("pcs_commit", 16, 4581553948), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0)]
+inference=511.191919ms
+inference_metrics=[("pcs_commit", 30, 297915841), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0)]
+prove=910.479630318s
+prove_metrics=[("pcs_commit", 1091, 143553810223), ("pcs_open", 2181, 398030099325), ("pcs_verify_open", 0, 0), ("range_prove", 42, 873199224660), ("range_verify", 0, 0), ("affine_prove", 22, 19140769233), ("affine_verify", 0, 0), ("product_prove", 4, 260094793), ("product_verify", 0, 0), ("merge_prove", 52, 125723679), ("merge_verify", 0, 0), ("floor_prove", 9, 849377387974), ("floor_verify", 0, 0), ("constant_divisor_prove", 1, 2831030817), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 1015, 366226472980), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 55, 22268339), ("product_sumcheck_verify", 0, 0)]
+proof_bytes=47539016
+ln_qkv_proof_bytes=(34838208, 12700808)
+negative_cross_precision=rejected
+negative_wrong_static_weight=rejected
+verify=4.566126389s
+verify_metrics=[("pcs_commit", 16, 2362815026), ("pcs_open", 0, 0), ("pcs_verify_open", 2181, 1760708748), ("range_prove", 0, 0), ("range_verify", 42, 1942404974), ("affine_prove", 0, 0), ("affine_verify", 22, 60102151), ("product_prove", 0, 0), ("product_verify", 4, 9824926), ("merge_prove", 0, 0), ("merge_verify", 52, 10605759), ("floor_prove", 0, 0), ("floor_verify", 9, 1020318847), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 1, 84102211), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 1015, 258177667), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 55, 7009646)]
+prover_node_timings=[("ln_commit", 105180304), ("linear_commit", 4489516812), ("ln_inference", 231458618), ("linear_inference", 178162137), ("linear_prove", 857379056875), ("ln_prove", 52998877889)]
+verifier_node_timings=[("linear_verify", 2779546435), ("ln_verify", 1786120486)]
+negative_omitted_chunk=rejected
+negative_omitted_ln_graph=rejected
+negative_wrong_output=rejected
+negative_wrong_input=rejected
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 924.83s
+
+exit= 0 elapsed= 924.8999143661931 maxrss_kib= 2399324

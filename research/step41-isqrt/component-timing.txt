@@ -1,0 +1,10 @@
+
+running 1 test
+component compute=117.982µs column_commit=11.967532ms prove=10.496742478s verify=1.107426405s
+component proof_bytes=1470826
+test isqrt_research::tests::floor_root_component_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 49 filtered out; finished in 12.85s
+
+wall_seconds 12.855951
+peak_rss_kib 11564

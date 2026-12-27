@@ -1,0 +1,20 @@
+[
+  {
+    "fraction_bits": 10,
+    "entries": 16385,
+    "sha256": "7f1b0f9f0a5a24cb2c506f327245fa8b7e48e98a8369781f280b3a556420c089",
+    "method": "80-digit correctly-rounded Decimal.exp, adjacent Decimal enclosure, exact 120-digit scaling"
+  },
+  {
+    "fraction_bits": 12,
+    "entries": 65537,
+    "sha256": "d20aa4fefc144ce9a98b53a282376a6220f25c0c3b35d0cda6f2299752f57f70",
+    "method": "80-digit correctly-rounded Decimal.exp, adjacent Decimal enclosure, exact 120-digit scaling"
+  },
+  {
+    "fraction_bits": 14,
+    "entries": 262145,
+    "sha256": "8418ce9061aec687d30340410940565b60dce197c369d262dcba4c2c238d74b2",
+    "method": "80-digit correctly-rounded Decimal.exp, adjacent Decimal enclosure, exact 120-digit scaling"
+  }
+]

@@ -1,0 +1,32 @@
+   Compiling zkie-graph v0.1.0 ([local-artifact])
+   Compiling zkie-engine v0.1.0 ([local-artifact])
+   Compiling zkie-gpt2-124m-block v0.1.0 ([local-artifact])
+    Finished `release` profile [optimized] target(s) in 8.22s
+     Running tests/attention_score_model.rs ([local-artifact])
+
+running 1 test
+test real_64_score_model ... commit=4.574475065s dag=[a6, 4d, 08, ea, af, c9, 0f, 36, ba, 69, 94, ef, 34, 0f, ae, 99, e0, 36, cb, a3, 3f, 66, 10, bc, e1, 83, 2a, 11, 92, 96, 8c, 13] qkv_dag=[f8, a0, 79, 31, 61, 6b, fc, 4e, d6, eb, 91, 41, 2e, 1a, 1e, 0f, c5, f4, 5f, db, 6e, 6b, d2, 20, 00, 98, a7, 98, 5c, 98, 9a, ea]
+commit_metrics=[("pcs_commit", 16, 4560795178), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0)]
+inference=516.043825ms
+inference_metrics=[("pcs_commit", 30, 296816114), ("pcs_open", 0, 0), ("pcs_verify_open", 0, 0), ("range_prove", 0, 0), ("range_verify", 0, 0), ("affine_prove", 0, 0), ("affine_verify", 0, 0), ("product_prove", 0, 0), ("product_verify", 0, 0), ("merge_prove", 0, 0), ("merge_verify", 0, 0), ("floor_prove", 0, 0), ("floor_verify", 0, 0), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 0, 0)]
+prove=139.039451882s
+prove_metrics=[("pcs_commit", 1630, 19639680786), ("pcs_open", 3258, 94875878357), ("pcs_verify_open", 0, 0), ("range_prove", 60, 62820995663), ("range_verify", 0, 0), ("affine_prove", 19, 9834315104), ("affine_verify", 0, 0), ("product_prove", 4, 259447502), ("product_verify", 0, 0), ("merge_prove", 52, 126472200), ("merge_verify", 0, 0), ("floor_prove", 6, 16815409906), ("floor_verify", 0, 0), ("constant_divisor_prove", 1, 2818092493), ("constant_divisor_verify", 0, 0), ("mul_reduction_prove", 1519, 23671869488), ("mul_reduction_verify", 0, 0), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 67, 22974239), ("product_sumcheck_verify", 0, 0)]
+proof_bytes=58288655
+verify=2.913187789s
+verify_metrics=[("pcs_commit", 25, 167200966), ("pcs_open", 0, 0), ("pcs_verify_open", 3258, 2217594392), ("range_prove", 0, 0), ("range_verify", 60, 2433538004), ("affine_prove", 0, 0), ("affine_verify", 19, 47777526), ("product_prove", 0, 0), ("product_verify", 4, 9806193), ("merge_prove", 0, 0), ("merge_verify", 52, 10538103), ("floor_prove", 0, 0), ("floor_verify", 6, 492982060), ("constant_divisor_prove", 0, 0), ("constant_divisor_verify", 1, 83864242), ("mul_reduction_prove", 0, 0), ("mul_reduction_verify", 1519, 337230283), ("linear_sumcheck_prove", 0, 0), ("linear_sumcheck_verify", 0, 0), ("product_sumcheck_prove", 0, 0), ("product_sumcheck_verify", 67, 7632815)]
+prover_node_timings=[("qkv_commit", 4574367460), ("qkv_inference", 512658636), ("score_inference", 2565896), ("qkv_prove", 75063775056), ("score_prove", 109733902), ("operand_ranges_prove", 13024534485), ("qkv_claim_openings_prove", 50840362362)]
+verifier_node_timings=[("qkv_verify", 1791671174), ("score_verify", 43116971), ("operand_ranges_verify", 1012071561), ("qkv_claim_openings_verify", 64701206)]
+missing_score=rejected
+head_swap=rejected
+missing_range=rejected
+missing_opening=rejected
+wrong_opening=rejected
+missing_qkv=rejected
+missing_ln=rejected
+wrong_output=rejected
+wrong_input=rejected
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 160.95s
+
+wall_seconds=169.191 peak_rss_kib=893584 exit=0

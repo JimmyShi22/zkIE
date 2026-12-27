@@ -1,0 +1,200 @@
+cycle=1 version=base
+sample=0 total_ns=149814557 node_ns=3783020 node_count=244
+sample=1 total_ns=150102911 node_ns=3755993 node_count=244
+sample=2 total_ns=149859966 node_ns=3755424 node_count=244
+segments key_ns=57667655 compute_ns=92887140
+cycle=1 version=candidate
+sample=0 total_ns=5936088 node_ns=3804092 node_count=244
+sample=1 total_ns=5946187 node_ns=3817758 node_count=244
+sample=2 total_ns=6019539 node_ns=3865632 node_count=244
+segments key_ns=107699 compute_ns=5867096
+cycle=2 version=candidate
+sample=0 total_ns=5920984 node_ns=3783626 node_count=244
+sample=1 total_ns=5931446 node_ns=3775842 node_count=244
+sample=2 total_ns=5908059 node_ns=3762021 node_count=244
+segments key_ns=105932 compute_ns=5783133
+cycle=2 version=base
+sample=0 total_ns=150259731 node_ns=3758903 node_count=244
+sample=1 total_ns=150474818 node_ns=3737838 node_count=244
+sample=2 total_ns=150538416 node_ns=3729547 node_count=244
+segments key_ns=57419878 compute_ns=92403815
+cycle=3 version=base
+sample=0 total_ns=149776931 node_ns=3798946 node_count=244
+sample=1 total_ns=149847026 node_ns=3793367 node_count=244
+sample=2 total_ns=150112810 node_ns=3751021 node_count=244
+segments key_ns=57744713 compute_ns=92359102
+cycle=3 version=candidate
+sample=0 total_ns=5932063 node_ns=3790621 node_count=244
+sample=1 total_ns=6011955 node_ns=3859326 node_count=244
+sample=2 total_ns=5992664 node_ns=3825181 node_count=244
+segments key_ns=103927 compute_ns=5850950
+cycle=4 version=candidate
+sample=0 total_ns=6001181 node_ns=3833056 node_count=244
+sample=1 total_ns=5999597 node_ns=3817197 node_count=244
+sample=2 total_ns=5979811 node_ns=3827102 node_count=244
+segments key_ns=135945 compute_ns=5808108
+cycle=4 version=base
+sample=0 total_ns=149529584 node_ns=3759067 node_count=244
+sample=1 total_ns=149566785 node_ns=3770162 node_count=244
+sample=2 total_ns=149640278 node_ns=3819250 node_count=244
+segments key_ns=57401338 compute_ns=92562746
+cycle=5 version=base
+sample=0 total_ns=149897002 node_ns=3788184 node_count=244
+sample=1 total_ns=150165600 node_ns=3730232 node_count=244
+sample=2 total_ns=150144739 node_ns=3770255 node_count=244
+segments key_ns=57292796 compute_ns=92485290
+cycle=5 version=candidate
+sample=0 total_ns=5937943 node_ns=3790927 node_count=244
+sample=1 total_ns=5925005 node_ns=3789322 node_count=244
+sample=2 total_ns=5923643 node_ns=3785154 node_count=244
+segments key_ns=104853 compute_ns=5796995
+cycle=6 version=candidate
+sample=0 total_ns=5982092 node_ns=3837183 node_count=244
+sample=1 total_ns=5937586 node_ns=3786924 node_count=244
+sample=2 total_ns=5947718 node_ns=3790660 node_count=244
+segments key_ns=105871 compute_ns=5787129
+cycle=6 version=base
+sample=0 total_ns=150254975 node_ns=3780736 node_count=244
+sample=1 total_ns=150404692 node_ns=3790999 node_count=244
+sample=2 total_ns=150352121 node_ns=3800723 node_count=244
+segments key_ns=57231189 compute_ns=92586719
+cycle=7 version=base
+sample=0 total_ns=149514289 node_ns=3795555 node_count=244
+sample=1 total_ns=149366482 node_ns=3781668 node_count=244
+sample=2 total_ns=149358182 node_ns=3781429 node_count=244
+segments key_ns=57655387 compute_ns=92536998
+cycle=7 version=candidate
+sample=0 total_ns=5881666 node_ns=3735273 node_count=244
+sample=1 total_ns=5882591 node_ns=3728610 node_count=244
+sample=2 total_ns=5892576 node_ns=3735925 node_count=244
+segments key_ns=104216 compute_ns=5839559
+cycle=8 version=candidate
+sample=0 total_ns=5971850 node_ns=3821799 node_count=244
+sample=1 total_ns=5985492 node_ns=3836017 node_count=244
+sample=2 total_ns=5940477 node_ns=3790844 node_count=244
+segments key_ns=107906 compute_ns=5866797
+cycle=8 version=base
+sample=0 total_ns=149922889 node_ns=3825086 node_count=244
+sample=1 total_ns=149873837 node_ns=3849596 node_count=244
+sample=2 total_ns=149805994 node_ns=3789385 node_count=244
+segments key_ns=57604685 compute_ns=92438428
+cycle=9 version=base
+sample=0 total_ns=150098211 node_ns=3800916 node_count=244
+sample=1 total_ns=149909699 node_ns=3769443 node_count=244
+sample=2 total_ns=149914472 node_ns=3776791 node_count=244
+segments key_ns=57355280 compute_ns=91990384
+cycle=9 version=candidate
+sample=0 total_ns=5894305 node_ns=3759303 node_count=244
+sample=1 total_ns=5898928 node_ns=3758613 node_count=244
+sample=2 total_ns=5913030 node_ns=3771823 node_count=244
+segments key_ns=106355 compute_ns=5826311
+cycle=10 version=candidate
+sample=0 total_ns=5921963 node_ns=3779079 node_count=244
+sample=1 total_ns=5902222 node_ns=3757937 node_count=244
+sample=2 total_ns=5916196 node_ns=3766102 node_count=244
+segments key_ns=106900 compute_ns=5835839
+cycle=10 version=base
+sample=0 total_ns=149996702 node_ns=3766661 node_count=244
+sample=1 total_ns=150048174 node_ns=3736265 node_count=244
+sample=2 total_ns=150118119 node_ns=3751747 node_count=244
+segments key_ns=57233588 compute_ns=92522352
+cycle=11 version=base
+sample=0 total_ns=149847074 node_ns=3747925 node_count=244
+sample=1 total_ns=150093555 node_ns=3742994 node_count=244
+sample=2 total_ns=150082019 node_ns=3774834 node_count=244
+segments key_ns=57134414 compute_ns=92465919
+cycle=11 version=candidate
+sample=0 total_ns=5947191 node_ns=3791802 node_count=244
+sample=1 total_ns=5933420 node_ns=3787378 node_count=244
+sample=2 total_ns=5951879 node_ns=3790255 node_count=244
+segments key_ns=109008 compute_ns=5744072
+cycle=12 version=candidate
+sample=0 total_ns=5956883 node_ns=3799183 node_count=244
+sample=1 total_ns=5935147 node_ns=3792264 node_count=244
+sample=2 total_ns=5918627 node_ns=3780551 node_count=244
+segments key_ns=107559 compute_ns=5805127
+cycle=12 version=base
+sample=0 total_ns=149901143 node_ns=3758080 node_count=244
+sample=1 total_ns=150117775 node_ns=3771666 node_count=244
+sample=2 total_ns=150224242 node_ns=3718517 node_count=244
+segments key_ns=57309918 compute_ns=92841775
+cycle=13 version=base
+sample=0 total_ns=150102713 node_ns=3694237 node_count=244
+sample=1 total_ns=150021593 node_ns=3721936 node_count=244
+sample=2 total_ns=150162264 node_ns=3722749 node_count=244
+segments key_ns=57378942 compute_ns=92089659
+cycle=13 version=candidate
+sample=0 total_ns=5874991 node_ns=3733921 node_count=244
+sample=1 total_ns=5882101 node_ns=3750999 node_count=244
+sample=2 total_ns=5887662 node_ns=3746858 node_count=244
+segments key_ns=115641 compute_ns=5792347
+cycle=14 version=candidate
+sample=0 total_ns=5968114 node_ns=3829625 node_count=244
+sample=1 total_ns=5937564 node_ns=3788032 node_count=244
+sample=2 total_ns=5934679 node_ns=3787491 node_count=244
+segments key_ns=102474 compute_ns=5805421
+cycle=14 version=base
+sample=0 total_ns=149606269 node_ns=3771563 node_count=244
+sample=1 total_ns=149728737 node_ns=3776403 node_count=244
+sample=2 total_ns=149615273 node_ns=3791730 node_count=244
+segments key_ns=57680911 compute_ns=92614723
+cycle=15 version=base
+sample=0 total_ns=149220646 node_ns=3802636 node_count=244
+sample=1 total_ns=148987707 node_ns=3864471 node_count=244
+sample=2 total_ns=149309727 node_ns=3832576 node_count=244
+segments key_ns=57345209 compute_ns=92578819
+cycle=15 version=candidate
+sample=0 total_ns=5924569 node_ns=3794939 node_count=244
+sample=1 total_ns=5910664 node_ns=3775868 node_count=244
+sample=2 total_ns=5918082 node_ns=3764005 node_count=244
+segments key_ns=103678 compute_ns=5777966
+cycle=16 version=candidate
+sample=0 total_ns=5932892 node_ns=3782544 node_count=244
+sample=1 total_ns=5932022 node_ns=3785844 node_count=244
+sample=2 total_ns=5907776 node_ns=3764089 node_count=244
+segments key_ns=103400 compute_ns=5781535
+cycle=16 version=base
+sample=0 total_ns=149547511 node_ns=3742667 node_count=244
+sample=1 total_ns=149646812 node_ns=3750862 node_count=244
+sample=2 total_ns=149672023 node_ns=3739023 node_count=244
+segments key_ns=58194792 compute_ns=92543292
+cycle=17 version=base
+sample=0 total_ns=150289963 node_ns=3796981 node_count=244
+sample=1 total_ns=150192978 node_ns=3768177 node_count=244
+sample=2 total_ns=149951747 node_ns=3762312 node_count=244
+segments key_ns=57297888 compute_ns=92419808
+cycle=17 version=candidate
+sample=0 total_ns=5921503 node_ns=3779648 node_count=244
+sample=1 total_ns=5882722 node_ns=3742891 node_count=244
+sample=2 total_ns=5917986 node_ns=3782327 node_count=244
+segments key_ns=111077 compute_ns=5818965
+cycle=18 version=candidate
+sample=0 total_ns=5924910 node_ns=3764663 node_count=244
+sample=1 total_ns=5934679 node_ns=3778146 node_count=244
+sample=2 total_ns=5923509 node_ns=3757083 node_count=244
+segments key_ns=108796 compute_ns=5854961
+cycle=18 version=base
+sample=0 total_ns=149777387 node_ns=3807239 node_count=244
+sample=1 total_ns=149734065 node_ns=3788536 node_count=244
+sample=2 total_ns=149999234 node_ns=3738674 node_count=244
+segments key_ns=57766700 compute_ns=92450217
+cycle=19 version=base
+sample=0 total_ns=149896423 node_ns=3786386 node_count=244
+sample=1 total_ns=149932554 node_ns=3815980 node_count=244
+sample=2 total_ns=151761346 node_ns=3877311 node_count=244
+segments key_ns=58284361 compute_ns=94408513
+cycle=19 version=candidate
+sample=0 total_ns=5899792 node_ns=3728624 node_count=244
+sample=1 total_ns=5927482 node_ns=3779215 node_count=244
+sample=2 total_ns=5915349 node_ns=3766158 node_count=244
+segments key_ns=106337 compute_ns=5896709
+cycle=20 version=candidate
+sample=0 total_ns=5917801 node_ns=3771678 node_count=244
+sample=1 total_ns=5942456 node_ns=3797575 node_count=244
+sample=2 total_ns=5922344 node_ns=3784435 node_count=244
+segments key_ns=104527 compute_ns=5795866
+cycle=20 version=base
+sample=0 total_ns=150125777 node_ns=3732109 node_count=244
+sample=1 total_ns=150287647 node_ns=3711844 node_count=244
+sample=2 total_ns=150169068 node_ns=3726208 node_count=244
+segments key_ns=57454427 compute_ns=92334073

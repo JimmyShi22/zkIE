@@ -1,0 +1,11 @@
+   Compiling zkie-graph v0.1.0 (<test-path>)
+   Compiling zkie-engine v0.1.0 (<test-path>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<test-path>)
+    Finished `release` profile [optimized] target(s) in 9.29s
+     Running tests/batch.rs (<test-path>)
+
+running 1 test
+test batch_saved_proof ... independent_verify=1.883360557s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 2.04s

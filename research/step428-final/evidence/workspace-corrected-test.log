@@ -1,0 +1,112 @@
+warning: function `compile` is never used
+   --> models/gpt2-124m-block/src/graph/attention_value.rs:169:15
+    |
+169 | pub(crate) fn compile(
+    |               ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `attention_value_dag` is never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:391:19
+    |
+198 | impl CausalSoftmaxComponent {
+    | --------------------------- method in this implementation
+...
+391 |     pub(crate) fn attention_value_dag(
+    |                   ^^^^^^^^^^^^^^^^^^^
+
+warning: method `static_terminal` is never used
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:45:19
+   |
+43 | impl Commitments {
+   | ---------------- method in this implementation
+44 |     /// Supplies an already authenticated static tensor to an internal component.
+45 |     pub(crate) fn static_terminal(
+   |                   ^^^^^^^^^^^^^^^
+
+warning: methods `input_root` and `input_range` are never used
+  --> models/gpt2-124m-block/src/model/layer_norm.rs:77:19
+   |
+76 | impl Proof {
+   | ---------- methods in this implementation
+77 |     pub(crate) fn input_root(&self, chunk: usize) -> Option<&Commitment> {
+   |                   ^^^^^^^^^^
+...
+81 |     pub(crate) fn input_range(
+   |                   ^^^^^^^^^^^
+
+warning: method `affine_weights` is never used
+   --> models/gpt2-124m-block/src/model/layer_norm.rs:246:19
+    |
+227 | impl LayerNormComponent {
+    | ----------------------- method in this implementation
+...
+246 |     pub(crate) fn affine_weights(&self) -> (&[i64], &[i64]) {
+    |                   ^^^^^^^^^^^^^^
+
+warning: fields `output` and `remainder` are never read
+  --> models/gpt2-124m-block/src/model/ln2.rs:17:16
+   |
+15 | pub(crate) struct Witness {
+   |                   ------- fields in this struct
+16 |     pub(crate) input: Input,
+17 |     pub(crate) output: layer_norm::Output,
+   |                ^^^^^^
+18 |     pub(crate) inner: layer_norm::Witness,
+19 |     pub(crate) remainder: Vec<i64>,
+   |                ^^^^^^^^^
+
+warning: method `precision` is never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:146:19
+    |
+ 21 | impl Component {
+    | -------------- method in this implementation
+...
+146 |     pub(crate) fn precision(&self) -> Config {
+    |                   ^^^^^^^^^
+
+warning: method `lift` is never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:236:8
+    |
+188 | impl Component {
+    | -------------- method in this implementation
+...
+236 |     fn lift(
+    |        ^^^^
+
+warning: `zkie-gpt2-124m-block` (lib) generated 8 warnings
+warning: unused import: `Backend`
+   --> models/gpt2-124m-block/tests/model.rs:144:40
+    |
+144 |             use zkie_core::pcs::whir::{Backend, Scalar};
+    |                                        ^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: `zkie-gpt2-124m-block` (test "model") generated 3 warnings (run `cargo fix --test "model" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running tests/model.rs (<test-host-path>)
+
+running 1 test
+test native_input_model_commit_and_inference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 19.25s

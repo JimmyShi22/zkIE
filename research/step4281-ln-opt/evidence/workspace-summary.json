@@ -1,0 +1,18 @@
+{
+  "command": "cargo test --workspace --locked --offline",
+  "suites": 108,
+  "passed": 327,
+  "failed": 0,
+  "ignored": 53,
+  "measurement": {
+    "exit": 0,
+    "wall_seconds": 1108.3672134927474,
+    "user_seconds": 1231.270956,
+    "system_seconds": 46.998785,
+    "peak_rss_kib": 625584
+  },
+  "debug_test_targets": "passed",
+  "release_test_targets": "passed",
+  "fmt_check": "passed",
+  "log_note": "Paths to the testing environment are replaced in committed log copies; hashes refer to originals."
+}

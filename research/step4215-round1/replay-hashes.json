@@ -1,0 +1,48 @@
+{
+  "source": {
+    "commit": "4d8c1d81e1d0a91d2d171593374881f7674aba9a",
+    "tree": "19ef58a139cad7b43037b7920bac5001fe33d7b5",
+    "binary_sha256": "aafd38c4b3a8a4b130eaf941dd42e7dbb5a474ed9f53efeb21f2e105d8bbce56"
+  },
+  "checkpoint": "openai-community/gpt2@607a30d783dfa663caf39e06633721c8d4cfcd7e",
+  "safetensors_sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+  "length": 60,
+  "bucket": 64,
+  "files": [
+    {
+      "artifact": "proof.bin",
+      "bytes": 14249400,
+      "sha256": "2b37f039135a83656e8ef1cb3a07b0b09f25d2e21d8a2fdd9aa459ad2aadcd6c"
+    },
+    {
+      "artifact": "publication.bin",
+      "bytes": 2902,
+      "sha256": "ded558e655cdfe34b096adc0f7664af6db3424aa9cc1d069cc2119d18453535b"
+    },
+    {
+      "artifact": "publication-id.bin",
+      "bytes": 32,
+      "sha256": "b82dd2fe9687070bd1dee83b6a0477be24bc5f08101cd02e4e8a3d710239ad2e"
+    },
+    {
+      "artifact": "model-tests",
+      "bytes": 6055288,
+      "sha256": "aafd38c4b3a8a4b130eaf941dd42e7dbb5a474ed9f53efeb21f2e105d8bbce56"
+    },
+    {
+      "artifact": "input-l60-q12.i64le",
+      "bytes": 368640,
+      "sha256": "34793034df147d4e8b6b254c97bdf856044b730b3b633b0e241bbad8e5206b5d"
+    },
+    {
+      "artifact": "output-t64-q12.i64le",
+      "bytes": 393216,
+      "sha256": "3bf637c2390039872f64f7492e915e558ce640d97d47a5107fd77e6bf3f007da"
+    },
+    {
+      "artifact": "manifest.json",
+      "bytes": 14271,
+      "sha256": "9e8fc64f0793369d2c0788469989f0982d17d7505c9d03e16782a91914781c4a"
+    }
+  ]
+}

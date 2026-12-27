@@ -1,0 +1,4 @@
+# Step 4.2.15 round one
+Base f8bc895eb239aee716737d17640019d7a7ef5e4b. Preserve all integer outputs, mixed rounding and safety parameters. Before editing, checked workspace architecture and physical module inventory. Core receives generic validated range reuse and square-opening specialization; Graph owns Softmax contract and LN static graph selection; Models only version/config binding. Historical arithmetic isolation must preserve reduced regression coverage.
+
+Local tests after related edits; one final real60/T64 C/I/P/V and saved-proof verifier, integer equality with frozen 4.2.14, ordinary Workspace runtime, T16/T512 basics and build/fmt. Commit report and source on existing V2, then immediately start round two. Round two pauses for a decision on uncertain/regressed measured benefits. No global PCS aggregation, scheduling or multilayer work.

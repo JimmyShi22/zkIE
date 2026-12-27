@@ -1,0 +1,17 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/batch.rs (<test-workspace>)
+
+running 1 test
+test batch_native_model ... tokens=64 commit=104.853201ms dag=ProofDagId([177, 148, 157, 195, 7, 140, 125, 121, 135, 56, 152, 181, 206, 175, 117, 144, 148, 202, 242, 78, 200, 227, 1, 97, 142, 84, 36, 68, 222, 229, 19, 107])
+inference=245.176789ms
+prove=31.026317959s
+logical_op_nodes=1 internal_graph_proofs=5 proof_bytes=34834388
+verify=1.881381149s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 37.22s
+
+
+process_elapsed_seconds=37.305774
+process_peak_rss_kib=434596
+exit=0

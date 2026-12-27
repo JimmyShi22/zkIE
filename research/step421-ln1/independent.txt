@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running tests/model.rs (<authorized-path>)
+
+running 1 test
+test verify_saved_in_fresh_process ... independent process verify=24.441781386s proof_bytes=29630892
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 26.35s

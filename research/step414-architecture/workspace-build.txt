@@ -1,0 +1,59 @@
+   Compiling zkie-graph v0.1.0 (<path>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+   --> crates/zkie-graph/src/arithmetic_program.rs:450:4
+    |
+450 |    drop(check);
+    |    ^^^^^-----^
+    |         |
+    |         argument has type `{closure@crates/zkie-graph/src/arithmetic_program.rs:436:14: 436:24}`
+    |
+    = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+    |
+450 -    drop(check);
+450 +    let _ = check;
+    |
+
+   Compiling zkie-engine v0.1.0 (<path>)
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<path>)
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.01s
+  Executable unittests src/lib.rs (<path>)
+  Executable tests/add_mul_fixture.rs (<path>)
+  Executable tests/multipoint_dimensions.rs (<path>)
+  Executable tests/range_dimensions.rs (<path>)
+  Executable tests/two_mul_chain_fixture.rs (<path>)
+  Executable unittests src/lib.rs (<path>)
+  Executable tests/broadcast_sum_graph.rs (<path>)
+  Executable tests/composable_real.rs (<path>)
+  Executable tests/scheduler.rs (<path>)
+  Executable tests/sub_real.rs (<path>)
+  Executable unittests src/lib.rs (<path>)
+  Executable tests/model.rs (<path>)
+  Executable tests/v13_block_isqrt.rs (<path>)
+  Executable tests/v13_block_q8_exp.rs (<path>)
+  Executable tests/v13_block_q8_gelu.rs (<path>)
+  Executable tests/v13_block_variable_rne.rs (<path>)
+  Executable tests/v13_full_block_graph.rs (<path>)
+  Executable tests/v13_full_block_model.rs (<path>)
+  Executable tests/v13_packed_layernorm_graph.rs (<path>)
+  Executable tests/v13_packed_softmax_graph.rs (<path>)
+  Executable unittests src/lib.rs (<path>)
+  Executable tests/builder_parameters.rs (<path>)
+  Executable tests/claim_orientation.rs (<path>)
+  Executable tests/data_node_real_fixture.rs (<path>)
+  Executable tests/exp_lookup_research.rs (<path>)
+  Executable tests/exp_tail_research.rs (<path>)
+  Executable tests/max_exp_research.rs (<path>)
+  Executable tests/max_research.rs (<path>)
+  Executable tests/normalize_research.rs (<path>)
+  Executable tests/op_node_real_fixture.rs (<path>)
+  Executable tests/protocol_versions.rs (<path>)
+  Executable tests/rescale_exp_research.rs (<path>)
+  Executable tests/softmax_proof_research.rs (<path>)
+  Executable tests/whir_shared_transcript_fixture.rs (<path>)
+  Executable unittests src/lib.rs (<path>)
+  Executable tests/instance_precision.rs (<path>)
+  Executable tests/model_benchmark.rs (<path>)
+  Executable tests/v13_arithmetic_research.rs (<path>)

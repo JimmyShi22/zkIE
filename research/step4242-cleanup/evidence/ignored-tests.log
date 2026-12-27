@@ -1,0 +1,30 @@
+test real_score_max_first_layer ... ignored, requires original 64-token score tensor; large serial proof
+test real_q14_table_roundtrip ... ignored, requires the real Q14 EXP table and substantial serial resources
+test q14_tensor_lookup_links_and_checks_valid_indices ... ignored, requires the real Q14 EXP table and serial resources
+test real_q14_table_slice ... ignored, requires the real Q14 EXP table and serial resources
+test real_64k_tensor_range ... ignored, requires externally supplied 12-head integer tensor
+test real_64_score_inference ... ignored, requires captured real-weight fixtures
+test real_64_score_model ... ignored, requires captured real-weight fixtures and substantial resources
+test verify_saved_score_proof ... ignored, requires captured fixtures and saved proof
+test batch_saved_proof ... ignored, run with saved proof in a fresh process
+test real_score_to_softmax_inference ... ignored, requires real 64-token score, weight and numerical-reference artifacts
+test execution_configuration_preserves_model_identity_and_output ... ignored, requires captured real 64-token fixtures
+test independent_saved_softmax_verify ... ignored, requires saved proof and captured real fixtures
+test previous_proof_format_is_explicitly_rejected ... ignored, requires an earlier serialized proof
+test real_model_commit_and_inference_three_configs ... ignored, requires captured real 64-token fixtures
+test real_model_commit_inference_prove_verify ... ignored, requires real fixtures and substantial serial resources
+test rejects_output_beyond_declared_probability_budget ... ignored, requires saved proof and captured real fixtures
+test verify_saved_in_fresh_process ... ignored, run separately with saved proof
+test real_64_ln_and_fused_qkv_match_integer_reference ... ignored, requires external verified GPT-2 weight fixture
+test real_64_qkv_inference ... ignored, requires verified external real-weight fixture
+test real_64_qkv_model ... ignored, requires verified external real-weight fixture and substantial resources
+test verify_saved_qkv_proof ... ignored, requires saved proof and verified external real-weight fixture
+test layernorm_512_layout_compiles_and_commits ... ignored, large 512-token commitment; run separately when resources permit
+test real_64_all_configs_match_independent_reference ... ignored, requires original score and offline reference artifacts
+test three_precision_real_tables_and_boundaries ... ignored, requires generated real EXP tables
+test lookup_mask_and_row_sum_are_connected ... ignored, requires generated real EXP table
+test tensor_node_all_precisions ... ignored, requires generated real EXP tables
+test real_64_q_chunk_rescale ... ignored, requires external real fixture and substantial resources
+test real_64_q_chunk_field_product ... ignored, requires external verified 64-token GPT-2 fixture and substantial resources
+test rounding_zero_tail_and_real_lookup ... ignored, requires the real Q14 EXP table
+test real_q51_tensor_rne ... ignored, requires real score and C fixtures; large serial proof

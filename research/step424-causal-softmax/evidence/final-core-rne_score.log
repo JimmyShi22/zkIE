@@ -1,0 +1,9 @@
+   Compiling zkie-core v0.1.0 (<authorized-path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.96s
+     Running tests/rne_score.rs (<authorized-path>)
+
+running 2 tests
+test negative_q51_rounding_ties_and_bounds ... ok
+test real_q51_tensor_rne ... ignored, requires real score and C fixtures; large serial proof
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.11s

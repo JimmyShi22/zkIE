@@ -1,0 +1,5 @@
+   Compiling zkie-graph v0.1.0 (<workspace>/crates/zkie-graph)
+   Compiling zkie-engine v0.1.0 (<workspace>/crates/zkie-engine)
+   Compiling zkie-poc-mul v0.1.0 (<workspace>/models/poc-mul)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.74s
+20 seeds, generated and independent inputs; 520 stage vectors exactly match

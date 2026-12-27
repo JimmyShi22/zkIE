@@ -1,0 +1,562 @@
+$ cargo fmt --all -- --check
+$ cargo test -p zkie-core --lib
+   Compiling zkie-core v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.44s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 9 tests
+test polynomial::multilinear::tests::boolean_corners_match_lsb_first_table ... ok
+test polynomial::multilinear::tests::checks_dimensions_and_supports_constant ... ok
+test polynomial::multilinear::tests::non_boolean_point_matches_independent_polynomial_and_axis_order ... ok
+test protocols::arithmetic::einsum::tests::padded_batch_returns_two_tensor_claims ... ok
+test protocols::arithmetic::matrix::tests::matrix_statement_and_openings_roundtrip ... ok
+test protocols::arithmetic::matrix::virtual_pair::tests::routes_both_virtual_claims_and_rejects_wrong_statement ... ok
+test protocols::range::tests::supported_widths_and_endpoints ... ok
+test protocols::range::tests::tensor_ranges_and_negatives ... ok
+test protocols::shape::tests::validates_shape_without_overflow ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.58s
+
+$ cargo test -p zkie-core --test range_dimensions
+   Compiling zkie-core v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.06s
+     Running tests/range_dimensions.rs (<local-artifact>)
+
+running 1 test
+test ranges_use_backend_shape_and_reject_mismatches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+$ cargo test -p zkie-engine --lib
+   Compiling zkie-core v0.1.0 (<local-artifact>)
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+   Compiling zkie-engine v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.81s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 9 tests
+test execution::claims::tests::collection_and_reduction ... ok
+test execution::context::model_tests::model_flow_reuses_only_bound_integer_compute ... ok
+test execution::context::tests::only_the_exact_request_reuses_computed_context ... ok
+test execution::verifier::tests::dispatch_is_whitelisted_and_uses_verifier_statement ... ok
+test execution::verifier::tests::public_fixture_requires_statement_relation_and_terminal ... ok
+test scheduler::serial::extensibility_tests::a_new_node_kind_of_behavior_needs_no_engine_change ... ok
+test scheduler::serial::fail_closed_program_tests::unknown_node_and_unsupported_phases_fail_closed ... ok
+test scheduler::serial::tests::rejects_missing_order_and_propagates_failure ... ok
+test storage::weights::tests::maps_static_data_and_checks_slices ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+$ cargo test -p zkie-graph --lib range8
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.84s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 1 test
+test node::op_node::range8::tests::verifies_committed_values_and_rejects_wrong_root ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.23s
+
+$ cargo test -p zkie-graph --lib pair_max
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 2 tests
+test node::op_node::pair_max::relation::tests::boundaries_and_component_roundtrip ... ok
+test plan::runtime::tests::pair_max_graph_tests::maximum_routes_both_inputs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 86 filtered out; finished in 5.37s
+
+$ cargo test -p zkie-graph --lib integer_sqrt
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 2 tests
+test node::op_node::integer_sqrt::relation::tests::floor_root_component_roundtrip ... ok
+test node::op_node::integer_sqrt::relation::tests::root_boundaries ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 86 filtered out; finished in 2.22s
+
+$ cargo test -p zkie-graph --lib floor_division
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 3 tests
+test node::op_node::floor_division::relation::tests::component_roundtrip ... ok
+test node::op_node::floor_division::relation::tests::euclidean_boundaries ... ok
+test node::op_node::floor_division::relation::tests::inconsistent_remainder_is_rejected ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 85 filtered out; finished in 3.78s
+
+$ cargo test -p zkie-graph --lib tensor_view
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 1 test
+test node::data_node::tensor_view::tests::slices_across_chunks_and_padded_batches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.00s
+
+$ cargo test -p zkie-graph --lib whole_tensor_and_range_claims
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 1 test
+test node::op_node::batched_matmul::proof::tensor_tests::whole_tensor_and_range_claims ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.48s
+
+$ cargo test -p zkie-graph --lib direct_claim_routes_to_inputs
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 1 test
+test node::op_node::linear::proof::direct_tests::direct_claim_routes_to_inputs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 87 filtered out; finished in 0.06s
+
+$ cargo test -p zkie-graph --test matrix_virtual
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.36s
+     Running tests/matrix_virtual.rs (<local-artifact>)
+
+running 1 test
+test deferred_input_claims_require_upstream_authentication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+$ cargo test -p zkie-graph --test linear_natural
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.92s
+     Running tests/linear_natural.rs (<local-artifact>)
+
+running 1 test
+test natural_projection_claims_close_through_upstream_graphs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+$ cargo test -p zkie-graph --test port_binding
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.71s
+     Running tests/port_binding.rs (<local-artifact>)
+
+running 2 tests
+test bad_or_duplicate_data_bindings_are_rejected ... ok
+test shared_data_accepts_compatible_port_contracts_and_rejects_different_representations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo test -p zkie-graph --test claim_external
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.90s
+     Running tests/claim_external.rs (<local-artifact>)
+
+running 1 test
+test multiple_external_root_claims_are_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+$ cargo test -p zkie-gpt2-124m-block --lib
+   Compiling zkie-engine v0.1.0 (<local-artifact>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running unittests src/lib.rs (<local-artifact>)
+
+running 1 test
+test model::attention_score::tests::every_head_maps_to_its_fused_qkv_column_and_token ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo test --workspace --no-run
+   Compiling zkie-core v0.1.0 (<local-artifact>)
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+   Compiling zkie-gpt2-block v0.1.0 (<local-artifact>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<local-artifact>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<local-artifact>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+   Compiling zkie-engine v0.1.0 (<local-artifact>)
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 1 warning
+warning: `zkie-gpt2-124m-block` (test "model") generated 2 warnings (1 duplicate)
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 2 warnings
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.42s
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/add_mul_fixture.rs (<local-artifact>)
+  Executable tests/constant_divisor.rs (<local-artifact>)
+  Executable tests/constant_floor.rs (<local-artifact>)
+  Executable tests/multipoint_dimensions.rs (<local-artifact>)
+  Executable tests/range_dimensions.rs (<local-artifact>)
+  Executable tests/tensor_range_fixture.rs (<local-artifact>)
+  Executable tests/two_mul_chain_fixture.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/broadcast_sum_graph.rs (<local-artifact>)
+  Executable tests/composable_real.rs (<local-artifact>)
+  Executable tests/scheduler.rs (<local-artifact>)
+  Executable tests/sub_real.rs (<local-artifact>)
+  Executable tests/tensor_dimension_graph.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/attention_score_model.rs (<local-artifact>)
+  Executable tests/batch.rs (<local-artifact>)
+  Executable tests/config_binding.rs (<local-artifact>)
+  Executable tests/graph_compute.rs (<local-artifact>)
+  Executable tests/graph_inventory.rs (<local-artifact>)
+  Executable tests/lmin_branch.rs (<local-artifact>)
+  Executable tests/model.rs (<local-artifact>)
+  Executable tests/numeric_reference.rs (<local-artifact>)
+  Executable tests/qkv_compute.rs (<local-artifact>)
+  Executable tests/qkv_model.rs (<local-artifact>)
+  Executable tests/shape512.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/floor_division_graph.rs (<local-artifact>)
+  Executable tests/model.rs (<local-artifact>)
+  Executable tests/v13_block_isqrt.rs (<local-artifact>)
+  Executable tests/v13_block_q8_exp.rs (<local-artifact>)
+  Executable tests/v13_block_q8_gelu.rs (<local-artifact>)
+  Executable tests/v13_block_variable_rne.rs (<local-artifact>)
+  Executable tests/v13_full_block_graph.rs (<local-artifact>)
+  Executable tests/v13_full_block_model.rs (<local-artifact>)
+  Executable tests/v13_packed_layernorm_graph.rs (<local-artifact>)
+  Executable tests/v13_packed_softmax_graph.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/builder_parameters.rs (<local-artifact>)
+  Executable tests/claim_external.rs (<local-artifact>)
+  Executable tests/claim_orientation.rs (<local-artifact>)
+  Executable tests/data_node_real_fixture.rs (<local-artifact>)
+  Executable tests/exp_lookup_research.rs (<local-artifact>)
+  Executable tests/exp_tail_research.rs (<local-artifact>)
+  Executable tests/linear_natural.rs (<local-artifact>)
+  Executable tests/linear_rescale_real.rs (<local-artifact>)
+  Executable tests/linear_virtual.rs (<local-artifact>)
+  Executable tests/matrix_real.rs (<local-artifact>)
+  Executable tests/matrix_virtual.rs (<local-artifact>)
+  Executable tests/max_exp_research.rs (<local-artifact>)
+  Executable tests/max_research.rs (<local-artifact>)
+  Executable tests/normalize_research.rs (<local-artifact>)
+  Executable tests/op_node_real_fixture.rs (<local-artifact>)
+  Executable tests/port_binding.rs (<local-artifact>)
+  Executable tests/protocol_versions.rs (<local-artifact>)
+  Executable tests/rescale.rs (<local-artifact>)
+  Executable tests/rescale_exp_research.rs (<local-artifact>)
+  Executable tests/rescale_numeric.rs (<local-artifact>)
+  Executable tests/softmax_proof_research.rs (<local-artifact>)
+  Executable tests/whir_shared_transcript_fixture.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/instance_precision.rs (<local-artifact>)
+  Executable tests/model_benchmark.rs (<local-artifact>)
+  Executable tests/v13_arithmetic_research.rs (<local-artifact>)
+$ cargo test --release --workspace --no-run
+   Compiling zkie-core v0.1.0 (<local-artifact>)
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+   Compiling zkie-engine v0.1.0 (<local-artifact>)
+   Compiling zkie-gpt2-block v0.1.0 (<local-artifact>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<local-artifact>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<local-artifact>)
+warning: unused import: `plan::runtime as comp`
+  --> models/gpt2-124m-block/src/model.rs:19:65
+   |
+19 | use zkie_graph::{numeric::bounds::Bound, plan::execution::Slot, plan::runtime as comp};
+   |                                                                 ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib) generated 1 warning (run `cargo fix --lib -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib test) generated 1 warning (1 duplicate)
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 1 warning
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 2 warnings
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: `zkie-gpt2-124m-block` (test "model") generated 2 warnings (1 duplicate)
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 32.67s
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/add_mul_fixture.rs (<local-artifact>)
+  Executable tests/constant_divisor.rs (<local-artifact>)
+  Executable tests/constant_floor.rs (<local-artifact>)
+  Executable tests/multipoint_dimensions.rs (<local-artifact>)
+  Executable tests/range_dimensions.rs (<local-artifact>)
+  Executable tests/tensor_range_fixture.rs (<local-artifact>)
+  Executable tests/two_mul_chain_fixture.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/broadcast_sum_graph.rs (<local-artifact>)
+  Executable tests/composable_real.rs (<local-artifact>)
+  Executable tests/scheduler.rs (<local-artifact>)
+  Executable tests/sub_real.rs (<local-artifact>)
+  Executable tests/tensor_dimension_graph.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/attention_score_model.rs (<local-artifact>)
+  Executable tests/batch.rs (<local-artifact>)
+  Executable tests/config_binding.rs (<local-artifact>)
+  Executable tests/graph_compute.rs (<local-artifact>)
+  Executable tests/graph_inventory.rs (<local-artifact>)
+  Executable tests/lmin_branch.rs (<local-artifact>)
+  Executable tests/model.rs (<local-artifact>)
+  Executable tests/numeric_reference.rs (<local-artifact>)
+  Executable tests/qkv_compute.rs (<local-artifact>)
+  Executable tests/qkv_model.rs (<local-artifact>)
+  Executable tests/shape512.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/floor_division_graph.rs (<local-artifact>)
+  Executable tests/model.rs (<local-artifact>)
+  Executable tests/v13_block_isqrt.rs (<local-artifact>)
+  Executable tests/v13_block_q8_exp.rs (<local-artifact>)
+  Executable tests/v13_block_q8_gelu.rs (<local-artifact>)
+  Executable tests/v13_block_variable_rne.rs (<local-artifact>)
+  Executable tests/v13_full_block_graph.rs (<local-artifact>)
+  Executable tests/v13_full_block_model.rs (<local-artifact>)
+  Executable tests/v13_packed_layernorm_graph.rs (<local-artifact>)
+  Executable tests/v13_packed_softmax_graph.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/builder_parameters.rs (<local-artifact>)
+  Executable tests/claim_external.rs (<local-artifact>)
+  Executable tests/claim_orientation.rs (<local-artifact>)
+  Executable tests/data_node_real_fixture.rs (<local-artifact>)
+  Executable tests/exp_lookup_research.rs (<local-artifact>)
+  Executable tests/exp_tail_research.rs (<local-artifact>)
+  Executable tests/linear_natural.rs (<local-artifact>)
+  Executable tests/linear_rescale_real.rs (<local-artifact>)
+  Executable tests/linear_virtual.rs (<local-artifact>)
+  Executable tests/matrix_real.rs (<local-artifact>)
+  Executable tests/matrix_virtual.rs (<local-artifact>)
+  Executable tests/max_exp_research.rs (<local-artifact>)
+  Executable tests/max_research.rs (<local-artifact>)
+  Executable tests/normalize_research.rs (<local-artifact>)
+  Executable tests/op_node_real_fixture.rs (<local-artifact>)
+  Executable tests/port_binding.rs (<local-artifact>)
+  Executable tests/protocol_versions.rs (<local-artifact>)
+  Executable tests/rescale.rs (<local-artifact>)
+  Executable tests/rescale_exp_research.rs (<local-artifact>)
+  Executable tests/rescale_numeric.rs (<local-artifact>)
+  Executable tests/softmax_proof_research.rs (<local-artifact>)
+  Executable tests/whir_shared_transcript_fixture.rs (<local-artifact>)
+  Executable unittests src/lib.rs (<local-artifact>)
+  Executable tests/instance_precision.rs (<local-artifact>)
+  Executable tests/model_benchmark.rs (<local-artifact>)
+  Executable tests/v13_arithmetic_research.rs (<local-artifact>)
+$ cargo test --release model feature --no-run
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+   Compiling zkie-engine v0.1.0 (<local-artifact>)
+   Compiling zkie-gpt2-124m-block v0.1.0 (<local-artifact>)
+    Finished `release` profile [optimized] target(s) in 8.66s
+  Executable tests/attention_score_model.rs (<local-artifact>)
+FINAL_CHECKS_EXIT_0

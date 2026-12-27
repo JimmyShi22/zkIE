@@ -1,0 +1,9 @@
+{
+  "sha256": "8620ae1ee401d6c844a3e757df332371061f7f0f10a9872c0889221720d8b904",
+  "bytes": 6034712,
+  "profile": "release",
+  "features": [
+    "research-test-hooks"
+  ],
+  "target": "causal_softmax_model"
+}

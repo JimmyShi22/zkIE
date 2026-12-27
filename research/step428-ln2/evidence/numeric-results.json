@@ -1,0 +1,43 @@
+{
+  "source": {
+    "weight_revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "weights_sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+    "config_sha256": "0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4",
+    "capture_sha256": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5",
+    "residual_sha256": "f61def46690eb258c3da7c0ec64590d5309f977ee5f6201107746bc38672f0a6"
+  },
+  "epsilon": "1/100000",
+  "shift": 39,
+  "valid": 46080,
+  "padded": 3072,
+  "actual_input_integer_min": -68592,
+  "actual_input_integer_max": 71446,
+  "upstream_residual_vs_native": {
+    "max": 0.020735255908221006,
+    "mean": 0.0006790639890456858,
+    "p99": 0.004908417715904108,
+    "p999": 0.011541219466948905
+  },
+  "rescale_vs_residual": {
+    "max": 0.000244135462281303,
+    "mean": 0.0001223311054419568,
+    "p99": 0.00024178113622246755,
+    "p999": 0.00024393955899233122
+  },
+  "ln2_integer_vs_same_input_real": {
+    "max": 0.0016843620580625496,
+    "mean": 0.0001580359056315966,
+    "p99": 0.00048371057211131973,
+    "p999": 0.0012378629842156332
+  },
+  "end_to_end_vs_native": {
+    "max": 0.0020134449005126953,
+    "mean": 0.00029157251762786075,
+    "p99": 0.0010268759727478016,
+    "p999": 0.0013623423064127568
+  },
+  "gamma_q12_sha256": "f21519943a943ef6099e72742505a94ab7f1004b8043cf11c2a006508e63e254",
+  "beta_q12_sha256": "e22a2322e8963bf865dabf469a977ded2764f85d0fb72c79a0779920438bfc2a",
+  "output_q12_sha256": "9213d4c5c12a51c80f81963b8f93a190a07500c7abaa9db67649a69027c7543d",
+  "status": "numeric reference only; no model proof"
+}

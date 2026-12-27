@@ -1,0 +1,24 @@
+{
+  "inputs": {
+    "validation-X.i64le": "b9dc11db40a6273f6a6bbba0f3fed236e823f33828e84d4eff69eab82df84ef1",
+    "validation-W.i64le": "272098f0664c96cddae89e138003ea7844b3d2a5b791830b8d1a142167d71fee",
+    "validation-B.i64le": "5a56aaedc6b66893d3c86bfe9db916aca43863cc8798976db8d6523bfe66ffd6"
+  },
+  "ln_fixture_sha256": "beb01b0bc497665c0acec87549d3d9aee9fbcc0c4a9c1ce7ef5d768adeedd9b9",
+  "table_sha256": "8418ce9061aec687d30340410940565b60dce197c369d262dcba4c2c238d74b2",
+  "score_crosscheck_sha256": "1f790f72d24afffd96b396b105c5d20138c28cd52b79a05f051f2fde00562503",
+  "length": 60,
+  "capacity": 64,
+  "heads": 12,
+  "valid": 21960,
+  "future": 21240,
+  "padding": 5952,
+  "outputs": {
+    "reference60-ln.i64le": "93420aa431614e5b1ae8473f5f5fa56d6bdc1549a4818fc067330ee57e9426fe",
+    "reference60-qkv.i64le": "87afd4259a472eaf6ee2b890c4e19e06a0d01666c32afab3929d3c881a873818",
+    "reference60-score.i64le": "07527b8e5f3c47fa8ad15e8c83d279cb6674395f2cc68cf82ff5db0002537142",
+    "reference60.i64le": "fbc638015266db071a66fbcca171e4a412cc458248d126ea18d3a0f6f0996d95",
+    "reference60-padded.i64le": "baaf8f3eee1069b8f05d226fd486d3e2c920c85342a9b4dbb55a4b4f4261ccdd",
+    "reference60-c.i64le": "4eb19d93a5620575a0615e84acd0da57f826eefd115de81f1b9bb59cef635c31"
+  }
+}

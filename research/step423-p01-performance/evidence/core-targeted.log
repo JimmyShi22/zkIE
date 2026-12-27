@@ -1,0 +1,31 @@
+   Compiling zkie-core v0.1.0 (<authorized-storage>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.63s
+     Running unittests src/lib.rs (<authorized-storage>)
+
+running 10 tests
+test polynomial::multilinear::tests::checks_dimensions_and_supports_constant ... ok
+test polynomial::multilinear::tests::non_boolean_point_matches_independent_polynomial_and_axis_order ... ok
+test polynomial::multilinear::tests::boolean_corners_match_lsb_first_table ... ok
+test protocols::shape::tests::validates_shape_without_overflow ... ok
+test protocols::sumcheck::equality::tests::lsb_basis_matches_independent_product_including_empty_point ... ok
+test protocols::arithmetic::matrix::virtual_pair::tests::routes_both_virtual_claims_and_rejects_wrong_statement ... ok
+test protocols::arithmetic::einsum::tests::padded_batch_returns_two_tensor_claims ... ok
+test protocols::arithmetic::matrix::tests::matrix_statement_and_openings_roundtrip ... ok
+test protocols::range::tests::tensor_ranges_and_negatives ... ok
+test protocols::range::tests::supported_widths_and_endpoints ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+
+     Running tests/parallel_sumcheck.rs (<authorized-storage>)
+
+running 1 test
+test mul_reduction_matches_with_one_and_twelve_threads ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/range_dimensions.rs (<authorized-storage>)
+
+running 1 test
+test ranges_use_backend_shape_and_reject_mismatches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s

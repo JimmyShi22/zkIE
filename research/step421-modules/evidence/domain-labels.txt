@@ -1,0 +1,1 @@
+baseline domain-label literal comparison: matched (literal scan; not a semantic proof)

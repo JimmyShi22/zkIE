@@ -1,0 +1,42 @@
+cargo test --locked -p zkie-graph --test matrix_virtual
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.91s
+     Running tests/matrix_virtual.rs (<local-artifact>)
+
+running 1 test
+test deferred_input_claims_require_upstream_authentication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+cargo test --locked -p zkie-graph --test linear_natural
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.96s
+     Running tests/linear_natural.rs (<local-artifact>)
+
+running 1 test
+test natural_projection_claims_close_through_upstream_graphs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+cargo test --locked -p zkie-graph --test port_binding
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.75s
+     Running tests/port_binding.rs (<local-artifact>)
+
+running 2 tests
+test bad_or_duplicate_data_bindings_are_rejected ... ok
+test shared_data_accepts_compatible_port_contracts_and_rejects_different_representations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+cargo test --locked -p zkie-graph --test claim_external
+   Compiling zkie-graph v0.1.0 (<local-artifact>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running tests/claim_external.rs (<local-artifact>)
+
+running 1 test
+test multiple_external_root_claims_are_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+AFFECTED_INTEGRATION_EXIT_0

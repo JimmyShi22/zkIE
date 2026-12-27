@@ -1,0 +1,75 @@
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_full_graph_rows` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_full_graph_rows` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_full_graph_rows` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_full_graph_rows` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_numeric` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_numeric` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_numeric` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_numeric` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_verify_saved` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_verify_saved` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_verify_saved` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_verify_saved` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_witness` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_witness` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: output filename collision at <path>
+  |
+  = note: the example target `step41_witness` in package `zkie-poc-mul v0.1.0 (<path>)` has the same output filename as the example target `step41_witness` in package `zkie-gpt2-block v0.1.0 (<path>)`
+  = note: this may become a hard error in the future; see <https://github.com/rust-lang/cargo/issues/6313>
+  = help: consider changing their names to be unique or compiling them separately
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+   --> crates/zkie-graph/src/arithmetic_program.rs:450:4
+    |
+450 |    drop(check);
+    |    ^^^^^-----^
+    |         |
+    |         argument has type `{closure@crates/zkie-graph/src/arithmetic_program.rs:436:14: 436:24}`
+    |
+    = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+    |
+450 -    drop(check);
+450 +    let _ = check;
+    |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+   Compiling zkie-graph v0.1.0 (<path>)
+   Compiling zkie-poc-mul v0.1.0 (<path>)
+error[E0753]: expected outer doc comment
+ --> models/poc-mul/examples/../../gpt2-block/examples/step41_verify_saved.rs:2:1
+  |
+2 | //! Recreates static commitments only; it does not rerun inference.
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+3 | use zkie_core::pcs::whir::Parameters;
+  | ------------------------------------- the inner doc comment doesn't annotate this `use` import
+  |
+help: to annotate the `use` import, change the doc comment from inner to outer style
+  |
+2 - //! Recreates static commitments only; it does not rerun inference.
+2 + /// Recreates static commitments only; it does not rerun inference.
+  |
+
+For more information about this error, try `rustc --explain E0753`.
+error: could not compile `zkie-poc-mul` (example "step41_verify_saved") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...

@@ -1,0 +1,24 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running tests/broadcast_sum_graph.rs (<test-path>)
+
+running 1 test
+test engine_proves_broadcast_sum_and_rejects_wrong_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/scheduler.rs (<test-path>)
+
+running 4 tests
+test custom_strategy_also_drives_observed_execution ... ok
+test external_strategy_drives_the_same_generic_program ... ok
+test observed_dispatch_reports_and_propagates_node_failure ... ok
+test observed_dispatch_reports_each_node_without_changing_execution ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tensor_dimension_graph.rs (<test-path>)
+
+running 1 test
+test tensor_axis_bits_above_eight_are_proved ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s

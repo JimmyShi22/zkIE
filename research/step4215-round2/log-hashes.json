@@ -1,0 +1,109 @@
+{
+  "checks": {
+    "final-model": {
+      "exit": 0,
+      "elapsed_seconds": 60.55416200403124,
+      "user_seconds": 281.666567,
+      "system_seconds": 1.562206,
+      "cpu_percent": 467.72800353697363,
+      "maxrss_kib": 2271296
+    },
+    "independent-verifier": {
+      "exit": 0,
+      "elapsed_seconds": 2.1771437330171466,
+      "user_seconds": 9.072511,
+      "system_seconds": 0.1144,
+      "cpu_percent": 421.97080792954915,
+      "maxrss_kib": 405708
+    },
+    "bucket-basics": {
+      "exit": 0,
+      "elapsed_seconds": 20.332030453253537,
+      "user_seconds": 41.307914,
+      "system_seconds": 0.43845,
+      "cpu_percent": 205.32314318523822,
+      "maxrss_kib": 1405532
+    },
+    "workspace": {
+      "exit": 0,
+      "elapsed_seconds": 88.96769285434857,
+      "user_seconds": 452.091082,
+      "system_seconds": 13.870394,
+      "cpu_percent": 523.7423395510976,
+      "maxrss_kib": 757556,
+      "harnesses": 104,
+      "passed": 325,
+      "failed": 0,
+      "ignored": 52
+    },
+    "debug-targets": {
+      "exit": 0,
+      "elapsed_seconds": 24.488249054178596,
+      "user_seconds": 190.453101,
+      "system_seconds": 42.623366,
+      "cpu_percent": 951.7890253579751,
+      "maxrss_kib": 910452
+    },
+    "release-default-targets": {
+      "exit": 0,
+      "elapsed_seconds": 43.8980284370482,
+      "user_seconds": 423.003873,
+      "system_seconds": 13.484213,
+      "cpu_percent": 994.322755578748,
+      "maxrss_kib": 854444
+    },
+    "production-default": {
+      "exit": 0,
+      "elapsed_seconds": 5.946202459279448,
+      "user_seconds": 5.602139,
+      "system_seconds": 0.312044,
+      "cpu_percent": 99.4615141428715,
+      "maxrss_kib": 458056
+    },
+    "fmt": {
+      "exit": 0,
+      "elapsed_seconds": 0.7524262838996947,
+      "user_seconds": 0.726779,
+      "system_seconds": 0.023,
+      "cpu_percent": 99.64816700900262,
+      "maxrss_kib": 136656
+    }
+  },
+  "logs_sha256": {
+    "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "final-build.log": "a808623b47a421339656e2bcf37fe1a0fb65750de226af3b3e96a1e9b3b3b2ff",
+    "before-proof-old-domain-final-model.log": "c04af7b50acc6622f11d1f43753b70467aa01172fdbc71d91e2aee24552c0b20",
+    "independent-verifier.log": "8eef7782d02a5e72f919709ac7481aaad0e8b87876ee6f6214ca0cd260c8d5f4",
+    "production-default.log": "794ba2076f38bd3d7e9a34063f5e2726ffb2416838556713adabe0ead5dead16",
+    "range-comparison.log": "1de318b1e5034ffe69010225f0fc89299d3a6d807efe13273535db35c6a9d9ab",
+    "component-16.log": "0469eff35ecdf1712b9bf66bc379dbf3cf080f3494b8230aa724e2c47af0f703",
+    "clone-eager-1798389202162229530.log": "4513ded08237f42dc28769a6cba68c09640464abe6efbb64f6a1c8426331578b",
+    "bucket-basics.log": "03cccb53a59043ee832c997cca6cc4571a2d1a04f0337b9fc5670d99d68d525a",
+    "clone-eager-1798389201925850147.log": "77f8bf998536403b4b01e02d4cee779fad35206968aa71438675988a6e6c6b15",
+    "component-build.log": "d95bb659ba94c5430e2bb50cb196efeb615f93e33e1a71eb7d600bc37707e273",
+    "aligned-config-test.log": "eed8716d78c5ba3312644576fc3feda3e1946705f578593c1a0e981809229be0",
+    "affine-comparison.log": "9c165ef4d9a92875eb58890d0411816d4d1d1eea92f2fcc74623fd0e6c63bc69",
+    "exp-tail-tests.log": "0d0ec0c0a6d607e7ecd97227cbc84344f934290452827c94e0f1602ad3dfccf7",
+    "debug-targets.log": "7d9ccc6a0de5664d147c2f7fdce6972ba97eb365a4b1c967dcb7019869f06a87",
+    "component-16-current.log": "b3ca1e887d6277e2135583919887638e5fda974ca47047307683ef8773b51c1f",
+    "affine-build.log": "94c1b59c983db1d406ee05391d064dfff72e633e76adb724850bbc61f9f0ed5e",
+    "clone-shared-1798389202303809487.log": "65a8826e03d229aa5b86bdc850461c0f8bcf26b01b44c789dcdb07d917285da6",
+    "clone-build.log": "28135d65755b49eb84967c456ca614f577fc2413c85bb118eefe9f0b5519939a",
+    "model-build.log": "49320d55c2b1f4b974bf7ebc3730354c556cd0b81829e937a21c7cd76828c8b3",
+    "clone-eager-1798389202395940007.log": "56c652f18b01d71ec04dcd4457454aebb759c5a9cdec5f0d0dbff01b81b09a70",
+    "exp-comparison.log": "ca459f311c2a5e1f7b1fcdaec4a7c0938fdbd08a21265368c9f54409e84c19cd",
+    "clone-shared-1798389202540137614.log": "330f813ea7e1c055053919ba982221ffe61e0a84f8a81375128446520233f315",
+    "clip-comparison.log": "009640486426ebd2b7ae0a3578a6ae0617d7d8187a78deb090d97fb14f5c73aa",
+    "clip-tests.log": "66027d94a43fc34848a6d2fcfc04f64228a14be9a9189d3fb105d66ef387a162",
+    "clone-shared-1798389202069263048.log": "79b3bb9f4de51df5245ed95b6b70bbb6b4c986619254eca2127d4dd224e88a87",
+    "final-model.log": "935edb01b9d4a188eb2248f3c7fa48875b56b5342f7e96c4f0a812593f215d6b",
+    "gelu-affine-tests.log": "c2474fa05aa2e1bc4605a00e8e87239bb6b866453fde9501622dc982209a9b51",
+    "clip-build.log": "8d41eb00ee5306757dee01164c9da71d58f2b7c43185d1b5d855b6c1c1b0d7fc",
+    "exp-compare-build.log": "374974c87650d22202d52922c7be8a0a19004795db8468d684b5033302f42ffe",
+    "workspace.log": "b38684b7ac80a358104ba7b22d6d398b3e6f3e59f895397bcb46d4ef0e3d5b8b",
+    "range-build.log": "5944f83417a410f43a15783bd7fd5b5959b0b7886bb5e4e97967c230c7ff3675",
+    "exp-build.log": "fbe2d3442ebaf2829ccc49d30f31fab3d9cb94be0592f67dfd1e15802342f82a",
+    "release-default-targets.log": "f1b39dcfce84777fa2f99bcfbb8c9a2a7fe69e8311175d06ad6ff50e3a904662",
+    "lookup-tests.log": "2ffb3acefa2defec5430e304029ec4e8b9e483b5e4fd3089e6d1106ba76f6429"
+  }
+}

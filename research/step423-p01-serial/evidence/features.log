@@ -1,0 +1,421 @@
+Rayon package absent from Cargo.lock; p3-whir and p3-maybe-rayon parallel features absent.
+zkie-gpt2-124m-block v0.1.0 (<authorized-storage>)
+├── bincode feature "default"
+│   └── bincode v1.3.3
+│       └── serde feature "default"
+│           ├── serde v1.0.229
+│           │   ├── serde_core feature "result"
+│           │   │   └── serde_core v1.0.229
+│           │   └── serde_derive feature "default"
+│           │       └── serde_derive v1.0.229 (proc-macro)
+│           │           ├── proc-macro2 feature "proc-macro"
+│           │           │   └── proc-macro2 v1.0.107
+│           │           │       └── unicode-ident feature "default"
+│           │           │           └── unicode-ident v1.0.26
+│           │           ├── quote feature "proc-macro"
+│           │           │   ├── quote v1.0.47
+│           │           │   │   └── proc-macro2 v1.0.107 (*)
+│           │           │   └── proc-macro2 feature "proc-macro" (*)
+│           │           ├── syn feature "clone-impls"
+│           │           │   └── syn v3.0.6
+│           │           │       ├── proc-macro2 v1.0.107 (*)
+│           │           │       ├── quote v1.0.47 (*)
+│           │           │       └── unicode-ident feature "default" (*)
+│           │           ├── syn feature "derive"
+│           │           │   └── syn v3.0.6 (*)
+│           │           ├── syn feature "parsing"
+│           │           │   └── syn v3.0.6 (*)
+│           │           ├── syn feature "printing"
+│           │           │   └── syn v3.0.6 (*)
+│           │           └── syn feature "proc-macro"
+│           │               ├── syn v3.0.6 (*)
+│           │               ├── proc-macro2 feature "proc-macro" (*)
+│           │               └── quote feature "proc-macro" (*)
+│           └── serde feature "std"
+│               ├── serde v1.0.229 (*)
+│               └── serde_core feature "std"
+│                   └── serde_core v1.0.229
+├── serde feature "default" (*)
+├── serde feature "derive"
+│   ├── serde v1.0.229 (*)
+│   └── serde feature "serde_derive"
+│       └── serde v1.0.229 (*)
+├── p3-field feature "default"
+│   └── p3-field v0.7.0
+│       ├── num-bigint v0.5.1
+│       │   ├── num-integer feature "i128"
+│       │   │   └── num-integer v0.1.47
+│       │   │       └── num-traits feature "i128"
+│       │   │           └── num-traits v0.2.19
+│       │   │               [build-dependencies]
+│       │   │               └── autocfg feature "default"
+│       │   │                   └── autocfg v1.5.1
+│       │   └── num-traits feature "i128" (*)
+│       ├── rand v0.10.3
+│       │   ├── rand_core v0.10.1
+│       │   ├── chacha20 feature "rng"
+│       │   │   └── chacha20 v0.10.2
+│       │   │       ├── rand_core v0.10.1
+│       │   │       ├── cfg-if feature "default"
+│       │   │       │   └── cfg-if v1.0.5
+│       │   │       └── cpufeatures feature "default"
+│       │   │           └── cpufeatures v0.3.1
+│       │   └── getrandom feature "default"
+│       │       └── getrandom v0.4.3
+│       │           ├── libc v0.2.189
+│       │           ├── cfg-if feature "default" (*)
+│       │           └── rand_core feature "default"
+│       │               └── rand_core v0.10.1
+│       ├── serde feature "derive" (*)
+│       ├── itertools feature "use_alloc"
+│       │   └── itertools v0.15.0
+│       │       └── either v1.18.0
+│       ├── p3-maybe-rayon feature "default"
+│       │   └── p3-maybe-rayon v0.7.0
+│       ├── p3-util feature "default"
+│       │   └── p3-util v0.7.0
+│       │       ├── serde v1.0.229 (*)
+│       │       └── p3-maybe-rayon feature "default" (*)
+│       ├── paste feature "default"
+│       │   └── paste v1.0.15 (proc-macro)
+│       └── tracing feature "attributes"
+│           ├── tracing v0.1.44
+│           │   ├── tracing-core v0.1.36
+│           │   ├── pin-project-lite feature "default"
+│           │   │   └── pin-project-lite v0.2.17
+│           │   └── tracing-attributes feature "default"
+│           │       └── tracing-attributes v0.1.31 (proc-macro)
+│           │           ├── proc-macro2 feature "default"
+│           │           │   ├── proc-macro2 v1.0.107 (*)
+│           │           │   └── proc-macro2 feature "proc-macro" (*)
+│           │           ├── quote feature "default"
+│           │           │   ├── quote v1.0.47 (*)
+│           │           │   └── quote feature "proc-macro" (*)
+│           │           ├── syn feature "clone-impls"
+│           │           │   └── syn v2.0.119
+│           │           │       ├── proc-macro2 v1.0.107 (*)
+│           │           │       ├── quote v1.0.47 (*)
+│           │           │       └── unicode-ident feature "default" (*)
+│           │           ├── syn feature "extra-traits"
+│           │           │   └── syn v2.0.119 (*)
+│           │           ├── syn feature "full"
+│           │           │   └── syn v2.0.119 (*)
+│           │           ├── syn feature "parsing"
+│           │           │   └── syn v2.0.119 (*)
+│           │           ├── syn feature "printing"
+│           │           │   └── syn v2.0.119 (*)
+│           │           ├── syn feature "proc-macro"
+│           │           │   ├── syn v2.0.119 (*)
+│           │           │   ├── proc-macro2 feature "proc-macro" (*)
+│           │           │   └── quote feature "proc-macro" (*)
+│           │           └── syn feature "visit-mut"
+│           │               └── syn v2.0.119 (*)
+│           └── tracing feature "tracing-attributes"
+│               └── tracing v0.1.44 (*)
+├── sha2 feature "default"
+│   ├── sha2 v0.10.9
+│   │   ├── cfg-if feature "default" (*)
+│   │   ├── cpufeatures feature "default"
+│   │   │   └── cpufeatures v0.2.17
+│   │   └── digest feature "default"
+│   │       ├── digest v0.10.7
+│   │       │   ├── block-buffer feature "default"
+│   │       │   │   └── block-buffer v0.10.4
+│   │       │   │       └── generic-array feature "default"
+│   │       │   │           └── generic-array v0.14.7
+│   │       │   │               └── typenum feature "default"
+│   │       │   │                   └── typenum v1.20.1
+│   │       │   │               [build-dependencies]
+│   │       │   │               └── version_check feature "default"
+│   │       │   │                   └── version_check v0.9.5
+│   │       │   └── crypto-common feature "default"
+│   │       │       └── crypto-common v0.1.7
+│   │       │           ├── generic-array feature "default" (*)
+│   │       │           ├── generic-array feature "more_lengths"
+│   │       │           │   └── generic-array v0.14.7 (*)
+│   │       │           └── typenum feature "default" (*)
+│   │       └── digest feature "core-api"
+│   │           ├── digest v0.10.7 (*)
+│   │           └── digest feature "block-buffer"
+│   │               └── digest v0.10.7 (*)
+│   └── sha2 feature "std"
+│       ├── sha2 v0.10.9 (*)
+│       └── digest feature "std"
+│           ├── digest v0.10.7 (*)
+│           ├── digest feature "alloc"
+│           │   └── digest v0.10.7 (*)
+│           └── crypto-common feature "std"
+│               └── crypto-common v0.1.7 (*)
+├── zkie-core feature "default"
+│   └── zkie-core v0.1.0 (<authorized-storage>)
+│       ├── serde feature "default" (*)
+│       ├── serde feature "derive" (*)
+│       ├── p3-field feature "default" (*)
+│       ├── rand feature "default"
+│       │   ├── rand v0.10.3 (*)
+│       │   ├── rand feature "std"
+│       │   │   ├── rand v0.10.3 (*)
+│       │   │   ├── rand feature "alloc"
+│       │   │   │   └── rand v0.10.3 (*)
+│       │   │   └── getrandom feature "std"
+│       │   │       └── getrandom v0.4.3 (*)
+│       │   ├── rand feature "std_rng"
+│       │   │   └── rand v0.10.3 (*)
+│       │   ├── rand feature "sys_rng"
+│       │   │   ├── rand v0.10.3 (*)
+│       │   │   ├── rand feature "getrandom"
+│       │   │   │   └── rand v0.10.3 (*)
+│       │   │   └── getrandom feature "sys_rng"
+│       │   │       └── getrandom v0.4.3 (*)
+│       │   └── rand feature "thread_rng"
+│       │       ├── rand v0.10.3 (*)
+│       │       ├── rand feature "std" (*)
+│       │       ├── rand feature "std_rng" (*)
+│       │       └── rand feature "sys_rng" (*)
+│       ├── p3-challenger feature "default"
+│       │   └── p3-challenger v0.7.0
+│       │       ├── p3-field feature "default" (*)
+│       │       ├── p3-maybe-rayon feature "default" (*)
+│       │       ├── p3-util feature "default" (*)
+│       │       ├── tracing feature "attributes" (*)
+│       │       └── p3-symmetric feature "default"
+│       │           └── p3-symmetric v0.7.0
+│       │               ├── serde feature "alloc"
+│       │               │   ├── serde v1.0.229 (*)
+│       │               │   └── serde_core feature "alloc"
+│       │               │       └── serde_core v1.0.229
+│       │               ├── p3-field feature "default" (*)
+│       │               ├── itertools feature "use_alloc" (*)
+│       │               └── p3-util feature "default" (*)
+│       ├── p3-symmetric feature "default" (*)
+│       ├── p3-commit feature "default"
+│       │   └── p3-commit v0.7.0
+│       │       ├── serde v1.0.229 (*)
+│       │       ├── p3-field feature "default" (*)
+│       │       ├── itertools feature "use_alloc" (*)
+│       │       ├── p3-util feature "default" (*)
+│       │       ├── p3-dft feature "default"
+│       │       │   └── p3-dft v0.7.0
+│       │       │       ├── p3-field feature "default" (*)
+│       │       │       ├── itertools feature "use_alloc" (*)
+│       │       │       ├── p3-maybe-rayon feature "default" (*)
+│       │       │       ├── p3-util feature "default" (*)
+│       │       │       ├── tracing feature "attributes" (*)
+│       │       │       ├── p3-matrix feature "default"
+│       │       │       │   └── p3-matrix v0.7.0
+│       │       │       │       ├── rand v0.10.3 (*)
+│       │       │       │       ├── serde feature "derive" (*)
+│       │       │       │       ├── p3-field feature "default" (*)
+│       │       │       │       ├── itertools feature "use_alloc" (*)
+│       │       │       │       ├── p3-maybe-rayon feature "default" (*)
+│       │       │       │       ├── p3-util feature "default" (*)
+│       │       │       │       └── tracing feature "attributes" (*)
+│       │       │       └── spin feature "default"
+│       │       │           ├── spin v0.12.3
+│       │       │           │   └── lock_api feature "default"
+│       │       │           │       ├── lock_api v0.4.14
+│       │       │           │       │   └── scopeguard v1.2.0
+│       │       │           │       └── lock_api feature "atomic_usize"
+│       │       │           │           └── lock_api v0.4.14 (*)
+│       │       │           ├── spin feature "barrier"
+│       │       │           │   ├── spin v0.12.3 (*)
+│       │       │           │   └── spin feature "mutex"
+│       │       │           │       └── spin v0.12.3 (*)
+│       │       │           ├── spin feature "lazylock"
+│       │       │           │   ├── spin v0.12.3 (*)
+│       │       │           │   └── spin feature "once"
+│       │       │           │       └── spin v0.12.3 (*)
+│       │       │           ├── spin feature "lock_api"
+│       │       │           │   └── spin v0.12.3 (*)
+│       │       │           ├── spin feature "mutex" (*)
+│       │       │           ├── spin feature "once" (*)
+│       │       │           ├── spin feature "rwlock"
+│       │       │           │   └── spin v0.12.3 (*)
+│       │       │           └── spin feature "spin_mutex"
+│       │       │               ├── spin v0.12.3 (*)
+│       │       │               └── spin feature "mutex" (*)
+│       │       ├── p3-matrix feature "default" (*)
+│       │       └── p3-multilinear-util feature "default"
+│       │           └── p3-multilinear-util v0.7.0
+│       │               ├── rand v0.10.3 (*)
+│       │               ├── serde feature "alloc" (*)
+│       │               ├── serde feature "derive" (*)
+│       │               ├── p3-field feature "default" (*)
+│       │               ├── itertools feature "use_alloc" (*)
+│       │               ├── p3-maybe-rayon feature "default" (*)
+│       │               ├── p3-util feature "default" (*)
+│       │               ├── tracing feature "attributes" (*)
+│       │               └── p3-matrix feature "default" (*)
+│       ├── p3-dft feature "default" (*)
+│       ├── p3-matrix feature "default" (*)
+│       ├── p3-multilinear-util feature "default" (*)
+│       ├── p3-goldilocks feature "default"
+│       │   └── p3-goldilocks v0.7.0
+│       │       ├── num-bigint v0.5.1 (*)
+│       │       ├── rand v0.10.3 (*)
+│       │       ├── serde feature "derive" (*)
+│       │       ├── p3-field feature "default" (*)
+│       │       ├── p3-util feature "default" (*)
+│       │       ├── paste feature "default" (*)
+│       │       ├── p3-symmetric feature "default" (*)
+│       │       ├── p3-dft feature "default" (*)
+│       │       ├── spin feature "default" (*)
+│       │       ├── p3-mds feature "default"
+│       │       │   └── p3-mds v0.7.0
+│       │       │       ├── rand v0.10.3 (*)
+│       │       │       ├── p3-field feature "default" (*)
+│       │       │       ├── p3-util feature "default" (*)
+│       │       │       ├── p3-symmetric feature "default" (*)
+│       │       │       └── p3-dft feature "default" (*)
+│       │       ├── p3-poseidon1 feature "default"
+│       │       │   └── p3-poseidon1 v0.7.0
+│       │       │       ├── rand v0.10.3 (*)
+│       │       │       ├── p3-field feature "default" (*)
+│       │       │       ├── p3-symmetric feature "default" (*)
+│       │       │       └── p3-mds feature "default" (*)
+│       │       └── p3-poseidon2 feature "default"
+│       │           └── p3-poseidon2 v0.7.0
+│       │               ├── rand v0.10.3 (*)
+│       │               ├── p3-field feature "default" (*)
+│       │               ├── p3-util feature "default" (*)
+│       │               ├── p3-symmetric feature "default" (*)
+│       │               └── p3-mds feature "default" (*)
+│       ├── p3-merkle-tree feature "default"
+│       │   └── p3-merkle-tree v0.7.0
+│       │       ├── thiserror v2.0.20
+│       │       │   └── thiserror-impl feature "default"
+│       │       │       └── thiserror-impl v2.0.20 (proc-macro)
+│       │       │           ├── proc-macro2 feature "default" (*)
+│       │       │           ├── quote feature "default" (*)
+│       │       │           └── syn feature "default"
+│       │       │               ├── syn v3.0.6 (*)
+│       │       │               ├── syn feature "clone-impls" (*)
+│       │       │               ├── syn feature "derive" (*)
+│       │       │               ├── syn feature "parsing" (*)
+│       │       │               ├── syn feature "printing" (*)
+│       │       │               └── syn feature "proc-macro" (*)
+│       │       ├── serde feature "alloc" (*)
+│       │       ├── p3-field feature "default" (*)
+│       │       ├── itertools feature "use_alloc" (*)
+│       │       ├── p3-maybe-rayon feature "default" (*)
+│       │       ├── p3-util feature "default" (*)
+│       │       ├── rand feature "std_rng" (*)
+│       │       ├── tracing feature "attributes" (*)
+│       │       ├── p3-symmetric feature "default" (*)
+│       │       ├── p3-commit feature "default" (*)
+│       │       ├── p3-matrix feature "default" (*)
+│       │       └── spin feature "default" (*)
+│       ├── p3-sumcheck feature "default"
+│       │   └── p3-sumcheck v0.7.0
+│       │       ├── rand v0.10.3 (*)
+│       │       ├── thiserror v2.0.20 (*)
+│       │       ├── serde feature "alloc" (*)
+│       │       ├── serde feature "derive" (*)
+│       │       ├── p3-field feature "default" (*)
+│       │       ├── itertools feature "use_alloc" (*)
+│       │       ├── p3-maybe-rayon feature "default" (*)
+│       │       ├── p3-util feature "default" (*)
+│       │       ├── tracing feature "attributes" (*)
+│       │       ├── p3-challenger feature "default" (*)
+│       │       ├── p3-commit feature "default" (*)
+│       │       ├── p3-matrix feature "default" (*)
+│       │       ├── p3-multilinear-util feature "default" (*)
+│       │       └── p3-zk-codes feature "default"
+│       │           └── p3-zk-codes v0.7.0
+│       │               ├── rand v0.10.3 (*)
+│       │               ├── p3-field feature "default" (*)
+│       │               ├── itertools feature "use_alloc" (*)
+│       │               ├── p3-util feature "default" (*)
+│       │               ├── p3-dft feature "default" (*)
+│       │               └── p3-matrix feature "default" (*)
+│       └── p3-whir feature "default"
+│           └── p3-whir v0.7.0
+│               ├── thiserror v2.0.20 (*)
+│               ├── serde feature "alloc" (*)
+│               ├── serde feature "derive" (*)
+│               ├── p3-field feature "default" (*)
+│               ├── itertools feature "use_alloc" (*)
+│               ├── p3-maybe-rayon feature "default" (*)
+│               ├── p3-util feature "default" (*)
+│               ├── rand feature "std_rng" (*)
+│               ├── tracing feature "attributes" (*)
+│               ├── p3-challenger feature "default" (*)
+│               ├── p3-symmetric feature "default" (*)
+│               ├── p3-commit feature "default" (*)
+│               ├── p3-dft feature "default" (*)
+│               ├── p3-matrix feature "default" (*)
+│               ├── spin feature "default" (*)
+│               ├── p3-multilinear-util feature "default" (*)
+│               ├── p3-merkle-tree feature "default" (*)
+│               ├── p3-sumcheck feature "default" (*)
+│               ├── p3-zk-codes feature "default" (*)
+│               ├── hashbrown feature "default"
+│               │   ├── hashbrown v0.17.1
+│               │   │   ├── equivalent v1.0.2
+│               │   │   ├── foldhash v0.2.0
+│               │   │   └── allocator-api2 feature "alloc"
+│               │   │       └── allocator-api2 v0.2.21
+│               │   ├── hashbrown feature "allocator-api2"
+│               │   │   └── hashbrown v0.17.1 (*)
+│               │   ├── hashbrown feature "default-hasher"
+│               │   │   └── hashbrown v0.17.1 (*)
+│               │   ├── hashbrown feature "equivalent"
+│               │   │   └── hashbrown v0.17.1 (*)
+│               │   ├── hashbrown feature "inline-more"
+│               │   │   └── hashbrown v0.17.1 (*)
+│               │   └── hashbrown feature "raw-entry"
+│               │       └── hashbrown v0.17.1 (*)
+│               ├── libm feature "default"
+│               │   ├── libm v0.2.16
+│               │   └── libm feature "arch"
+│               │       └── libm v0.2.16
+│               └── p3-security feature "default"
+│                   └── p3-security v0.7.0
+│                       ├── serde feature "alloc" (*)
+│                       ├── serde feature "derive" (*)
+│                       ├── p3-field feature "default" (*)
+│                       ├── p3-util feature "default" (*)
+│                       ├── libm feature "default" (*)
+│                       └── p3-air feature "default"
+│                           └── p3-air v0.7.0
+│                               ├── serde feature "alloc" (*)
+│                               ├── serde feature "derive" (*)
+│                               ├── p3-field feature "default" (*)
+│                               ├── tracing feature "attributes" (*)
+│                               └── p3-matrix feature "default" (*)
+├── zkie-engine feature "default"
+│   └── zkie-engine v0.1.0 (<authorized-storage>)
+│       ├── serde feature "default" (*)
+│       ├── serde feature "derive" (*)
+│       ├── zkie-core feature "default" (*)
+│       ├── memmap2 feature "default"
+│       │   └── memmap2 v0.9.11
+│       │       └── libc feature "default"
+│       │           ├── libc v0.2.189
+│       │           └── libc feature "std"
+│       │               └── libc v0.2.189
+│       └── zkie-graph feature "default"
+│           └── zkie-graph v0.1.0 (<authorized-storage>)
+│               ├── bincode feature "default" (*)
+│               ├── serde feature "default" (*)
+│               ├── serde feature "derive" (*)
+│               ├── p3-field feature "default" (*)
+│               ├── sha2 feature "default" (*)
+│               └── zkie-core feature "default" (*)
+└── zkie-graph feature "default" (*)
+[dev-dependencies]
+└── serde_json feature "default"
+    ├── serde_json v1.0.154
+    │   ├── memchr v2.8.3
+    │   ├── serde_core v1.0.229
+    │   ├── itoa feature "default"
+    │   │   └── itoa v1.0.18
+    │   └── zmij feature "default"
+    │       └── zmij v1.0.23
+    └── serde_json feature "std"
+        ├── serde_json v1.0.154 (*)
+        ├── serde_core feature "std" (*)
+        └── memchr feature "std"
+            ├── memchr v2.8.3
+            └── memchr feature "alloc"
+                └── memchr v2.8.3

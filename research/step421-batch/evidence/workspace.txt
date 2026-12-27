@@ -1,0 +1,2 @@
+Release workspace build: passed. Debug workspace test targets --no-run: passed.
+Additional Release workspace test targets --no-run: failed E0599 in the legacy reduced-model test hook; no legacy runtime tests were run.

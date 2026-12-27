@@ -1,0 +1,9 @@
+site,old,new,shift,effective_elements,even_floor_quotient_half_ties,all_half_ties,upper_half_remainders,changed_integers,delta_when_changed
+ln1.normalize,Floor,half-offset,12,46080,16,37,23020,23020,1
+ln1.affine,Floor,half-offset,12,46080,27,58,22945,22945,1
+softmax_shift,RNE,half-offset,37,21960,0,0,10691,0,1
+shared_residual,RNE,half-offset,39,46080,0,0,23207,0,1
+ln2.normalize,Floor,half-offset,12,46080,20,42,23160,23160,1
+ln2.affine,Floor,half-offset,12,46080,36,58,22744,22744,1
+gelu_input,RNE,half-offset,12,184320,17,39,92233,17,1
+mlp_output,RNE,half-offset,14,46080,0,1,22999,0,1

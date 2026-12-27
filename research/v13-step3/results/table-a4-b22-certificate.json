@@ -1,0 +1,15 @@
+{
+  "a": 4,
+  "b": 22,
+  "cutoff": -256,
+  "count": 256,
+  "table_sha256": "1570044862c57eb26127b30ec7097c2fe0d3c15469f3283c868acb823c05b07e",
+  "precision_decimal": 80,
+  "checked_entries": 256,
+  "minimum_rounding_margin_index": -139,
+  "minimum_rounding_margin_numerator": "56166582075361361088043062965361806924513557787057337534429513015497630823",
+  "minimum_rounding_margin_denominator": "231584178474632390847141970017375815706539969331281128078915168015826259279872",
+  "zero_cutoff_check": "upper(exp(k0/2^a)*2^b) < 1/2 < lower(exp((k0+1)/2^a)*2^b)",
+  "method": "mpmath.iv outward intervals, exact rational comparison; implementation is not externally audited",
+  "excluded": "no authentication, lookup proof, range proof, or production verification"
+}

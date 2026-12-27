@@ -1,0 +1,20 @@
+    Checking p3-field v0.7.0
+    Checking p3-matrix v0.7.0
+    Checking p3-symmetric v0.7.0
+    Checking p3-challenger v0.7.0
+    Checking p3-dft v0.7.0
+    Checking p3-multilinear-util v0.7.0
+    Checking p3-air v0.7.0
+    Checking p3-mds v0.7.0
+    Checking p3-commit v0.7.0
+    Checking p3-zk-codes v0.7.0
+    Checking p3-poseidon1 v0.7.0
+    Checking p3-poseidon2 v0.7.0
+    Checking p3-security v0.7.0
+    Checking p3-sumcheck v0.7.0
+    Checking p3-merkle-tree v0.7.0 (<workspace>/vendor/p3-merkle-tree)
+    Checking p3-goldilocks v0.7.0
+    Checking p3-whir v0.7.0
+    Checking zkie-core v0.1.0 (<workspace>/crates/zkie-core)
+    Checking zkie-graph v0.1.0 (<workspace>/crates/zkie-graph)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.44s

@@ -1,0 +1,5 @@
+running 1 test
+test real_64_all_configs_match_independent_reference ... q10: matched=49152 c_rows=768 masked=24192; corrupted_table_and_shape=rejected
+q12: matched=49152 c_rows=768 masked=24192; corrupted_table_and_shape=rejected
+q14: matched=49152 c_rows=768 masked=24192; corrupted_table_and_shape=rejected
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s

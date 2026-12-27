@@ -1,0 +1,2 @@
+A=0 B=1295263 normalized_L=316/4096
+canonical normalized value exceeds ideal by more than 0.07

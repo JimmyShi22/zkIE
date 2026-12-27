@@ -1,0 +1,110 @@
+{
+  "attention-score/qkv/output/rescale": {
+    "pcs_open": {
+      "count": 72,
+      "inclusive_nanos": 1366192299
+    },
+    "pcs_commit": {
+      "count": 36,
+      "inclusive_nanos": 767131695
+    },
+    "range_prove": {
+      "count": 18,
+      "inclusive_nanos": 3131416263
+    },
+    "merge_prove": {
+      "count": 36,
+      "inclusive_nanos": 253962657
+    }
+  },
+  "block-output/rescale": {
+    "pcs_commit": {
+      "count": 9,
+      "inclusive_nanos": 329406808
+    },
+    "pcs_open": {
+      "count": 10,
+      "inclusive_nanos": 499695217
+    },
+    "range_prove": {
+      "count": 2,
+      "inclusive_nanos": 1243665803
+    },
+    "merge_prove": {
+      "count": 8,
+      "inclusive_nanos": 96353192
+    }
+  },
+  "gelu/rescale": {
+    "pcs_open": {
+      "count": 30,
+      "inclusive_nanos": 1561898624
+    },
+    "pcs_commit": {
+      "count": 18,
+      "inclusive_nanos": 972767117
+    },
+    "range_prove": {
+      "count": 6,
+      "inclusive_nanos": 3874890760
+    },
+    "merge_prove": {
+      "count": 18,
+      "inclusive_nanos": 312051892
+    }
+  },
+  "ln2/output/rescale": {
+    "pcs_open": {
+      "count": 96,
+      "inclusive_nanos": 1448006460
+    },
+    "pcs_commit": {
+      "count": 60,
+      "inclusive_nanos": 809538046
+    },
+    "range_prove": {
+      "count": 18,
+      "inclusive_nanos": 3353106615
+    },
+    "merge_prove": {
+      "count": 60,
+      "inclusive_nanos": 272459195
+    }
+  },
+  "ln2/rescale": {
+    "pcs_commit": {
+      "count": 24,
+      "inclusive_nanos": 256876233
+    },
+    "pcs_open": {
+      "count": 27,
+      "inclusive_nanos": 433149113
+    },
+    "range_prove": {
+      "count": 6,
+      "inclusive_nanos": 1034356970
+    },
+    "merge_prove": {
+      "count": 21,
+      "inclusive_nanos": 84032520
+    }
+  },
+  "softmax/exp-lookup/rescale": {
+    "pcs_open": {
+      "count": 19,
+      "inclusive_nanos": 1149002425
+    },
+    "pcs_commit": {
+      "count": 13,
+      "inclusive_nanos": 727993221
+    },
+    "range_prove": {
+      "count": 3,
+      "inclusive_nanos": 2743884171
+    },
+    "merge_prove": {
+      "count": 13,
+      "inclusive_nanos": 214399848
+    }
+  }
+}

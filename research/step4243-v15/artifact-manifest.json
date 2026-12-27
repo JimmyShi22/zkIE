@@ -1,0 +1,88 @@
+{
+  "baseline": "fc8264dd8cf74e8a640097ef85480f16e437a3af",
+  "tested_rust_tree": "e9eb5a6822a0bd80206926636f7550d41e10638b",
+  "model_identity": "f7b7a342ce67d8afa4c52af8b37def8e7fb071c049d8591996ae5f3010b0374c",
+  "artifacts": {
+    "acceptance-60.log": {
+      "bytes": 5476,
+      "sha256": "b6fd7958d81618864a22bdbd9d97e5ad11913e0611a0ef37175e9effb0a35f11"
+    },
+    "acceptance-64.log": {
+      "bytes": 3160,
+      "sha256": "19b4ce0ad8ada7d828951c449f6b2b3e11d517e0aaaa6913841221102a431839"
+    },
+    "acceptance-independent60.log": {
+      "bytes": 1080,
+      "sha256": "f433d24426dbf22a247b6d0dc59efe6dc3dbc87e8c0f7f9b1feed331709c2140"
+    },
+    "acceptance-16.log": {
+      "bytes": 159,
+      "sha256": "fae3f86bf70247aa0587cbf6c0542df8363fcf198f5a4743c984734cf5992ef0"
+    },
+    "acceptance-512.log": {
+      "bytes": 151,
+      "sha256": "eb5fe8c33f506bcb0cd9319cb1c9e75625988610db02f8763473f3cd6c043b6d"
+    },
+    "acceptance-workspace.log": {
+      "bytes": 61526,
+      "sha256": "52ec8b465f5deb5659e975cab7d8c0c80fd258433caf0806ac9c0bffe85881a7"
+    },
+    "acceptance-debug.log": {
+      "bytes": 29452,
+      "sha256": "22a584ec890c58230e0b59cdcd1e20181293757022d959c759321ed5044e9e71"
+    },
+    "acceptance-build.log": {
+      "bytes": 298,
+      "sha256": "553dca859bf72bc80a9c5f96607abfb3d1a074a0e02488292ce8e45991a09209"
+    },
+    "acceptance-fmt.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "acceptance-proof60.bin": {
+      "bytes": 10154905,
+      "sha256": "f4407ce9a888b61d2871179d8237aedecdca60c33173d0bd709498fab78ab939"
+    },
+    "acceptance-publication.bin": {
+      "bytes": 1156029,
+      "sha256": "72a7c4e49a3f29f52fd9372173821cd211ec225f404e042160d9cdf1cdb58ebd"
+    },
+    "acceptance-publication-id.bin": {
+      "bytes": 32,
+      "sha256": "091acf3fb12b8a5256a7954ee3bd137ebdfd84e632b85aa93fc8a50503ce123d"
+    },
+    "full-reference-retry.log": {
+      "bytes": 1281,
+      "sha256": "530812258deb4f5831691332f6508b88092aba7b093789136aada55659858dc2"
+    },
+    "reference/reference60-c.i64le": {
+      "bytes": 5760,
+      "sha256": "4eb19d93a5620575a0615e84acd0da57f826eefd115de81f1b9bb59cef635c31"
+    },
+    "reference/reference60-ln.i64le": {
+      "bytes": 368640,
+      "sha256": "93420aa431614e5b1ae8473f5f5fa56d6bdc1549a4818fc067330ee57e9426fe"
+    },
+    "reference/reference60-padded.i64le": {
+      "bytes": 393216,
+      "sha256": "baaf8f3eee1069b8f05d226fd486d3e2c920c85342a9b4dbb55a4b4f4261ccdd"
+    },
+    "reference/reference60-qkv.i64le": {
+      "bytes": 1105920,
+      "sha256": "87afd4259a472eaf6ee2b890c4e19e06a0d01666c32afab3929d3c881a873818"
+    },
+    "reference/reference60-score.i64le": {
+      "bytes": 345600,
+      "sha256": "07527b8e5f3c47fa8ad15e8c83d279cb6674395f2cc68cf82ff5db0002537142"
+    },
+    "reference/reference60.i64le": {
+      "bytes": 345600,
+      "sha256": "fbc638015266db071a66fbcca171e4a412cc458248d126ea18d3a0f6f0996d95"
+    },
+    "reference/reference60.json": {
+      "bytes": 1281,
+      "sha256": "530812258deb4f5831691332f6508b88092aba7b093789136aada55659858dc2"
+    }
+  },
+  "storage": "Large fixture data, raw logs, public publication and proof remain in the authorized evidence store; repository summaries omit machine-specific paths."
+}

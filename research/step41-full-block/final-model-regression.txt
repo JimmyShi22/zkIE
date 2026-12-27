@@ -1,0 +1,183 @@
+   Compiling zkie-poc-mul v0.1.0 (<workspace>/models/poc-mul)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.35s
+     Running unittests src/lib.rs (<target>/debug/deps/zkie_poc_mul-e7d97d9d59b383ca)
+
+running 13 tests
+test dot_product::linear_tests::shared_input_and_verifier_owned_row_order ... ok
+test dot_product::tests::independent_statement_and_authenticated_terminals ... ok
+test native_linear_lookup::tests::lookup_rejects_padding_even_when_padded_value_matches ... ok
+test native_linear_lookup::tests::native_trace_proves_and_verifier_rejects_changed_public_context ... ok
+test native_linear_lookup::tests::optional_node_logging_preserves_output_and_verification ... ok
+test native_linear_lookup::tests::self_consistent_lookup_cannot_disconnect_from_committed_addition ... ok
+test v13_attention_graph::tests::approved_graph_id_binds_static_identity ... ok
+test v13_block_numeric::tests::deterministic ... ok
+test v13_block_numeric::tests::explicit_input_is_checked ... ok
+test v13_block_numeric::tests::later_input_does_not_change_earlier_attention ... ok
+test v13_block_numeric::tests::recorded_integer_witness_matches_numeric_inputs_and_is_consistent ... ok
+test v13_block_numeric::tests::rne_sign_and_ties ... ok
+test v13_block_numeric::tests::softmax_is_causal_and_valid ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+     Running tests/add_mul.rs (<target>/debug/deps/add_mul-f171f7e9236b7078)
+
+running 1 test
+test exact_addition_feeds_authenticated_multiplication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/add_mul_model.rs (<target>/debug/deps/add_mul_model-fac9110edb099e85)
+
+running 1 test
+test independent_verifier_checks_add_mul_and_all_trusted_roots ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/broadcast_sum_graph.rs (<target>/debug/deps/broadcast_sum_graph-92956e374de3f808)
+
+running 1 test
+test engine_proves_broadcast_sum_and_rejects_wrong_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/data_node_real.rs (<target>/debug/deps/data_node_real-c3708f727fca0af4)
+
+running 1 test
+test real_static_dynamic_and_virtual_terminals_fail_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/op_node_real.rs (<target>/debug/deps/op_node_real-b968bee2bb1a0c10)
+
+running 1 test
+test mul_reduction_authenticates_real_terminals ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/roundtrip.rs (<target>/debug/deps/roundtrip-8b69dd1df31d117f)
+
+running 1 test
+test separate_verifier_checks_trusted_statement_and_real_proof ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/two_mul_chain.rs (<target>/debug/deps/two_mul_chain-55ec3ef21babd0f0)
+
+running 1 test
+test two_real_reductions_share_the_intermediate_claim ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/v13_arithmetic_research.rs (<target>/debug/deps/v13_arithmetic_research-abb9309f486c41da)
+
+running 1 test
+test bounded_mul_and_addmul_use_computed_request_context ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/v13_attention_research.rs (<target>/debug/deps/v13_attention_research-984990ee50f2d859)
+
+running 4 tests
+test causal_prefix_masks_all_invalid_positions ... ok
+test complete_restricted_attention_model_reuses_integer_context ... ok
+test single_valid_key_and_domain_boundaries ... ok
+test stale_context_triggers_new_integer_compute ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 195.73s
+
+     Running tests/v13_block_isqrt.rs (<target>/debug/deps/v13_block_isqrt-9005a6a1d74ff0bf)
+
+running 2 tests
+test recorded_block_roots_have_component_proof ... ok
+test sampled_block_roots_fit_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.60s
+
+     Running tests/v13_block_q8_exp.rs (<target>/debug/deps/v13_block_q8_exp-07f12bfbef4a10a2)
+
+running 2 tests
+test recorded_attention_rows_have_standalone_exp_proof ... ok
+test sampled_attention_rows_match_fixed_exp_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.23s
+
+     Running tests/v13_block_q8_gelu.rs (<target>/debug/deps/v13_block_q8_gelu-2f3458437828bd28)
+
+running 2 tests
+test actual_generated_rows_match ... ok
+test actual_rows_component_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.39s
+
+     Running tests/v13_block_variable_rne.rs (<target>/debug/deps/v13_block_variable_rne-22291bae25c7b633)
+
+running 2 tests
+test recorded_block_rounding_batch_has_component_proof ... ok
+test sampled_block_rounding_records_fit_variable_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.83s
+
+     Running tests/v13_full_block_graph.rs (<target>/debug/deps/v13_full_block_graph-8a74136d1ab793fa)
+
+running 1 test
+test full_graph_compute_matches_each_numeric_stage ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.02s
+
+     Running tests/v13_full_block_model.rs (<target>/debug/deps/v13_full_block_model-109c94afdbd353e3)
+
+running 1 test
+test model_commit_inference_and_request_binding ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.41s
+
+     Running tests/v13_linear_lookup_research.rs (<target>/debug/deps/v13_linear_lookup_research-041240820df803a2)
+
+running 1 test
+test exact_linear_lookup_has_bound_index_table_and_request ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/v13_packed_layernorm_graph.rs (<target>/debug/deps/v13_packed_layernorm_graph-c8cb73e7eba2472b)
+
+running 1 test
+test first_layernorm_graph_matches_block_and_proves ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.67s
+
+     Running tests/v13_packed_softmax_graph.rs (<target>/debug/deps/v13_packed_softmax_graph-d145d5288c273f30)
+
+running 2 tests
+test real_block_causal_softmax_graph_merged ... ok
+test real_block_causal_softmax_graph_unmerged ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 357.46s
+
+     Running tests/v13_two_query_research.rs (<target>/debug/deps/v13_two_query_research-70ddf6de15a901fe)
+
+running 1 test
+test two_causal_rows_share_score_and_mask_proofs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.46s
+
+     Running tests/whir_mul_graph.rs (<target>/debug/deps/whir_mul_graph-07d5080394cf0a97)
+
+running 2 tests
+test fixed_multiplication_graph_verifies_real_openings_and_public_output ... ok
+test unified_model_proves_multiple_elements_from_one_native_trace ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/whir_shared_transcript.rs (<target>/debug/deps/whir_shared_transcript-5cace0add66663df)
+
+running 8 tests
+test context_framing_distinguishes_different_labels_and_messages ... ok
+test core_linear_sumcheck_authenticates_whir_terminal ... ok
+test elementwise_mul_output_reduces_to_two_authenticated_inputs ... ok
+test product_sumcheck_two_authenticated_whir_terminals ... ok
+test prover_data_cannot_be_opened_in_an_unbound_context ... ok
+test same_committed_node_verifies_two_independent_openings_in_order ... ok
+test shared_context_sumcheck_and_whir_roundtrip_and_rejections ... ok
+test unsupported_versions_and_bad_shapes_reject ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s

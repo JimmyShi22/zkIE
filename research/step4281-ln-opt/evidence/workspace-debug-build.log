@@ -1,0 +1,565 @@
+warning: function `backend_bound` is never used
+  --> crates/zkie-core/src/test_support.rs:21:15
+   |
+21 | pub(crate) fn backend_bound(p: Parameters, binding: Vec<u8>) -> Result<Backend, Error> {
+   |               ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-core` (lib test) generated 1 warning
+warning: unused import: `Backend`
+  --> crates/zkie-graph/src/claim/merge.rs:48:32
+   |
+48 |     use zkie_core::pcs::whir::{Backend, Parameters};
+   |                                ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1218:13
+     |
+1218 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1191:25: 1191:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1218 -             drop(check);
+1218 +             let _ = check;
+     |
+
+warning: unused import: `Backend`
+ --> crates/zkie-core/tests/multipoint_dimensions.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (lib test) generated 2 warnings (run `cargo fix --lib -p zkie-graph --tests` to apply 1 suggestion)
+warning: `zkie-core` (test "multipoint_dimensions") generated 1 warning (run `cargo fix --test "multipoint_dimensions" -p zkie-core` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/linear_natural.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/rescale_numeric.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/matrix_real.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/matrix_virtual.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/normalize_research.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `backend_bound` is never used
+  --> crates/zkie-engine/src/test_support.rs:13:15
+   |
+13 | pub(crate) fn backend_bound(p: Parameters, binding: Vec<u8>) -> Result<Backend, Error> {
+   |               ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "linear_natural") generated 1 warning (run `cargo fix --test "linear_natural" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "rescale_numeric") generated 1 warning (run `cargo fix --test "rescale_numeric" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "matrix_real") generated 1 warning (run `cargo fix --test "matrix_real" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "matrix_virtual") generated 1 warning (run `cargo fix --test "matrix_virtual" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "normalize_research") generated 1 warning (run `cargo fix --test "normalize_research" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-engine` (lib test) generated 1 warning
+warning: function `compile` is never used
+   --> models/gpt2-124m-block/src/graph/attention_value.rs:169:15
+    |
+169 | pub(crate) fn compile(
+    |               ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `attention_value_dag` is never used
+   --> models/gpt2-124m-block/src/model/causal_softmax.rs:391:19
+    |
+198 | impl CausalSoftmaxComponent {
+    | --------------------------- method in this implementation
+...
+391 |     pub(crate) fn attention_value_dag(
+    |                   ^^^^^^^^^^^^^^^^^^^
+
+warning: fields `output` and `remainder` are never read
+  --> models/gpt2-124m-block/src/model/ln2.rs:17:16
+   |
+15 | pub(crate) struct Witness {
+   |                   ------- fields in this struct
+16 |     pub(crate) input: Input,
+17 |     pub(crate) output: layer_norm::Output,
+   |                ^^^^^^
+18 |     pub(crate) inner: layer_norm::Witness,
+19 |     pub(crate) remainder: Vec<i64>,
+   |                ^^^^^^^^^
+
+warning: method `precision` is never used
+   --> models/gpt2-124m-block/src/model/ln2.rs:139:19
+    |
+ 21 | impl Component {
+    | -------------- method in this implementation
+...
+139 |     pub(crate) fn precision(&self) -> Config {
+    |                   ^^^^^^^^^
+
+warning: unused import: `Backend`
+ --> crates/zkie-engine/tests/sub_real.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-engine/tests/broadcast_sum_graph.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-engine/tests/tensor_dimension_graph.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-engine/tests/composable_real.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Commitment, GoldilocksSumcheckField as F, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/protocol_versions.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (lib) generated 4 warnings
+warning: `zkie-engine` (test "sub_real") generated 1 warning (run `cargo fix --test "sub_real" -p zkie-engine` to apply 1 suggestion)
+warning: `zkie-engine` (test "broadcast_sum_graph") generated 1 warning (run `cargo fix --test "broadcast_sum_graph" -p zkie-engine` to apply 1 suggestion)
+warning: `zkie-engine` (test "tensor_dimension_graph") generated 1 warning (run `cargo fix --test "tensor_dimension_graph" -p zkie-engine` to apply 1 suggestion)
+warning: `zkie-engine` (test "composable_real") generated 1 warning (run `cargo fix --test "composable_real" -p zkie-engine` to apply 1 suggestion)
+warning: `zkie-graph` (test "protocol_versions") generated 1 warning (run `cargo fix --test "protocol_versions" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `component_test_support::causal_softmax::Proof`
+   --> models/gpt2-124m-block/tests/causal_softmax_model.rs:190:27
+    |
+190 |         block::Statement, component_test_support::causal_softmax::Proof,
+    |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `component_test_support::causal_softmax::Proof`
+   --> models/gpt2-124m-block/tests/causal_softmax_model.rs:398:9
+    |
+398 |         component_test_support::causal_softmax::Proof,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `Backend`
+ --> models/gpt2-124m-block/tests/shape512.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "causal_softmax_model") generated 2 warnings (run `cargo fix --test "causal_softmax_model" -p zkie-gpt2-124m-block` to apply 2 suggestions)
+warning: `zkie-gpt2-124m-block` (test "shape512") generated 1 warning (run `cargo fix --test "shape512" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> models/gpt2-block/tests/v13_packed_layernorm_graph.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> models/gpt2-block/tests/floor_division_graph.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-block` (test "v13_packed_layernorm_graph") generated 1 warning (run `cargo fix --test "v13_packed_layernorm_graph" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-gpt2-block` (test "floor_division_graph") generated 1 warning (run `cargo fix --test "floor_division_graph" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: unused import: `Backend`
+   --> models/gpt2-124m-block/tests/batch.rs:153:40
+    |
+153 |             use zkie_core::pcs::whir::{Backend, Scalar};
+    |                                        ^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "batch") generated 1 warning (run `cargo fix --test "batch" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: unused import: `Backend`
+  --> models/gpt2-block/tests/v13_block_q8_exp.rs:30:32
+   |
+30 |     use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+   |                                ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-block` (test "v13_block_q8_exp") generated 1 warning (run `cargo fix --test "v13_block_q8_exp" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-gpt2-124m-block` (lib test) generated 2 warnings (2 duplicates)
+warning: unused import: `Backend`
+  --> models/gpt2-block/tests/v13_block_variable_rne.rs:28:32
+   |
+28 |     use zkie_core::pcs::whir::{Backend, Parameters};
+   |                                ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+  --> models/gpt2-block/tests/v13_block_isqrt.rs:21:32
+   |
+21 |     use zkie_core::pcs::whir::{Backend, Parameters};
+   |                                ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+   --> models/gpt2-124m-block/tests/model.rs:141:40
+    |
+141 |             use zkie_core::pcs::whir::{Backend, Scalar};
+    |                                        ^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `slots` and `root` are never read
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:13:9
+   |
+11 | pub struct Built {
+   |            ----- fields in this struct
+12 |     pub plan: Plan,
+13 |     pub slots: HashMap<&'static str, Slot>,
+   |         ^^^^^
+14 |     pub root: Slot,
+   |         ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+
+warning: `zkie-gpt2-block` (test "v13_block_variable_rne") generated 1 warning (run `cargo fix --test "v13_block_variable_rne" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-gpt2-block` (test "v13_block_isqrt") generated 1 warning (run `cargo fix --test "v13_block_isqrt" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-gpt2-124m-block` (test "model") generated 3 warnings (run `cargo fix --test "model" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> models/gpt2-block/tests/v13_block_q8_gelu.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> models/gpt2-124m-block/tests/lmin_branch.rs:5:28
+  |
+5 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variants `Mean` and `Output` are never constructed
+ --> models/gpt2-124m-block/tests/common/legacy_graph.rs:7:5
+  |
+6 | pub enum GraphKind {
+  |          --------- variants in this enum
+7 |     Mean,
+  |     ^^^^
+8 |     Scale,
+9 |     Output(usize),
+  |     ^^^^^^
+  |
+  = note: `GraphKind` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-block` (test "v13_block_q8_gelu") generated 1 warning (run `cargo fix --test "v13_block_q8_gelu" -p zkie-gpt2-block` to apply 1 suggestion)
+warning: `zkie-gpt2-124m-block` (test "lmin_branch") generated 3 warnings (1 duplicate) (run `cargo fix --test "lmin_branch" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: unused import: `Backend`
+   --> models/gpt2-124m-block/tests/graph_compute.rs:111:44
+    |
+111 |                 use zkie_core::pcs::whir::{Backend, Parameters};
+    |                                            ^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `build_with_spec` is never used
+  --> models/gpt2-124m-block/tests/common/legacy_graph.rs:56:8
+   |
+56 | pub fn build_with_spec(
+   |        ^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/exp_lookup_research.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/op_node_real_fixture.rs:2:17
+  |
+2 |     pcs::whir::{Backend, Context, GoldilocksSumcheckField, Parameters, Scalar},
+  |                 ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/exp_tail_research.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-gpt2-124m-block` (test "graph_compute") generated 2 warnings (run `cargo fix --test "graph_compute" -p zkie-gpt2-124m-block` to apply 1 suggestion)
+warning: `zkie-graph` (test "exp_lookup_research") generated 1 warning (run `cargo fix --test "exp_lookup_research" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "op_node_real_fixture") generated 1 warning (run `cargo fix --test "op_node_real_fixture" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "exp_tail_research") generated 1 warning (run `cargo fix --test "exp_tail_research" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/builder_parameters.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/linear_rescale_real.rs:4:28
+  |
+4 | use zkie_core::pcs::whir::{Backend, Parameters};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/rescale_exp_research.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/softmax_proof_research.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/max_exp_research.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "builder_parameters") generated 1 warning (run `cargo fix --test "builder_parameters" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "linear_rescale_real") generated 1 warning (run `cargo fix --test "linear_rescale_real" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "rescale_exp_research") generated 1 warning (run `cargo fix --test "rescale_exp_research" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "softmax_proof_research") generated 1 warning (run `cargo fix --test "softmax_proof_research" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "max_exp_research") generated 1 warning (run `cargo fix --test "max_exp_research" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/max_research.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/rescale.rs:2:28
+  |
+2 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/data_node_real_fixture.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/claim_external.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Backend`
+ --> crates/zkie-graph/tests/linear_virtual.rs:3:28
+  |
+3 | use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-graph` (test "max_research") generated 1 warning (run `cargo fix --test "max_research" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "rescale") generated 1 warning (run `cargo fix --test "rescale" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "data_node_real_fixture") generated 1 warning (run `cargo fix --test "data_node_real_fixture" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "claim_external") generated 1 warning (run `cargo fix --test "claim_external" -p zkie-graph` to apply 1 suggestion)
+warning: `zkie-graph` (test "linear_virtual") generated 1 warning (run `cargo fix --test "linear_virtual" -p zkie-graph` to apply 1 suggestion)
+warning: unused import: `Backend`
+ --> crates/zkie-core/tests/serial_sumcheck.rs:1:28
+  |
+1 | use zkie_core::pcs::whir::{Backend, GoldilocksSumcheckField as F, Parameters, Scalar};
+  |                            ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-core` (test "serial_sumcheck") generated 1 warning (run `cargo fix --test "serial_sumcheck" -p zkie-core` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+  Executable unittests src/lib.rs (<TEST_PATH>)
+  Executable tests/add_mul_fixture.rs (<TEST_PATH>)
+  Executable tests/bounded_max.rs (<TEST_PATH>)
+  Executable tests/constant_divisor.rs (<TEST_PATH>)
+  Executable tests/constant_floor.rs (<TEST_PATH>)
+  Executable tests/logup_tensor.rs (<TEST_PATH>)
+  Executable tests/metrics_scopes.rs (<TEST_PATH>)
+  Executable tests/multipoint_dimensions.rs (<TEST_PATH>)
+  Executable tests/native_broadcast.rs (<TEST_PATH>)
+  Executable tests/pcs_execution.rs (<TEST_PATH>)
+  Executable tests/q14_lookup_link.rs (<TEST_PATH>)
+  Executable tests/range_dimensions.rs (<TEST_PATH>)
+  Executable tests/row_sum.rs (<TEST_PATH>)
+  Executable tests/serial_sumcheck.rs (<TEST_PATH>)
+  Executable tests/tensor_projection.rs (<TEST_PATH>)
+  Executable tests/tensor_range_fixture.rs (<TEST_PATH>)
+  Executable tests/tensor_views.rs (<TEST_PATH>)
+  Executable tests/two_mul_chain_fixture.rs (<TEST_PATH>)
+  Executable tests/wide_floor.rs (<TEST_PATH>)
+  Executable unittests src/lib.rs (<TEST_PATH>)
+  Executable tests/broadcast_sum_graph.rs (<TEST_PATH>)
+  Executable tests/composable_real.rs (<TEST_PATH>)
+  Executable tests/scheduler.rs (<TEST_PATH>)
+  Executable tests/sub_real.rs (<TEST_PATH>)
+  Executable tests/tensor_dimension_graph.rs (<TEST_PATH>)
+  Executable unittests src/lib.rs (<TEST_PATH>)
+  Executable tests/attention_score_model.rs (<TEST_PATH>)
+  Executable tests/batch.rs (<TEST_PATH>)
+  Executable tests/causal_softmax_inference.rs (<TEST_PATH>)
+  Executable tests/causal_softmax_model.rs (<TEST_PATH>)
+  Executable tests/config_binding.rs (<TEST_PATH>)
+  Executable tests/graph_compute.rs (<TEST_PATH>)
+  Executable tests/graph_inventory.rs (<TEST_PATH>)
+  Executable tests/lmin_branch.rs (<TEST_PATH>)
+  Executable tests/ln2_wide_numeric.rs (<TEST_PATH>)
+  Executable tests/model.rs (<TEST_PATH>)
+  Executable tests/numeric_reference.rs (<TEST_PATH>)
+  Executable tests/qkv_compute.rs (<TEST_PATH>)
+  Executable tests/qkv_model.rs (<TEST_PATH>)
+  Executable tests/shape512.rs (<TEST_PATH>)
+  Executable unittests src/lib.rs (<TEST_PATH>)
+  Executable tests/bounded_epsilon_graph.rs (<TEST_PATH>)
+  Executable tests/bounded_mean_graph.rs (<TEST_PATH>)
+  Executable tests/claim_bridge.rs (<TEST_PATH>)
+  Executable tests/floor_division_graph.rs (<TEST_PATH>)
+  Executable tests/fused_relation_graph.rs (<TEST_PATH>)
+  Executable tests/limb_carry.rs (<TEST_PATH>)
+  Executable tests/model.rs (<TEST_PATH>)
+  Executable tests/multi_output_claims.rs (<TEST_PATH>)
+  Executable tests/range_shared_bits.rs (<TEST_PATH>)
+  Executable tests/reciprocal_mean.rs (<TEST_PATH>)
+  Executable tests/reciprocal_product.rs (<TEST_PATH>)
+  Executable tests/reciprocal_product_remainders.rs (<TEST_PATH>)
+  Executable tests/reciprocal_statistics.rs (<TEST_PATH>)
+  Executable tests/row_product.rs (<TEST_PATH>)
+  Executable tests/v13_block_isqrt.rs (<TEST_PATH>)
+  Executable tests/v13_block_q8_exp.rs (<TEST_PATH>)
+  Executable tests/v13_block_q8_gelu.rs (<TEST_PATH>)
+  Executable tests/v13_block_variable_rne.rs (<TEST_PATH>)
+  Executable tests/v13_full_block_graph.rs (<TEST_PATH>)
+  Executable tests/v13_full_block_model.rs (<TEST_PATH>)
+  Executable tests/v13_packed_layernorm_graph.rs (<TEST_PATH>)
+  Executable tests/v13_packed_softmax_graph.rs (<TEST_PATH>)
+  Executable tests/wide_floor_graph.rs (<TEST_PATH>)
+  Executable unittests src/lib.rs (<TEST_PATH>)
+  Executable tests/attention_value_tensor.rs (<TEST_PATH>)
+  Executable tests/blocked_tensor_opening.rs (<TEST_PATH>)
+  Executable tests/builder_parameters.rs (<TEST_PATH>)
+  Executable tests/causal_softmax_compute.rs (<TEST_PATH>)
+  Executable tests/causal_softmax_lookup.rs (<TEST_PATH>)
+  Executable tests/causal_softmax_rows.rs (<TEST_PATH>)
+  Executable tests/causal_softmax_tensor.rs (<TEST_PATH>)
+  Executable tests/claim_external.rs (<TEST_PATH>)
+  Executable tests/claim_orientation.rs (<TEST_PATH>)
+  Executable tests/data_node_real_fixture.rs (<TEST_PATH>)
+  Executable tests/exp_lookup_research.rs (<TEST_PATH>)
+  Executable tests/exp_tail_research.rs (<TEST_PATH>)
+  Executable tests/linear_natural.rs (<TEST_PATH>)
+  Executable tests/linear_rescale_real.rs (<TEST_PATH>)
+  Executable tests/linear_static_bound_checkpoint.rs (<TEST_PATH>)
+  Executable tests/linear_virtual.rs (<TEST_PATH>)
+  Executable tests/matrix_real.rs (<TEST_PATH>)
+  Executable tests/matrix_virtual.rs (<TEST_PATH>)
+  Executable tests/max_exp_research.rs (<TEST_PATH>)
+  Executable tests/max_research.rs (<TEST_PATH>)
+  Executable tests/native_broadcast.rs (<TEST_PATH>)
+  Executable tests/normalize_research.rs (<TEST_PATH>)
+  Executable tests/op_node_real_fixture.rs (<TEST_PATH>)
+  Executable tests/port_binding.rs (<TEST_PATH>)
+  Executable tests/protocol_versions.rs (<TEST_PATH>)
+  Executable tests/q14_round_tail_lookup.rs (<TEST_PATH>)
+  Executable tests/repeated_prefix.rs (<TEST_PATH>)
+  Executable tests/rescale.rs (<TEST_PATH>)
+  Executable tests/rescale_exp_research.rs (<TEST_PATH>)
+  Executable tests/rescale_numeric.rs (<TEST_PATH>)
+  Executable tests/rne_score.rs (<TEST_PATH>)
+  Executable tests/softmax_proof_research.rs (<TEST_PATH>)
+  Executable tests/whir_shared_transcript_fixture.rs (<TEST_PATH>)
+  Executable unittests src/lib.rs (<TEST_PATH>)
+  Executable tests/instance_precision.rs (<TEST_PATH>)
+  Executable tests/model_benchmark.rs (<TEST_PATH>)
+  Executable tests/v13_arithmetic_research.rs (<TEST_PATH>)

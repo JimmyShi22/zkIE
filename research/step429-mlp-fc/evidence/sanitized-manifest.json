@@ -1,0 +1,72 @@
+[
+  {
+    "path": "candidate-independent.log",
+    "sha256": "738f46675c76faf4866a78e814b46803a7f623c4692948206e35598859210547",
+    "bytes": 549
+  },
+  {
+    "path": "check.log",
+    "sha256": "5802167886c01b664230f3e2e472e2a7370e85b9b203e45daf0ed91fdfa4cb03",
+    "bytes": 5405
+  },
+  {
+    "path": "check2.log",
+    "sha256": "7066dbc272b8795fd43f8bec749b5f44b87fdcd7ea4dbd764c202810ae3fc6c6",
+    "bytes": 7599
+  },
+  {
+    "path": "compile-failure-59ab5f7-final-build.log",
+    "sha256": "f06a4ced3ca8cfdfa6cb2d6d7d054211d0ae8b186f5bcff244ce1de7289bc95a",
+    "bytes": 4071
+  },
+  {
+    "path": "final-buckets.log",
+    "sha256": "642a104ca7e2e702cf4dfb840e49c2378fd1039fb0e9cd60165c7a72ae2d3a05",
+    "bytes": 562
+  },
+  {
+    "path": "final-build.log",
+    "sha256": "90b01786b0ac6b7fe6cffa223210670315673fc849e12d2e7c377f0e9f000c01",
+    "bytes": 3801
+  },
+  {
+    "path": "final-independent.log",
+    "sha256": "2f2c31ec8ee11073d5c43dc48b0181012bcf2a65f829c2a4e126e97afc82220a",
+    "bytes": 307
+  },
+  {
+    "path": "final-model.log",
+    "sha256": "025df06ce2756205cdefa5cd5ed1e4a44f45d6be56320ef3eba33e630c5045f5",
+    "bytes": 52210
+  },
+  {
+    "path": "final-precision.log",
+    "sha256": "e20e6588b28c9d1dfda31d74a618b0c97c5098c4dcb1d481c79197b6d2f786b8",
+    "bytes": 165
+  },
+  {
+    "path": "fmt-check.log",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "path": "numeric.log",
+    "sha256": "feb2fc389e0fa2c05331f8bb380b840f66a66dbe22a604d5f1c9c0cde89986fd",
+    "bytes": 2534
+  },
+  {
+    "path": "release.log",
+    "sha256": "0c4295084daa0b67a8793733bef5d1b5b575b669b40fa04e515fe422aba2e1bd",
+    "bytes": 29026
+  },
+  {
+    "path": "targeted.log",
+    "sha256": "01f3a31357b8926979d20d1589a6e367a67663fa2a847acffa0370832b9bfa4f",
+    "bytes": 6431
+  },
+  {
+    "path": "workspace.log",
+    "sha256": "d547f47171f1cc343547a20d9c1aa137b16754edbeaaa40579485f19e1a72b90",
+    "bytes": 70833
+  }
+]

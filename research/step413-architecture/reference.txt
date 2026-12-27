@@ -1,0 +1,1 @@
+20 seeds, generated and independent inputs; 520 stage vectors exactly match

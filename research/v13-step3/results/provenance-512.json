@@ -1,0 +1,16 @@
+{
+  "capture_sha256": "b0ae794d11c8eb20bf63bd410771af7271723a80bd6ce7d834d90c172fb95fdd",
+  "manifest_sha256": "878da4ed39fa8a9f89be7fdd39ee09f4d439722d967ddb0f3a20ae7ba67b9954",
+  "binary_sha256": "eeb5792e719dc125ba34a956a5a52eb2d49a15c805c579f2f1735799c818f7d7",
+  "table_sha256": "63ed70e11826e5a884424b5235aa2e0ec02e75dbff54a34575e5c6f7ef18433e",
+  "a": 8,
+  "b": 22,
+  "h": 22,
+  "cutoff": -4082,
+  "table_count": 4082,
+  "table_generation": "numpy float64 exp and rint, not certified",
+  "reference": "independent numpy integer RNE, same unverified table",
+  "native": "same-forward FP32 X, P, V",
+  "error_scope": "standalone softmax replacement, not full integer model or proof",
+  "np_version": "2.4.6"
+}

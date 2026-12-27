@@ -1,0 +1,29 @@
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+    --> crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1230:13
+     |
+1230 |             drop(check);
+     |             ^^^^^-----^
+     |                  |
+     |                  argument has type `{closure@crates/zkie-graph/src/node/op_node/arithmetic_program.rs:1203:25: 1203:36}`
+     |
+     = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+     |
+1230 -             drop(check);
+1230 +             let _ = check;
+     |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running unittests src/lib.rs (<test-path>)
+
+running 7 tests
+test claim::terminal::committed_terminal_tests::committed_terminal_checks_every_verifier_claim_against_the_same_expected_root ... ok
+test claim::terminal::committed_terminal_tests::committed_terminal_rejects_missing_extra_or_wrong_claims_and_openings ... ok
+test claim::terminal::product_terminal_tests::requires_both_openings_and_their_product ... ok
+test claim::terminal::public_multilinear_tests::evaluates_verifier_table_and_rejects_wrong_claim_or_shape ... ok
+test claim::terminal::public_multilinear_tests::exact_scaling_commutes_with_multilinear_evaluation ... ok
+test claim::terminal::public_multilinear_tests::scale_does_not_authorize_a_nonmatching_target ... ok
+test claim::terminal::public_terminal_tests::terminal_checks_claim_against_caller_owned_public_data ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 67 filtered out; finished in 0.00s

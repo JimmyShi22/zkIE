@@ -1,0 +1,655 @@
+   Compiling zkie-core v0.1.0 (<path>)
+   Compiling zkie-graph v0.1.0 (<path>)
+   Compiling zkie-poc-arithmetic v0.1.0 (<path>)
+   Compiling zkie-poc-attention v0.1.0 (<path>)
+   Compiling zkie-poc-linear-lookup v0.1.0 (<path>)
+   Compiling zkie-poc-two-query v0.1.0 (<path>)
+   Compiling zkie-legacy-research v0.1.0 (<path>)
+   Compiling zkie-poc-mul v0.1.0 (<path>)
+warning: calls to `std::mem::drop` with a value that implements `Copy` does nothing
+   --> crates/zkie-graph/src/arithmetic_program.rs:450:4
+    |
+450 |    drop(check);
+    |    ^^^^^-----^
+    |         |
+    |         argument has type `{closure@crates/zkie-graph/src/arithmetic_program.rs:436:14: 436:24}`
+    |
+    = note: `#[warn(dropping_copy_types)]` on by default
+help: use `let _ = ...` to ignore the expression or result
+    |
+450 -    drop(check);
+450 +    let _ = check;
+    |
+
+warning: `zkie-graph` (lib test) generated 1 warning
+warning: field `nanos` is never read
+  --> models/poc-mul/src/../../gpt2-block/src/numeric.rs:88:52
+   |
+86 | pub struct Trace {
+   |            ----- field in this struct
+87 |  pub seed:u64,pub input:Vec<Vec<i128>>,
+88 |  pub stages:Vec<(&'static str,Vec<Vec<i128>>)>,pub nanos:Vec<(&'static str,u128)>,
+   |                                                    ^^^^^
+   |
+   = note: `Trace` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zkie-poc-mul` (lib test) generated 1 warning
+   Compiling zkie-gpt2-block v0.1.0 (<path>)
+   Compiling zkie-engine v0.1.0 (<path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 50.97s
+     Running unittests src/lib.rs (<path>)
+
+running 3 tests
+test multilinear::tests::boolean_corners_match_lsb_first_table ... ok
+test multilinear::tests::checks_dimensions_and_supports_constant ... ok
+test multilinear::tests::non_boolean_point_matches_independent_polynomial_and_axis_order ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (<path>)
+
+running 26 tests
+test execution::tests::bad_hint_or_inference_stops_before_prover ... ok
+test execution::tests::benchmark_rejects_missing_phase_events_before_verification ... ok
+test execution::tests::benchmark_runs_model_and_requires_successful_independent_verification ... ok
+test execution::tests::inference_once_and_hints_feed_prover_without_recompute ... ok
+test execution::tests::model_interface_reuses_one_multi_item_trace_and_verifies_public_statement ... ok
+test execution::tests::model_proof_and_output_match_with_observation_enabled ... ok
+test execution::tests::observer_reports_failure_and_does_not_report_later_phases ... ok
+test execution::tests::observer_reports_phases_without_changing_results ... ok
+test execution::tests::prover_failure_is_not_reported_as_a_proof ... ok
+test integer_context::model_tests::model_flow_reuses_only_bound_integer_compute ... ok
+test integer_context::tests::only_the_exact_request_reuses_computed_context ... ok
+test serial::extensibility_tests::a_new_node_kind_of_behavior_needs_no_engine_change ... ok
+test serial::fail_closed_program_tests::unknown_node_and_unsupported_phases_fail_closed ... ok
+test serial::tests::rejects_missing_order_and_propagates_failure ... ok
+test storage::weights::tests::maps_static_data_and_checks_slices ... ok
+test timing::tests::separates_inference_from_measured_proving_and_rejects_incomplete_runs ... ok
+test verifier::tests::all_active_plan_checks_coverage_order_and_verifier_errors ... ok
+test verifier::tests::complete_claim_coverage_is_not_terminal_authentication ... ok
+test verifier::tests::dispatch_is_whitelisted_and_uses_verifier_statement ... ok
+test verifier::tests::graph_data_and_public_verifier_remain_independent ... ok
+test verifier::tests::public_fixture_requires_statement_relation_and_terminal ... ok
+test witness::tests::compute_events_cover_only_real_missing_data_and_errors ... ok
+test witness::tests::executions_do_not_share_witness_values ... ok
+test witness::tests::graph_witness_rejects_invalid_graph_and_node_ids ... ok
+test witness::tests::hint_is_reused_and_duplicate_never_overwrites ... ok
+test witness::tests::missing_values_compute_once_and_failure_leaves_no_entry ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/composable_real.rs (<path>)
+
+running 8 tests
+test configured_plan_binds_metadata_and_rejects_legacy_injection ... ok
+test different_real_trees_and_independently_constructed_verifiers ... ok
+test missing_transcript_edges_rejected_and_shared_claim_allowed ... ok
+test same_real_path_through_model_entry ... ok
+test terminal_only_compute_rejects_injected_intermediates ... ok
+test transcript_edge_transfers_upstream_message_into_real_downstream_challenge ... ok
+test untrusted_leaf_cannot_replace_a_committed_terminal ... ok
+test wrong_virtual_intermediate_hint_is_rejected_by_real_graph_proof ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.81s
+
+     Running tests/scheduler.rs (<path>)
+
+running 3 tests
+test external_strategy_drives_the_same_generic_program ... ok
+test observed_dispatch_reports_and_propagates_node_failure ... ok
+test observed_dispatch_reports_each_node_without_changing_execution ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/sub_real.rs (<path>)
+
+running 1 test
+test serial_engine_proves_sub_mul_graph_and_rejects_changed_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running unittests src/lib.rs (<path>)
+
+running 6 tests
+test numeric::tests::deterministic ... ok
+test numeric::tests::explicit_input_is_checked ... ok
+test numeric::tests::later_input_does_not_change_earlier_attention ... ok
+test numeric::tests::recorded_integer_witness_matches_numeric_inputs_and_is_consistent ... ok
+test numeric::tests::rne_sign_and_ties ... ok
+test numeric::tests::softmax_is_causal_and_valid ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/model.rs (<path>)
+
+running 1 test
+test supported_configuration_uses_common_model_and_rejects_unsupported_shapes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/v13_block_isqrt.rs (<path>)
+
+running 2 tests
+test recorded_block_roots_have_component_proof ... ok
+test sampled_block_roots_fit_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.54s
+
+     Running tests/v13_block_q8_exp.rs (<path>)
+
+running 2 tests
+test recorded_attention_rows_have_standalone_exp_proof ... ok
+test sampled_attention_rows_match_fixed_exp_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.24s
+
+     Running tests/v13_block_q8_gelu.rs (<path>)
+
+running 2 tests
+test actual_generated_rows_match ... ok
+test actual_rows_component_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.69s
+
+     Running tests/v13_block_variable_rne.rs (<path>)
+
+running 2 tests
+test recorded_block_rounding_batch_has_component_proof ... ok
+test sampled_block_rounding_records_fit_variable_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.85s
+
+     Running tests/v13_full_block_graph.rs (<path>)
+
+running 2 tests
+test full_graph_compute_matches_each_numeric_stage ... ok
+test full_graph_proof_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 498.27s
+
+     Running tests/v13_full_block_model.rs (<path>)
+
+running 2 tests
+test full_model_four_phases_and_rejection ... ok
+test model_commit_inference_and_request_binding ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 572.10s
+
+     Running tests/v13_packed_layernorm_graph.rs (<path>)
+
+running 1 test
+test first_layernorm_graph_matches_block_and_proves ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.91s
+
+     Running tests/v13_packed_softmax_graph.rs (<path>)
+
+running 2 tests
+test real_block_causal_softmax_graph_merged ... ok
+test real_block_causal_softmax_graph_unmerged ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 358.91s
+
+     Running unittests src/lib.rs (<path>)
+
+running 71 tests
+test active_claim_tests::requires_exact_all_active_claim_edges_without_authenticating_values ... ok
+test add_node::tests::exact_relation_requires_same_point_and_values ... ok
+test arithmetic_program::compute_wiring_tests::compute_rejects_disconnected_data_and_ambiguous_ports ... ok
+test arithmetic_program::compute_wiring_tests::compute_rejects_duplicate_data_slot_and_incomplete_or_reordered_execution ... ok
+test arithmetic_program::compute_wiring_tests::compute_remembers_swallowed_node_errors_and_does_not_overwrite ... ok
+test arithmetic_program::compute_wiring_tests::compute_requires_all_operator_ports_and_correct_edges ... ok
+test arithmetic_program::tests::real_nodes_reuse_different_slots_and_virtual_must_close ... ok
+test arithmetic_program::tests::verifier_plan_rejects_wrong_slot_and_missing_edge ... ok
+test claim_audit::tests::receipts_are_scoped_and_bound_to_operator ... ok
+test claim_merge::tests::merged_claim_matches_table_and_binds_inputs ... ok
+test committed_terminal_tests::committed_terminal_checks_every_verifier_claim_against_the_same_expected_root ... ok
+test committed_terminal_tests::committed_terminal_rejects_missing_extra_or_wrong_claims_and_openings ... ok
+test composable::bit_permutation_tests::permutation_routes_and_binds ... ok
+test composable::bit_reduction_tests::bit_reduction_proves_both_claims ... ok
+test composable::broadcast_sum_tests::broadcast_sum_authenticates_terminal_and_rejects_invalid_proofs ... ok
+test composable::gelu_graph_tests::gelu_relation_routes_and_opens_graph_claims ... ok
+test composable::intermediate_fixture_tests::substituted_intermediate_root_is_rejected ... ok
+test composable::linked_static_lookup_tests::lookup_static_ports_are_routed_and_bound ... ok
+test composable::merged_identity_tests::relation_configuration_changes_merged_identity_descriptor ... ok
+test composable::packed_linear_tests::packed_3_by_4_to_16_linear_reference_and_proof ... ok
+test composable::pair_max_graph_tests::maximum_routes_both_inputs ... ok
+test composable::q8_exp_graph_tests::exp_relation_routes_and_opens_graph_claims ... ok
+test composable::root_div_graph_tests::division_and_root_route_claims ... ok
+test composable::runtime_inactive_tests::guarded_inactive_edges_and_shared_terminal ... ok
+test composable::shared_terminal_tests::shared_committed_node_has_two_independently_authenticated_claims ... ok
+test composable::shared_virtual_dag_tests::shared_virtual_claims_merge_and_still_close ... ok
+test composable::shared_virtual_dag_tests::shared_virtual_intermediate_reduces_each_claim_and_roundtrips ... ok
+test composable::sub_relation_tests::field_subtraction_binds_ordered_inputs_and_output_to_whir_terminals ... ok
+test composable::transcript_handoff_tests::edge_handoff_is_required_and_only_target_can_receive_it ... ok
+test dot_product::linear_tests::shared_input_and_verifier_owned_row_order ... ok
+test dot_product::tests::independent_statement_and_authenticated_terminals ... ok
+test isqrt_research::tests::floor_root_component_roundtrip ... ok
+test isqrt_research::tests::root_boundaries ... ok
+test linear512_research::tests::rounding_decomposition_affine_relation ... ok
+test linear_research::tests::rounding_decomposition_affine_relation ... ok
+test link512_research::tests::row_links_share_one_wide_commitment ... ok
+test logup_research::tests::indexed_pairs_bind_to_all_three_commitments ... ok
+test max_research::tamper_tests::rejects_wrong_max_and_hit ... ok
+test normalize_research::tamper_tests::rejects_wrong_remainder_binding_and_missing_constraint ... ok
+test numeric_bounds::tests::rejects_invalid_or_overflowing_input_bounds ... ok
+test numeric_contract::tests::accumulator_bounds_reject_field_wrap_and_host_overflow ... ok
+test numeric_contract::tests::identity_binds_numeric_metadata_and_other_components ... ok
+test pair_max_research::tests::boundaries_and_component_roundtrip ... ok
+test product512_research::tests::authenticates_pointwise_product ... ok
+test product_research::tests::authenticates_pointwise_product ... ok
+test product_terminal_tests::requires_both_openings_and_their_product ... ok
+test public_lookup::indexed_tests::trusted_table_rejects_outputs_from_same_shape_wrong_table ... ok
+test public_lookup::indexed_tests::unique_mapping_repeats_and_rejects_wrong_rows_or_padding ... ok
+test public_lookup::tests::checked_public_addition_can_feed_exact_lookup_without_rounding ... ok
+test public_lookup::tests::checks_every_exact_pair_and_rejects_shape_errors ... ok
+test public_lookup::tests::duplicate_and_nonfunctional_rows_have_explicit_set_semantics ... ok
+test public_multilinear_tests::evaluates_verifier_table_and_rejects_wrong_claim_or_shape ... ok
+test public_multilinear_tests::exact_scaling_commutes_with_multilinear_evaluation ... ok
+test public_multilinear_tests::scale_does_not_authorize_a_nonmatching_target ... ok
+test public_terminal_tests::terminal_checks_claim_against_caller_owned_public_data ... ok
+test q8_exp_research::tests::cutoff_uses_original_input_not_rounded_grid ... ok
+test q8_exp_research::tests::q8_exp_component_roundtrip ... ok
+test q8_gelu_research::tests::boundary_values ... ok
+test q8_gelu_research::tests::component_roundtrip ... ok
+test range8_research::tests::verifies_committed_values_and_rejects_wrong_root ... ok
+test rne512_research::tests::signed_half_even_rounding_with_linked_commitments ... ok
+test softmax_integer::tests::equal_and_masked_rows_follow_per_item_rounding ... ok
+test softmax_integer::tests::ties_and_cutoff_use_quantized_index ... ok
+test tests::accepts_acyclic_claim_and_transcript_dependencies ... ok
+test tests::op_transcript_ports_are_unique_but_allow_fan_in_and_out ... ok
+test tests::rejects_bad_endpoints_and_duplicate ... ok
+test tests::rejects_joint_cycle ... ok
+test tests::rejects_transcript_to_data_and_claim_between_ops ... ok
+test transcript_router::tests::inputs_are_deterministic_and_require_each_source ... ok
+test variable_rne_research::tests::signed_ties_and_domain_are_deterministic ... ok
+test variable_rne_research::tests::variable_denominator_rne_component_roundtrip ... ok
+
+test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 365.70s
+
+     Running tests/builder_parameters.rs (<path>)
+
+running 2 tests
+test feature_axis_width_controls_layernorm ... ok
+test key_axis_width_controls_softmax ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/claim_orientation.rs (<path>)
+
+running 2 tests
+test ambiguous_data_to_data_claim_is_rejected ... ok
+test committed_claims_flow_from_operators_to_authenticating_data ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/exp_lookup_research.rs (<path>)
+
+running 1 test
+test certified_research_exp_table_lookup ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/exp_tail_research.rs (<path>)
+
+running 1 test
+test table_and_zero_tail_share_constrained_branches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.00s
+
+     Running tests/max_exp_research.rs (<path>)
+
+running 1 test
+test row_max_to_exp_closes_shared_z ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.80s
+
+     Running tests/max_research.rs (<path>)
+
+running 1 test
+test row_max_and_subtraction_bind_same_input ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.85s
+
+     Running tests/normalize_research.rs (<path>)
+
+running 1 test
+test integer_normalization_binds_input_and_output ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.52s
+
+     Running tests/protocol_versions.rs (<path>)
+
+running 1 test
+test legacy_256_proofs_are_not_accepted_as_512_versions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/rescale_exp_research.rs (<path>)
+
+running 1 test
+test linked_rescale_to_committed_exp_table ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.02s
+
+     Running tests/softmax_proof_research.rs (<path>)
+
+running 1 test
+test committed_softmax_full_row_inside_table ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 50.46s
+
+     Running unittests src/lib.rs (<path>)
+
+running 4 tests
+test native_linear_lookup::tests::lookup_rejects_padding_even_when_padded_value_matches ... ok
+test native_linear_lookup::tests::native_trace_proves_and_verifier_rejects_changed_public_context ... ok
+test native_linear_lookup::tests::optional_node_logging_preserves_output_and_verification ... ok
+test native_linear_lookup::tests::self_consistent_lookup_cannot_disconnect_from_committed_addition ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+
+     Running unittests src/lib.rs (<path>)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/model_benchmark.rs (<path>)
+
+running 1 test
+test generic_integer_benchmark_uses_real_model_and_public_verifier ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/v13_arithmetic_research.rs (<path>)
+
+running 1 test
+test bounded_mul_and_addmul_use_computed_request_context ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running unittests src/lib.rs (<path>)
+
+running 1 test
+test attention_graph::tests::approved_graph_id_binds_static_identity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/v13_attention_research.rs (<path>)
+
+running 4 tests
+test causal_prefix_masks_all_invalid_positions ... ok
+test complete_restricted_attention_model_reuses_integer_context ... ok
+test single_valid_key_and_domain_boundaries ... ok
+test stale_context_triggers_new_integer_compute ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 194.96s
+
+     Running unittests src/lib.rs (<path>)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/v13_linear_lookup_research.rs (<path>)
+
+running 1 test
+test exact_linear_lookup_has_bound_index_table_and_request ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running unittests src/lib.rs (<path>)
+
+running 6 tests
+test v13_block_numeric_tests::tests::deterministic ... ok
+test v13_block_numeric_tests::tests::explicit_input_is_checked ... ok
+test v13_block_numeric_tests::tests::later_input_does_not_change_earlier_attention ... ok
+test v13_block_numeric_tests::tests::recorded_integer_witness_matches_numeric_inputs_and_is_consistent ... ok
+test v13_block_numeric_tests::tests::rne_sign_and_ties ... ok
+test v13_block_numeric_tests::tests::softmax_is_causal_and_valid ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/add_mul.rs (<path>)
+
+running 1 test
+test exact_addition_feeds_authenticated_multiplication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/add_mul_model.rs (<path>)
+
+running 1 test
+test independent_verifier_checks_add_mul_and_all_trusted_roots ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/broadcast_sum_graph.rs (<path>)
+
+running 1 test
+test engine_proves_broadcast_sum_and_rejects_wrong_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/data_node_real.rs (<path>)
+
+running 1 test
+test real_static_dynamic_and_virtual_terminals_fail_closed ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/op_node_real.rs (<path>)
+
+running 1 test
+test mul_reduction_authenticates_real_terminals ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/roundtrip.rs (<path>)
+
+running 1 test
+test separate_verifier_checks_trusted_statement_and_real_proof ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/two_mul_chain.rs (<path>)
+
+running 1 test
+test two_real_reductions_share_the_intermediate_claim ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/v13_arithmetic_research.rs (<path>)
+
+running 1 test
+test bounded_mul_and_addmul_use_computed_request_context ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/v13_attention_research.rs (<path>)
+
+running 4 tests
+test causal_prefix_masks_all_invalid_positions ... ok
+test complete_restricted_attention_model_reuses_integer_context ... ok
+test single_valid_key_and_domain_boundaries ... ok
+test stale_context_triggers_new_integer_compute ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 195.14s
+
+     Running tests/v13_block_isqrt.rs (<path>)
+
+running 2 tests
+test recorded_block_roots_have_component_proof ... ok
+test sampled_block_roots_fit_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.55s
+
+     Running tests/v13_block_q8_exp.rs (<path>)
+
+running 2 tests
+test recorded_attention_rows_have_standalone_exp_proof ... ok
+test sampled_attention_rows_match_fixed_exp_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.36s
+
+     Running tests/v13_block_q8_gelu.rs (<path>)
+
+running 2 tests
+test actual_generated_rows_match ... ok
+test actual_rows_component_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.48s
+
+     Running tests/v13_block_variable_rne.rs (<path>)
+
+running 2 tests
+test recorded_block_rounding_batch_has_component_proof ... ok
+test sampled_block_rounding_records_fit_variable_component ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.89s
+
+     Running tests/v13_full_block_graph.rs (<path>)
+
+running 2 tests
+test full_graph_compute_matches_each_numeric_stage ... ok
+test full_graph_proof_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 497.18s
+
+     Running tests/v13_full_block_model.rs (<path>)
+
+running 2 tests
+test full_model_four_phases_and_rejection ... ok
+test model_commit_inference_and_request_binding ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 570.46s
+
+     Running tests/v13_linear_lookup_research.rs (<path>)
+
+running 1 test
+test exact_linear_lookup_has_bound_index_table_and_request ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/v13_packed_layernorm_graph.rs (<path>)
+
+running 1 test
+test first_layernorm_graph_matches_block_and_proves ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.94s
+
+     Running tests/v13_packed_softmax_graph.rs (<path>)
+
+running 2 tests
+test real_block_causal_softmax_graph_merged ... ok
+test real_block_causal_softmax_graph_unmerged ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 357.98s
+
+     Running tests/v13_two_query_research.rs (<path>)
+
+running 1 test
+test two_causal_rows_share_score_and_mask_proofs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.24s
+
+     Running tests/whir_mul_graph.rs (<path>)
+
+running 2 tests
+test fixed_multiplication_graph_verifies_real_openings_and_public_output ... ok
+test unified_model_proves_multiple_elements_from_one_native_trace ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/whir_shared_transcript.rs (<path>)
+
+running 8 tests
+test context_framing_distinguishes_different_labels_and_messages ... ok
+test core_linear_sumcheck_authenticates_whir_terminal ... ok
+test elementwise_mul_output_reduces_to_two_authenticated_inputs ... ok
+test product_sumcheck_two_authenticated_whir_terminals ... ok
+test prover_data_cannot_be_opened_in_an_unbound_context ... ok
+test same_committed_node_verifies_two_independent_openings_in_order ... ok
+test shared_context_sumcheck_and_whir_roundtrip_and_rejections ... ok
+test unsupported_versions_and_bad_shapes_reject ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running unittests src/lib.rs (<path>)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/v13_two_query_research.rs (<path>)
+
+running 1 test
+test two_causal_rows_share_score_and_mask_proofs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 97.21s
+
+   Doc-tests zkie_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_gpt2_block
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_graph
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_legacy_research
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_poc_arithmetic
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_poc_attention
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_poc_linear_lookup
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_poc_mul
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests zkie_poc_two_query
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+whole_test_wall_seconds=4363.010691
+peak_rss_kib=591904
+test_exit=0

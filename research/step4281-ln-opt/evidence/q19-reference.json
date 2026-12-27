@@ -1,0 +1,27 @@
+{
+  "status": "independent integer sample reference; not a proof or universal bound",
+  "valid_tokens": 60,
+  "padded_tokens": 4,
+  "sources": {
+    "input": "b9dc11db40a6273f6a6bbba0f3fed236e823f33828e84d4eff69eab82df84ef1",
+    "ln1": "7376fb2a899576a6dcc743df5844b6dbbc1d0e6b49cb36282e04018fcbebd1d3",
+    "qkv_weight": "272098f0664c96cddae89e138003ea7844b3d2a5b791830b8d1a142167d71fee",
+    "qkv_bias": "5a56aaedc6b66893d3c86bfe9db916aca43863cc8798976db8d6523bfe66ffd6",
+    "table": "d407d56440fa7741f5b62d831a9e88cff861ba2ff2350db0f011adb0d5fcca69",
+    "projection_weight": "d74918834b39be0e531f4ebd058ca23b7b2b5806a1be97898397086eb00dc22d",
+    "projection_bias": "3eb0867e3f2d23e8fccc2727a725541d93c9f619e4e79e755b253b942284e3fc",
+    "ln2_gamma": "f21519943a943ef6099e72742505a94ab7f1004b8043cf11c2a006508e63e254",
+    "ln2_beta": "e22a2322e8963bf865dabf469a977ded2764f85d0fb72c79a0779920438bfc2a"
+  },
+  "output_sha256": "d6902f20d27d183cc606939abf2ad89a0b2fc3dbf6159ea4f8e6aa04ed9a09c0",
+  "model_equal": true,
+  "different_elements": 0,
+  "model_output_sha256": "d6902f20d27d183cc606939abf2ad89a0b2fc3dbf6159ea4f8e6aa04ed9a09c0",
+  "capture_sha256": "d92acb6c0d6a53db8f963ddc676ec33ff3c84354f1d78f1f4e1b1fe8c3cc9ec5",
+  "fp32_abs_error": {
+    "max": 0.0022575855255126953,
+    "mean": 0.00032725202969448276,
+    "p99": 0.0011226329207420346,
+    "p999": 0.0014252606630325362
+  }
+}

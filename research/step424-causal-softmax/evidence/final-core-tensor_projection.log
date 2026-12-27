@@ -1,0 +1,9 @@
+   Compiling zkie-core v0.1.0 (<authorized-path>)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.66s
+     Running tests/tensor_projection.rs (<authorized-path>)
+
+running 2 tests
+test real_q14_table_slice ... ignored, requires the real Q14 EXP table and serial resources
+test tensor_slices_bind_values_dimensions_and_statement ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.17s
