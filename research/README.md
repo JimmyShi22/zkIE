@@ -32,3 +32,8 @@ report.
 - [Step 4.2.12: complete Q12 Block](step4212-second-residual/REPORT.md):
   shared RNE input, second residual, archived floor comparison and internal
   saved-proof replay checklist. No multilayer execution.
+
+- [Step 4.2.13: unified lightweight rescale](step4213-unified-rescale/REPORT.md):
+  frozen half-offset/Floor Core relation, shared-bit and virtual adapters,
+  final selected-model evidence, fixed-input rounding attribution, explicit
+  numerical tradeoffs and preserved RNE/Floor archives.

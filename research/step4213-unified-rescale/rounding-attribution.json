@@ -1,0 +1,118 @@
+{
+  "basis": "Frozen baseline_rne inputs at each site; effective elements only",
+  "scope": "Local same-input comparison, not end-to-end causal MAE attribution",
+  "baseline_reconstruction_checks": "LN1, shared, LN2, MLP rounded output and Softmax EXP output exact",
+  "files": {
+    "gamma-q12.i64le": "f21519943a943ef6099e72742505a94ab7f1004b8043cf11c2a006508e63e254",
+    "beta-q12.i64le": "e22a2322e8963bf865dabf469a977ded2764f85d0fb72c79a0779920438bfc2a",
+    "validation-X.i64le": "b9dc11db40a6273f6a6bbba0f3fed236e823f33828e84d4eff69eab82df84ef1",
+    "ln1.i64le": "c61b4b2703f7774c992cb555de49abf2fe2bd7dc3514bba6a483fa9de54beac1",
+    "shared.i64le": "639f91cfdc9e76149a3aab6603f16d53f206e91fc89a07a88298ee41a632309e",
+    "residual.i64le": "f61def46690eb258c3da7c0ec64590d5309f977ee5f6201107746bc38672f0a6",
+    "ln2.i64le": "b9e7ba46326066cff25867ee49dcc5947e9ad933b1b9637fdd3a3eb7e274cf3b",
+    "fc.i64le": "66d33f63af3c40f55d4b69d49dd3fe10f1c5d516e9f42378d9c041893885d840",
+    "projection.i64le": "b3e9a7a0249efe665f92269156637402d90bc9646b29907c42bf2948108b4ddc",
+    "mlp.i64le": "6828b5514a96368493e1498a13d5cab9d00ee616944a45c461154d1f1d3903cb",
+    "score.i64le": "8f4dd324c7c4f095e6f11b885ffd017c9b51f54a38f2fabe5f90f8db94416587",
+    "probability.i64le": "1e9609a51fd83f0d5ede6c1cc38fb2ec445c8e04b2d3ee1a40f735d835eed31f",
+    "exp-q14-q15.i64le": "d407d56440fa7741f5b62d831a9e88cff861ba2ff2350db0f011adb0d5fcca69"
+  },
+  "rows": [
+    {
+      "site": "ln1.normalize",
+      "old": "Floor",
+      "new": "half-offset",
+      "shift": 12,
+      "effective_elements": 46080,
+      "even_floor_quotient_half_ties": 16,
+      "all_half_ties": 37,
+      "upper_half_remainders": 23020,
+      "changed_integers": 23020,
+      "delta_when_changed": 1
+    },
+    {
+      "site": "ln1.affine",
+      "old": "Floor",
+      "new": "half-offset",
+      "shift": 12,
+      "effective_elements": 46080,
+      "even_floor_quotient_half_ties": 27,
+      "all_half_ties": 58,
+      "upper_half_remainders": 22945,
+      "changed_integers": 22945,
+      "delta_when_changed": 1
+    },
+    {
+      "site": "softmax_shift",
+      "old": "RNE",
+      "new": "half-offset",
+      "shift": 37,
+      "effective_elements": 21960,
+      "even_floor_quotient_half_ties": 0,
+      "all_half_ties": 0,
+      "upper_half_remainders": 10691,
+      "changed_integers": 0,
+      "delta_when_changed": 1
+    },
+    {
+      "site": "shared_residual",
+      "old": "RNE",
+      "new": "half-offset",
+      "shift": 39,
+      "effective_elements": 46080,
+      "even_floor_quotient_half_ties": 0,
+      "all_half_ties": 0,
+      "upper_half_remainders": 23207,
+      "changed_integers": 0,
+      "delta_when_changed": 1
+    },
+    {
+      "site": "ln2.normalize",
+      "old": "Floor",
+      "new": "half-offset",
+      "shift": 12,
+      "effective_elements": 46080,
+      "even_floor_quotient_half_ties": 20,
+      "all_half_ties": 42,
+      "upper_half_remainders": 23160,
+      "changed_integers": 23160,
+      "delta_when_changed": 1
+    },
+    {
+      "site": "ln2.affine",
+      "old": "Floor",
+      "new": "half-offset",
+      "shift": 12,
+      "effective_elements": 46080,
+      "even_floor_quotient_half_ties": 36,
+      "all_half_ties": 58,
+      "upper_half_remainders": 22744,
+      "changed_integers": 22744,
+      "delta_when_changed": 1
+    },
+    {
+      "site": "gelu_input",
+      "old": "RNE",
+      "new": "half-offset",
+      "shift": 12,
+      "effective_elements": 184320,
+      "even_floor_quotient_half_ties": 17,
+      "all_half_ties": 39,
+      "upper_half_remainders": 92233,
+      "changed_integers": 17,
+      "delta_when_changed": 1
+    },
+    {
+      "site": "mlp_output",
+      "old": "RNE",
+      "new": "half-offset",
+      "shift": 14,
+      "effective_elements": 46080,
+      "even_floor_quotient_half_ties": 0,
+      "all_half_ties": 1,
+      "upper_half_remainders": 22999,
+      "changed_integers": 0,
+      "delta_when_changed": 1
+    }
+  ]
+}

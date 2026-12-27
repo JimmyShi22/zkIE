@@ -159,7 +159,7 @@ adapter can authenticate native columns at a downstream evaluation point;
 Graph GELU organizes its use, Engine reduces same-source consumer claims, and
 the Block composes the instances. No intermediate GELU/Linear output PCS is
 introduced. The model publication binds both projections' static parameters
-and the compiled graph; the current public output is Q26 mlp.c_proj.
+and the compiled graph; that stage published Q26 mlp.c_proj. The current complete Block publishes Q12 after the shared second residual and configured rescale relations.
 
 ## Unified dynamic rescale
 The real Block uses Core's frozen x+b=2^s q+r relation: Floor has b=0;

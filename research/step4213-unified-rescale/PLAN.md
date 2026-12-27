@@ -1,7 +1,7 @@
 # Step 4.2.13 — unified lightweight rescale
 
 Base: 5e0e6d57e42eaa8dfe9c6b05d4fc11761655875e.
-Status: numerical comparison and Core/Graph migration implemented; targeted tests passed so far. Final frozen-source Model/Workspace acceptance is pending.
+Status: implementation and final selected-configuration acceptance complete. Source 486b11a8 passed real60/T64 C/I/P/V, independent verification, 41 proof mutations, 318 ordinary tests (0 failed, 51 explicit ignores), T16/T512 basics, Debug/Release targets and fmt. Half-offset remains default; Floor is an available Core policy. Report/attribution are finalized; delivery uses normal V2 fast-forward and manager release.
 
 Use one constant-offset Euclidean division relation:
 X + B = 2^s Y + R, 0 <= R < 2^s.

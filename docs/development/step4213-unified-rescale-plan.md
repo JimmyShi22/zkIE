@@ -1,7 +1,5 @@
 # Step 4.2.13
-Scope and acceptance: [plan](../../research/step4213-unified-rescale/PLAN.md).
-One offset relation, migrated dynamic conversion sites, unchanged mathematical
-mean/root/inverse and static tables. Preserve Step 4.2.12 replay. The selected
-candidate is nearest-up, subject to complete frozen-source acceptance. No
-multilayer work or extra parallelism. Final evidence and limitations belong
-in the stage report; component success is not complete Model acceptance.
+Completed selected half-offset acceptance; see the [plan](../../research/step4213-unified-rescale/PLAN.md) and [final report](../../research/step4213-unified-rescale/REPORT.md).
+One Core offset relation, migrated dynamic conversions, unchanged mathematical mean/root/inverse and static tables. Archived RNE replay and the distinct historical Floor splice remain preserved.
+Final source 486b11a8: real60/T64 C/I/P/V, independent verification, 41 mutation controls, Workspace 318/0/51, bucket basics, Debug/Release targets and fmt passed.
+The recommendation is not a uniform accuracy win; fixed-input attribution and numerical limitations are explicit. No multilayer or added parallelism. Normal V2 fast-forward and manager release conclude this stage.
