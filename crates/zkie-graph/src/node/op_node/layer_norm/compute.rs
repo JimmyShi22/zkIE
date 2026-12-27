@@ -110,26 +110,49 @@ impl LayerNorm {
                 .iter()
                 .filter(|(name, _)| !is_public_constant(name))
                 .map(|(name, slot)| {
-                    Ok((
-                        *slot,
-                        dynamic
+                    Ok((*slot, {
+                        let source = dynamic
                             .get(name)
                             .or_else(|| statics.get(name))
-                            .ok_or("tensor input")?
-                            .iter()
-                            .map(|&v| signed(v))
-                            .collect(),
-                    ))
+                            .ok_or("tensor input")?;
+                        if kind.is_row_domain() && name.starts_with('x') {
+                            if source.len() != self.layout.lanes {
+                                return Err("row source shape");
+                            }
+                            let a = dynamic.get("a").ok_or("row mean")?;
+                            source
+                                .chunks_exact(self.layout.features_per_chunk)
+                                .enumerate()
+                                .map(|(row, values)| {
+                                    let sum = values.iter().try_fold(0i128, |sum, &x| {
+                                        let term = if kind == Kind::MeanRows {
+                                            i128::from(x)
+                                        } else {
+                                            let d = i128::from(x)
+                                                - i128::from(*a.get(row).ok_or("row mean")?);
+                                            d.checked_mul(d).ok_or("row square")?
+                                        };
+                                        sum.checked_add(term).ok_or("row sum")
+                                    })?;
+                                    Ok(signed(i64::try_from(sum).map_err(|_| "row capacity")?))
+                                })
+                                .collect::<Result<Vec<_>, &'static str>>()?
+                        } else {
+                            source.iter().map(|&v| signed(v)).collect()
+                        }
+                    }))
                 })
                 .collect::<Result<_, &'static str>>()?;
             let inputs: Vec<_> = entries.iter().map(|(s, v)| (*s, v.as_slice())).collect();
             let tables = built
                 .plan
                 .compute_from_terminals(&inputs, |p, s, phase| drive(kind, p, s, phase))?;
-            if matches!(kind, Kind::Mean | Kind::Scale)
-                && tables
-                    .get(&built.root)
-                    .is_none_or(|v| v.iter().any(|x| *x != zkie_core::pcs::whir::Scalar::new(0)))
+            if matches!(
+                kind,
+                Kind::Mean | Kind::Scale | Kind::MeanRows | Kind::ScaleRows
+            ) && tables
+                .get(&built.root)
+                .is_none_or(|v| v.iter().any(|x| *x != zkie_core::pcs::whir::Scalar::new(0)))
             {
                 return Err("tensor auxiliary constraint");
             }
@@ -145,14 +168,19 @@ impl LayerNorm {
         tables: &[std::collections::HashMap<Slot, Vec<zkie_core::pcs::whir::Scalar>>],
     ) -> Result<Vec<Vec<i64>>, &'static str> {
         use p3_field::PrimeField64;
-        if specs.len() != self.layout.chunks + 2 || tables.len() != specs.len() {
+        if specs.len() != self.kinds().len() || tables.len() != specs.len() {
             return Err("tensor shape");
         }
         let f = self.layout.features_per_chunk;
         let mut out = vec![vec![0; self.layout.chunks * f]; self.layout.tokens];
         for i in 0..self.layout.chunks {
-            let b = self.plan(Kind::Output(i), Some(&specs[i + 2]))?;
-            let values = tables[i + 2].get(&b.root).ok_or("tensor output")?;
+            let index = self
+                .kinds()
+                .iter()
+                .position(|k| *k == Kind::Output(i))
+                .ok_or("output kind")?;
+            let b = self.plan(Kind::Output(i), Some(&specs[index]))?;
+            let values = tables[index].get(&b.root).ok_or("tensor output")?;
             if values.len() != self.layout.lanes {
                 return Err("tensor output shape");
             }

@@ -64,7 +64,7 @@ pub(super) fn build_mode(
     spec: Option<&CompiledSpec>,
     virtual_inputs: bool,
 ) -> Result<Built, &'static str> {
-    if let Kind::Output(i) = kind {
+    if let Kind::Output(i) | Kind::Squares(i) = kind {
         if i >= layout.chunks {
             return Err("chunk");
         }
@@ -72,10 +72,10 @@ pub(super) fn build_mode(
     let mut g = Builder::new();
     let mut slots = BTreeMap::new();
     let chunks: Vec<Slot> = match kind {
-        Kind::Mean | Kind::Scale => (0..layout.chunks)
+        Kind::Mean | Kind::Scale | Kind::MeanRows | Kind::ScaleRows => (0..layout.chunks)
             .map(|i| terminal(&mut g, &mut slots, format!("x{i}"), false, virtual_inputs))
             .collect(),
-        Kind::Output(i) => vec![terminal(
+        Kind::Output(i) | Kind::Squares(i) => vec![terminal(
             &mut g,
             &mut slots,
             format!("x{i}"),
@@ -83,13 +83,23 @@ pub(super) fn build_mode(
             virtual_inputs,
         )],
     };
-    let a = row_value(&mut g, &mut slots, "a", layout)?;
+    let a = if kind == Kind::ScaleRows {
+        None
+    } else if kind == Kind::MeanRows {
+        let s = g.native_terminal(layout.tokens.trailing_zeros() as usize, false)?;
+        slots.insert("a".into(), s);
+        Some(s)
+    } else {
+        Some(row_value(&mut g, &mut slots, "a", layout)?)
+    };
     let root = match kind {
-        Kind::Mean => {
+        Kind::Mean | Kind::MeanRows => {
             let mut total = None;
             for mut x in chunks {
-                for bit in 0..layout.feature_bits {
-                    x = g.sum(x, bit)?;
+                if kind == Kind::Mean {
+                    for bit in 0..layout.feature_bits {
+                        x = g.sum(x, bit)?;
+                    }
                 }
                 total = Some(match total {
                     Some(v) => g.add_op(v, x)?,
@@ -100,15 +110,18 @@ pub(super) fn build_mode(
                 return Err("mean divisor");
             }
             let mean = g.floor_divisor(total.ok_or("chunks")?, config.mean)?;
-            g.sub(mean, a)?
+            g.sub(mean, a.ok_or("mean input")?)?
         }
-        Kind::Scale => {
+        Kind::Scale | Kind::ScaleRows => {
             let mut total = None;
             for x in chunks {
-                let d = g.sub(x, a)?;
-                let mut sq = g.mul(d, d)?;
-                for bit in 0..layout.feature_bits {
-                    sq = g.sum(sq, bit)?;
+                let mut sq = x;
+                if kind == Kind::Scale {
+                    let d = g.sub(x, a.ok_or("scale input")?)?;
+                    sq = g.mul(d, d)?;
+                    for bit in 0..layout.feature_bits {
+                        sq = g.sum(sq, bit)?;
+                    }
                 }
                 total = Some(match total {
                     Some(v) => g.add_op(v, sq)?,
@@ -128,12 +141,26 @@ pub(super) fn build_mode(
             };
             let t = public_value(&mut g, &mut slots, "target", config.target as u64);
             let expected = g.floor_div_with_bits(t, l, config.sqrt_bits / 2)?;
-            let b = row_value(&mut g, &mut slots, "b", layout)?;
+            let b = if kind == Kind::ScaleRows {
+                let s = g.native_terminal(layout.tokens.trailing_zeros() as usize, false)?;
+                slots.insert("b".into(), s);
+                s
+            } else {
+                row_value(&mut g, &mut slots, "b", layout)?
+            };
             g.sub(expected, b)?
+        }
+        Kind::Squares(_) => {
+            let d = g.sub(chunks[0], a.ok_or("square mean")?)?;
+            let mut square = g.mul(d, d)?;
+            for bit in 0..layout.feature_bits {
+                square = g.sum(square, bit)?;
+            }
+            square
         }
         Kind::Output(i) => {
             let b = row_value(&mut g, &mut slots, "b", layout)?;
-            let delta = g.sub(chunks[0], a)?;
+            let delta = g.sub(chunks[0], a.ok_or("output mean")?)?;
             let n = g.mul(delta, b)?;
             let floor_config = config.floor;
             let z = g.floor_div_const(n, floor_config)?;

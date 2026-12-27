@@ -11,6 +11,30 @@ pub struct Config {
     pub quotient_bits: u8,
 }
 impl Config {
+    /// Exact row-average contract from an authenticated signed input interval.
+    /// No sampled extrema are used. The caller still proves the sum relation.
+    pub fn for_signed_mean(input_bits: u8, count: u32) -> Result<Self, &'static str> {
+        if !(2..=62).contains(&input_bits) || count < 2 {
+            return Err("mean input configuration");
+        }
+        let half = 1u128 << (input_bits - 1);
+        let sum_abs = half
+            .checked_mul(u128::from(count))
+            .ok_or("mean sum capacity")?;
+        let sum_bits = (128 - (sum_abs - 1).leading_zeros()) as u8 + 1;
+        if sum_bits > 62 {
+            return Err("mean sum capacity");
+        }
+        let config = Self {
+            divisor: count,
+            numerator_min: -(1i64 << (sum_bits - 1)),
+            numerator_bits: sum_bits,
+            quotient_min: -(1i64 << (input_bits - 1)),
+            quotient_bits: input_bits,
+        };
+        config.validate()?;
+        Ok(config)
+    }
     pub fn validate(self) -> Result<(), &'static str> {
         if self.divisor < 2 || self.divisor > (1 << 30) {
             return Err("divisor");
@@ -226,4 +250,29 @@ pub fn verify(
         affine::verify(boundary, version(b), b, eq, p)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod inferred_mean_tests {
+    use super::*;
+    #[test]
+    fn signed_mean_uses_certified_endpoints() {
+        for bits in [16, 19] {
+            for count in [3, 256, 768, 1024] {
+                let c = Config::for_signed_mean(bits, count).unwrap();
+                assert_eq!(c.quotient_bits, bits);
+                assert!(c.numerator_range_implied().unwrap());
+                let lo = -(1i64 << (bits - 1));
+                let hi = -lo - 1;
+                for x in [lo, lo + 1, -1, 0, 1, hi] {
+                    let w = compute(&[x * i64::from(count)], c).unwrap();
+                    assert_eq!(w.quotient, vec![x]);
+                    assert_eq!(w.remainder, vec![0]);
+                }
+            }
+        }
+        assert!(Config::for_signed_mean(0, 768).is_err());
+        assert!(Config::for_signed_mean(16, 1).is_err());
+        assert!(Config::for_signed_mean(62, 768).is_err());
+    }
 }

@@ -77,6 +77,9 @@ impl LayerNorm {
                         drive(kind, p, s, phase)
                     })?;
                 }
+                Kind::MeanRows | Kind::ScaleRows | Kind::Squares(_) => {
+                    return Err("native rows require deferred input closure")
+                }
                 Kind::Output(chunk) => {
                     built
                         .plan

@@ -10,4 +10,4 @@ The accepted T64/L60 evidence is retained; T512/L500 has now completed its first
 
 Start-of-work directory check: Core owns generic relations; Graph owns tensor operators and domain binding; Engine owns execution and claims; Models owns configuration/composition; research owns experiments. The existing workspace architecture and tracked directory inventory were inspected. The initial checkpoint was plan-only. The separately documented functional follow-up is now validated.
 
-Status: both range-adapted complete baselines, independent replay, Workspace (329/0/53), basic buckets, Release targets and fmt passed. No performance research implementation has started. See BASELINE.md; proceed to the three authorized research directions. This is not final Step4.2.16 acceptance.
+Status: both range-adapted complete baselines, independent replay, Workspace (329/0/53), basic buckets, Release targets and fmt passed. Component comparisons and the static-range/native-row candidate are implemented; final two-bucket proof/replay and Workspace acceptance are pending. See BASELINE.md; proceed to the three authorized research directions. This is not final Step4.2.16 acceptance.

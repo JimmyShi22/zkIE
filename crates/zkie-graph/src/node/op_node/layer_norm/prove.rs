@@ -139,6 +139,9 @@ impl LayerNorm {
                         .plan
                         .prove(b, &roots, w, &zero, |p, s, phase| drive(kind, p, s, phase))?
                 }
+                Kind::MeanRows | Kind::ScaleRows | Kind::Squares(_) => {
+                    return Err("native rows require deferred input closure")
+                }
                 Kind::Output(chunk) => {
                     built
                         .plan

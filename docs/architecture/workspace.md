@@ -223,3 +223,13 @@ GELU range layout derives from authenticated instance input bounds and encodes e
 ### Configured attention operand contracts
 
 Q/K signed range width is an explicit model instance parameter, independent of Q24/Q51 scale. The Score contract remains the Softmax input contract. If the configured operand envelope is wider, Graph `node/data_node/bounded_claim` composes existing Core range and merge relations to enforce the exact inclusive output interval, returning a pending claim for producer reduction. Core range chunks preserve native input domains above20 variables using individual bit planes; this is a capacity rule, not a security setting. Configuration and relation versions bind the changed proof path.
+
+## LayerNorm native-row relations
+
+The Tensor LayerNorm organizes feature reductions and row arithmetic internally.
+For supported row PCS sizes, mean/division/sqrt relations use the native token
+domain. Row-sum and broadcast claim mappings connect them to original feature
+producers without committing expanded statistics. Returned claims remain
+obligations of the parent model. T16 uses the validated feature-domain fallback
+because PCS requires at least 32 lanes. Shape selection does not change numeric
+semantics. Research comparisons remain under research/step4216-single-block.
