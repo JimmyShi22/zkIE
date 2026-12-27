@@ -618,7 +618,11 @@ fn published_fixture() -> (
     use zkie_gpt2_124m_block::config::parameters::ModelParameters;
     let q = std::env::var("ZKIE_QKV_DIR").unwrap();
     let q = Path::new(&q);
-    let input = read(&q.join("validation-X.i64le"));
+    let input = read(
+        &std::env::var("ZKIE_BLOCK_INPUT")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| q.join("validation-X.i64le")),
+    );
     let native: serde_json::Value =
         serde_json::from_str(include_str!("fixtures/batch64-q12.json")).unwrap();
     let values = |key: &str| -> Vec<i64> {
@@ -631,7 +635,15 @@ fn published_fixture() -> (
     };
     let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
     let mut input = Input(input.chunks_exact(768).map(|r| r.to_vec()).collect());
-    input.0.truncate(60);
+    let length: usize = std::env::var("ZKIE_BLOCK_LENGTH")
+        .ok()
+        .map(|s| s.parse().unwrap())
+        .unwrap_or(60);
+    assert!(
+        input.0.len() >= length,
+        "captured input shorter than requested length"
+    );
+    input.0.truncate(length);
     let q7 = std::env::var("ZKIE_PROJECTION_Q7").as_deref() == Ok("1");
     let probability_bits: u8 = std::env::var("ZKIE_PROBABILITY_BITS")
         .ok()
@@ -757,11 +769,16 @@ fn real_60_independent_bucket_model() {
     use std::time::Instant;
     use zkie_gpt2_124m_block::model::block::{Gpt2Block, Statement};
     let (p, input) = published_fixture();
+    let length = input.0.len();
+    let bucket = [16usize, 64, 512]
+        .into_iter()
+        .find(|&t| t >= length)
+        .unwrap();
     let init = Instant::now();
     let m = Gpt2Block::new(&p, input.0.len()).unwrap();
     eprintln!("selected_model_init={:?}", init.elapsed());
-    assert_eq!(m.bucket(), 64);
-    assert_eq!(m.initialized_buckets(), [64]);
+    assert_eq!(m.bucket(), bucket);
+    assert_eq!(m.initialized_buckets(), [bucket]);
     #[cfg(feature = "research-test-hooks")]
     eprintln!("mlp_output_contract={:?}", m.research_mlp_output_contract());
     #[cfg(feature = "research-test-hooks")]
@@ -769,7 +786,7 @@ fn real_60_independent_bucket_model() {
     assert_eq!(
         m.actual_domains(),
         (
-            65536,
+            16 * bucket * bucket,
             p.table.len().next_power_of_two(),
             p.table.len().next_power_of_two()
         )
@@ -811,7 +828,7 @@ fn real_60_independent_bucket_model() {
             w.research_gelu_output(input.0.len()),
             read(Path::new(&std::env::var("ZKIE_GELU_REFERENCE").unwrap()))
         );
-        eprintln!("gelu_independent_reference_equal=196608");
+        eprintln!("gelu_independent_reference_equal={}", bucket * 3072);
         if let Ok(dir) = std::env::var("ZKIE_STAGE_REFERENCE") {
             for (name, values) in w.research_stages(input.0.len()) {
                 assert_eq!(
@@ -833,7 +850,7 @@ fn real_60_independent_bucket_model() {
     other.0.truncate(16);
     assert!(m.request_key(&other, &c).is_err());
     let mut shorter = input.clone();
-    shorter.0.truncate(59);
+    shorter.0.truncate(length - 1);
     assert!(m.prove(&shorter, &c, Some(&ctx)).is_err());
     zkie_core::metrics::reset();
     let t = Instant::now();
@@ -859,12 +876,12 @@ fn real_60_independent_bucket_model() {
     std::fs::write(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap(), &bytes).unwrap();
     let registry = zkie_engine::execution::publication::ApprovedBuckets::new(
         zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
-        &[(64, c.identity())],
+        &[(bucket, c.identity())],
     )
     .unwrap();
     let t = Instant::now();
     zkie_core::metrics::reset();
-    let v = Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+    let v = Gpt2Block::verifier_for_request(&p, &c.public(), &registry, length).unwrap();
     eprintln!(
         "verifier_init={:?} metrics={:?}",
         t.elapsed(),
@@ -898,7 +915,7 @@ fn real_60_independent_bucket_model() {
     }
 
     let contract = m.io_contract();
-    let active = &out.0[..60 * 768];
+    let active = &out.0[..length * 768];
     eprintln!("block_io_contract={contract:?} static_entails_next_input={} observed_min={} observed_max={} sample_fits_next_input={}",
         contract.guarantees_same_input_range(), active.iter().min().unwrap(), active.iter().max().unwrap(),
         active.iter().all(|&x| x >= contract.input_min && x <= contract.input_max));
@@ -929,15 +946,15 @@ fn real_60_independent_bucket_model() {
     #[cfg(feature = "research-test-hooks")]
     {
         let mut bad_scale =
-            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, length).unwrap();
         let mut bad_ln2_scale =
-            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, length).unwrap();
         bad_ln2_scale.research_wrong_ln2_scale();
         assert!(bad_ln2_scale
             .verify(&statement, &c.public(), &proof)
             .is_err());
         let mut omitted_input_verifier =
-            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, 60).unwrap();
+            Gpt2Block::verifier_for_request(&p, &c.public(), &registry, length).unwrap();
         omitted_input_verifier.research_omit_residual_input();
         assert!(omitted_input_verifier
             .verify(&statement, &c.public(), &proof)
@@ -956,9 +973,9 @@ fn real_60_independent_bucket_model() {
     shorter_statement.input = input.clone();
     shorter_statement.output.0[1] = 1;
     assert!(v.verify(&shorter_statement, &c.public(), &proof).is_err());
-    assert!(out.0[60 * 768..].iter().all(|&x| x == 0));
+    assert!(out.0[length * 768..].iter().all(|&x| x == 0));
     let mut padded = out;
-    padded.0[60 * 768] = 1;
+    padded.0[length * 768] = 1;
     assert!(v
         .verify(
             &Statement {
@@ -1061,7 +1078,7 @@ fn real_60_independent_bucket_model() {
         assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
         let mut bad = p.clone();
         bad.mlp_output_precision.input_fraction_bits += 1;
-        assert!(Gpt2Block::new(&bad, 60).is_err());
+        assert!(Gpt2Block::new(&bad, length).is_err());
         let mut bad = p.clone();
         bad.mlp_weights[0] += 1;
         assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
@@ -1073,7 +1090,7 @@ fn real_60_independent_bucket_model() {
         assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
         let mut bad = p.clone();
         bad.mlp_precision.output_fraction_bits += 1;
-        assert!(Gpt2Block::new(&bad, 60).is_err());
+        assert!(Gpt2Block::new(&bad, length).is_err());
         let mut bad_ln2_gamma = p.clone();
         bad_ln2_gamma.ln2_gamma[0] += 1;
         assert!(Gpt2Block::verifier(&bad_ln2_gamma, &c.public(), c.identity()).is_err());
@@ -1162,7 +1179,10 @@ fn real_60_independent_bucket_model() {
         );
     }
     memory("after_negative_controls");
-    eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");
+    eprintln!(
+        "reference_equal={} wrong_length_output_padding_cross_context=rejected",
+        bucket * 768
+    );
 }
 
 #[test]
@@ -1189,7 +1209,7 @@ fn independent_bucket_saved_proof_verifier() {
         .unwrap();
     let registry = zkie_engine::execution::publication::ApprovedBuckets::new(
         zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
-        &[(64, BucketCommitment(id))],
+        &[(m.bucket(), BucketCommitment(id))],
     )
     .unwrap();
     assert_eq!(
