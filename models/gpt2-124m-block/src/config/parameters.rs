@@ -7,6 +7,8 @@ pub const DEFAULT_PROBABILITY_BITS: u8 = 15;
 
 #[derive(Clone)]
 pub struct ModelParameters {
+    /// Weight/configuration publication identity; not a multi-layer scheduler.
+    pub layer_index: usize,
     pub softmax_rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub shared_rescale_rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub output_rescale_rounding: zkie_core::protocols::division::constant_floor::Rounding,

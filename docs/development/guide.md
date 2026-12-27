@@ -134,3 +134,21 @@ Nearest-up is not nearest-even. Test positive and negative half points and
 their adjacent integers. Keep static table quantization and mathematical
 floor division unchanged unless explicitly authorized. Preserve prior replay
 assets and version the model/proof when numerical semantics change.
+
+
+For a new Block component, keep local operator state independent of upstream
+ownership. Block owns the states; borrowed model-composition contexts express
+dependencies. Put global stage timings in Block/Engine, not on a neighboring
+operator. Do not replicate quotient/remainder storage already owned by the
+Core conversion Witness. Keep actual producer data needed by later consumers.
+
+Specify rounding at the model instance, propagate it through Compute and proof
+configuration, and bind it to ModelDefinitionId and ProofDAGId. A shape/precision
+match is not a range-compatibility certificate. Report observed output intervals
+and authenticated producer intervals separately. Do not silently clamp outputs
+or widen the next consumer merely to enable chaining.
+
+Pure module moves retain protocol identifiers and encoding. Current Graph
+rescale/relation is the common binding adapter. Legacy nearest-even exists only
+for historical arithmetic regression dependencies under Graph research; new
+production conversions must use the configurable Core relation.

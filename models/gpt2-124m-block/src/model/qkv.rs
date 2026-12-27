@@ -138,8 +138,9 @@ impl Proof {
         }
     }
 }
-pub struct ProjectionComponent {
-    ln: LayerNormComponent,
+
+/// Local operator state. No upstream component is owned here.
+pub struct State {
     gamma: Vec<i64>,
     beta: Vec<i64>,
     weights: Vec<i64>,
@@ -153,6 +154,48 @@ pub struct ProjectionComponent {
     approved: Option<ProofDagId>,
     timings: Mutex<Vec<(&'static str, u128)>>,
 }
+/// Construction bundle, consumed into the Block's flat component ownership.
+/// Standalone component tests may retain this bundle.
+pub struct ProjectionComponent {
+    pub(crate) ln: LayerNormComponent,
+    pub(crate) state: State,
+}
+impl std::ops::Deref for ProjectionComponent {
+    type Target = State;
+    fn deref(&self) -> &State {
+        &self.state
+    }
+}
+impl std::ops::DerefMut for ProjectionComponent {
+    fn deref_mut(&mut self) -> &mut State {
+        &mut self.state
+    }
+}
+/// Borrowed composition context. Dependencies have the Block's lifetime.
+pub struct View<'a> {
+    pub(super) ln: &'a LayerNormComponent,
+    state: &'a State,
+}
+impl<'a> std::ops::Deref for View<'a> {
+    type Target = State;
+    fn deref(&self) -> &State {
+        self.state
+    }
+}
+impl<'a> View<'a> {
+    pub(crate) fn from_parts(state: &'a State, ln: &'a LayerNormComponent) -> Self {
+        Self { state, ln }
+    }
+}
+impl ProjectionComponent {
+    pub(crate) fn approve(&mut self, dag: ProofDagId) {
+        self.approved = Some(dag);
+    }
+    pub(crate) fn view(&self) -> View<'_> {
+        View::from_parts(&self.state, &self.ln)
+    }
+}
+
 fn signed(v: i64) -> Scalar {
     if v < 0 {
         Scalar::new(0) - Scalar::new(v.unsigned_abs())
@@ -196,66 +239,6 @@ fn values_hash(weights: &[i64], bias: &[i64]) -> [u8; 32] {
     h.finalize().into()
 }
 impl ProjectionComponent {
-    pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
-        use bincode::Options;
-        let (ln, weights, bias): (Vec<u8>, Vec<Commitment>, Vec<Commitment>) =
-            bincode::DefaultOptions::new()
-                .with_fixint_encoding()
-                .with_limit(1 << 30)
-                .reject_trailing_bytes()
-                .deserialize(bytes)
-                .map_err(|_| "qkv public decoding")?;
-        let ln = self.ln.decode_public(&ln)?;
-        let dag = self.dag(&ln, &weights, &bias)?;
-        Ok(Commitments {
-            ln,
-            weights,
-            bias,
-            private: None,
-            bias_private: None,
-            dag,
-        })
-    }
-    pub(crate) fn prepare_weights(&self) -> Result<PreparedWeights, &'static str> {
-        let _scope = zkie_core::metrics::Scope::new("static-weights");
-        Ok(PreparedWeights {
-            data: std::sync::Arc::new(self.linear.commit_weights(&self.backend, &self.weights)?),
-            digest: self.weight_digest,
-            variables: self.backend.num_variables(),
-            security: self.security_bits,
-            pow: self.pow_bits,
-        })
-    }
-    pub(crate) fn commit_reusing_weights(
-        &self,
-        w: &PreparedWeights,
-    ) -> Result<Commitments, &'static str> {
-        let _scope = zkie_core::metrics::Scope::new("static-qkv");
-        if w.digest != self.weight_digest
-            || w.variables != self.backend.num_variables()
-            || w.security != self.security_bits
-            || w.pow != self.pow_bits
-        {
-            return Err("incompatible shared QKV weights");
-        }
-        let t = std::time::Instant::now();
-        let ln = self.ln.commit_static()?;
-        self.record("ln_commit", t);
-        let t = std::time::Instant::now();
-        let weights = w.data.roots.clone();
-        let bias_data = self.linear.commit_bias(&self.backend, &self.bias)?;
-        let bias = bias_data.roots.clone();
-        self.record("linear_commit", t);
-        let dag = self.dag(&ln, &weights, &bias)?;
-        Ok(Commitments {
-            ln,
-            weights,
-            bias,
-            private: Some(w.data.clone()),
-            bias_private: Some(bias_data),
-            dag,
-        })
-    }
     pub fn set_execution_resources(
         &mut self,
         resources: &zkie_engine::execution::resources::ExecutionResources,
@@ -358,18 +341,20 @@ impl ProjectionComponent {
         let weight_digest = values_hash(&weights, &bias);
         Ok(Self {
             ln,
-            gamma,
-            beta,
-            weights,
-            bias,
-            linear,
-            backend,
-            tokens,
-            security_bits,
-            pow_bits,
-            weight_digest,
-            approved: None,
-            timings: Mutex::new(Vec::new()),
+            state: State {
+                gamma,
+                beta,
+                weights,
+                bias,
+                linear,
+                backend,
+                tokens,
+                security_bits,
+                pow_bits,
+                weight_digest,
+                approved: None,
+                timings: Mutex::new(Vec::new()),
+            },
         })
     }
     pub fn verifier(
@@ -452,6 +437,73 @@ impl ProjectionComponent {
         self.ln = ln;
         Ok(())
     }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn timings(&self) -> Vec<(&'static str, u128)> {
+        self.view().timings()
+    }
+}
+impl<'a> View<'a> {
+    pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
+        use bincode::Options;
+        let (ln, weights, bias): (Vec<u8>, Vec<Commitment>, Vec<Commitment>) =
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(1 << 30)
+                .reject_trailing_bytes()
+                .deserialize(bytes)
+                .map_err(|_| "qkv public decoding")?;
+        let ln = self.ln.decode_public(&ln)?;
+        let dag = self.dag(&ln, &weights, &bias)?;
+        Ok(Commitments {
+            ln,
+            weights,
+            bias,
+            private: None,
+            bias_private: None,
+            dag,
+        })
+    }
+    pub(crate) fn prepare_weights(&self) -> Result<PreparedWeights, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("static-weights");
+        Ok(PreparedWeights {
+            data: std::sync::Arc::new(self.linear.commit_weights(&self.backend, &self.weights)?),
+            digest: self.weight_digest,
+            variables: self.backend.num_variables(),
+            security: self.security_bits,
+            pow: self.pow_bits,
+        })
+    }
+    pub(crate) fn commit_reusing_weights(
+        &self,
+        w: &PreparedWeights,
+    ) -> Result<Commitments, &'static str> {
+        let _scope = zkie_core::metrics::Scope::new("static-qkv");
+        if w.digest != self.weight_digest
+            || w.variables != self.backend.num_variables()
+            || w.security != self.security_bits
+            || w.pow != self.pow_bits
+        {
+            return Err("incompatible shared QKV weights");
+        }
+        let t = std::time::Instant::now();
+        let ln = self.ln.commit_static()?;
+        self.record("ln_commit", t);
+        let t = std::time::Instant::now();
+        let weights = w.data.roots.clone();
+        let bias_data = self.linear.commit_bias(&self.backend, &self.bias)?;
+        let bias = bias_data.roots.clone();
+        self.record("linear_commit", t);
+        let dag = self.dag(&ln, &weights, &bias)?;
+        Ok(Commitments {
+            ln,
+            weights,
+            bias,
+            private: Some(w.data.clone()),
+            bias_private: Some(bias_data),
+            dag,
+        })
+    }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
         self.timings.lock().expect("timings").clone()
     }
@@ -531,6 +583,52 @@ impl ProjectionComponent {
     }
 }
 impl ProjectionComponent {
+    #[cfg(feature = "component-test-support")]
+    pub fn commit_static(&self) -> Result<Commitments, &'static str> {
+        self.view().commit_static()
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn request_fields(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<RequestKey, &'static str> {
+        self.view().request_fields(input, c)
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn compute_component(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<(Output, Witness), &'static str> {
+        self.view().compute_component(input, c)
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "component-test-support")]
+    pub fn prove_witness_for_test(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        execution: ProvingInput<'_, Output, Witness>,
+    ) -> Result<Proof, &'static str> {
+        self.view().prove_witness_for_test(input, c, execution)
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "component-test-support")]
+    pub fn verify_for_test(
+        &self,
+        statement: &Statement,
+        c: &Commitments,
+        proof: &Proof,
+    ) -> Result<(), &'static str> {
+        self.view().verify_for_test(statement, c, proof)
+    }
+}
+impl<'a> View<'a> {
     pub fn commit_static(&self) -> Result<Commitments, &'static str> {
         let weights = self.prepare_weights()?;
         self.commit_reusing_weights(&weights)
@@ -718,6 +816,31 @@ impl ProjectionComponent {
         binding: &[u8],
         claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
     ) -> Result<zkie_graph::node::op_node::linear::proof::OutputClaimOpenings, &'static str> {
+        self.view()
+            .prove_output_claims(output, proof, binding, claims)
+    }
+
+    pub fn verify_output_claims(
+        &self,
+        proof: &Proof,
+        binding: &[u8],
+        claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
+        openings: &zkie_graph::node::op_node::linear::proof::OutputClaimOpenings,
+    ) -> Result<(), &'static str> {
+        self.view()
+            .verify_output_claims(proof, binding, claims, openings)
+    }
+}
+impl<'a> View<'a> {
+    /// Open downstream claims at the exact fused-projection output points.
+    /// The ordinary QKV proof must also be verified to authenticate the roots.
+    pub fn prove_output_claims(
+        &self,
+        output: &Output,
+        proof: &Proof,
+        binding: &[u8],
+        claims: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
+    ) -> Result<zkie_graph::node::op_node::linear::proof::OutputClaimOpenings, &'static str> {
         let ProjectionProof::Natural(p) = &proof.linear else {
             return Err("output claims require natural qkv");
         };
@@ -749,6 +872,29 @@ impl Proof {
     }
 }
 impl ProjectionComponent {
+    /// Prove the projection with a committed, non-public output. Every
+    /// downstream claim must subsequently be authenticated to these roots.
+    #[cfg(feature = "component-test-support")]
+    pub fn prove_private(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        ctx: &Context<Output, Witness>,
+    ) -> Result<Proof, &'static str> {
+        self.view().prove_private(input, c, ctx)
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn verify_private(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        proof: &Proof,
+    ) -> Result<(), &'static str> {
+        self.view().verify_private(input, c, proof)
+    }
+}
+impl<'a> View<'a> {
     fn private_binding(
         &self,
         c: &Commitments,
@@ -867,7 +1013,8 @@ pub struct DirectProof {
     ln: LnProof,
     linear: Vec<zkie_graph::node::op_node::linear::proof::DirectClaimProof>,
 }
-impl ProjectionComponent {
+impl ProjectionComponent {}
+impl<'a> View<'a> {
     pub(crate) fn output_chunk_table(
         &self,
         output: &Output,

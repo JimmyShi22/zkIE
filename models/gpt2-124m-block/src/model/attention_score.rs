@@ -74,8 +74,9 @@ impl Proof {
             .map_err(|_| "score proof decode")
     }
 }
-pub struct AttentionScoreComponent {
-    qkv: qkv::ProjectionComponent,
+
+/// Local operator state. No upstream component is owned here.
+pub struct State {
     mat: BatchedMatMul,
     backend: Backend,
     output_backend: Backend,
@@ -83,6 +84,49 @@ pub struct AttentionScoreComponent {
     approved: Option<ProofDagId>,
     timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
 }
+/// Construction bundle, consumed into the Block's flat component ownership.
+/// Standalone component tests may retain this bundle.
+pub struct AttentionScoreComponent {
+    pub(crate) qkv: qkv::ProjectionComponent,
+    pub(crate) state: State,
+}
+impl std::ops::Deref for AttentionScoreComponent {
+    type Target = State;
+    fn deref(&self) -> &State {
+        &self.state
+    }
+}
+impl std::ops::DerefMut for AttentionScoreComponent {
+    fn deref_mut(&mut self) -> &mut State {
+        &mut self.state
+    }
+}
+/// Borrowed composition context. Dependencies have the Block's lifetime.
+pub struct View<'a> {
+    pub(super) qkv: qkv::View<'a>,
+    state: &'a State,
+}
+impl<'a> std::ops::Deref for View<'a> {
+    type Target = State;
+    fn deref(&self) -> &State {
+        self.state
+    }
+}
+impl<'a> View<'a> {
+    pub(crate) fn from_parts(state: &'a State, qkv: qkv::View<'a>) -> Self {
+        Self { state, qkv }
+    }
+}
+impl AttentionScoreComponent {
+    pub(crate) fn approve(&mut self, qkv: ProofDagId, dag: ProofDagId) {
+        self.qkv.approve(qkv);
+        self.approved = Some(dag);
+    }
+    pub(crate) fn view(&self) -> View<'_> {
+        View::from_parts(&self.state, self.qkv.view())
+    }
+}
+
 fn slices(output: &qkv::Output, tokens: usize) -> Result<(Vec<i64>, Vec<i64>), &'static str> {
     if output.0.len() != tokens * 2304 {
         return Err("qkv output shape");
@@ -157,12 +201,6 @@ fn binding(
     Ok(h.finalize().to_vec())
 }
 impl AttentionScoreComponent {
-    pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
-        let qkv = self.qkv.decode_public(bytes)?;
-        let dag = self.dag(&qkv)?;
-        Ok(Commitments { qkv, dag })
-    }
-
     pub fn set_execution_resources(
         &mut self,
         resources: &zkie_engine::execution::resources::ExecutionResources,
@@ -222,12 +260,14 @@ impl AttentionScoreComponent {
             .map_err(|_| "score output backend")?;
         Ok(Self {
             qkv,
-            mat,
-            backend,
-            output_backend,
-            tokens,
-            approved: None,
-            timings: std::sync::Mutex::new(Vec::new()),
+            state: State {
+                mat,
+                backend,
+                output_backend,
+                tokens,
+                approved: None,
+                timings: std::sync::Mutex::new(Vec::new()),
+            },
         })
     }
     pub fn verifier(
@@ -241,19 +281,8 @@ impl AttentionScoreComponent {
         qkv_dag: ProofDagId,
         dag: ProofDagId,
     ) -> Result<Self, &'static str> {
-        let mut m = Self::new(
-            g.clone(),
-            b.clone(),
-            w.clone(),
-            bias.clone(),
-            tokens,
-            security,
-            pow,
-        )?;
-        m.qkv = qkv::ProjectionComponent::verifier_with_output_fraction(
-            g, b, w, bias, tokens, security, pow, qkv_dag, 24,
-        )?;
-        m.approved = Some(dag);
+        let mut m = Self::new(g, b, w, bias, tokens, security, pow)?;
+        m.approve(qkv_dag, dag);
         Ok(m)
     }
     pub(crate) fn enable_virtual_ln_inputs(&mut self) -> Result<(), &'static str> {
@@ -264,6 +293,18 @@ impl AttentionScoreComponent {
         cfg: crate::config::Config,
     ) -> Result<(), &'static str> {
         self.qkv.set_ln_precision(cfg)
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn timings(&self) -> Vec<(&'static str, u128)> {
+        self.view().timings()
+    }
+}
+impl<'a> View<'a> {
+    pub(crate) fn decode_public(&self, bytes: &[u8]) -> Result<Commitments, &'static str> {
+        let qkv = self.qkv.decode_public(bytes)?;
+        let dag = self.dag(&qkv)?;
+        Ok(Commitments { qkv, dag })
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
         let mut result = self.timings.lock().expect("timings").clone();
@@ -287,6 +328,52 @@ impl AttentionScoreComponent {
     }
 }
 impl AttentionScoreComponent {
+    #[cfg(feature = "component-test-support")]
+    pub fn commit_static(&self) -> Result<Commitments, &'static str> {
+        self.view().commit_static()
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn request_fields(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<RequestKey, &'static str> {
+        self.view().request_fields(input, c)
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn compute_component(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<(Output, Witness), &'static str> {
+        self.view().compute_component(input, c)
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "component-test-support")]
+    pub fn prove_witness_for_test(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        execution: ProvingInput<'_, Output, Witness>,
+    ) -> Result<Proof, &'static str> {
+        self.view().prove_witness_for_test(input, c, execution)
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "component-test-support")]
+    pub fn verify_for_test(
+        &self,
+        statement: &Statement,
+        c: &Commitments,
+        proof: &Proof,
+    ) -> Result<(), &'static str> {
+        self.view().verify_for_test(statement, c, proof)
+    }
+}
+impl<'a> View<'a> {
     pub fn commit_static(&self) -> Result<Commitments, &'static str> {
         let t = std::time::Instant::now();
         let qkv = self.qkv.commit_static()?;
@@ -454,10 +541,56 @@ impl Witness {
 }
 impl AttentionScoreComponent {
     pub(crate) fn value_backend(&self) -> &Backend {
-        &self.backend
+        self.view().value_backend()
     }
-    pub(crate) fn tensor_backend(&self) -> &Backend {
-        &self.output_backend
+
+    /// Produce the score relation for a downstream commitment, then route
+    /// its Q/K and optional V obligations to the fused-QKV and LN proofs.
+    pub(crate) fn prove_for_consumer_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        output: &Output,
+        w: &Witness,
+        binding: &[u8],
+        v_claims: &[matproof::TensorClaim],
+    ) -> Result<(Proof, zkie_core::pcs::whir::ProverData), &'static str> {
+        self.view()
+            .prove_for_consumer_with_v(input, c, output, w, binding, v_claims)
+    }
+
+    pub(crate) fn prove_virtual_for_consumer_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        w: &Witness,
+        binding: &[u8],
+        v_claims: &[matproof::TensorClaim],
+        score_claim: &matproof::TensorClaim,
+    ) -> Result<Proof, &'static str> {
+        self.view()
+            .prove_virtual_for_consumer_with_v(input, c, w, binding, v_claims, score_claim)
+    }
+
+    pub(crate) fn verify_for_consumer_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        binding: &[u8],
+        score_root: &Commitment,
+        proof: &Proof,
+        v_claims: &[matproof::TensorClaim],
+    ) -> Result<(), &'static str> {
+        self.view()
+            .verify_for_consumer_with_v(input, c, binding, score_root, proof, v_claims)
+    }
+}
+impl<'a> View<'a> {
+    pub(crate) fn value_backend(&self) -> &'a Backend {
+        &self.state.backend
+    }
+    pub(crate) fn tensor_backend(&self) -> &'a Backend {
+        &self.state.output_backend
     }
     pub(crate) fn compiled_graph_for(
         &self,

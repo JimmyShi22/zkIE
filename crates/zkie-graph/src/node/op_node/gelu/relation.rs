@@ -2,7 +2,7 @@
 use crate::{
     node::data_node::affine_adapter as linear, node::data_node::lookup_adapter as lookup,
     node::data_node::product_adapter as product, node::data_node::range_adapter as range,
-    node::op_node::nearest_rounding as rne,
+    research::nearest_even as rne,
 };
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 const L: usize = 0;

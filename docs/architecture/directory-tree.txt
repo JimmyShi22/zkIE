@@ -207,16 +207,15 @@ crates/zkie-graph/src/node/op_node/mod.rs
 crates/zkie-graph/src/node/op_node/multiply/mod.rs
 crates/zkie-graph/src/node/op_node/multiply/node.rs
 crates/zkie-graph/src/node/op_node/multiply/relation.rs
-crates/zkie-graph/src/node/op_node/nearest_rounding/mod.rs
 crates/zkie-graph/src/node/op_node/normalize/mod.rs
 crates/zkie-graph/src/node/op_node/pair_max/mod.rs
 crates/zkie-graph/src/node/op_node/pair_max/node.rs
 crates/zkie-graph/src/node/op_node/pair_max/relation.rs
 crates/zkie-graph/src/node/op_node/rescale/configured.rs
-crates/zkie-graph/src/node/op_node/rescale/floor.rs
 crates/zkie-graph/src/node/op_node/rescale/linked.rs
 crates/zkie-graph/src/node/op_node/rescale/mod.rs
 crates/zkie-graph/src/node/op_node/rescale/reciprocal_product.rs
+crates/zkie-graph/src/node/op_node/rescale/relation.rs
 crates/zkie-graph/src/node/op_node/rescale_exp/mod.rs
 crates/zkie-graph/src/node/op_node/rounded_division/mod.rs
 crates/zkie-graph/src/node/op_node/rounded_division/node.rs
@@ -245,6 +244,8 @@ crates/zkie-graph/src/plan/runtime/plan.rs
 crates/zkie-graph/src/plan/runtime/state.rs
 crates/zkie-graph/src/plan/runtime/tests.rs
 crates/zkie-graph/src/port.rs
+crates/zkie-graph/src/research/mod.rs
+crates/zkie-graph/src/research/nearest_even.rs
 crates/zkie-graph/src/test_support.rs
 crates/zkie-graph/tests/attention_value_tensor.rs
 crates/zkie-graph/tests/blocked_tensor_opening.rs
@@ -297,6 +298,7 @@ docs/development/step42101-gelu-plan.md
 docs/development/step4211-mlp-output-plan.md
 docs/development/step4212-second-residual-plan.md
 docs/development/step4213-unified-rescale-plan.md
+docs/development/step4214-block-finalization-plan.md
 docs/development/step422-qkv-plan.md
 docs/development/step4221-q24-plan.md
 docs/development/step423-p0-range-plan.md
@@ -1110,6 +1112,12 @@ research/step4213-unified-rescale/rounding-attribution.json
 research/step4213-unified-rescale/verifier_node_timings.csv
 research/step4213-unified-rescale/verify_metrics.csv
 research/step4213-unified-rescale/verify_scopes.csv
+research/step4214-block-finalization/DESIGN.md
+research/step4214-block-finalization/PLAN.md
+research/step4214-block-finalization/compare_frozen.py
+research/step4214-block-finalization/frozen-comparison.json
+research/step4214-block-finalization/max-coordinate-union.csv
+research/step4214-block-finalization/reference.py
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

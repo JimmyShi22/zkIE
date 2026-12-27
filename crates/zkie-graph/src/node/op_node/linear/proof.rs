@@ -3,7 +3,7 @@
 //! the bias, bind this instance configuration to the outer DAG, and close the
 //! input Claim against its producer. This module alone is not a Model proof.
 use super::{matrix, Linear};
-use crate::node::op_node::rescale::floor as rescaling;
+use crate::node::op_node::rescale::relation as rescaling;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::division::constant_floor;
 

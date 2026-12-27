@@ -5,7 +5,6 @@ pub mod layer_norm;
 pub mod linear;
 pub mod maximum;
 pub mod maximum_exp;
-pub mod nearest_rounding;
 pub mod normalize;
 pub mod pair_max;
 pub mod rescale_exp;

@@ -1,4 +1,4 @@
-//! Graph DataNode boundary for the reusable constant-floor relation.
+//! Graph binding adapter for the reusable configurable rescale relation.
 use crate::node::data_node::GraphBoundary;
 pub use core::{Config, Data, Proof, Roots, Witness};
 use zkie_core::pcs::whir::Backend;

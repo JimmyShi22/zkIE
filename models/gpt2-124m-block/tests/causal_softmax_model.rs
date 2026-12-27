@@ -667,6 +667,7 @@ fn published_fixture() -> (
         table_sha256: gh.finalize().into(),
     };
     let p = ModelParameters {
+        layer_index: 0,
         softmax_rounding:
             zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         shared_rescale_rounding:
@@ -872,6 +873,19 @@ fn real_60_independent_bucket_model() {
     eprintln!("node_timings={:?} dag={:?}", m.timings(), c.dag_id());
     eprintln!("verifier_node_timings={:?}", v.timings());
     memory("after_verify_before_controls");
+    if let Ok(path) = std::env::var("ZKIE_PREVIOUS_BLOCK_PROOF") {
+        let old =
+            zkie_gpt2_124m_block::model::block::Proof::from_bytes(&std::fs::read(path).unwrap())
+                .unwrap();
+        assert!(v.verify(&statement, &c.public(), &old).is_err());
+        eprintln!("previous_uniform_half_offset_proof_binding=rejected");
+    }
+
+    let contract = m.io_contract();
+    let active = &out.0[..60 * 768];
+    eprintln!("block_io_contract={contract:?} static_entails_next_input={} observed_min={} observed_max={} sample_fits_next_input={}",
+        contract.guarantees_same_input_range(), active.iter().min().unwrap(), active.iter().max().unwrap(),
+        active.iter().all(|&x| x >= contract.input_min && x <= contract.input_max));
     let mut changed_input = input.clone();
     changed_input.0[0][0] += 1;
     assert!(v
@@ -993,6 +1007,27 @@ fn real_60_independent_bucket_model() {
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
         }
+        use zkie_core::protocols::division::constant_floor::Rounding;
+        for which in 0..6 {
+            let mut bad = p.clone();
+            match which {
+                0 => bad.ln1_precision.requantization = Rounding::NearestTiesPositiveInfinity,
+                1 => bad.ln2_precision.requantization = Rounding::NearestTiesPositiveInfinity,
+                2 => bad.shared_rescale_rounding = Rounding::Floor,
+                3 => bad.output_rescale_rounding = Rounding::Floor,
+                4 => bad.softmax_rounding = Rounding::Floor,
+                _ => bad.gelu_precision.rounding = Rounding::Floor,
+            }
+            assert!(
+                Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err(),
+                "rounding instance {which}"
+            );
+        }
+        eprintln!("instance_rounding_binding_controls=6 rejected");
+        let mut other_layer = p.clone();
+        other_layer.layer_index = 1;
+        assert!(Gpt2Block::verifier(&other_layer, &c.public(), c.identity()).is_err());
+        eprintln!("layer_publication_binding=rejected");
         let mut bad = p.clone();
         bad.gelu_precision.output_fraction_bits = 16;
         assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());

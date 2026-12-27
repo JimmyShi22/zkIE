@@ -15,3 +15,6 @@ pub mod port;
 
 #[cfg(test)]
 mod test_support;
+
+#[doc(hidden)]
+pub mod research;

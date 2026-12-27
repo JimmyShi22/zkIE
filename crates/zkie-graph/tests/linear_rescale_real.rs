@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Instant;
 use zkie_core::pcs::whir::{Backend, Parameters};
 use zkie_core::protocols::division::constant_floor;
-use zkie_graph::node::op_node::rescale::floor as rescaling;
+use zkie_graph::node::op_node::rescale::relation as rescaling;
 
 fn read_i64(path: &Path) -> Vec<i64> {
     let data = std::fs::read(path).expect("fixture");

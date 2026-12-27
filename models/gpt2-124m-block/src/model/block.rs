@@ -89,10 +89,32 @@ impl ModelParameters {
     }
 }
 
+/// Published integer interface, distinct from observed sample magnitudes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IoContract {
+    pub tokens: usize,
+    pub features: usize,
+    pub input_fraction_bits: u8,
+    pub output_fraction_bits: u8,
+    pub input_min: i64,
+    pub input_max: i64,
+    pub output_min: i64,
+    pub output_max: i64,
+}
+impl IoContract {
+    pub fn guarantees_same_input_range(&self) -> bool {
+        self.output_fraction_bits == self.input_fraction_bits
+            && self.output_min >= self.input_min
+            && self.output_max <= self.input_max
+    }
+}
 pub struct Gpt2Block {
     bucket: usize,
     timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
-    softmax: soft::CausalSoftmaxComponent,
+    ln1: super::layer_norm::LayerNormComponent,
+    qkv: super::qkv::State,
+    score: super::attention_score::State,
+    softmax: soft::State,
     attention: AttentionValue,
     projection: projection::Component,
     residual: super::residual::Residual,
@@ -469,6 +491,24 @@ impl Proof {
     }
 }
 impl Gpt2Block {
+    pub fn io_contract(&self) -> IoContract {
+        IoContract {
+            tokens: self.bucket,
+            features: crate::config::FEATURES,
+            input_fraction_bits: self.residual.input_fraction,
+            output_fraction_bits: self.block_output.config.target_fraction_bits,
+            input_min: self.residual.input_min,
+            input_max: self.residual.input_max,
+            output_min: -self.block_output.bound,
+            output_max: self.block_output.bound,
+        }
+    }
+    fn frontend(&self) -> soft::View<'_> {
+        let qkv = super::qkv::View::from_parts(&self.qkv, &self.ln1);
+        let score = super::attention_score::View::from_parts(&self.score, qkv);
+        soft::View::from_parts(&self.softmax, score)
+    }
+
     /// Creates exactly one graph and backend, selected by request length.
     pub fn new(p: &ModelParameters, length: usize) -> Result<Self, &'static str> {
         let bucket = bucket_set()?.select(length)?;
@@ -540,9 +580,21 @@ impl Gpt2Block {
             -crate::config::input_min(p.ln2_precision) - 1,
             softmax.score.value_backend(),
         )?;
+        let soft::CausalSoftmaxComponent {
+            state: softmax,
+            score,
+        } = softmax;
+        let super::attention_score::AttentionScoreComponent { state: score, qkv } = score;
+        let super::qkv::ProjectionComponent {
+            state: qkv,
+            ln: ln1,
+        } = qkv;
         Ok(Self {
             bucket,
             timings: std::sync::Mutex::new(Vec::new()),
+            ln1,
+            qkv,
+            score,
             softmax,
             attention: AttentionValue::new(p.attention_value_config(bucket)?)?,
             projection,
@@ -598,7 +650,7 @@ impl Gpt2Block {
         [self.bucket]
     }
     pub fn actual_domains(&self) -> (usize, usize, usize) {
-        self.softmax.actual_domains()
+        self.frontend().actual_domains()
     }
     fn record(&self, name: &'static str, started: std::time::Instant) {
         self.timings
@@ -608,7 +660,7 @@ impl Gpt2Block {
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
         let mut result = self.timings.lock().expect("block timings").clone();
-        result.extend(self.softmax.timings());
+        result.extend(self.frontend().timings());
         result.extend(self.projection.timings());
         result.extend(self.ln2.timings());
         result.extend(self.block_output.timings());
@@ -666,7 +718,7 @@ impl Gpt2Block {
         if bucket != self.bucket || id != expected.0 {
             return Err("bucket publication mismatch");
         }
-        let graph = self.softmax.decode_public(&encoded)?;
+        let graph = self.frontend().decode_public(&encoded)?;
         let dag = zkie_graph::numeric::contract::ProofDagId(dag);
         let ln2 = self.ln2.inner.decode_public(&ln2_bytes)?;
         let residual_node =
@@ -700,7 +752,7 @@ impl Gpt2Block {
         };
         if self.parameters.bind_ln2_dag(
             bucket,
-            self.softmax.output_projection_dag(
+            self.frontend().output_projection_dag(
                 &graph,
                 self.parameters.attention_value_config(bucket)?,
                 &self.projection.op,
@@ -774,7 +826,7 @@ impl Gpt2Block {
             return Err("unapproved bucket publication");
         }
         let softmax = p.verifier_component(c.bucket, &c.graph)?;
-        softmax.check(&c.graph)?;
+        softmax.view().check(&c.graph)?;
         let projection = projection::Component::new(
             c.bucket,
             u64::from(p.config(c.bucket)?.normalization_tolerance),
@@ -884,9 +936,21 @@ impl Gpt2Block {
             -crate::config::input_min(p.ln2_precision) - 1,
             softmax.score.value_backend(),
         )?;
+        let soft::CausalSoftmaxComponent {
+            state: softmax,
+            score,
+        } = softmax;
+        let super::attention_score::AttentionScoreComponent { state: score, qkv } = score;
+        let super::qkv::ProjectionComponent {
+            state: qkv,
+            ln: ln1,
+        } = qkv;
         Ok(Self {
             bucket: c.bucket,
             timings: std::sync::Mutex::new(Vec::new()),
+            ln1,
+            qkv,
+            score,
             softmax,
             attention: AttentionValue::new(p.attention_value_config(c.bucket)?)?,
             projection,
@@ -929,7 +993,7 @@ impl Gpt2Block {
             )? != c.identity
             || self.parameters.bind_ln2_dag(
                 self.bucket,
-                self.softmax.output_projection_dag(
+                self.frontend().output_projection_dag(
                     &c.graph,
                     self.parameters.attention_value_config(self.bucket)?,
                     &self.projection.op,
@@ -994,8 +1058,8 @@ impl Model for Gpt2Block {
     type Error = &'static str;
     fn commit(&self) -> Result<Commitments, Self::Error> {
         let t = std::time::Instant::now();
-        let table = self.softmax.prepare_exp_table()?;
-        let mut graph = self.softmax.commit_reusing_exp_table(&table)?;
+        let table = self.frontend().prepare_exp_table()?;
+        let mut graph = self.frontend().commit_reusing_exp_table(&table)?;
         self.record("commit_with_table", t);
         let projection = self.projection.commit()?;
         let ln2 = self.ln2.commit()?;
@@ -1011,7 +1075,7 @@ impl Model for Gpt2Block {
         let (dag, residual_node, gelu_node, shared_node, rounded_node) =
             self.parameters.bind_ln2_dag(
                 self.bucket,
-                self.softmax.output_projection_dag(
+                self.frontend().output_projection_dag(
                     &graph,
                     self.parameters.attention_value_config(self.bucket)?,
                     &self.projection.op,
@@ -1065,9 +1129,12 @@ impl Model for Gpt2Block {
     }
     fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
         self.check_request(input, c)?;
-        self.softmax.check(&c.graph)?;
-        let padded = soft::pad_input(input, self.softmax.node.config().tokens)?;
-        let mut key = self.softmax.score.request_fields(&padded, &c.graph.score)?;
+        self.frontend().check(&c.graph)?;
+        let padded = soft::pad_input(input, self.frontend().node.config().tokens)?;
+        let mut key = self
+            .frontend()
+            .score
+            .request_fields(&padded, &c.graph.score)?;
         key.dag = c.dag;
         if let Some(publication) = c.graph.publication {
             key.parameters.extend_from_slice(b"publication-v1");
@@ -1084,17 +1151,17 @@ impl Model for Gpt2Block {
     }
     fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
         self.check_request(input, c)?;
-        self.softmax.check(&c.graph)?;
+        self.frontend().check(&c.graph)?;
         let start = std::time::Instant::now();
-        let padded = soft::pad_input(input, self.softmax.node.config().tokens)?;
+        let padded = soft::pad_input(input, self.frontend().node.config().tokens)?;
         let (score_output, score) = self
-            .softmax
+            .frontend()
             .score
             .compute_component(&padded, &c.graph.score)?;
-        let (output, softmax) = self.softmax.node.compute_with_length(
+        let (output, softmax) = self.frontend().node.compute_with_length(
             &score_output.0,
             Tables {
-                output: &self.softmax.output_table,
+                output: &self.frontend().output_table,
             },
             input.0.len(),
         )?;
@@ -1108,7 +1175,7 @@ impl Model for Gpt2Block {
         self.record("attention_value_inference", av_start);
         let projection_start = std::time::Instant::now();
         let projected = self.projection.compute(&result, input.0.len())?;
-        self.softmax
+        self.frontend()
             .record("output_projection_inference", projection_start);
         let residual_start = std::time::Instant::now();
         let residual_output = self.residual.compute(input, &projected)?;
@@ -1169,7 +1236,7 @@ impl Model for Gpt2Block {
         self.check_request(input, c)?;
         let (expected, w) = execution.values();
         let bind = request_binding(input, expected, c);
-        let backend = self.softmax.score.value_backend();
+        let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();
         let (block_output, projection_claims, skip_claims) = self.block_output.prove(
             &w.block_output,
@@ -1239,7 +1306,7 @@ impl Model for Gpt2Block {
         )?;
         self.record("attention_value_prove", av_start);
         let v_claims = [claims.value, claims.value_range];
-        let inner = self.softmax.prove_relation_virtual_with_v(
+        let inner = self.frontend().prove_relation_virtual_with_v(
             input,
             &c.graph,
             &Output(w.probabilities.clone()),
@@ -1272,7 +1339,7 @@ impl Model for Gpt2Block {
             return Err("unapproved bucket proof");
         }
         let bind = request_binding(&s.input, &s.output, c);
-        let backend = self.softmax.score.value_backend();
+        let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();
         let (projection_claims, skip_claims) = self.block_output.verify(
             p.block_output
@@ -1348,7 +1415,7 @@ impl Model for Gpt2Block {
         )?;
         self.record("attention_value_verify", av_start);
         let v_claims = [claims.value, claims.value_range];
-        self.softmax.verify_relation_virtual_with_v(
+        self.frontend().verify_relation_virtual_with_v(
             &s.input,
             &c.graph,
             &p.inner,

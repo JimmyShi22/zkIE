@@ -100,8 +100,9 @@ impl Proof {
             .map_err(|_| "softmax proof decode")
     }
 }
-pub struct CausalSoftmaxComponent {
-    pub(super) score: attention_score::AttentionScoreComponent,
+
+/// Local operator state. No upstream component is owned here.
+pub struct State {
     pub(super) node: CausalSoftmax,
     rows: Backend,
     output_wide: Backend,
@@ -112,6 +113,45 @@ pub struct CausalSoftmaxComponent {
     approved: Option<ProofDagId>,
     timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
 }
+/// Construction bundle, consumed into the Block's flat component ownership.
+/// Standalone component tests may retain this bundle.
+pub struct CausalSoftmaxComponent {
+    pub(crate) score: attention_score::AttentionScoreComponent,
+    pub(crate) state: State,
+}
+impl std::ops::Deref for CausalSoftmaxComponent {
+    type Target = State;
+    fn deref(&self) -> &State {
+        &self.state
+    }
+}
+impl std::ops::DerefMut for CausalSoftmaxComponent {
+    fn deref_mut(&mut self) -> &mut State {
+        &mut self.state
+    }
+}
+/// Borrowed composition context. Dependencies have the Block's lifetime.
+pub struct View<'a> {
+    pub(super) score: attention_score::View<'a>,
+    state: &'a State,
+}
+impl<'a> std::ops::Deref for View<'a> {
+    type Target = State;
+    fn deref(&self) -> &State {
+        self.state
+    }
+}
+impl<'a> View<'a> {
+    pub(crate) fn from_parts(state: &'a State, score: attention_score::View<'a>) -> Self {
+        Self { state, score }
+    }
+}
+impl CausalSoftmaxComponent {
+    pub(crate) fn view(&self) -> View<'_> {
+        View::from_parts(&self.state, self.score.view())
+    }
+}
+
 fn signed(x: i64) -> Scalar {
     if x >= 0 {
         Scalar::new(x as u64)
@@ -233,15 +273,17 @@ impl CausalSoftmaxComponent {
         let ow = output_table.len().next_power_of_two().trailing_zeros() as usize;
         let mut model = Self {
             score,
-            node,
-            rows: backend(rn, security, pow)?,
-            output_wide: backend(ow, security, pow)?,
-            output_table,
-            resources: resources.clone(),
-            security,
-            pow,
-            approved: None,
-            timings: std::sync::Mutex::new(Vec::new()),
+            state: State {
+                node,
+                rows: backend(rn, security, pow)?,
+                output_wide: backend(ow, security, pow)?,
+                output_table,
+                resources: resources.clone(),
+                security,
+                pow,
+                approved: None,
+                timings: std::sync::Mutex::new(Vec::new()),
+            },
         };
         model.set_execution_resources(resources);
         Ok(model)
@@ -263,10 +305,10 @@ impl CausalSoftmaxComponent {
         resources: &zkie_engine::execution::resources::ExecutionResources,
     ) -> Result<Self, &'static str> {
         let mut m = Self::new(
-            g.clone(),
-            b.clone(),
-            w.clone(),
-            bias.clone(),
+            g,
+            b,
+            w,
+            bias,
             tokens,
             security,
             pow,
@@ -274,13 +316,63 @@ impl CausalSoftmaxComponent {
             output_table,
             resources,
         )?;
-        m.score = attention_score::AttentionScoreComponent::verifier(
-            g, b, w, bias, tokens, security, pow, qkv_dag, score_dag,
-        )?;
+        m.score.approve(qkv_dag, score_dag);
         m.approved = Some(dag);
         m.set_execution_resources(resources);
         Ok(m)
     }
+    #[cfg(feature = "component-test-support")]
+    pub fn execution_resources(&self) -> zkie_engine::execution::resources::ExecutionResources {
+        self.view().execution_resources()
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn actual_domains(&self) -> (usize, usize, usize) {
+        self.view().actual_domains()
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn timings(&self) -> Vec<(&'static str, u128)> {
+        self.view().timings()
+    }
+
+    pub(crate) fn output_projection_dag(
+        &self,
+        c: &Commitments,
+        cfg: zkie_graph::node::op_node::attention_value::Config,
+        linear: &zkie_graph::node::op_node::linear::Linear,
+        precision: crate::config::precision::OutputProjectionPrecision,
+        weights: &[zkie_core::pcs::whir::Commitment],
+        bias: &[zkie_core::pcs::whir::Commitment],
+        ln2_config: crate::config::Config,
+        shared_rounding: zkie_core::protocols::division::constant_floor::Rounding,
+        ln2: &super::layer_norm::Commitments,
+        mlp: graph::linear::Instance<'_>,
+    ) -> Result<
+        (
+            ProofDagId,
+            zkie_graph::NodeId,
+            zkie_graph::NodeId,
+            zkie_graph::NodeId,
+            zkie_graph::NodeId,
+        ),
+        &'static str,
+    > {
+        self.view().output_projection_dag(
+            c,
+            cfg,
+            linear,
+            precision,
+            weights,
+            bias,
+            ln2_config,
+            shared_rounding,
+            ln2,
+            mlp,
+        )
+    }
+}
+impl<'a> View<'a> {
     pub fn execution_resources(&self) -> zkie_engine::execution::resources::ExecutionResources {
         self.resources.clone()
     }
@@ -458,6 +550,20 @@ impl CausalSoftmaxComponent {
     }
 }
 impl CausalSoftmaxComponent {
+    pub(crate) fn prove_relation_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        output: &Output,
+        w: &Witness,
+        v_claims: &[zkie_graph::node::op_node::batched_matmul::proof::TensorClaim],
+        bind: &[u8],
+    ) -> Result<(Proof, ProverData), &'static str> {
+        self.view()
+            .prove_relation_with_v(input, c, output, w, v_claims, bind)
+    }
+}
+impl<'a> View<'a> {
     pub(crate) fn prove_relation(
         &self,
         input: &Input,
@@ -647,6 +753,66 @@ impl CausalSoftmaxComponent {
     }
 }
 impl CausalSoftmaxComponent {
+    #[doc(hidden)]
+    #[cfg(feature = "component-test-support")]
+    pub fn commit_for_test(&self) -> Result<Commitments, &'static str> {
+        self.view().commit_for_test()
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "component-test-support")]
+    pub fn request_key_for_test(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<RequestKey, &'static str> {
+        self.view().request_key_for_test(input, c)
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "component-test-support")]
+    pub fn compute_for_test(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<(Output, Witness), &'static str> {
+        self.view().compute_for_test(input, c)
+    }
+
+    #[doc(hidden)]
+    #[cfg(feature = "component-test-support")]
+    pub fn prove_witness_for_test(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        execution: ProvingInput<'_, Output, Witness>,
+    ) -> Result<Proof, &'static str> {
+        self.view().prove_witness_for_test(input, c, execution)
+    }
+
+    #[cfg(feature = "component-test-support")]
+    pub fn verify_relation(
+        &self,
+        statement: &Statement,
+        c: &Commitments,
+        proof: &Proof,
+    ) -> Result<(), &'static str> {
+        self.view().verify_relation(statement, c, proof)
+    }
+
+    pub(crate) fn verify_relation_with_v(
+        &self,
+        input: &Input,
+        c: &Commitments,
+        proof: &Proof,
+        v_claims: &[zkie_graph::node::op_node::batched_matmul::proof::TensorClaim],
+        bind: &[u8],
+    ) -> Result<Commitment, &'static str> {
+        self.view()
+            .verify_relation_with_v(input, c, proof, v_claims, bind)
+    }
+}
+impl<'a> View<'a> {
     #[doc(hidden)]
     pub fn commit_for_test(&self) -> Result<Commitments, &'static str> {
         let t = std::time::Instant::now();

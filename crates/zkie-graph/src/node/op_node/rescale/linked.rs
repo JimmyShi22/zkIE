@@ -1,6 +1,6 @@
 //! Reusable signed-floor conversion linked to an authenticated quotient.
 //! The caller must bind the quotient and close the returned numerator claim.
-pub use super::floor::{
+pub use super::relation::{
     prepare_virtual_quotient, prove_virtual_quotient_opening, verify_virtual_quotient_opening,
     verify_virtual_quotient_ranges, VirtualQuotientPrepared, VirtualQuotientProof,
 };
@@ -98,7 +98,7 @@ pub fn chunk_binding(binding: &[u8], chunk: usize) -> Result<Vec<u8>, &'static s
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
-pub struct LinkedFloorProof {
+pub struct LinkedRescaleProof {
     pub roots: constant_floor::VirtualRoots,
     pub proof: constant_floor::VirtualSharedRangeProof,
 }
@@ -117,7 +117,7 @@ pub fn prove(
     quotient: Commitment,
     quotient_data: ProverData,
     binding: &[u8],
-) -> Result<(LinkedFloorProof, Evaluation), &'static str> {
+) -> Result<(LinkedRescaleProof, Evaluation), &'static str> {
     let remainder: Vec<_> = witness
         .remainder
         .iter()
@@ -144,13 +144,13 @@ pub fn prove(
         witness,
         binding,
     )?;
-    Ok((LinkedFloorProof { roots, proof }, claim))
+    Ok((LinkedRescaleProof { roots, proof }, claim))
 }
 
 pub fn verify(
     backend: &Backend,
     config: constant_floor::Config,
-    proof: &LinkedFloorProof,
+    proof: &LinkedRescaleProof,
     quotient_range: &range::Proof,
     binding: &[u8],
 ) -> Result<Evaluation, &'static str> {

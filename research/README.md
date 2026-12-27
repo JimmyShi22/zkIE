@@ -37,3 +37,7 @@ report.
   frozen half-offset/Floor Core relation, shared-bit and virtual adapters,
   final selected-model evidence, fixed-input rounding attribution, explicit
   numerical tradeoffs and preserved RNE/Floor archives.
+
+- [Step 4.2.14: single Block finalization](step4214-block-finalization/REPORT.md):
+  per-instance mixed rounding, flat ownership, range/PCS accounting and strict
+  I/O contract versus sampled values. Prior three-strategy evidence is retained.

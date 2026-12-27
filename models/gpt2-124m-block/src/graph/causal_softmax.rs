@@ -3,10 +3,8 @@ use super::builder::{dataspec, link, numerics};
 use zkie_core::pcs::whir::Commitment;
 use zkie_graph::node::config::{FrozenNodeConfigs, NodeConfig, Parameter};
 use zkie_graph::node::op_node::causal_softmax::{Config, SCORE_BOUND};
-use zkie_graph::numeric::contract::{
-    CompiledSpec, Conversion, DataSource, DataSpec, NumericPort, ProofDagId, Rounding,
-};
-use zkie_graph::port::{ComputeRole, NumericBinding};
+use zkie_graph::numeric::contract::{CompiledSpec, DataSource, ProofDagId};
+use zkie_graph::port::ComputeRole;
 use zkie_graph::{Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port};
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn compile(

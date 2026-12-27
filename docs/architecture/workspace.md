@@ -145,7 +145,7 @@ the numerical reference, table rounding certificate and measurements.
 ### GELU symmetric correction
 The formal Tensor GELU instance uses its frozen even-correction variant.
 Core range bit slices authenticate existing range bit planes; Graph combines
-RNE, sign reuse, exact bounded saturation and native indexed lookup.
+configured requantization, sign reuse, exact bounded saturation and native indexed lookup.
 The model binds the approved table and precision; Engine remains generic.
 See research/step42101-gelu-symmetry for measured costs and configuration limits.
 
@@ -172,3 +172,34 @@ authenticated producer bounds and no added conversion range proof.
 A quotient's authenticated bit tensors may be reused for sign consumers;
 every virtual range/consumer claim must still close upstream. See
 ../../research/step4213-unified-rescale/MATHEMATICS.md and ARCHIVE.md.
+
+
+## Single Block ownership and numerical interface (Step 4.2.14)
+The Block owns LN1, QKV, Score and Softmax local states separately, just as it
+owns the later operators. Borrowed model-composition views connect those states
+for request execution; they neither own nor recreate upstream operators.
+Construction bundles are consumed at Block initialization. Standalone stage
+adapters remain behind component-test-support and are not Model entry points.
+Block-level timings belong to Block, not to Softmax. Verification construction
+does not rebuild the QKV/LN subtree repeatedly.
+
+Rounding belongs to each model instance: LN normalization and Gamma-product
+conversions use Floor; shared input, final MLP, Softmax-grid and GELU-grid
+conversions use nearest ties toward positive infinity. Core Rounding derives
+the offset once; Graph consumes explicit configuration. Mathematical Floor
+(mean/root/inverse) and static table quantization stay separate. Model definition
+v9, node parameters, compiled DAG and request binding cover the effective policies.
+No implicit operator-type or global rounding override is introduced.
+
+The Rescale configured adapter borrows quotient/remainder slices from its single
+Core Witness owner. LN2 no longer also stores a reordered remainder copy.
+Graph rescale/relation.rs is the binding adapter; its protocol identifiers are
+unchanged by the file move. Historical research nearest-even is under
+zkie-graph/src/research/nearest_even.rs because reduced-model regression nodes
+still use its different tie semantics. The production Block does not call it.
+
+ModelParameters includes an explicit layer_index and caller-supplied per-instance
+weights/configuration. This does not run multiple layers. Q12 output scale alone
+does not establish compatibility with the next layer: compare the authenticated
+producer interval with the consumer interval, separately from sampled outputs.
+Gpt2Block::io_contract exposes the existing bounds without adding clamps.

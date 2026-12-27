@@ -6,7 +6,7 @@ use zkie_graph::node::data_node::tensor_view::{self, BlockedLayout};
 use zkie_graph::node::op_node::batched_matmul::proof::TensorClaim;
 use zkie_graph::node::op_node::linear::proof::DirectClaimProof;
 use zkie_graph::node::op_node::linear::{Config, Linear, Range};
-use zkie_graph::node::op_node::rescale::floor as rescaling;
+use zkie_graph::node::op_node::rescale::relation as rescaling;
 
 pub(crate) struct Component {
     pub op: Linear,
