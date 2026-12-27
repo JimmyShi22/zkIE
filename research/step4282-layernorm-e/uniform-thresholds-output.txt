@@ -1,0 +1,4 @@
+canonical_thresholds_mean=0.000122070312 moment=0.031246153135
+alternative_mean=0.000076293945 moment=0.029666793838
+A=184717953466368, canonical_B=1802, alternative_B=1776, last_L=111742/4096
+Alternative satisfies all stated numerical constraints and differs from ideal last normalized value by more than 0.2.
