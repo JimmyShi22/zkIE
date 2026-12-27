@@ -968,9 +968,9 @@ fn real_60_independent_bucket_model() {
         assert!(Gpt2Block::verifier(&bad_ln2_beta, &c.public(), c.identity()).is_err());
         let mut bad_ln2_config = p.clone();
         bad_ln2_config.ln2_precision.input_bits += 1;
-        // A different supported instance configuration may be constructed, but
-        // it cannot verify a proof bound to the original configuration.
-        assert!(Gpt2Block::new(&bad_ln2_config, statement.input.0.len()).is_ok());
+        // Widening LN2 changes the certified c_fc bound. The frozen GELU input
+        // contract must reject this unsupported composition at construction.
+        assert!(Gpt2Block::new(&bad_ln2_config, statement.input.0.len()).is_err());
         assert!(Gpt2Block::verifier(&bad_ln2_config, &c.public(), c.identity()).is_err());
         let mut invalid_ln2_config = p.clone();
         invalid_ln2_config.ln2_precision.input_bits = 1;
