@@ -256,6 +256,12 @@ impl AttentionScoreComponent {
         m.approved = Some(dag);
         Ok(m)
     }
+    pub(crate) fn set_ln1_precision(
+        &mut self,
+        cfg: crate::config::Config,
+    ) -> Result<(), &'static str> {
+        self.qkv.set_ln_precision(cfg)
+    }
     pub(crate) fn set_reciprocal_ln1(
         &mut self,
         cfg: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,

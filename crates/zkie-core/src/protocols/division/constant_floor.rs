@@ -365,3 +365,89 @@ pub fn verify_virtual(
         Scalar::new(1),
     )
 }
+
+/// Linked floor proof that reuses a separately supplied quotient range proof.
+/// Verification always checks that proof against this exact quotient root and
+/// the configured range; the caller must also close the returned source claim.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct VirtualSharedRangeProof {
+    remainder_range: range::Proof,
+    equation: crate::protocols::arithmetic::affine_broadcast::Proof,
+}
+
+pub fn prove_virtual_shared_range(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    cfg: Config,
+    r: &VirtualRoots,
+    d: &VirtualData,
+    w: &Witness,
+    binding: &[u8],
+) -> Result<
+    (
+        VirtualSharedRangeProof,
+        crate::protocols::multipoint::Evaluation,
+    ),
+    &'static str,
+> {
+    let scope = virtual_scope(cfg, binding)?;
+    let len = Shape::new(b.num_variables())?.lanes();
+    if [w.numerator.len(), w.quotient.len(), w.remainder.len()] != [len; 3] {
+        return Err("shape");
+    }
+    let remainder_range = range::prove(
+        boundary,
+        b,
+        &r.remainder,
+        d.remainder.clone(),
+        &w.remainder,
+        0,
+        cfg.shift,
+    )?;
+    let statement = virtual_statement(b, r, cfg)?;
+    let (equation, claim) = crate::protocols::arithmetic::affine_broadcast::prove_virtual_column(
+        boundary,
+        b,
+        &statement,
+        &[d.quotient.clone(), d.remainder.clone()],
+        &scope,
+        Scalar::new(1),
+    )?;
+    Ok((
+        VirtualSharedRangeProof {
+            remainder_range,
+            equation,
+        },
+        claim,
+    ))
+}
+
+pub fn verify_virtual_shared_range(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    cfg: Config,
+    r: &VirtualRoots,
+    quotient_range: &range::Proof,
+    p: &VirtualSharedRangeProof,
+    binding: &[u8],
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let scope = virtual_scope(cfg, binding)?;
+    range::verify(
+        boundary,
+        b,
+        &r.quotient,
+        cfg.quotient_min,
+        cfg.quotient_bits,
+        quotient_range,
+    )?;
+    range::verify(boundary, b, &r.remainder, 0, cfg.shift, &p.remainder_range)?;
+    let statement = virtual_statement(b, r, cfg)?;
+    crate::protocols::arithmetic::affine_broadcast::verify_virtual_column(
+        boundary,
+        b,
+        &statement,
+        &p.equation,
+        &scope,
+        Scalar::new(1),
+    )
+}

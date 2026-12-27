@@ -647,6 +647,7 @@ fn published_fixture() -> (
     let p = ModelParameters {
         gamma: values("G"),
         beta: values("beta"),
+        ln1_precision: zkie_gpt2_124m_block::config::q12_config(),
         ln2_gamma: read(
             &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("gamma-q12.i64le"),
         ),

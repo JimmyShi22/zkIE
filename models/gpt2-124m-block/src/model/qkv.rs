@@ -413,6 +413,45 @@ impl ProjectionComponent {
         model.approved = Some(approved);
         Ok(model)
     }
+    /// Configure this LN instance before model commitment.
+    pub(crate) fn set_ln_precision(&mut self, config: config::Config) -> Result<(), &'static str> {
+        config::validate_layer_norm(config, 768)?;
+        let mut linear = self.linear.config();
+        if config.fy != u32::from(linear.input_fraction_bits) {
+            return Err("LN to QKV precision");
+        }
+        if self.ln.precision() == config {
+            return Ok(());
+        }
+        let floor = config::floor_config(config)?;
+        let bound = (1i64
+            .checked_shl(u32::from(floor.quotient_bits - 1))
+            .ok_or("ln bound")?)
+        .checked_add(4096i64.checked_shl(config.fg - 8).ok_or("ln bound")?)
+        .ok_or("ln bound")?;
+        linear.input = Range {
+            min: -bound,
+            max: bound,
+        };
+        let linear = Linear::new(linear)?;
+        let params = Parameters {
+            version: 1,
+            num_variables: (self.tokens * 256).trailing_zeros() as usize,
+            security_bits: self.security_bits,
+            pow_bits: self.pow_bits,
+        };
+        let mut ln = LayerNormComponent::new(
+            self.gamma.clone(),
+            self.beta.clone(),
+            params,
+            config,
+            self.tokens,
+        )?;
+        ln.inherit_execution_resources(&self.ln);
+        self.linear = linear;
+        self.ln = ln;
+        Ok(())
+    }
     pub(crate) fn set_reciprocal_ln1(
         &mut self,
         cfg: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
@@ -686,7 +725,7 @@ impl ProjectionComponent {
             self.gamma.clone(),
             self.beta.clone(),
             ln_params,
-            config::q12_config(),
+            self.ln.precision(),
             self.tokens,
             c.ln.dag_id(),
         )?;
@@ -842,7 +881,7 @@ impl ProjectionComponent {
             self.gamma.clone(),
             self.beta.clone(),
             params,
-            config::q12_config(),
+            self.ln.precision(),
             self.tokens,
             c.ln.dag_id(),
         )?;
@@ -1002,7 +1041,7 @@ impl ProjectionComponent {
             self.gamma.clone(),
             self.beta.clone(),
             params,
-            config::q12_config(),
+            self.ln.precision(),
             self.tokens,
             c.ln.dag_id(),
         )?;

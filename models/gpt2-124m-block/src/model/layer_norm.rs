@@ -1,6 +1,6 @@
 //! Batched real GPT-2 LN1; each polynomial spans 256 features and the token batch.
 use crate::{
-    config::{b_width, input_min, input_width, output_limit, q12_config, q8_config},
+    config::{b_width, input_min, input_width, output_limit},
     graph::{self, Kind, Layout},
     Config,
 };
@@ -75,6 +75,13 @@ pub struct Proof {
 impl Proof {
     pub(crate) fn input_root(&self, chunk: usize) -> Option<&Commitment> {
         self.dynamic.get(&format!("x{chunk}"))
+    }
+    /// Input ranges are ordered before A and B in the fixed tensor layout.
+    pub(crate) fn input_range(
+        &self,
+        chunk: usize,
+    ) -> Option<&zkie_graph::node::op_node::range8::Proof> {
+        self.ranges.get(chunk)
     }
     #[cfg(feature = "research-test-hooks")]
     pub(crate) fn research_wrong_aux(&mut self, name: &str) {
@@ -205,6 +212,9 @@ pub struct LayerNormComponent {
     static_roots: std::sync::Arc<Mutex<Option<BTreeMap<String, Commitment>>>>,
 }
 impl LayerNormComponent {
+    pub(crate) fn precision(&self) -> Config {
+        self.config
+    }
     pub(crate) fn affine_weights(&self) -> (&[i64], &[i64]) {
         (&self.gamma, &self.beta)
     }
@@ -234,12 +244,7 @@ impl LayerNormComponent {
         config: Config,
         tokens: usize,
     ) -> Result<Self, &'static str> {
-        if config != q8_config()
-            && config != q12_config()
-            && config != crate::config::ln2_q12_config()
-        {
-            return Err("unsupported precision");
-        }
+        crate::config::validate_layer_norm(config, 768)?;
         let w = 4096i64 << (config.fg - 8);
         if gamma.len() != 768
             || beta.len() != 768
@@ -948,6 +953,7 @@ impl LayerNormComponent {
 #[cfg(test)]
 mod static_cache_tests {
     use super::*;
+    use crate::config::q12_config;
     #[test]
     fn cached_static_roots_remain_bound_to_configuration() {
         let params = Parameters {

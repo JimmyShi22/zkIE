@@ -50,6 +50,48 @@ pub fn ln2_q12_config() -> Config {
         ..q12_config()
     }
 }
+/// Validate the fixed-point contract consumed by the shared A relation.
+/// Reject unsupported combinations before deriving shifts or integer bounds.
+pub fn validate_layer_norm(c: Config, features: usize) -> Result<(), &'static str> {
+    if features == 0
+        || features > 4096
+        || !(2..=24).contains(&c.input_bits)
+        || !(8..=24).contains(&c.fx)
+        || c.fx != c.fg
+        || c.fx != c.fb
+        || c.fx != c.fy
+        || c.fx != c.k
+        || c.epsilon == 0
+        || c.target == 0
+        || c.l_min == 0
+        || c.target / c.l_min == 0
+    {
+        return Err("layer norm precision");
+    }
+    zkie_core::protocols::division::integer_sqrt::ranges(c.sqrt_bits)?;
+    let span = (1u128 << c.input_bits) - 1;
+    // For an integer floor mean, sum((x-a)^2) is at most the real
+    // variance maximum plus one unit per feature.
+    let variance = (features as u128)
+        .checked_mul(span.checked_mul(span).ok_or("layer norm variance")?)
+        .and_then(|v| v.checked_add(3))
+        .map(|v| v / 4)
+        .and_then(|v| v.checked_add(features as u128))
+        .and_then(|v| v.checked_add(c.epsilon))
+        .ok_or("layer norm variance")?;
+    let sqrt_capacity = 1u128
+        .checked_shl(u32::from(c.sqrt_bits))
+        .ok_or("layer norm sqrt width")?;
+    if variance >= sqrt_capacity || variance > i64::MAX as u128 {
+        return Err("layer norm variance range");
+    }
+    let b_bits = b_width(c);
+    if b_bits == 0 || b_bits > 61 {
+        return Err("layer norm scale range");
+    }
+    floor_config(c)?.validate()?;
+    Ok(())
+}
 pub fn input_width(c: Config) -> u8 {
     c.input_bits
 }
@@ -155,4 +197,42 @@ pub fn output_projection_natural(
         quality_budget_numerator: 1,
         quality_budget_denominator: 64,
     })
+}
+
+#[cfg(test)]
+mod layer_norm_tests {
+    use super::*;
+
+    #[test]
+    fn separate_instances_accept_valid_ranges_and_reject_inconsistent_precision() {
+        for config in [q8_config(), q12_config(), ln2_q12_config()] {
+            assert!(validate_layer_norm(config, FEATURES).is_ok());
+            let layout = crate::graph::Layout::new(2, FEATURES).unwrap();
+            assert!(crate::graph::op(layout, config).is_ok());
+        }
+        let mut bad = q12_config();
+        bad.fg = 11;
+        assert_eq!(
+            validate_layer_norm(bad, FEATURES),
+            Err("layer norm precision")
+        );
+        let mut bad = ln2_q12_config();
+        bad.sqrt_bits = 40;
+        assert_eq!(
+            validate_layer_norm(bad, FEATURES),
+            Err("layer norm variance range")
+        );
+        let mut bad = q12_config();
+        bad.l_min = 0;
+        assert_eq!(
+            validate_layer_norm(bad, FEATURES),
+            Err("layer norm precision")
+        );
+        let mut bad = q12_config();
+        bad.input_bits = 0;
+        assert_eq!(
+            validate_layer_norm(bad, FEATURES),
+            Err("layer norm precision")
+        );
+    }
 }

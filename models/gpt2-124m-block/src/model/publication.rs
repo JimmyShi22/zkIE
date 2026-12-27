@@ -34,6 +34,15 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     for v in &p.ln2_beta {
         h.update(v.to_le_bytes());
     }
+    let c = p.ln1_precision;
+    h.update(b"ln1-instance-precision-v1");
+    for v in [c.fx, c.fg, c.fb, c.fy, c.k] {
+        h.update(v.to_le_bytes());
+    }
+    h.update([c.input_bits, c.sqrt_bits]);
+    for v in [c.epsilon, c.target, c.l_min] {
+        h.update(v.to_le_bytes());
+    }
     let c = p.ln2_precision;
     for v in [c.fx, c.fg, c.fb, c.fy, c.k] {
         h.update(v.to_le_bytes());

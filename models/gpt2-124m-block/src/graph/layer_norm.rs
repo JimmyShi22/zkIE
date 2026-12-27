@@ -143,7 +143,7 @@ pub(crate) fn spec(
                 reference: "native FP32 quality".into(),
                 metric: "absolute".into(),
                 aggregation: "item".into(),
-                domain: format!("bounded Q{} LN1", config.fx),
+                domain: format!("bounded Q{} layer norm", config.fx),
                 numerator: 1,
                 denominator: 1,
                 worst_case: false,
@@ -163,7 +163,7 @@ pub(crate) fn spec(
         static_commitments.extend((bytes.len() as u64).to_le_bytes());
         static_commitments.extend(bytes);
     }
-    let mut model = b"gpt2-ln1-tensor-op-v3-native".to_vec();
+    let mut model = b"gpt2-layer-norm-tensor-op-v4-native".to_vec();
     model.extend(zkie_graph::node::op_node::layer_norm::topology()?);
     model.extend(graph::op(layout, config)?.canonical_port_specs());
     for n in [
@@ -176,7 +176,7 @@ pub(crate) fn spec(
         model.extend(n.to_le_bytes());
     }
     let c = config;
-    let rules=format!("kind={kind:?};tokens={};features={};N=768;fx={};fg={};fb={};fy={};k={};E={};T={};Lmin={};input-width={};B-width={};output-limit={};floor;native-row-feature-roots-v1",layout.tokens,layout.features_per_chunk,c.fx,c.fg,c.fb,c.fy,c.k,c.epsilon,c.target,c.l_min,input_width(c),b_width(c),output_limit(c)).into_bytes();
+    let rules=format!("kind={kind:?};tokens={};features={};N={};fx={};fg={};fb={};fy={};k={};E={};T={};Lmin={};input-width={};B-width={};output-limit={};floor;native-row-feature-roots-v1",layout.tokens,layout.features_per_chunk,layout.features_per_chunk*layout.chunks,c.fx,c.fg,c.fb,c.fy,c.k,c.epsilon,c.target,c.l_min,input_width(c),b_width(c),output_limit(c)).into_bytes();
     let mut spec = CompiledSpec {
         shape_authority: None,
         approved_graph: built.plan.topology_bytes()?,
@@ -197,7 +197,7 @@ pub(crate) fn spec(
 }
 pub(crate) fn dag(specs: &[CompiledSpec]) -> Result<ProofDagId, &'static str> {
     let mut h = Sha256::new();
-    h.update(b"gpt2-ln1-tensor-op-v3-native");
+    h.update(b"gpt2-layer-norm-tensor-op-v4-native");
     h.update(zkie_graph::node::op_node::layer_norm::topology()?);
     for s in specs {
         h.update(s.id().map_err(|_| "spec")?.0);

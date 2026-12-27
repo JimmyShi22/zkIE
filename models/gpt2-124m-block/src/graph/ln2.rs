@@ -126,7 +126,7 @@ pub(super) fn build(
     let nodes = vec![
         NodeConfig {
             instance: rescale.0 as u64,
-            relation: "rescale-floor-linked-input-v1".into(),
+            relation: "rescale-floor-linked-shared-range-v2".into(),
             parameters: vec![
                 (
                     "source_fraction".into(),

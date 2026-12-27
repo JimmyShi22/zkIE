@@ -6,9 +6,14 @@ pub fn op(
     layout: Layout,
     config: Config,
 ) -> Result<zkie_graph::node::op_node::layer_norm::LayerNorm, &'static str> {
+    let features = layout
+        .chunks
+        .checked_mul(layout.features_per_chunk)
+        .ok_or("feature shape")?;
+    crate::config::validate_layer_norm(config, features)?;
     let floor = crate::config::floor_config(config)?;
     let mean = zkie_core::protocols::division::constant_divisor::Config {
-        divisor: 768,
+        divisor: u32::try_from(features).map_err(|_| "mean divisor")?,
         numerator_min: -(1i64 << 43),
         numerator_bits: 44,
         quotient_min: -(1i64 << 23),

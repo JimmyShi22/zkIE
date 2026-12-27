@@ -1,8 +1,8 @@
 //! Internal LN2 computation using an explicitly checked fixed-point conversion.
 use super::{block::Input, layer_norm};
-use crate::config::{ln2_q12_config, Config};
+use crate::config::Config;
 use zkie_core::{pcs::whir::Parameters, protocols::division::constant_floor};
-use zkie_graph::node::op_node::rescale::Conversion;
+use zkie_graph::node::op_node::rescale::{linked, Conversion};
 
 pub(crate) struct Component {
     tokens: usize,
@@ -29,9 +29,7 @@ impl Component {
         pow_bits: usize,
         resources: &zkie_engine::execution::resources::ExecutionResources,
     ) -> Result<Self, &'static str> {
-        if config != ln2_q12_config() {
-            return Err("unsupported ln2 precision");
-        }
+        crate::config::validate_layer_norm(config, 768)?;
         let target = u8::try_from(config.fx).map_err(|_| "ln2 precision")?;
         let min = crate::config::input_min(config);
         let Conversion::FloorDown(rescale) = Conversion::checked_floor_down(
@@ -109,7 +107,7 @@ impl Component {
             return Err("ln2 residual shape or padding");
         }
         let start = std::time::Instant::now();
-        let w = constant_floor::compute(residual, self.rescale)?;
+        let w = linked::compute(residual, self.rescale)?;
         self.record("ln2_rescale_inference", start);
         let input = Input(w.quotient.chunks_exact(768).map(|x| x.to_vec()).collect());
         let start = std::time::Instant::now();
@@ -149,11 +147,7 @@ pub(crate) struct Proof {
     floors: Vec<FloorProof>,
     merge: zkie_engine::execution::claims::Reduction,
 }
-#[derive(serde::Serialize, serde::Deserialize)]
-struct FloorProof {
-    roots: constant_floor::VirtualRoots,
-    proof: constant_floor::VirtualProof,
-}
+type FloorProof = linked::LinkedFloorProof;
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub(crate) fn research_wrong_merge(&mut self) {
@@ -242,7 +236,7 @@ impl Component {
     }
     fn floor_binding(binding: &[u8], chunk: usize) -> Vec<u8> {
         let mut b = binding.to_vec();
-        b.extend_from_slice(b"ln2-floor-linked-v1");
+        b.extend_from_slice(b"ln2-floor-linked-shared-range-v2");
         b.extend_from_slice(&(chunk as u64).to_le_bytes());
         b
     }
@@ -291,16 +285,7 @@ impl Component {
                         .copied()
                 })
                 .collect();
-            let w = constant_floor::compute(&values, self.rescale)?;
-            let remainder: Vec<_> = w
-                .remainder
-                .iter()
-                .copied()
-                .map(zkie_core::protocols::range::signed)
-                .collect();
-            let (remainder_root, remainder_data) = backend
-                .commit(&remainder, &mut backend.context())
-                .map_err(|_| "ln2 remainder commit")?;
+            let w = linked::compute(&values, self.rescale)?;
             let quotient = ln
                 .input_root(chunk)
                 .ok_or("ln2 floor quotient root")?
@@ -308,25 +293,11 @@ impl Component {
             let quotient_data = ln_data
                 .remove(&format!("x{chunk}"))
                 .ok_or("ln2 input opening data")?;
-            let roots = constant_floor::VirtualRoots {
-                quotient,
-                remainder: remainder_root,
-            };
-            let data = constant_floor::VirtualData {
-                quotient: quotient_data,
-                remainder: remainder_data,
-            };
             let b = Self::floor_binding(binding, chunk);
-            let (proof, claim) = zkie_graph::node::op_node::linear::rescaling::prove_virtual(
-                &backend,
-                self.rescale,
-                &roots,
-                &data,
-                &w,
-                &b,
-            )?;
+            let (proof, claim) =
+                linked::prove(&backend, self.rescale, &w, quotient, quotient_data, &b)?;
             source_claims.push(self.lift(claim, chunk)?);
-            floors.push(FloorProof { roots, proof });
+            floors.push(proof);
         }
         let mut table = vec![zkie_core::pcs::whir::Scalar::new(0); self.tokens * 1024];
         for row in 0..self.tokens {
@@ -368,13 +339,13 @@ impl Component {
                 return Err("ln2 floor quotient root");
             }
             let b = Self::floor_binding(binding, chunk);
-            let claim = zkie_graph::node::op_node::linear::rescaling::verify_virtual(
-                &backend,
-                self.rescale,
-                &floor.roots,
-                &floor.proof,
-                &b,
-            )?;
+            if self.rescale.quotient_min != crate::config::input_min(self.config)
+                || self.rescale.quotient_bits != crate::config::input_width(self.config)
+            {
+                return Err("rescale shared quotient range");
+            }
+            let quotient_range = proof.ln.input_range(chunk).ok_or("ln2 input range")?;
+            let claim = linked::verify(&backend, self.rescale, floor, quotient_range, &b)?;
             source_claims.push(self.lift(claim, chunk)?);
             roots.push(floor.roots.quotient.clone());
         }
@@ -399,6 +370,7 @@ impl Component {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::ln2_q12_config;
     fn read(path: &std::path::Path) -> Vec<i64> {
         std::fs::read(path)
             .unwrap()
