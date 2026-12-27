@@ -835,7 +835,26 @@ fn real_60_independent_bucket_model() {
         eprintln!("gelu_independent_reference_equal={}", bucket * 3072);
         if let Ok(dir) = std::env::var("ZKIE_STAGE_REFERENCE") {
             for (name, values) in w.research_stages(input.0.len()) {
-                let reference = read(&Path::new(&dir).join(format!("{name}.i64le")));
+                let mut reference = read(&Path::new(&dir).join(format!("{name}.i64le")));
+                if name == "score" {
+                    // Raw scores against padding keys are not consumed. The
+                    // archived T64 oracle contains captured rows 60..64 there,
+                    // while the request pads its input with zero. Compare all
+                    // active L*L scores; canonicalize only declared padding.
+                    for h in 0..12 {
+                        for row in 0..bucket {
+                            if row >= length {
+                                reference
+                                    [(h * bucket + row) * bucket..(h * bucket + row + 1) * bucket]
+                                    .fill(0);
+                            } else {
+                                reference[(h * bucket + row) * bucket + length
+                                    ..(h * bucket + row + 1) * bucket]
+                                    .fill(0);
+                            }
+                        }
+                    }
+                }
                 assert_eq!(values.len(), reference.len(), "stage {name} shape");
                 if let Some(index) = values.iter().zip(&reference).position(|(a, b)| a != b) {
                     panic!(

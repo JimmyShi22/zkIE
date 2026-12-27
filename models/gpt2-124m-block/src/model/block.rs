@@ -238,10 +238,16 @@ impl Witness {
         vec![
             ("ln1", mask(ln1, 768)),
             ("qkv", mask(qkv, 2304)),
-            (
-                "score",
-                head_mask(self.inner.score_output.0.clone(), tokens),
-            ),
+            ("score", {
+                let mut score = head_mask(self.inner.score_output.0.clone(), tokens);
+                for h in 0..12 {
+                    for row in 0..valid {
+                        score[(h * tokens + row) * tokens + valid..(h * tokens + row + 1) * tokens]
+                            .fill(0);
+                    }
+                }
+                score
+            }),
             ("probability", self.probabilities.clone()),
             ("context", head_mask(self.context.clone(), 64)),
             ("residual", mask(self.residual_output.clone(), 768)),
