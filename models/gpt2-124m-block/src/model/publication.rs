@@ -8,7 +8,7 @@ use zkie_engine::execution::publication::{
 
 pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block-static-range-reuse-independent-buckets-v10");
+    h.update(b"gpt2-block-prover-round2-independent-buckets-v11");
     h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
     h.update((p.layer_index as u64).to_le_bytes());
     for &t in TOKEN_BUCKETS {
@@ -16,7 +16,7 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     }
     h.update((p.security as u64).to_le_bytes());
     h.update((p.pow as u64).to_le_bytes());
-    h.update([p.exp_bits, p.probability_bits]);
+    h.update([p.exp_bits, p.probability_bits, p.exp_clip_magnitude]);
     h.update(p.table_digest);
     h.update(
         bincode::serialize(&(

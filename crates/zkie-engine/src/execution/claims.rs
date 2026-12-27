@@ -7,6 +7,8 @@ use zkie_core::{
 };
 use zkie_graph::{claim::merge, plan::execution::Slot, Claim, NodeId};
 type C = Claim<Vec<Scalar>, Scalar>;
+#[cfg(feature = "claim-diagnostics")]
+pub mod diagnostics;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PolynomialKey {
     pub node: NodeId,
@@ -50,6 +52,8 @@ pub fn prove(
     claims: &[C],
     table: &[Scalar],
 ) -> Result<(C, Reduction), &'static str> {
+    #[cfg(feature = "claim-diagnostics")]
+    diagnostics::record(claims);
     match claims.len() {
         0 => Err("no pending claims"),
         1 => {
@@ -73,6 +77,8 @@ pub fn verify(
     claims: &[C],
     proof: &Reduction,
 ) -> Result<C, &'static str> {
+    #[cfg(feature = "claim-diagnostics")]
+    diagnostics::record(claims);
     match (claims, proof) {
         ([claim], Reduction::Direct) => {
             if binding.is_empty() {

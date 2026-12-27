@@ -32,6 +32,7 @@ pub struct ModelParameters {
     pub gelu_table: Vec<i64>,
     pub mlp_precision: super::precision::LinearPrecision,
     pub exp_bits: u8,
+    pub exp_clip_magnitude: u8,
     pub probability_bits: u8,
     pub table_digest: [u8; 32],
     pub table: Vec<i64>,
@@ -76,7 +77,7 @@ impl ModelParameters {
             exp_fraction_bits: self.exp_bits,
             probability_fraction_bits: self.probability_bits,
             rounding: self.softmax_rounding,
-            exp_clip_magnitude: 16,
+            exp_clip_magnitude: self.exp_clip_magnitude,
             normalization_tolerance: tolerance,
             probability_error_budget: Config::required_error_budget_for_precision(
                 self.exp_bits,

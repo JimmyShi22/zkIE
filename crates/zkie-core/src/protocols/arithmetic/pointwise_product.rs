@@ -315,13 +315,78 @@ pub fn prove_virtual(
     claim: &crate::protocols::multipoint::Evaluation,
     binding: &[u8],
 ) -> Result<VirtualProof, &'static str> {
+    prove_virtual_right_offset(
+        boundary,
+        b,
+        left_root,
+        right_root,
+        left_data,
+        right_data,
+        left,
+        right,
+        Scalar::new(0),
+        claim,
+        binding,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn verify_virtual(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    left_root: &Commitment,
+    right_root: &Commitment,
+    claim: &crate::protocols::multipoint::Evaluation,
+    binding: &[u8],
+    proof: &VirtualProof,
+) -> Result<(), &'static str> {
+    verify_virtual_right_offset(
+        boundary,
+        b,
+        left_root,
+        right_root,
+        Scalar::new(0),
+        claim,
+        binding,
+        proof,
+    )
+}
+/// Product of a committed left column and a committed right column plus a public
+/// constant on the full Boolean domain. No commitment to the shifted copy.
+#[allow(clippy::too_many_arguments)]
+pub fn prove_virtual_right_offset(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    left_root: &Commitment,
+    right_root: &Commitment,
+    left_data: &ProverData,
+    right_data: &ProverData,
+    left: &[Scalar],
+    right: &[Scalar],
+    right_offset: Scalar,
+    claim: &crate::protocols::multipoint::Evaluation,
+    binding: &[u8],
+) -> Result<VirtualProof, &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductProve);
     if left.len() != (1usize << b.num_variables()) || right.len() != left.len() {
         return Err("virtual product shape");
     }
     let mut ctx = virtual_context(b, left_root, right_root, binding, claim)?;
+    if right_offset != Scalar::new(0) {
+        use p3_field::PrimeField64;
+        ctx.append(
+            b"right-affine-offset-v1",
+            &right_offset.as_canonical_u64().to_le_bytes(),
+        );
+    }
+    let shifted;
+    let factor = if right_offset == Scalar::new(0) {
+        right
+    } else {
+        shifted = right.iter().map(|x| *x + right_offset).collect::<Vec<_>>();
+        &shifted
+    };
     let (value, reduction, end) =
-        mul_reduction::prove::<F, Context>(left, right, &claim.point, &mut ctx)
+        mul_reduction::prove::<F, Context>(left, factor, &claim.point, &mut ctx)
             .map_err(|_| "product reduction")?;
     if value != claim.value {
         return Err("product claim");
@@ -346,7 +411,7 @@ pub fn prove_virtual(
             &mut ctx,
         )
         .map_err(|_| "right")?;
-    if end.left != left_value || end.right != right_value {
+    if end.left != left_value || end.right != right_value + right_offset {
         return Err("product input");
     }
     Ok(VirtualProof {
@@ -358,17 +423,25 @@ pub fn prove_virtual(
     })
 }
 #[allow(clippy::too_many_arguments)]
-pub fn verify_virtual(
+pub fn verify_virtual_right_offset(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     left_root: &Commitment,
     right_root: &Commitment,
+    right_offset: Scalar,
     claim: &crate::protocols::multipoint::Evaluation,
     binding: &[u8],
     proof: &VirtualProof,
 ) -> Result<(), &'static str> {
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProductVerify);
     let mut ctx = virtual_context(b, left_root, right_root, binding, claim)?;
+    if right_offset != Scalar::new(0) {
+        use p3_field::PrimeField64;
+        ctx.append(
+            b"right-affine-offset-v1",
+            &right_offset.as_canonical_u64().to_le_bytes(),
+        );
+    }
     let end =
         mul_reduction::verify::<F, Context>(&claim.point, &claim.value, &proof.reduction, &mut ctx)
             .map_err(|_| "product reduction")?;
@@ -394,7 +467,7 @@ pub fn verify_virtual(
             &mut ctx,
         )
         .map_err(|_| "right")?;
-    if end.claim != end.weight * proof.left_value * proof.right_value {
+    if end.claim != end.weight * proof.left_value * (proof.right_value + right_offset) {
         return Err("product");
     }
     Ok(())

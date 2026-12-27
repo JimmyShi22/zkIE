@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-component-test-support = []
+component-test-support = ["zkie-engine/claim-diagnostics"]
 research-test-hooks = ["zkie-graph/research-test-hooks"]
 
 [dependencies]

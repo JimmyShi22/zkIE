@@ -92,13 +92,24 @@ pub enum Error {
 }
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Commitment(RawCommitment);
-/// Cloning retains the committed prover data for separate single-point
-/// openings. It may be expensive; no batched opening claim is made.
+/// Cloning shares immutable committed data. The consuming backend receives an
+/// owned copy only at an opening boundary; no batched opening claim is made.
 #[derive(Clone)]
 pub struct ProverData {
-    data: RawData,
+    data: Arc<RawData>,
     commitment: RawCommitment,
     variables: usize,
+}
+#[cfg(feature = "research-test-hooks")]
+impl ProverData {
+    /// Research-only baseline for measuring the former eager clone behavior.
+    pub fn research_eager_clone(&self) -> Self {
+        Self {
+            data: Arc::new((*self.data).clone()),
+            commitment: self.commitment.clone(),
+            variables: self.variables,
+        }
+    }
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Opening(RawProof);
@@ -311,7 +322,7 @@ impl Backend {
         Ok((
             Commitment(commitment.clone()),
             ProverData {
-                data,
+                data: Arc::new(data),
                 commitment,
                 variables: self.params.num_variables,
             },
@@ -357,7 +368,7 @@ impl Backend {
             .ok_or(Error::MissingExecutionResources)?
             .install(|| {
                 self.pcs.open_at(
-                    data.data,
+                    Arc::try_unwrap(data.data).unwrap_or_else(|shared| (*shared).clone()),
                     &self.protocol,
                     std::slice::from_ref(&point),
                     &mut context.challenger,

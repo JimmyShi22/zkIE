@@ -152,7 +152,7 @@ impl CausalSoftmax {
             || !(1..=1024).contains(&config.tokens)
             || config.score_fraction_bits != SCORE_FRACTION_BITS
             || !(10..=20).contains(&config.probability_fraction_bits)
-            || config.exp_clip_magnitude != EXP_CLIP_MAGNITUDE
+            || !(1..=EXP_CLIP_MAGNITUDE).contains(&config.exp_clip_magnitude)
             || config.normalization_tolerance < minimum
             || config.normalization_tolerance >= (1 << (config.probability_fraction_bits - 1))
         {

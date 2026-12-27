@@ -98,8 +98,8 @@ pub fn compute(v: &[i64], c: Config) -> Result<Witness, &'static str> {
     let q: Vec<_> = v.iter().map(|x| x.div_euclid(d)).collect();
     let r: Vec<_> = v.iter().map(|x| x.rem_euclid(d)).collect();
     let slack = r.iter().map(|x| d - 1 - x).collect();
-    range::decompose(v, c.numerator_min, c.numerator_bits)?;
-    range::decompose(&q, c.quotient_min, c.quotient_bits)?;
+    range::check_values(v, c.numerator_min, c.numerator_bits)?;
+    range::check_values(&q, c.quotient_min, c.quotient_bits)?;
     Ok(Witness {
         numerator: v.to_vec(),
         quotient: q,

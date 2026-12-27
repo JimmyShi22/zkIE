@@ -68,13 +68,13 @@ pub(crate) fn build(
     s.rules
         .extend(bincode::serialize(&c).map_err(|_| "GELU config")?);
     s.relation_versions
-        .extend(b";gelu-new-signed-half-offset-piecewise-v2");
+        .extend(b";gelu-new-signed-half-offset-aligned-range-v3");
     Ok((
         op,
         y,
         NodeConfig {
             instance: op.0 as u64,
-            relation: "gelu-tensor-lookup-v1".into(),
+            relation: "gelu-tensor-lookup-aligned-v2".into(),
             parameters: vec![
                 ("rounding".into(), Parameter::Unsigned(c.rounding as u64)),
                 (

@@ -64,19 +64,38 @@ impl Config {
     }
     fn rounding(self) -> rescale::Config {
         let shift = self.source_fraction_bits - self.input_fraction_bits;
-        let width = 54 - shift + 2;
         let offset = self
             .rounding
             .offset(shift)
             .expect("validated rescale shift");
-        let quotient_min = -(1i64 << (width - 1));
-        rescale::Config {
-            shift,
-            offset,
-            numerator_min: quotient_min * (1i64 << shift) - offset,
-            numerator_bits: width + shift,
-            quotient_min,
-            quotient_bits: width,
+        let divisor = 1i128 << shift;
+        // The enclosing producer authenticates input_abs_bound. Use its integer
+        // endpoints, not observed data. Signed offset coding must keep its sign
+        // plane at the actual encoded width, including aligned high planes.
+        let lo = (-i128::from(self.input_abs_bound) + i128::from(offset)).div_euclid(divisor);
+        let hi = (i128::from(self.input_abs_bound) + i128::from(offset)).div_euclid(divisor);
+        let mut tight = 1u8;
+        while lo < -(1i128 << (tight - 1)) || hi >= (1i128 << (tight - 1)) {
+            tight += 1;
+        }
+        let make = |width: u8| {
+            let quotient_min = -(1i64 << (width - 1));
+            rescale::Config {
+                shift,
+                offset,
+                numerator_min: quotient_min * (1i64 << shift) - offset,
+                numerator_bits: width + shift,
+                quotient_min,
+                quotient_bits: width,
+            }
+        };
+        let aligned = make(tight.div_ceil(8) * 8);
+        // Generic configurations near field capacity retain the tight layout.
+        // Neither layout relaxes the separately authenticated producer bound.
+        if aligned.validate().is_ok() {
+            aligned
+        } else {
+            make(tight)
         }
     }
     fn scale(self) -> i64 {
@@ -88,7 +107,7 @@ impl Config {
             return Err("GELU binding");
         }
         let mut b = binding.to_vec();
-        b.extend_from_slice(b"tensor-gelu-relu-correction-v2");
+        b.extend_from_slice(b"tensor-gelu-relu-correction-aligned-range-v3");
         b.extend(bincode::serialize(&self).map_err(|_| "GELU config")?);
         Ok(b)
     }
@@ -124,13 +143,12 @@ impl Trace {
     }
 }
 // Nonnegative bit, ReLU, clipped absolute index, correction, tail difference,
-// shifted index. The absolute tensor itself is only an affine expression.
+// The absolute tensor and shifted index are affine expressions only.
 const SIGN: usize = 0;
 const RELU: usize = 1;
 const INDEX: usize = 2;
 const VALUE: usize = 3;
 const DELTA: usize = 4;
-const SHIFTED: usize = 5;
 pub fn compute(c: Config, input: &[i64], table: &[i64]) -> Result<Trace, &'static str> {
     c.validate_table(table)?;
     if !input.len().is_power_of_two()
@@ -141,7 +159,7 @@ pub fn compute(c: Config, input: &[i64], table: &[i64]) -> Result<Trace, &'stati
         return Err("GELU input bound");
     }
     let rounded = rescale::compute(input, c.rounding())?;
-    let mut columns = vec![Vec::with_capacity(input.len()); 6];
+    let mut columns = vec![Vec::with_capacity(input.len()); 5];
     let mut output = Vec::with_capacity(input.len());
     for &q in &rounded.quotient {
         let bit = i64::from(q >= 0);
@@ -149,14 +167,7 @@ pub fn compute(c: Config, input: &[i64], table: &[i64]) -> Result<Trace, &'stati
         let a = q.abs();
         let index = a.min(c.cutoff_integer());
         let value = table[index as usize];
-        for (col, x) in columns.iter_mut().zip([
-            bit,
-            relu,
-            index,
-            value,
-            a - index,
-            index - c.cutoff_integer(),
-        ]) {
+        for (col, x) in columns.iter_mut().zip([bit, relu, index, value, a - index]) {
             col.push(x);
         }
         output.push(
@@ -208,29 +219,22 @@ impl Proof {
         self.relu.research_shift_left_value(Scalar::new(1));
     }
 }
-fn statements(c: Config, r: &rescale::VirtualRoots, v: &[Commitment]) -> Vec<affine::Statement> {
+fn statements(_c: Config, r: &rescale::VirtualRoots, v: &[Commitment]) -> Vec<affine::Statement> {
     let s = |roots, cs: Vec<i64>, constant| affine::Statement {
         roots,
         coefficients: cs.into_iter().map(range::signed).collect(),
         constant: range::signed(constant),
     };
-    vec![
-        s(
-            vec![
-                v[DELTA].clone(),
-                v[RELU].clone(),
-                r.quotient.clone(),
-                v[INDEX].clone(),
-            ],
-            vec![1, -2, 1, 1],
-            0,
-        ),
-        s(
-            vec![v[SHIFTED].clone(), v[INDEX].clone()],
-            vec![1, -1],
-            c.cutoff_integer(),
-        ),
-    ]
+    vec![s(
+        vec![
+            v[DELTA].clone(),
+            v[RELU].clone(),
+            r.quotient.clone(),
+            v[INDEX].clone(),
+        ],
+        vec![1, -2, 1, 1],
+        0,
+    )]
 }
 fn zero_claim(
     b: &Backend,
@@ -388,15 +392,12 @@ pub fn prove_impl(
         )?
     };
     let ss = statements(c, &rounded, &columns);
-    let dd = vec![
-        vec![
-            data[DELTA].clone(),
-            data[RELU].clone(),
-            rd.quotient.clone(),
-            data[INDEX].clone(),
-        ],
-        vec![data[SHIFTED].clone(), data[INDEX].clone()],
-    ];
+    let dd = vec![vec![
+        data[DELTA].clone(),
+        data[RELU].clone(),
+        rd.quotient.clone(),
+        data[INDEX].clone(),
+    ]];
     let links = ss
         .iter()
         .zip(dd)
@@ -434,23 +435,24 @@ pub fn prove_impl(
         .collect::<Result<_, _>>()?;
     let tail = {
         let _scope = zkie_core::metrics::Scope::new("saturation-zero");
-        product::prove_virtual(
+        product::prove_virtual_right_offset(
             &GraphBoundary,
             b,
             &columns[DELTA],
-            &columns[SHIFTED],
+            &columns[INDEX],
             &data[DELTA],
-            &data[SHIFTED],
+            &data[INDEX],
             &w.columns[DELTA]
                 .iter()
                 .copied()
                 .map(range::signed)
                 .collect::<Vec<_>>(),
-            &w.columns[SHIFTED]
+            &w.columns[INDEX]
                 .iter()
                 .copied()
                 .map(range::signed)
                 .collect::<Vec<_>>(),
+            range::signed(-c.cutoff_integer()),
             &zero_claim(b, c, &columns, &scope)?,
             &scope,
         )?
@@ -535,7 +537,7 @@ pub fn verify_impl(
 ) -> Result<Evaluation, &'static str> {
     let _scope = zkie_core::metrics::Scope::new("gelu");
     let (scope, bits) = check(c, b, tb, binding)?;
-    if p.columns.len() != 6 || p.links.len() != 2 || p.ranges.len() != 3 {
+    if p.columns.len() != 5 || p.links.len() != 1 || p.ranges.len() != 3 {
         return Err("GELU relation count");
     }
     let input = rescale::verify_shared_bits(
@@ -576,11 +578,12 @@ pub fn verify_impl(
     for ((i, min, width), rp) in ranges(c, bits)?.into_iter().zip(&p.ranges) {
         range::verify(&GraphBoundary, b, &p.columns[i], min, width, rp)?;
     }
-    product::verify_virtual(
+    product::verify_virtual_right_offset(
         &GraphBoundary,
         b,
         &p.columns[DELTA],
-        &p.columns[SHIFTED],
+        &p.columns[INDEX],
+        range::signed(-c.cutoff_integer()),
         &zero_claim(b, c, &p.columns, &scope)?,
         &scope,
         &p.tail,
@@ -875,5 +878,61 @@ mod tests {
             .output
             .iter()
             .all(|v| v.unsigned_abs() <= c.output_abs_bound().unwrap() as u64));
+    }
+}
+
+#[cfg(test)]
+mod aligned_range_tests {
+    use super::*;
+    fn config() -> Config {
+        Config {
+            rounding: rescale::Rounding::NearestTiesPositiveInfinity,
+            variant: Variant::ReluEvenCorrectionV3,
+            source_fraction_bits: 24,
+            input_fraction_bits: 12,
+            output_fraction_bits: 14,
+            cutoff: 5,
+            input_abs_bound: 1_378_585_286_400,
+            table_sha256: [0; 32],
+        }
+    }
+    #[test]
+    fn certified_endpoints_and_sign_encoding_use_all_aligned_bits() {
+        let c = config();
+        c.validate().unwrap();
+        let r = c.rounding();
+        assert_eq!(r.quotient_bits, 32);
+        assert_eq!(r.quotient_min, -(1i64 << 31));
+        let w = rescale::compute(
+            &[
+                -c.input_abs_bound,
+                -2049,
+                -2048,
+                -1,
+                0,
+                2047,
+                2048,
+                c.input_abs_bound,
+            ],
+            r,
+        )
+        .unwrap();
+        assert_eq!(w.quotient[0], -336568673);
+        assert_eq!(*w.quotient.last().unwrap(), 336568673);
+        let bits = range::decompose(&w.quotient, r.quotient_min, r.quotient_bits).unwrap();
+        for (j, &q) in w.quotient.iter().enumerate() {
+            assert_eq!(bits[31][j], Scalar::new(u64::from(q >= 0)));
+            // Full 32-bit reconstruction authenticates high planes; none is
+            // unused or assigned zero merely because 30 bits cover endpoints.
+            let reconstructed = (0..32).fold(Scalar::new(0), |v, i| {
+                v + bits[i][j] * Scalar::new(1u64 << i)
+            });
+            assert_eq!(reconstructed, range::signed(q - r.quotient_min));
+        }
+        assert!(r.numerator_range_implied().unwrap());
+        let mut bigger = c;
+        bigger.input_abs_bound = 1i64 << 50;
+        bigger.validate().unwrap();
+        assert!(bigger.rounding().quotient_bits > r.quotient_bits);
     }
 }

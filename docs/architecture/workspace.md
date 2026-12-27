@@ -213,3 +213,9 @@ explicitly enable it; the production 124M model does not. All-feature Workspace
 tests preserve historical coverage. Wire enum slots remain stable through
 uninhabited disabled payloads; disabled legacy proofs cannot be constructed or
 decoded. General signed field conversions live in Graph node support, not GELU.
+
+### Step 4.2.15 reusable components
+
+Core arithmetic positive_part proves the positive/negative parts of an authenticated bounded source plus a public offset, retaining both ranges and the zero-product relation. Pointwise product supports a statement-bound constant offset on one full-domain input without a shifted-copy commitment. Graph adapters supply and discharge source bounds and claim bindings. Immutable PCS prover data is shared between callers; each consuming backend opening still receives owned data. This does not introduce batched PCS or change execution parallelism.
+
+GELU range layout derives from authenticated instance input bounds and encodes every aligned bit, including the sign. EXP support is an explicit model instance parameter. Shortening a published table requires an exact zero prefix including the new endpoint and identical retained entries; other precisions retain a supported range. Table contents, support and relation versions remain identity-bound. Optional Engine claim diagnostics are test-feature-only. Research comparison programs remain under research, not production exports.

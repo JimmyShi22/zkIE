@@ -728,6 +728,10 @@ fn published_fixture() -> (
         mlp_precision: zkie_gpt2_124m_block::config::precision::mlp_projection_q24(),
         exp_bits: 14,
         probability_bits,
+        exp_clip_magnitude: std::env::var("ZKIE_EXP_CLIP")
+            .ok()
+            .map(|s| s.parse().unwrap())
+            .unwrap_or(16),
         table_digest,
         table,
         security: 32,
@@ -826,7 +830,12 @@ fn real_60_independent_bucket_model() {
     assert!(m.prove(&shorter, &c, Some(&ctx)).is_err());
     zkie_core::metrics::reset();
     let t = Instant::now();
+    zkie_engine::execution::claims::diagnostics::start();
     let (out, proof) = m.prove(&input, &c, Some(&ctx)).unwrap();
+    eprintln!(
+        "engine_claims_prove={:?}",
+        zkie_engine::execution::claims::diagnostics::finish()
+    );
     eprintln!(
         "independent_bucket_prove={:?} metrics={:?}",
         t.elapsed(),
@@ -1077,6 +1086,11 @@ fn real_60_independent_bucket_model() {
         bad_table.table[middle] += 1;
         assert!(Gpt2Block::new(&bad_table, statement.input.0.len()).is_err());
         assert!(Gpt2Block::verifier(&bad_table, &c.public(), c.identity()).is_err());
+        let mut wrong_clip = p.clone();
+        wrong_clip.exp_clip_magnitude = if p.exp_clip_magnitude == 12 { 16 } else { 12 };
+        assert!(Gpt2Block::new(&wrong_clip, statement.input.0.len()).is_err());
+        assert!(Gpt2Block::verifier(&wrong_clip, &c.public(), c.identity()).is_err());
+        eprintln!("exp_clip_instance_binding=rejected");
         let mut bad_probability_bits = p.clone();
         bad_probability_bits.probability_bits = if p.probability_bits == 15 { 14 } else { 15 };
         assert!(Gpt2Block::verifier(&bad_probability_bits, &c.public(), c.identity()).is_err());
@@ -1278,7 +1292,12 @@ fn block_16_component_pipeline_roundtrip() {
     let model = Gpt2Block::new(&parameters, 16).unwrap();
     let commitments = model.commit().unwrap();
     let execution = model.inference(&input, &commitments).unwrap();
+    zkie_engine::execution::claims::diagnostics::start();
     let (output, proof) = model.prove(&input, &commitments, Some(&execution)).unwrap();
+    eprintln!(
+        "engine_claims_prove={:?}",
+        zkie_engine::execution::claims::diagnostics::finish()
+    );
     let registry = ApprovedBuckets::new(
         zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
         &[(16, commitments.identity())],

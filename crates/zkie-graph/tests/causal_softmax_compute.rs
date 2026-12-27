@@ -79,3 +79,52 @@ fn real_64_all_configs_match_independent_reference() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires pinned authenticated EXP tables"]
+fn clipped_zero_tail_preserves_compute_across_buckets() {
+    use sha2::{Digest, Sha256};
+    let old = read(Path::new(&std::env::var("ZKIE_SOFTMAX_TABLE").unwrap()));
+    assert_eq!(old.len(), 262145);
+    assert!(old[..=65536].iter().all(|x| *x == 0));
+    let new = old[65536..].to_vec();
+    let hash = |t: &[i64]| {
+        let mut h = Sha256::new();
+        for x in t {
+            h.update(x.to_le_bytes());
+        }
+        <[u8; 32]>::from(h.finalize())
+    };
+    for tokens in [16, 64, 512] {
+        let tolerance = Config::recommended_tolerance_for_precision(14, 15, tokens).unwrap();
+        let cfg=Config{heads:1,tokens,score_fraction_bits:51,exp_fraction_bits:14,probability_fraction_bits:15,rounding:zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,exp_clip_magnitude:16,normalization_tolerance:tolerance,probability_error_budget:Config::required_error_budget_for_precision(14,15,tolerance,tokens).unwrap(),output_table_sha256:hash(&old)};
+        let old_node = CausalSoftmax::new(cfg).unwrap();
+        let new_node = CausalSoftmax::new(Config {
+            exp_clip_magnitude: 12,
+            output_table_sha256: hash(&new),
+            ..cfg
+        })
+        .unwrap();
+        let scores: Vec<_> = (0..tokens * tokens)
+            .map(|i| -((i % 29) as i64) * (1i64 << 51))
+            .collect();
+        let (a, aw) = old_node.compute(&scores, Tables { output: &old }).unwrap();
+        let (b, bw) = new_node.compute(&scores, Tables { output: &new }).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(aw.c, bw.c);
+        assert_eq!(aw.output_index, bw.output_index);
+        assert!(new_node.validate_tables(Tables { output: &old }).is_err());
+        println!("clip12 T{tokens}: outputs, C, grid indices identical; wrong table rejected");
+    }
+    let dir = std::env::var("ZKIE_SOFTMAX_NUMERIC").unwrap();
+    for bits in [10u8, 12, 14] {
+        let t = read(&Path::new(&dir).join(format!("exp-q{bits}-q20.i64le")));
+        let cut = 4usize << bits;
+        assert!(t[cut] > 0);
+        let short = &t[cut..];
+        let tolerance = Config::recommended_tolerance(bits).unwrap();
+        let node=CausalSoftmax::new(Config{heads:1,tokens:64,score_fraction_bits:51,exp_fraction_bits:bits,probability_fraction_bits:20,rounding:zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,exp_clip_magnitude:12,normalization_tolerance:tolerance,probability_error_budget:Config::required_error_budget(bits,tolerance).unwrap(),output_table_sha256:hash(short)}).unwrap();
+        assert!(node.validate_tables(Tables { output: short }).is_err());
+        println!("Q{bits}/Q20 clip12 rejected: endpoint nonzero; legacy16 retained");
+    }
+}

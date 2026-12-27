@@ -30,3 +30,18 @@ bincode = "=1.3.3"
 name = "step4215_range_compare"
 path = "../../research/step4215-round2/range_compare.rs"
 required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step4215_clip_compare"
+path = "../../research/step4215-round2/clip_compare.rs"
+required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step4215_affine_compare"
+path = "../../research/step4215-round2/affine_compare.rs"
+required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step4215_clone_compare"
+path = "../../research/step4215-round2/clone_compare.rs"
+required-features = ["research-test-hooks"]
