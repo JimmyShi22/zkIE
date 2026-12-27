@@ -38,8 +38,11 @@ fn native_input_model_commit_and_inference() {
         2,
     )
     .unwrap();
-    let mut unsupported = zkie_gpt2_124m_block::config::q8_config();
-    unsupported.l_min += 1;
+    let mut different = zkie_gpt2_124m_block::config::q8_config();
+    different.l_min += 1;
+    assert!(Gpt2LayerNorm::new(gamma.clone(), beta.clone(), p, different, 2).is_ok());
+    let mut unsupported = different;
+    unsupported.l_min = 0;
     assert!(Gpt2LayerNorm::new(gamma.clone(), beta.clone(), p, unsupported, 2).is_err());
     let t = std::time::Instant::now();
     let c = m.commit().unwrap();
