@@ -35,3 +35,9 @@ use one RNE graph; the exact old floor baseline and evidence remain archived.
    existing PR branch only after final checks, then release resources.
 
 Only one Block is in scope; no multilayer execution or extra RNE optimization.
+
+## Final acceptance
+
+Completed at executable source 19c5aa9. See REPORT.md and VALIDATION.md for
+actual runtime/build scope and limits; REPLAY.md for internal saved evidence.
+Delivery adds documentation only. Stop at one complete Q12 Block for Review.

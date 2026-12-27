@@ -28,3 +28,7 @@ report.
 - [Step 4.2.11: MLP output projection](step4211-mlp-output/REPORT.md):
   native Q26 c_proj, generic Linear reuse and GELU virtual output reduction.
   No second residual addition.
+
+- [Step 4.2.12: complete Q12 Block](step4212-second-residual/REPORT.md):
+  shared RNE input, second residual, archived floor comparison and internal
+  saved-proof replay checklist. No multilayer execution.
