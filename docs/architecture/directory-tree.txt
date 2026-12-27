@@ -1148,6 +1148,11 @@ research/step4215-round1/replay-hashes.json
 research/step4215-round1/verifier_node_timings.csv
 research/step4215-round1/verify_metrics.csv
 research/step4215-round1/verify_scopes.csv
+research/step4215-round2/PLAN.md
+research/step4215-round2/REPORT.md
+research/step4215-round2/local-evidence.json
+research/step4215-round2/local-measurements.json
+research/step4215-round2/range_compare.rs
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md
