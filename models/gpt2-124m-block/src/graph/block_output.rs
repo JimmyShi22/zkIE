@@ -46,9 +46,6 @@ pub(crate) fn build(
         c.quotient_min + (1i64 << c.quotient_bits) - 1,
     );
     qp.rounding = Rounding::NearestTiesEven;
-    qp.conversion = zkie_graph::numeric::contract::Conversion::Requantize {
-        divisor: 1u64 << c.shift,
-    };
     let qw = link(g, s, m12, rescale, ComputeRole::Write, qp.clone())?;
     s.data_nodes.push(dataspec(
         m12,

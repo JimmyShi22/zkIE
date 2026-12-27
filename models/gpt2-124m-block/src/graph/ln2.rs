@@ -59,9 +59,6 @@ pub(super) fn build(
         -config::input_min(config) - 1,
     );
     qp.rounding = zkie_graph::numeric::contract::Rounding::NearestTiesEven;
-    qp.conversion = zkie_graph::numeric::contract::Conversion::Requantize {
-        divisor: 1u64 << floor.shift,
-    };
     let qw = link(graph, spec, q, rescale, ComputeRole::Write, qp.clone())?;
     spec.data_nodes
         .push(dataspec(q, DataSource::Virtual { producer_port: qw }, &qp));
