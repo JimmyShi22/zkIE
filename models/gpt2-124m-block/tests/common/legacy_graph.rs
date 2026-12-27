@@ -51,13 +51,13 @@ fn shared(
     g.add_op(a, b)
 }
 pub fn build(kind: GraphKind) -> Result<Built, &'static str> {
-    build_for_config(kind, None, zkie_gpt2_124m_block::config::q8_config())
+    build_for_config(kind, None, archived_floor_config())
 }
 pub fn build_with_spec(
     kind: GraphKind,
     spec: Option<&zkie_graph::numeric::contract::CompiledSpec>,
 ) -> Result<Built, &'static str> {
-    build_for_config(kind, spec, zkie_gpt2_124m_block::config::q8_config())
+    build_for_config(kind, spec, archived_floor_config())
 }
 pub fn build_for_config(
     kind: GraphKind,
@@ -144,4 +144,10 @@ pub fn build_for_config(
         slots: m,
         root,
     })
+}
+
+fn archived_floor_config() -> zkie_gpt2_124m_block::Config {
+    let mut config = zkie_gpt2_124m_block::config::q8_config();
+    config.requantization = zkie_core::protocols::division::constant_floor::Rounding::Floor;
+    config
 }
