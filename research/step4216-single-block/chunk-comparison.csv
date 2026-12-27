@@ -1,0 +1,13 @@
+bytes,label,prove,table_commit,tokens,variant,verify,width
+95915,chunk-lookup64,0.769781886,,64,bit32,0.006098212,
+804907,chunk-lookup64,1.086595962,0.000108726,64,chunk8-with-required-index-range,0.039047797,
+565999,chunk-lookup64,1.090682641,0.005533257,64,chunk16-with-required-index-range,0.026423945,
+149638,chunk-lookup64-width29,0.701914375,,64,bit29,0.009649763,
+825474,chunk-lookup64-width29,1.029296666,0.000110851,64,chunk8-with-required-index-range,0.040514367,29
+622476,chunk-lookup64-width29,1.017763549,0.005561100,64,chunk16-with-required-index-range,0.030094745,29
+608160,chunk-lookup512,5.989140587,,512,bit32,0.041329151,
+1463624,chunk-lookup512,8.568150266,0.000136187,512,chunk8-with-required-index-range,0.078317331,
+1184576,chunk-lookup512,7.511901671,0.005658828,512,chunk16-with-required-index-range,0.065789062,
+570952,chunk-lookup512-width29,5.568921020,,512,bit29,0.038857297,
+1426164,chunk-lookup512-width29,8.103006833,0.000117755,512,chunk8-with-required-index-range,0.075762123,29
+1146154,chunk-lookup512-width29,7.029652197,0.005662728,512,chunk16-with-required-index-range,0.063343436,29

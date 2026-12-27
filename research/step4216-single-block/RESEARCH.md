@@ -106,3 +106,7 @@ assembly and claim mapping belong to the existing Graph LayerNorm directory;
 Models select configurations and describe bound/shape metadata.
 Research examples require research-test-hooks and are not production exports.
 No new Engine dispatch, model, remote branch or parallel strategy is added.
+
+## Final acceptance
+
+Both final full-model proofs and independent saved-proof verification passed at 6ebdf274. Workspace completed 332 passed / 0 failed / 53 ignored, with Release targets and fmt passing. See REPORT.md and TESTS.md for complete measured outcomes and explicit limits; the candidate-freeze status above is historical.
