@@ -183,19 +183,23 @@ impl Proof {
             p.chunks[0].research_wrong_index();
         }
     }
+    #[cfg(feature = "research-test-hooks")]
     pub fn research_wrong_gelu_rounding(&mut self) {
         if let Some(p) = &mut self.gelu {
             p.chunks[0].research_wrong_rounding();
         }
     }
+    #[cfg(feature = "research-test-hooks")]
     pub fn research_omit_gelu(&mut self) {
         self.gelu = None;
     }
+    #[cfg(feature = "research-test-hooks")]
     pub fn research_omit_gelu_chunk(&mut self) {
         if let Some(p) = &mut self.gelu {
             p.chunks.pop();
         }
     }
+    #[cfg(feature = "research-test-hooks")]
     pub fn research_omit_mlp(&mut self) {
         self.mlp = None;
     }
