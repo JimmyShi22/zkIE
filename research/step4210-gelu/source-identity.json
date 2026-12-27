@@ -1,0 +1,7 @@
+{
+  "tested_commit": "53b1eaceae6c663e67e8bff2879368995031752e",
+  "tested_tree": "b8cfaa0c35a75526f6ec19d67833eb44b2663162",
+  "source_files": 474,
+  "source_manifest_sha256": "3f07b089d2ad344bf77a768e224e0bce8551d00c3a8fec93e78aaff644641e0c",
+  "scope": "all tracked Rust, Cargo manifests/lock and test fixtures; byte-for-byte checked against tested commit"
+}

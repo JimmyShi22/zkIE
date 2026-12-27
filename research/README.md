@@ -13,6 +13,7 @@ models, while `models/gpt2-124m-block` is the real-input implementation.
 | Causal Softmax and tensor shape | `step424-*`: retained proof and architecture experiments. |
 | Attention value, projection and residual | `step425-*`, `step426-*`, `step427-*`: retained model and precision studies. |
 | LayerNorm 2 | `step428-ln2`, `step4281-ln-opt`, `step4282-layernorm-e`: A/B/D/E comparisons and recorded limitations; A is the selected production path. See `step428-final/ARCHIVE.md` and `step428-final/REPORT.md`. |
+| GELU activation | step4210-gelu: configured gelu_new after c_fc; selected Q12 grid/Q14 output, no mlp.c_proj. |
 | First MLP projection | step429-mlp-fc: real Q24 c_fc integration; no GELU. |
 | Workspace structure | `step4283-structure`: current organization and compatibility evidence. |
 

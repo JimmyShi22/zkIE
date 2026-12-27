@@ -62,8 +62,18 @@ The model graph shares helpers in `src/graph/builder.rs`; LayerNorm and QKV grap
 The first MLP projection consumes virtual LN2 Q12 with real Q12 mlp.c_fc
 weights and Q12 bias exactly aligned to Q24. ModelParameters.mlp_precision,
 mlp_weights and mlp_bias configure it; the recommended precision is
-config::precision::mlp_projection_q24(). Public Block output is now [T,3072]
-Q24 with zero padding. The same general Linear direct-claim implementation
+config::precision::mlp_projection_q24(). The c_fc output is [T,3072] Q24 with zero padding; it is now internal to the Block. The same general Linear direct-claim implementation
 handles QKV, attention output projection and c_fc. See the
 [Step 4.2.9 report](../../research/step429-mlp-fc/REPORT.md) and
 [reproduction](../../research/step429-mlp-fc/REPRODUCE.md).
+
+
+The current Block output is GELU [T,3072] Q14 with zero padding. The checkpoint
+uses gelu_new. ModelParameters.gelu_precision and gelu_table freeze signed Q24
+to Q12 nearest-even conversion, a signed [-5,5] table, Q14 values and constrained
+identity/zero tails. The table is static and native-sized, shared by all feature
+chunks; each input claim reduces through the existing Linear direct-claim path.
+Inference retains the GELU trace in the request witness context. The old fixed-Q8
+GELU remains a historical reduced-model relation, not this model's activation.
+See [Step 4.2.10](../../research/step4210-gelu/REPORT.md) for numerical bounds,
+full-model evidence and limitations. No mlp.c_proj is included.

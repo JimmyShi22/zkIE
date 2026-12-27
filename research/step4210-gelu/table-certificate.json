@@ -1,0 +1,11 @@
+{
+  "fin": 12,
+  "fout": 14,
+  "cutoff": 5,
+  "entries": 40961,
+  "padded_domain": 65536,
+  "method": "mpmath.iv 80 decimal digits outward interval; both endpoints strictly in same rounding cell; zero handled exactly",
+  "minimum_rounding_cell_margin": "0.0000283935367313028460856097291245119931904224878985717912731172292954628358819724489344148911",
+  "sha256": "b4103a65303511abef7a00678881690f64c2cac83de566283bb818ca43b7472e",
+  "mpmath": "1.3.0"
+}

@@ -8,4 +8,9 @@ Base: 553a5cb7e33a651b27b70dc819a2e9615b17c7b2. Scope ends at GELU; no MLP outpu
 4. Targeted component tests, then one final chosen real 60/T64 Model proof, independent verification, integer reference, negative controls, workspace regular tests and Release/fmt. Check T16/T512 basic support.
 5. Report tested source, evidence hashes, actual cost and limitations. Fast-forward original PR using confirmed owner identity and release resources.
 
-Current status: resource grant obtained; baseline clean; checkpoint activation_function=gelu_new. Existing GELU is a fixed-Q8, 256-element research relation and cannot be used as-is for the requested tensor configurations.
+Current status: complete selected real-model acceptance on source 53b1eaceae.
+Workspace 314 passed / 0 failed / 49 explicitly ignored; Release targets,
+default production build, fmt, independent saved-proof verification and
+T16/T512 basic checks passed. All 36 numerical candidates retained; only
+Q12/Q14/C5 has full-model proof measurements. See VALIDATION.md and REPORT.md.
+Delivery uses the original V2 branch; scope stops at GELU.

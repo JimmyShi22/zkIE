@@ -128,3 +128,16 @@ model/linear.rs shares static commitment storage, and graph/linear.rs provides
 configured wiring. Shape and precision remain instance data. No MLP-specific
 Core protocol or Engine dispatch is introduced. LN2 stays virtual, and
 Q24 [T,3072] public output is the current initial Claim source.
+
+
+### Configured GELU
+
+Core protocols/division/nearest_even composes the existing integer range,
+affine and product relations for signed nearest-even constant shifts. It returns
+a pending numerator evaluation; Graph/model routing must close that evaluation.
+Graph node/op_node/gelu/tensor organizes the configured activation, constrained
+tail selection, native static table and heterogeneous Lookup. Model graph/gelu
+binds ports, shapes, the approved table and frozen configuration; model/gelu
+composes feature chunks and the existing c_fc producer. Engine has no GELU case.
+The real Block remains the only Model entry. Research step4210-gelu contains
+the numerical reference, table rounding certificate and measurements.

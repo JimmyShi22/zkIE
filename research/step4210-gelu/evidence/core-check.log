@@ -1,0 +1,98 @@
+   Compiling libc v0.2.189
+   Compiling num-traits v0.2.19
+    Checking p3-pcs-rayon v0.7.0 (<workspace>/vendor/p3-pcs-rayon)
+    Checking num-integer v0.1.47
+    Checking num-bigint v0.5.1
+    Checking getrandom v0.4.3
+    Checking rand v0.10.3
+    Checking p3-field v0.7.0
+    Checking p3-matrix v0.7.0
+    Checking p3-symmetric v0.7.0
+    Checking p3-challenger v0.7.0
+    Checking p3-dft v0.7.0
+    Checking p3-multilinear-util v0.7.0
+    Checking p3-air v0.7.0
+    Checking p3-mds v0.7.0
+    Checking p3-zk-codes v0.7.0
+    Checking p3-commit v0.7.0
+    Checking p3-poseidon1 v0.7.0
+    Checking p3-poseidon2 v0.7.0
+    Checking p3-security v0.7.0
+    Checking p3-sumcheck v0.7.0
+    Checking p3-merkle-tree v0.7.0 (<workspace>/vendor/p3-merkle-tree)
+    Checking p3-goldilocks v0.7.0
+    Checking p3-whir v0.7.0
+    Checking zkie-core v0.1.0 (<workspace>/crates/zkie-core)
+error[E0433]: failed to resolve: use of unresolved module or unlinked crate `zkie_core`
+   --> crates/zkie-core/src/protocols/division/nearest_even.rs:115:18
+    |
+115 |     let _scope = zkie_core::metrics::Scope::new("rne");
+    |                  ^^^^^^^^^ use of unresolved module or unlinked crate `zkie_core`
+    |
+    = help: if you wanted to use a crate named `zkie_core`, use `cargo add zkie_core` to add it to your `Cargo.toml`
+help: consider importing one of these structs
+    |
+  4 + use crate::metrics::Scope;
+    |
+  4 + use std::thread::Scope;
+    |
+  4 + use rayon::Scope;
+    |
+help: if you import `Scope`, refer to it directly
+    |
+115 -     let _scope = zkie_core::metrics::Scope::new("rne");
+115 +     let _scope = Scope::new("rne");
+    |
+
+error[E0433]: failed to resolve: use of unresolved module or unlinked crate `zkie_core`
+   --> crates/zkie-core/src/protocols/division/nearest_even.rs:176:18
+    |
+176 |     let _scope = zkie_core::metrics::Scope::new("rne");
+    |                  ^^^^^^^^^ use of unresolved module or unlinked crate `zkie_core`
+    |
+    = help: if you wanted to use a crate named `zkie_core`, use `cargo add zkie_core` to add it to your `Cargo.toml`
+help: consider importing one of these structs
+    |
+  4 + use crate::metrics::Scope;
+    |
+  4 + use std::thread::Scope;
+    |
+  4 + use rayon::Scope;
+    |
+help: if you import `Scope`, refer to it directly
+    |
+176 -     let _scope = zkie_core::metrics::Scope::new("rne");
+176 +     let _scope = Scope::new("rne");
+    |
+
+error[E0433]: failed to resolve: use of unresolved module or unlinked crate `zkie_core`
+   --> crates/zkie-core/src/protocols/division/nearest_even.rs:251:18
+    |
+251 |     let _scope = zkie_core::metrics::Scope::new("rne");
+    |                  ^^^^^^^^^ use of unresolved module or unlinked crate `zkie_core`
+    |
+    = help: if you wanted to use a crate named `zkie_core`, use `cargo add zkie_core` to add it to your `Cargo.toml`
+help: consider importing one of these structs
+    |
+  4 + use crate::metrics::Scope;
+    |
+  4 + use std::thread::Scope;
+    |
+  4 + use rayon::Scope;
+    |
+help: if you import `Scope`, refer to it directly
+    |
+251 -     let _scope = zkie_core::metrics::Scope::new("rne");
+251 +     let _scope = Scope::new("rne");
+    |
+
+error[E0433]: failed to resolve: use of unresolved module or unlinked crate `bincode`
+   --> crates/zkie-core/src/protocols/division/nearest_even.rs:289:11
+    |
+289 |  b.extend(bincode::serialize(&config).map_err(|_|"nearest-even config")?);Ok(b)
+    |           ^^^^^^^ use of unresolved module or unlinked crate `bincode`
+    |
+    = help: if you wanted to use a crate named `bincode`, use `cargo add bincode` to add it to your `Cargo.toml`
+
+For more information about this error, try `rustc --explain E0433`.
+error: could not compile `zkie-core` (lib) due to 4 previous errors

@@ -110,3 +110,12 @@ virtual claims to their producers where supported, and retain any terminal or
 protocol commitments required for binding. A module move must preserve protocol
 identifiers, transcript labels and serialized formats unless a separate
 protocol change is explicitly approved.
+
+
+For table activations, record the actual checkpoint variant, input conversion,
+rounding/tie rule and table-outside behavior. Freeze those values and the approved
+table digest in the node configuration. Do not infer tail correctness from the
+observed input histogram. Return virtual input claims to their existing producer,
+authenticate a native-sized static table once, and keep all branch/index/remainder
+constraints. Numerical table-generation certificates and native FP32 comparisons
+belong in research; production Compute consumes deterministic integers.
