@@ -87,13 +87,20 @@ impl Proof {
     #[cfg(feature = "research-test-hooks")]
     pub(crate) fn research_wrong_aux(&mut self, name: &str) {
         let other_name = if name == "a" { "b" } else { "a" };
-        if let Some(other) = self.dynamic.get("x0").or_else(|| self.dynamic.get(other_name)).cloned() {
+        if let Some(other) = self
+            .dynamic
+            .get("x0")
+            .or_else(|| self.dynamic.get(other_name))
+            .cloned()
+        {
             self.dynamic.insert(name.into(), other);
         }
     }
 
     pub fn internal_graph_count(&self) -> usize {
-        self.virtual_graphs.as_ref().map_or(self.graphs.len(), |p| p.graph_count())
+        self.virtual_graphs
+            .as_ref()
+            .map_or(self.graphs.len(), |p| p.graph_count())
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         let mut out = b"zkie-ln-native-dimensions-v2".to_vec();
@@ -225,7 +232,12 @@ impl LayerNormComponent {
         self.layout
     }
     pub(crate) fn enable_virtual_inputs(&mut self) -> Result<(), &'static str> {
-        if self.static_roots.lock().map_err(|_| "static cache")?.is_some() {
+        if self
+            .static_roots
+            .lock()
+            .map_err(|_| "static cache")?
+            .is_some()
+        {
             return Err("layer norm already frozen");
         }
         self.virtual_inputs = true;
@@ -591,7 +603,8 @@ impl LayerNormComponent {
     ) -> Result<Proof, &'static str> {
         if self.virtual_inputs {
             let binding = self.public_input_binding(input, c)?;
-            let (proof, pending) = self.prove_virtual_output(input, c, witness, claims, &binding)?;
+            let (proof, pending) =
+                self.prove_virtual_output(input, c, witness, claims, &binding)?;
             self.close_public_inputs(input, &pending)?;
             Ok(proof)
         } else {
@@ -667,29 +680,46 @@ impl LayerNormComponent {
         ))
     }
 
-    fn public_input_binding(&self, input: &Input, c: &Commitments) -> Result<Vec<u8>, &'static str> {
+    fn public_input_binding(
+        &self,
+        input: &Input,
+        c: &Commitments,
+    ) -> Result<Vec<u8>, &'static str> {
         use sha2::{Digest, Sha256};
         self.input_ok(input)?;
         let mut h = Sha256::new();
         h.update(b"layer-norm-public-input-v1");
         h.update(c.dag.0);
         for row in &input.0 {
-            for value in row { h.update(value.to_le_bytes()); }
+            for value in row {
+                h.update(value.to_le_bytes());
+            }
         }
         Ok(h.finalize().to_vec())
     }
 
-    fn close_public_inputs(&self, input: &Input, pending: &OutputClaims) -> Result<(), &'static str> {
+    fn close_public_inputs(
+        &self,
+        input: &Input,
+        pending: &OutputClaims,
+    ) -> Result<(), &'static str> {
         self.input_ok(input)?;
-        if pending.len() != self.layout.chunks { return Err("public input claim count"); }
+        if pending.len() != self.layout.chunks {
+            return Err("public input claim count");
+        }
         let tables = self.packed(input);
         for (chunk, group) in pending.iter().enumerate() {
-            if group.is_empty() { return Err("public input claim"); }
+            if group.is_empty() {
+                return Err("public input claim");
+            }
             let table = tables.get(&format!("x{chunk}")).ok_or("public input")?;
             for claim in group {
-                let value = zkie_core::protocols::tensor::public::evaluate(
-                    &claim.point, |i| scalar(table[i]))?;
-                if claim.value != value { return Err("public input claim"); }
+                let value = zkie_core::protocols::tensor::public::evaluate(&claim.point, |i| {
+                    scalar(table[i])
+                })?;
+                if claim.value != value {
+                    return Err("public input claim");
+                }
             }
         }
         Ok(())
@@ -697,56 +727,114 @@ impl LayerNormComponent {
 
     /// Return input obligations to the enclosing producer for closure.
     pub(crate) fn prove_virtual_output(
-        &self, input: &Input, c: &Commitments, witness: &Witness,
-        claims: &OutputClaims, binding: &[u8],
+        &self,
+        input: &Input,
+        c: &Commitments,
+        witness: &Witness,
+        claims: &OutputClaims,
+        binding: &[u8],
     ) -> Result<(Proof, OutputClaims), &'static str> {
-        if !self.virtual_inputs { return Err("layer norm input mode"); }
+        if !self.virtual_inputs {
+            return Err("layer norm input mode");
+        }
         self.input_ok(input)?;
         self.check(c)?;
-        if witness.a.len() != self.layout.tokens || witness.b.len() != self.layout.tokens
-            || witness.tables.len() != self.kinds().len() { return Err("witness shape"); }
+        if witness.a.len() != self.layout.tokens
+            || witness.b.len() != self.layout.tokens
+            || witness.tables.len() != self.kinds().len()
+        {
+            return Err("witness shape");
+        }
         let dynamic = self.dynamic_values(input, witness);
         let (mut roots, mut data, mut ranges) = (BTreeMap::new(), BTreeMap::new(), Vec::new());
         for name in ["a", "b"] {
             let backend = self.terminal_backend(name)?;
             let values = self.padded_terminal(name, dynamic.get(name).ok_or("dynamic")?)?;
-            let (root, opening) = backend.commit(&vals(&values), &mut backend.context())
+            let (root, opening) = backend
+                .commit(&vals(&values), &mut backend.context())
                 .map_err(|_| "dynamic commit")?;
             let (min, width) = self.range_config(name);
             ranges.push(zkie_graph::node::op_node::range8::prove(
-                &backend, &root, opening.clone(), &values, min, width)?);
+                &backend,
+                &root,
+                opening.clone(),
+                &values,
+                min,
+                width,
+            )?);
             roots.insert(name.to_owned(), root);
             data.insert(name.to_owned(), opening);
         }
         let static_data = c.data.as_ref().ok_or("static opening data")?;
-        let (graphs, pending) = self.dispatch_tensor(zkie_graph::plan::execution::Phase::Prove, |op| {
-            let (proof, pending, coverage) = op.prove_virtual_inputs(
-                &self.backend, &c.specs, &roots, &c.roots, &data, static_data,
-                &witness.tables, claims, binding, |kind, p, s, phase| self.drive(kind, p, s, phase))?;
-            Ok(((proof, pending), coverage))
-        })?;
-        Ok((Proof { dag: c.dag.0, dynamic: roots, ranges, graphs: Vec::new(),
-            virtual_graphs: Some(graphs) }, pending))
+        let (graphs, pending) =
+            self.dispatch_tensor(zkie_graph::plan::execution::Phase::Prove, |op| {
+                let (proof, pending, coverage) = op.prove_virtual_inputs(
+                    &self.backend,
+                    &c.specs,
+                    &roots,
+                    &c.roots,
+                    &data,
+                    static_data,
+                    &witness.tables,
+                    claims,
+                    binding,
+                    |kind, p, s, phase| self.drive(kind, p, s, phase),
+                )?;
+                Ok(((proof, pending), coverage))
+            })?;
+        Ok((
+            Proof {
+                dag: c.dag.0,
+                dynamic: roots,
+                ranges,
+                graphs: Vec::new(),
+                virtual_graphs: Some(graphs),
+            },
+            pending,
+        ))
     }
 
     /// Verify local relations; caller must close the returned input obligations.
     pub(crate) fn verify_virtual_output(
-        &self, c: &Commitments, proof: &Proof, claims: &OutputClaims, binding: &[u8],
+        &self,
+        c: &Commitments,
+        proof: &Proof,
+        claims: &OutputClaims,
+        binding: &[u8],
     ) -> Result<OutputClaims, &'static str> {
-        if !self.virtual_inputs { return Err("layer norm input mode"); }
+        if !self.virtual_inputs {
+            return Err("layer norm input mode");
+        }
         self.check(c)?;
-        if self.approved != Some(c.dag) || proof.dag != c.dag.0 || !proof.graphs.is_empty()
-            || proof.dynamic.len() != 2 || proof.ranges.len() != 2 { return Err("proof identity"); }
+        if self.approved != Some(c.dag)
+            || proof.dag != c.dag.0
+            || !proof.graphs.is_empty()
+            || proof.dynamic.len() != 2
+            || proof.ranges.len() != 2
+        {
+            return Err("proof identity");
+        }
         for (name, range) in ["a", "b"].iter().zip(&proof.ranges) {
             let (min, width) = self.range_config(name);
-            zkie_graph::node::op_node::range8::verify(&self.terminal_backend(name)?,
-                proof.dynamic.get(*name).ok_or("dynamic root")?, min, width, range)?;
+            zkie_graph::node::op_node::range8::verify(
+                &self.terminal_backend(name)?,
+                proof.dynamic.get(*name).ok_or("dynamic root")?,
+                min,
+                width,
+                range,
+            )?;
         }
         self.dispatch_tensor(zkie_graph::plan::execution::Phase::Verify, |op| {
-            let (pending, coverage) = op.verify_virtual_inputs(&self.backend, &c.specs,
-                &proof.dynamic, &c.roots, claims, binding,
+            let (pending, coverage) = op.verify_virtual_inputs(
+                &self.backend,
+                &c.specs,
+                &proof.dynamic,
+                &c.roots,
+                claims,
+                binding,
                 proof.virtual_graphs.as_ref().ok_or("virtual graphs")?,
-                |kind, p, s, phase| self.drive(kind, p, s, phase))?;
+                |kind, p, s, phase| self.drive(kind, p, s, phase),
+            )?;
             Ok((pending, coverage))
         })
     }
@@ -1119,9 +1207,6 @@ mod static_cache_tests {
     }
 }
 
-mod reciprocal;
-pub(crate) use reciprocal::ReciprocalWitness;
-
 #[cfg(test)]
 mod virtual_input_tests {
     use super::*;
@@ -1129,31 +1214,65 @@ mod virtual_input_tests {
 
     #[test]
     fn virtual_public_input_model_path_binds_request_and_closes_claims() {
-        let params = Parameters { version: 1, num_variables: 9, security_bits: 32, pow_bits: 10 };
-        let mut model = LayerNormComponent::new(vec![4096; 768], vec![0; 768],
-            params, crate::config::q12_config(), 2).unwrap();
+        let params = Parameters {
+            version: 1,
+            num_variables: 9,
+            security_bits: 32,
+            pow_bits: 10,
+        };
+        let mut model = LayerNormComponent::new(
+            vec![4096; 768],
+            vec![0; 768],
+            params,
+            crate::config::q12_config(),
+            2,
+        )
+        .unwrap();
         model.enable_virtual_inputs().unwrap();
         let c = model.commit_static().unwrap();
-        let input = Input(vec![vec![0; 768], (0..768).map(|i| (i % 17) as i64 - 8).collect()]);
+        let input = Input(vec![
+            vec![0; 768],
+            (0..768).map(|i| (i % 17) as i64 - 8).collect(),
+        ]);
         let (out, witness) = model.compute_component(&input, &c).unwrap();
         let point = vec![Scalar::new(3); model.backend.num_variables()];
-        let claims: OutputClaims = (0..model.layout.chunks).map(|chunk| {
-            let table: Vec<_> = (0..model.layout.lanes)
-                .map(|i| scalar(out.0[i / 256][chunk * 256 + i % 256])).collect();
-            vec![zkie_graph::Claim { point: point.clone(),
-                value: evaluate(&point, |i| table[i]).unwrap() }]
-        }).collect();
-        let proof = model.prove_output_witness(&input, &c, &witness, &claims).unwrap();
-        let mut verifier = LayerNormComponent::verifier(vec![4096; 768], vec![0; 768],
-            params, crate::config::q12_config(), 2, c.dag).unwrap();
+        let claims: OutputClaims = (0..model.layout.chunks)
+            .map(|chunk| {
+                let table: Vec<_> = (0..model.layout.lanes)
+                    .map(|i| scalar(out.0[i / 256][chunk * 256 + i % 256]))
+                    .collect();
+                vec![zkie_graph::Claim {
+                    point: point.clone(),
+                    value: evaluate(&point, |i| table[i]).unwrap(),
+                }]
+            })
+            .collect();
+        let proof = model
+            .prove_output_witness(&input, &c, &witness, &claims)
+            .unwrap();
+        let mut verifier = LayerNormComponent::verifier(
+            vec![4096; 768],
+            vec![0; 768],
+            params,
+            crate::config::q12_config(),
+            2,
+            c.dag,
+        )
+        .unwrap();
         verifier.enable_virtual_inputs().unwrap();
-        verifier.verify_output_claims(&input, &c.public(), &proof, &claims).unwrap();
+        verifier
+            .verify_output_claims(&input, &c.public(), &proof, &claims)
+            .unwrap();
         let mut changed = input.clone();
         changed.0[0][0] += 1;
-        assert!(verifier.verify_output_claims(&changed, &c.public(), &proof, &claims).is_err());
+        assert!(verifier
+            .verify_output_claims(&changed, &c.public(), &proof, &claims)
+            .is_err());
         let mut wrong = claims.clone();
         wrong[0][0].value += Scalar::new(1);
-        assert!(verifier.verify_output_claims(&input, &c.public(), &proof, &wrong).is_err());
+        assert!(verifier
+            .verify_output_claims(&input, &c.public(), &proof, &wrong)
+            .is_err());
     }
 
     #[test]

@@ -23,7 +23,7 @@ use zkie_graph::node::op_node::causal_softmax::Tables;
 impl ModelParameters {
     fn bind_ln2_dag(
         &self,
-        bucket: usize,
+        _bucket: usize,
         original: (
             zkie_graph::numeric::contract::ProofDagId,
             zkie_graph::NodeId,
@@ -35,61 +35,7 @@ impl ModelParameters {
         ),
         &'static str,
     > {
-        let original = if let Some(cfg) = self.reciprocal_ln1 {
-            if !bucket.is_power_of_two() {
-                return Err("reciprocal LN1 bucket");
-            }
-            let frozen =
-                zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(cfg)?;
-            let plan = zkie_graph::node::op_node::layer_norm::reciprocal_tensor_plan::build(
-                &frozen,
-                bucket.trailing_zeros() as u8,
-                8,
-            )?;
-            let mut h = Sha256::new();
-            h.update(b"gpt2-block-reciprocal-ln1-dag-v1");
-            h.update(original.0 .0);
-            h.update(plan.frozen_identity(&frozen)?);
-            (
-                zkie_graph::numeric::contract::ProofDagId(h.finalize().into()),
-                original.1,
-            )
-        } else {
-            original
-        };
-        if let Some(cfg) = self.reciprocal_config()? {
-            if !bucket.is_power_of_two() {
-                return Err("reciprocal bucket");
-            }
-            let frozen =
-                zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(cfg)?;
-            let plan = zkie_graph::node::op_node::layer_norm::reciprocal_tensor_plan::build(
-                &frozen,
-                bucket.trailing_zeros() as u8,
-                8,
-            )?;
-            let mut h = Sha256::new();
-            h.update(b"gpt2-block-reciprocal-ln2-dag-v1");
-            h.update(original.0 .0);
-            h.update(plan.frozen_identity(&frozen)?);
-            return Ok((
-                zkie_graph::numeric::contract::ProofDagId(h.finalize().into()),
-                original.1,
-            ));
-        }
-        let Some(cfg) = self.fused_config(bucket)? else {
-            return Ok(original);
-        };
-        let fused =
-            zkie_graph::node::op_node::layer_norm::fused_relation::build(cfg)?.frozen_identity()?;
-        let mut h = Sha256::new();
-        h.update(b"gpt2-block-fused-ln2-dag-v1");
-        h.update(original.0 .0);
-        h.update(fused);
-        Ok((
-            zkie_graph::numeric::contract::ProofDagId(h.finalize().into()),
-            original.1,
-        ))
+        Ok(original)
     }
     pub(crate) fn build_component(
         &self,
@@ -108,10 +54,7 @@ impl ModelParameters {
             &self.resources,
         )?;
         component.score.set_ln1_precision(self.ln1_precision)?;
-        component.score.set_reciprocal_ln1(self.reciprocal_ln1)?;
-        if self.reciprocal_ln1.is_none() {
-            component.score.enable_virtual_ln_inputs()?;
-        }
+        component.score.enable_virtual_ln_inputs()?;
         Ok(component)
     }
     pub(crate) fn verifier_component(
@@ -135,10 +78,7 @@ impl ModelParameters {
             &self.resources,
         )?;
         component.score.set_ln1_precision(self.ln1_precision)?;
-        component.score.set_reciprocal_ln1(self.reciprocal_ln1)?;
-        if self.reciprocal_ln1.is_none() {
-            component.score.enable_virtual_ln_inputs()?;
-        }
+        component.score.enable_virtual_ln_inputs()?;
         Ok(component)
     }
 }
@@ -205,11 +145,6 @@ impl Commitments {
         Ok(bytes)
     }
 }
-enum Ln2Witness {
-    Baseline(super::ln2::Witness),
-    Fused(super::ln2::FusedWitness),
-    Reciprocal(super::ln2::ReciprocalWitness),
-}
 pub struct Witness {
     inner: soft::Witness,
     probabilities: Vec<i64>,
@@ -217,7 +152,7 @@ pub struct Witness {
     context: Vec<i64>,
     projected: Vec<i64>,
     residual_output: Vec<i64>,
-    ln2: Ln2Witness,
+    ln2: super::ln2::Witness,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
@@ -228,99 +163,11 @@ pub struct Proof {
     attention: Option<value_proof::Proof>,
     projection: Option<projection::Proof>,
     ln2: Option<super::ln2::Proof>,
-    fused_ln2: Option<super::ln2::FusedProof>,
-    reciprocal_ln2: Option<super::ln2::ReciprocalProof>,
 }
 impl Proof {
     #[cfg(feature = "research-test-hooks")]
     pub fn research_omit_ln2(&mut self) {
         self.ln2 = None;
-        self.fused_ln2 = None;
-        self.reciprocal_ln2 = None;
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_omit_relation(&mut self) {
-        if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_omit_relation();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_omit_middle_merge(&mut self) {
-        if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_omit_middle_merge();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_omit_remainder_merge(&mut self) {
-        if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_omit_remainder_merge();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_omit_normalized_merge(&mut self) {
-        if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_omit_normalized_merge();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_omit_input_merge(&mut self) {
-        if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_omit_input_merge();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_omit_input_relation(&mut self) {
-        if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_omit_input_relation();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_wrong_root(&mut self) {
-        if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_wrong_root();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_reciprocal_wrong_merge(&mut self) {
-        if let Some(p) = &mut self.reciprocal_ln2 {
-            p.research_wrong_merge();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_fused_omit_input_bridge(&mut self) {
-        if let Some(p) = &mut self.fused_ln2 {
-            p.research_omit_input_bridge();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_fused_wrong_merge(&mut self) {
-        if let Some(p) = &mut self.fused_ln2 {
-            p.research_wrong_merge();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_fused_wrong_mean(&mut self) {
-        if let Some(p) = &mut self.fused_ln2 {
-            p.research_wrong_mean_root();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_fused_wrong_divisor(&mut self) {
-        if let Some(p) = &mut self.fused_ln2 {
-            p.research_wrong_divisor_root();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_fused_wrong_output_root(&mut self) {
-        if let Some(p) = &mut self.fused_ln2 {
-            p.research_wrong_output_root();
-        }
-    }
-    #[cfg(feature = "research-test-hooks")]
-    pub fn research_fused_omit_graph(&mut self) {
-        if let Some(p) = &mut self.fused_ln2 {
-            p.research_omit_graph();
-        }
     }
     #[cfg(feature = "research-test-hooks")]
     pub fn research_wrong_ln2_merge(&mut self) {
@@ -459,94 +306,21 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        if self.reciprocal_ln2.is_some() {
-            let mut bytes = b"zkie-independent-proof-v15-reciprocal-ln2".to_vec();
-            bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
-            return Ok(bytes);
-        }
-        if self.fused_ln2.is_some() {
-            let mut bytes = b"zkie-independent-proof-v14-fused-ln2".to_vec();
-            bytes.extend(
-                bincode::serialize(&(
-                    self.bucket,
-                    self.length,
-                    self.identity,
-                    &self.inner,
-                    &self.attention,
-                    &self.projection,
-                    &self.ln2,
-                    &self.fused_ln2,
-                ))
-                .map_err(|_| "bucket proof encoding")?,
-            );
-            return Ok(bytes);
-        }
-        let mut bytes = b"zkie-independent-proof-v13-ln2".to_vec();
-        bytes.extend(
-            bincode::serialize(&(
-                self.bucket,
-                self.length,
-                self.identity,
-                &self.inner,
-                &self.attention,
-                &self.projection,
-                &self.ln2,
-            ))
-            .map_err(|_| "bucket proof encoding")?,
-        );
+        let mut bytes = b"zkie-independent-proof-v16-ln2".to_vec();
+        bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
-        if let Some(payload) = bytes.strip_prefix(b"zkie-independent-proof-v15-reciprocal-ln2") {
-            return bincode::DefaultOptions::new()
-                .with_fixint_encoding()
-                .with_limit(8 * 1024 * 1024 * 1024)
-                .reject_trailing_bytes()
-                .deserialize(payload)
-                .map_err(|_| "bucket proof decoding");
-        }
-        if let Some(payload) = bytes.strip_prefix(b"zkie-independent-proof-v14-fused-ln2") {
-            let (bucket, length, identity, inner, attention, projection, ln2, fused_ln2) =
-                bincode::DefaultOptions::new()
-                    .with_fixint_encoding()
-                    .with_limit(8 * 1024 * 1024 * 1024)
-                    .reject_trailing_bytes()
-                    .deserialize(payload)
-                    .map_err(|_| "bucket proof decoding")?;
-            return Ok(Self {
-                bucket,
-                length,
-                identity,
-                inner,
-                attention,
-                projection,
-                ln2,
-                fused_ln2,
-                reciprocal_ln2: None,
-            });
-        }
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v13-ln2")
+            .strip_prefix(b"zkie-independent-proof-v16-ln2")
             .ok_or("bucket proof version")?;
-        let (bucket, length, identity, inner, attention, projection, ln2) =
-            bincode::DefaultOptions::new()
-                .with_fixint_encoding()
-                .with_limit(8 * 1024 * 1024 * 1024)
-                .reject_trailing_bytes()
-                .deserialize(payload)
-                .map_err(|_| "bucket proof decoding")?;
-        Ok(Self {
-            bucket,
-            length,
-            identity,
-            inner,
-            attention,
-            projection,
-            ln2,
-            fused_ln2: None,
-            reciprocal_ln2: None,
-        })
+        bincode::DefaultOptions::new()
+            .with_fixint_encoding()
+            .with_limit(8 * 1024 * 1024 * 1024)
+            .reject_trailing_bytes()
+            .deserialize(payload)
+            .map_err(|_| "bucket proof decoding")
     }
 }
 impl Gpt2Block {
@@ -918,26 +692,7 @@ impl Model for Gpt2Block {
         let residual_output = self.residual.compute(input, &projected)?;
         self.softmax.record("residual_inference", residual_start);
         let ln2_start = std::time::Instant::now();
-        let reciprocal = self.parameters.reciprocal_config()?;
-        let (ln2_output, ln2) = if let Some(cfg) = reciprocal {
-            let (out, w) = self
-                .ln2
-                .compute_reciprocal(cfg, &residual_output, input.0.len())?;
-            (out, Ln2Witness::Reciprocal(w))
-        } else {
-            match self.parameters.fused_config(self.bucket)? {
-                None => {
-                    let (out, w) = self.ln2.compute(&residual_output, input.0.len(), &c.ln2)?;
-                    (out, Ln2Witness::Baseline(w))
-                }
-                Some(cfg) => {
-                    let (out, w) = self
-                        .ln2
-                        .compute_fused(cfg, &residual_output, input.0.len())?;
-                    (out, Ln2Witness::Fused(w))
-                }
-            }
-        };
+        let (ln2_output, ln2) = self.ln2.compute(&residual_output, input.0.len(), &c.ln2)?;
         self.softmax.record("ln2_inference", ln2_start);
         let inner = soft::Witness {
             score_output,
@@ -968,51 +723,15 @@ impl Model for Gpt2Block {
         let bind = request_binding(input, expected, c);
         let backend = self.softmax.score.value_backend();
         let ln2_start = std::time::Instant::now();
-        let (ln2, fused_ln2, reciprocal_ln2, residual_claim) = match (
-            self.parameters.reciprocal_config()?,
-            self.parameters.fused_config(self.bucket)?,
+        let (ln2, residual_claim) = self.ln2.prove_linked(
+            &c.ln2,
+            &w.residual_output,
+            &expected.0,
+            input.0.len(),
             &w.ln2,
-        ) {
-            (Some(cfg), None, Ln2Witness::Reciprocal(witness)) => {
-                let (proof, claim) = self.ln2.prove_reciprocal(
-                    cfg,
-                    &c.ln2,
-                    &w.residual_output,
-                    &expected.0,
-                    input.0.len(),
-                    witness,
-                    &bind,
-                    c.residual_node,
-                )?;
-                (None, None, Some(proof), claim)
-            }
-            (None, None, Ln2Witness::Baseline(witness)) => {
-                let (proof, claim) = self.ln2.prove_linked(
-                    &c.ln2,
-                    &w.residual_output,
-                    &expected.0,
-                    input.0.len(),
-                    witness,
-                    &bind,
-                    c.residual_node,
-                )?;
-                (Some(proof), None, None, claim)
-            }
-            (None, Some(cfg), Ln2Witness::Fused(witness)) => {
-                let (proof, claim) = self.ln2.prove_fused(
-                    cfg,
-                    &c.ln2,
-                    &w.residual_output,
-                    &expected.0,
-                    input.0.len(),
-                    witness,
-                    &bind,
-                    c.residual_node,
-                )?;
-                (None, Some(proof), None, claim)
-            }
-            _ => return Err("ln2 witness configuration"),
-        };
+            &bind,
+            c.residual_node,
+        )?;
         self.softmax.record("ln2_prove", ln2_start);
         let t = std::time::Instant::now();
         let (projection, context_claim) = self.projection.prove(
@@ -1056,9 +775,7 @@ impl Model for Gpt2Block {
             inner,
             attention: Some(attention),
             projection: Some(projection),
-            ln2,
-            fused_ln2,
-            reciprocal_ln2,
+            ln2: Some(ln2),
         })
     }
     fn verify(&self, s: &Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
@@ -1073,41 +790,14 @@ impl Model for Gpt2Block {
         let bind = request_binding(&s.input, &s.output, c);
         let backend = self.softmax.score.value_backend();
         let ln2_start = std::time::Instant::now();
-        let residual_claim = match (
-            self.parameters.reciprocal_config()?,
-            self.parameters.fused_config(self.bucket)?,
-            &p.ln2,
-            &p.fused_ln2,
-            &p.reciprocal_ln2,
-        ) {
-            (Some(cfg), None, None, None, Some(proof)) => self.ln2.verify_reciprocal(
-                cfg,
-                &c.ln2,
-                &s.output.0,
-                s.input.0.len(),
-                proof,
-                &bind,
-                c.residual_node,
-            )?,
-            (None, None, Some(proof), None, None) => self.ln2.verify_linked(
-                &c.ln2,
-                &s.output.0,
-                s.input.0.len(),
-                proof,
-                &bind,
-                c.residual_node,
-            )?,
-            (None, Some(cfg), None, Some(proof), None) => self.ln2.verify_fused(
-                cfg,
-                &c.ln2,
-                &s.output.0,
-                s.input.0.len(),
-                proof,
-                &bind,
-                c.residual_node,
-            )?,
-            _ => return Err("ln2 proof configuration"),
-        };
+        let residual_claim = self.ln2.verify_linked(
+            &c.ln2,
+            &s.output.0,
+            s.input.0.len(),
+            p.ln2.as_ref().ok_or("missing ln2 proof")?,
+            &bind,
+            c.residual_node,
+        )?;
         self.softmax.record("ln2_verify", ln2_start);
         let t = std::time::Instant::now();
         let context_claim = self.projection.verify(

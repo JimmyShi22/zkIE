@@ -265,12 +265,6 @@ impl AttentionScoreComponent {
     ) -> Result<(), &'static str> {
         self.qkv.set_ln_precision(cfg)
     }
-    pub(crate) fn set_reciprocal_ln1(
-        &mut self,
-        cfg: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
-    ) -> Result<(), &'static str> {
-        self.qkv.set_reciprocal_ln1(cfg)
-    }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
         let mut result = self.timings.lock().expect("timings").clone();
         result.extend(self.qkv.timings());

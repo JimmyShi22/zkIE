@@ -13,11 +13,6 @@ pub struct ModelParameters {
     pub ln2_gamma: Vec<i64>,
     pub ln2_beta: Vec<i64>,
     pub ln2_precision: super::precision::Config,
-    /// Optional non-default experimental fused LN2 relation.
-    pub fused_ln2: Option<zkie_graph::node::op_node::layer_norm::fused_relation::Config>,
-    /// Optional experimental reciprocal LN2; cannot be combined with fused_ln2.
-    pub reciprocal_ln2: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
-    pub reciprocal_ln1: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
     pub weights: Vec<i64>,
     pub bias: Vec<i64>,
     pub output_weights: Vec<i64>,
@@ -32,36 +27,6 @@ pub struct ModelParameters {
     pub resources: ExecutionResources,
 }
 impl ModelParameters {
-    pub(crate) fn reciprocal_config(
-        &self,
-    ) -> Result<
-        Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
-        &'static str,
-    > {
-        if self.reciprocal_ln2.is_some() && self.fused_ln2.is_some() {
-            return Err("conflicting LN2 configurations");
-        }
-        if let Some(c) = self.reciprocal_ln2 {
-            zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(c)?;
-        }
-        Ok(self.reciprocal_ln2)
-    }
-    pub(crate) fn fused_config(
-        &self,
-        bucket: usize,
-    ) -> Result<Option<zkie_graph::node::op_node::layer_norm::fused_relation::Config>, &'static str>
-    {
-        self.fused_ln2
-            .map(|mut c| {
-                if !bucket.is_power_of_two() {
-                    return Err("fused bucket");
-                }
-                c.token_bits = bucket.trailing_zeros() as u8;
-                c.validate()?;
-                Ok(c)
-            })
-            .transpose()
-    }
     pub(crate) fn attention_value_config(
         &self,
         tokens: usize,

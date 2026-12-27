@@ -263,9 +263,12 @@ impl Component {
             .map_err(|_| "ln2 source backend")
     }
     fn virtual_binding(
-        binding: &[u8], floors: impl Iterator<Item = Vec<u8>>,
+        binding: &[u8],
+        floors: impl Iterator<Item = Vec<u8>>,
     ) -> Result<Vec<u8>, &'static str> {
-        if binding.is_empty() { return Err("ln2 binding"); }
+        if binding.is_empty() {
+            return Err("ln2 binding");
+        }
         let mut result = binding.to_vec();
         result.extend_from_slice(b"ln2-virtual-quotient-v1");
         for bytes in floors {
@@ -274,18 +277,31 @@ impl Component {
         }
         Ok(result)
     }
-    fn prepared_binding(binding: &[u8], floors: &[linked::VirtualQuotientPrepared])
-        -> Result<Vec<u8>, &'static str>
-    {
-        let entries = floors.iter().map(|f| bincode::serialize(
-            &(&f.remainder, &f.quotient_range, &f.remainder_range))
-            .map_err(|_| "ln2 binding encoding")).collect::<Result<Vec<_>, _>>()?;
+    fn prepared_binding(
+        binding: &[u8],
+        floors: &[linked::VirtualQuotientPrepared],
+    ) -> Result<Vec<u8>, &'static str> {
+        let entries = floors
+            .iter()
+            .map(|f| {
+                bincode::serialize(&(&f.remainder, &f.quotient_range, &f.remainder_range))
+                    .map_err(|_| "ln2 binding encoding")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         Self::virtual_binding(binding, entries.into_iter())
     }
     fn proof_binding(binding: &[u8], floors: &[FloorProof]) -> Result<Vec<u8>, &'static str> {
-        let entries = floors.iter().map(|f| bincode::serialize(
-            &(&f.proof.remainder, &f.proof.quotient_range, &f.proof.remainder_range))
-            .map_err(|_| "ln2 binding encoding")).collect::<Result<Vec<_>, _>>()?;
+        let entries = floors
+            .iter()
+            .map(|f| {
+                bincode::serialize(&(
+                    &f.proof.remainder,
+                    &f.proof.quotient_range,
+                    &f.proof.remainder_range,
+                ))
+                .map_err(|_| "ln2 binding encoding")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         Self::virtual_binding(binding, entries.into_iter())
     }
     pub(crate) fn prove_linked(
@@ -306,7 +322,8 @@ impl Component {
         let claims = self.output_claims(output, valid, binding)?;
         let _scope = zkie_core::metrics::Scope::new("ln2");
         if self.rescale.quotient_min != crate::config::input_min(self.config)
-            || self.rescale.quotient_bits != crate::config::input_width(self.config) {
+            || self.rescale.quotient_bits != crate::config::input_width(self.config)
+        {
             return Err("rescale quotient range");
         }
         let backend = self.inner.terminal_backend("x0")?;
@@ -315,11 +332,17 @@ impl Component {
         let mut quotients = Vec::new();
         let start = std::time::Instant::now();
         for chunk in 0..layout.chunks {
-            let values = linked::chunk_values(residual, self.tokens, features,
-                layout.features_per_chunk, chunk)?;
+            let values = linked::chunk_values(
+                residual,
+                self.tokens,
+                features,
+                layout.features_per_chunk,
+                chunk,
+            )?;
             let w = linked::compute(&values, self.rescale)?;
             let b = linked::chunk_binding(binding, chunk)?;
-            let (p, range_claim) = linked::prepare_virtual_quotient(&backend, self.rescale, &w, &b)?;
+            let (p, range_claim) =
+                linked::prepare_virtual_quotient(&backend, self.rescale, &w, &b)?;
             quotients.push(w.quotient);
             prepared.push(p);
             range_claims.push(range_claim);
@@ -327,27 +350,55 @@ impl Component {
         self.record("ln2_rescale_range_prove", start);
         let scope = Self::prepared_binding(binding, &prepared)?;
         let start = std::time::Instant::now();
-        let (ln, pending) = self.inner.prove_virtual_output(
-            &witness.input, c, &witness.inner, &claims, &scope)?;
+        let (ln, pending) =
+            self.inner
+                .prove_virtual_output(&witness.input, c, &witness.inner, &claims, &scope)?;
         self.record("ln2_relation_prove", start);
         let start = std::time::Instant::now();
         let mut floors = Vec::new();
         let mut source_claims = Vec::new();
-        if pending.len() != layout.chunks { return Err("ln2 pending claim count"); }
-        for (chunk, ((p, range_claim), values)) in prepared.into_iter()
-            .zip(range_claims).zip(quotients).enumerate() {
+        if pending.len() != layout.chunks {
+            return Err("ln2 pending claim count");
+        }
+        for (chunk, ((p, range_claim), values)) in prepared
+            .into_iter()
+            .zip(range_claims)
+            .zip(quotients)
+            .enumerate()
+        {
             let b = linked::chunk_binding(binding, chunk)?;
             let mut consumers = pending[chunk].clone();
-            consumers.push(Claim { point: range_claim.point, value: range_claim.value });
-            let table: Vec<_> = values.iter().copied().map(zkie_core::protocols::range::signed).collect();
-            let key = zkie_engine::execution::claims::PolynomialKey { node: source_node, chunk };
-            let (claim, quotient_merge) = zkie_engine::execution::claims::prove(
-                &backend, &scope, key, &consumers, &table)?;
-            let (proof, source) = linked::prove_virtual_quotient_opening(
-                &backend, self.rescale, p, &claim, &b)?;
-            source_claims.push(linked::lift_chunk_claim(zkie_core::protocols::multipoint::Evaluation { point: source.point, value: source.value }, self.tokens, features,
-                layout.features_per_chunk, chunk)?);
-            floors.push(FloorProof { proof, quotient_merge });
+            consumers.push(Claim {
+                point: range_claim.point,
+                value: range_claim.value,
+            });
+            let table: Vec<_> = values
+                .iter()
+                .copied()
+                .map(zkie_core::protocols::range::signed)
+                .collect();
+            let key = zkie_engine::execution::claims::PolynomialKey {
+                node: source_node,
+                chunk,
+            };
+            let (claim, quotient_merge) =
+                zkie_engine::execution::claims::prove(&backend, &scope, key, &consumers, &table)?;
+            let (proof, source) =
+                linked::prove_virtual_quotient_opening(&backend, self.rescale, p, &claim, &b)?;
+            source_claims.push(linked::lift_chunk_claim(
+                zkie_core::protocols::multipoint::Evaluation {
+                    point: source.point,
+                    value: source.value,
+                },
+                self.tokens,
+                features,
+                layout.features_per_chunk,
+                chunk,
+            )?);
+            floors.push(FloorProof {
+                proof,
+                quotient_merge,
+            });
         }
         let padded_features = features.next_power_of_two();
         let mut table = vec![zkie_core::pcs::whir::Scalar::new(0); self.tokens * padded_features];
@@ -386,27 +437,57 @@ impl Component {
         let claims = self.output_claims(output, valid, binding)?;
         let backend = self.inner.terminal_backend("x0")?;
         if self.rescale.quotient_min != crate::config::input_min(self.config)
-            || self.rescale.quotient_bits != crate::config::input_width(self.config) {
+            || self.rescale.quotient_bits != crate::config::input_width(self.config)
+        {
             return Err("rescale quotient range");
         }
         let scope = Self::proof_binding(binding, &proof.floors)?;
-        let pending = self.inner.verify_virtual_output(c, &proof.ln, &claims, &scope)?;
-        if pending.len() != layout.chunks { return Err("ln2 pending claim count"); }
+        let pending = self
+            .inner
+            .verify_virtual_output(c, &proof.ln, &claims, &scope)?;
+        if pending.len() != layout.chunks {
+            return Err("ln2 pending claim count");
+        }
         self.record("ln2_relation_verify", start);
         let start = std::time::Instant::now();
         let mut source_claims = Vec::new();
         for (chunk, floor) in proof.floors.iter().enumerate() {
             let b = linked::chunk_binding(binding, chunk)?;
-            let range = linked::verify_virtual_quotient_ranges(&backend, self.rescale, &floor.proof, &b)?;
+            let range =
+                linked::verify_virtual_quotient_ranges(&backend, self.rescale, &floor.proof, &b)?;
             let mut consumers = pending[chunk].clone();
-            consumers.push(Claim { point: range.point, value: range.value });
-            let key = zkie_engine::execution::claims::PolynomialKey { node: source_node, chunk };
+            consumers.push(Claim {
+                point: range.point,
+                value: range.value,
+            });
+            let key = zkie_engine::execution::claims::PolynomialKey {
+                node: source_node,
+                chunk,
+            };
             let quotient = zkie_engine::execution::claims::verify(
-                &backend, &scope, key, &consumers, &floor.quotient_merge)?;
+                &backend,
+                &scope,
+                key,
+                &consumers,
+                &floor.quotient_merge,
+            )?;
             let source = linked::verify_virtual_quotient_opening(
-                &backend, self.rescale, &floor.proof, &quotient, &b)?;
-            source_claims.push(linked::lift_chunk_claim(zkie_core::protocols::multipoint::Evaluation { point: source.point, value: source.value }, self.tokens, features,
-                layout.features_per_chunk, chunk)?);
+                &backend,
+                self.rescale,
+                &floor.proof,
+                &quotient,
+                &b,
+            )?;
+            source_claims.push(linked::lift_chunk_claim(
+                zkie_core::protocols::multipoint::Evaluation {
+                    point: source.point,
+                    value: source.value,
+                },
+                self.tokens,
+                features,
+                layout.features_per_chunk,
+                chunk,
+            )?);
         }
         self.record("ln2_rescale_verify_before_merge", start);
         let start = std::time::Instant::now();
@@ -736,9 +817,3 @@ mod tests {
         assert!(m.compute(&bad, 16, &c).is_err());
     }
 }
-
-mod fused;
-pub(crate) use fused::{FusedProof, FusedWitness};
-
-mod reciprocal;
-pub(crate) use reciprocal::{ReciprocalProof, ReciprocalWitness};

@@ -19,4 +19,14 @@ or MLP work is in scope.
    workspace tests, Release compilation and formatting. Record source/tree,
    performance, prior A baseline, test scope and any unverified items.
 
-Status: implementation and final validation pending.
+Status: production A has one configured Tensor LayerNorm and a separate
+configured Rescale. Public LN1 input claims are evaluated by the verifier.
+LN2 quotient claims and their range claim are merged and reduced through the
+floor relation to Residual; required remainder commitments and range checks
+remain. B/D model implementations and their experiments are archived, and
+generic Core protocols remain. The proof encoding and bound graph identity
+change; earlier proof bytes are not claimed compatible.
+
+The real 60-token candidate, independent verifier, controls and T16/T512
+inference checks passed before the final code cleanup. Final-source Workspace
+regression and the final benchmark remain to be recorded separately.

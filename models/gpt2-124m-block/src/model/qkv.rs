@@ -29,7 +29,6 @@ pub struct Statement {
 pub struct Witness {
     ln_output: LnOutput,
     ln: Option<LnWitness>,
-    reciprocal_ln: Option<super::layer_norm::ReciprocalWitness>,
     accumulators: Vec<i64>,
 }
 pub(crate) struct PreparedWeights {
@@ -141,7 +140,6 @@ impl Proof {
 }
 pub struct ProjectionComponent {
     ln: LayerNormComponent,
-    reciprocal_ln1: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
     gamma: Vec<i64>,
     beta: Vec<i64>,
     weights: Vec<i64>,
@@ -360,7 +358,6 @@ impl ProjectionComponent {
         let weight_digest = values_hash(&weights, &bias);
         Ok(Self {
             ln,
-            reciprocal_ln1: None,
             gamma,
             beta,
             weights,
@@ -453,28 +450,6 @@ impl ProjectionComponent {
         ln.inherit_execution_resources(&self.ln);
         self.linear = linear;
         self.ln = ln;
-        Ok(())
-    }
-    pub(crate) fn set_reciprocal_ln1(
-        &mut self,
-        cfg: Option<zkie_graph::node::op_node::layer_norm::reciprocal_instance::Config>,
-    ) -> Result<(), &'static str> {
-        if let Some(c) = cfg {
-            if c.features != 768 || c.ports.x.fraction_bits != 12 || c.ports.y.fraction_bits != 12 {
-                return Err("reciprocal LN1 configuration");
-            }
-            let input = self.linear.config().input;
-            if c.ports.y.min < input.min || c.ports.y.max > input.max {
-                return Err("reciprocal LN1 output outside QKV input range");
-            }
-            let f = zkie_graph::node::op_node::layer_norm::reciprocal_instance::Frozen::new(c)?;
-            zkie_graph::node::op_node::layer_norm::reciprocal_tensor_plan::build(
-                &f,
-                self.tokens.trailing_zeros() as u8,
-                8,
-            )?;
-        }
-        self.reciprocal_ln1 = cfg;
         Ok(())
     }
     pub fn timings(&self) -> Vec<(&'static str, u128)> {
@@ -592,13 +567,7 @@ impl ProjectionComponent {
     ) -> Result<(Output, Witness), &'static str> {
         self.check(c)?;
         let t = std::time::Instant::now();
-        let (ln_output, ln_witness, reciprocal_ln) = if let Some(cfg) = self.reciprocal_ln1 {
-            let (out, w) = self.ln.compute_reciprocal(cfg, input, self.tokens)?;
-            (out, None, Some(w))
-        } else {
-            let (out, w) = self.ln.compute_component(input, &c.ln)?;
-            (out, Some(w), None)
-        };
+        let (ln_output, ln_witness) = self.ln.compute_component(input, &c.ln)?;
         self.record("ln_inference", t);
         let flat: Vec<_> = ln_output.0.iter().flatten().copied().collect();
         let t = std::time::Instant::now();
@@ -610,8 +579,7 @@ impl ProjectionComponent {
             Output(output),
             Witness {
                 ln_output,
-                ln: ln_witness,
-                reciprocal_ln,
+                ln: Some(ln_witness),
                 accumulators,
             },
         ))
@@ -967,13 +935,12 @@ impl ProjectionComponent {
         let ln_start = std::time::Instant::now();
         let ln_pcs = zkie_engine::metrics::timing::pcs_counters();
         let ln_claims = route_virtual(returned)?;
-        let ln = match (self.reciprocal_ln1, &witness.ln, &witness.reciprocal_ln) {
-            (Some(cfg), None, Some(w)) => self
-                .ln
-                .prove_reciprocal(cfg, &c.ln, input, w, binding, &ln_claims)?,
-            (None, Some(w), None) => self.ln.prove_output_witness(input, &c.ln, w, &ln_claims)?,
-            _ => return Err("LN1 witness configuration"),
-        };
+        let ln = self.ln.prove_output_witness(
+            input,
+            &c.ln,
+            witness.ln.as_ref().ok_or("LN1 witness")?,
+            &ln_claims,
+        )?;
         self.record("qkv_direct_ln_prove", ln_start);
         self.record_pcs_delta(
             [
@@ -1052,11 +1019,7 @@ impl ProjectionComponent {
         let ln_start = std::time::Instant::now();
         let ln_pcs = zkie_engine::metrics::timing::pcs_counters();
         let ln_claims = route_virtual(returned)?;
-        let result = if let Some(cfg) = self.reciprocal_ln1 {
-            verifier.verify_reciprocal(cfg, &c.ln, input, &proof.ln, binding, &ln_claims)
-        } else {
-            verifier.verify_output_claims(input, &c.ln, &proof.ln, &ln_claims)
-        };
+        let result = verifier.verify_output_claims(input, &c.ln, &proof.ln, &ln_claims);
         self.record("qkv_direct_ln_verify", ln_start);
         self.record_pcs_delta(
             [
