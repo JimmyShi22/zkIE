@@ -221,6 +221,21 @@ impl Linear {
         }
         Ok(())
     }
+    /// Minimum capacity for native row/inner axes of this instance.
+    pub fn minimum_backend_variables(&self) -> Result<usize, &'static str> {
+        let rows = self
+            .config
+            .rows
+            .checked_next_power_of_two()
+            .ok_or("linear shape")?;
+        let inner = self
+            .config
+            .input_features
+            .checked_next_power_of_two()
+            .ok_or("linear shape")?;
+        let lanes = rows.checked_mul(inner).ok_or("linear shape")?;
+        Ok(lanes.trailing_zeros() as usize)
+    }
     pub fn config(&self) -> Config {
         self.config
     }

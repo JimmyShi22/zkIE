@@ -137,7 +137,9 @@ impl Component {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let backend = source
-            .with_num_variables(crate::config::BACKEND_VARIABLES)
+            .with_num_variables(
+                crate::config::BACKEND_VARIABLES.max(op.minimum_backend_variables()?),
+            )
             .map_err(|_| "MLP backend")?;
         Ok(Self {
             op,
