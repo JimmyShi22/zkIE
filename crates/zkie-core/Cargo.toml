@@ -25,3 +25,8 @@ serde = { version = "=1.0.229", features = ["derive"] }
 rayon = "=1.12.0"
 
 bincode = "=1.3.3"
+
+[[example]]
+name = "step4215_range_compare"
+path = "../../research/step4215-round2/range_compare.rs"
+required-features = ["research-test-hooks"]
