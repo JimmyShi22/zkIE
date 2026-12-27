@@ -174,7 +174,7 @@ fn product_data(data: &Data, a: usize, b: usize, c: usize) -> product::Data {
         output: data.columns[c].clone(),
     }
 }
-pub fn prove(
+pub fn prove_with_rounded_bits(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     roots: &Roots,
@@ -182,7 +182,14 @@ pub fn prove(
     w: &Witness,
     config: Config,
     binding: &[u8],
-) -> Result<(Proof, crate::protocols::multipoint::Evaluation), &'static str> {
+) -> Result<
+    (
+        Proof,
+        crate::protocols::multipoint::Evaluation,
+        range::SharedBitWitness,
+    ),
+    &'static str,
+> {
     let _scope = crate::metrics::Scope::new("rne");
     let (scale, half, rangespec) = parameters(config)?;
     if roots.columns.len() != COUNT
@@ -206,7 +213,18 @@ pub fn prove(
         }
     }
     let mut ranges = Vec::new();
-    for &(i, min, width) in &rangespec {
+    let (first, shared) = range::prove_shared_bound(
+        boundary,
+        b,
+        &roots.columns[K],
+        data.columns[K].clone(),
+        &w.columns[K],
+        rangespec[0].1,
+        rangespec[0].2,
+        &scope(binding, config)?,
+    )?;
+    ranges.push(first);
+    for &(i, min, width) in rangespec.iter().skip(1) {
         ranges.push(range::prove(
             boundary,
             b,
@@ -261,6 +279,7 @@ pub fn prove(
             product: products,
         },
         claim,
+        shared,
     ))
 }
 pub fn verify(
@@ -281,7 +300,16 @@ pub fn verify(
     {
         return Err("shape");
     }
-    for ((i, min, width), proof) in rangespec.into_iter().zip(&p.ranges) {
+    range::verify_bound(
+        boundary,
+        b,
+        &roots.columns[K],
+        rangespec[0].1,
+        rangespec[0].2,
+        &p.ranges[0],
+        &scope(binding, config)?,
+    )?;
+    for ((i, min, width), proof) in rangespec.into_iter().skip(1).zip(p.ranges.iter().skip(1)) {
         range::verify(boundary, b, &roots.columns[i], min, width, proof)?;
     }
     for ((form, constant), proof) in forms(scale, half).into_iter().skip(1).zip(&p.linear) {
@@ -317,7 +345,7 @@ fn scope(binding: &[u8], config: Config) -> Result<Vec<u8>, &'static str> {
         return Err("nearest-even binding");
     }
     let mut b = binding.to_vec();
-    b.extend_from_slice(b"nearest-even-virtual-v1");
+    b.extend_from_slice(b"nearest-even-virtual-shared-v2");
     b.extend_from_slice(&[config.shift, config.input_bits]);
     Ok(b)
 }
@@ -347,4 +375,14 @@ fn numerator_statement<'a>(
             .collect::<Result<_, &'static str>>()?,
         constant: signed(0),
     })
+}
+
+/// Offset encoding minimum is -2^(width-1); top bit is one exactly for q>=0.
+pub fn rounded_width(config: Config) -> Result<u8, &'static str> {
+    config.validate()?;
+    Ok(config.input_bits - config.shift + 2)
+}
+/// Authenticated only after verify succeeds.
+pub fn rounded_bit_roots(proof: &Proof) -> &[Commitment] {
+    proof.ranges[0].bit_roots()
 }

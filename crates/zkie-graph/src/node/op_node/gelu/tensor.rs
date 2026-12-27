@@ -1,18 +1,27 @@
-//! Configurable signed-table GELU with constrained identity/zero tails.
-//! Static table approval defines the activation; no floating computation occurs here.
+//! Native nonnegative correction table: GELU(q)=scale*ReLU(q)+C(min(abs(q),cut)).
+//! Sign is reused from the authenticated RNE quotient bit tensor.
+//! Saturation is an exact bounded disjunction, not a pair of Max relations.
 use crate::node::data_node::GraphBoundary;
-use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{
-    arithmetic::{affine, affine_broadcast as av, bounded_max as max},
+    arithmetic::{affine, affine_broadcast as av, pointwise_product as product},
     division::nearest_even as rne,
     lookup::logup_indexed as lookup,
     multipoint::Evaluation,
     opening::OpeningRole,
     range,
-    tensor::axis_map::AxisMap,
+    tensor::{axis_map::AxisMap, projection},
+};
+use zkie_core::{
+    pcs::whir::{Backend, Commitment, ProverData, Scalar},
+    Transcript,
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Variant {
+    ReluEvenCorrectionV2,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
+    pub variant: Variant,
     pub source_fraction_bits: u8,
     pub input_fraction_bits: u8,
     pub output_fraction_bits: u8,
@@ -26,7 +35,7 @@ impl Config {
             || self.source_fraction_bits > 40
             || !matches!(self.input_fraction_bits, 10 | 12 | 14)
             || !matches!(self.output_fraction_bits, 12 | 14 | 16)
-            || self.output_fraction_bits < self.input_fraction_bits
+            || self.output_fraction_bits <= self.input_fraction_bits
             || !matches!(self.cutoff, 4 | 5 | 6 | 8)
             || self.input_abs_bound <= 0
             || self.input_abs_bound >= (1i64 << 54)
@@ -39,7 +48,7 @@ impl Config {
         i64::from(self.cutoff) << self.input_fraction_bits
     }
     pub fn entries(self) -> usize {
-        (2 * self.cutoff_integer() + 1) as usize
+        (self.cutoff_integer() + 1) as usize
     }
     pub fn table_variables(self) -> usize {
         self.entries().next_power_of_two().trailing_zeros() as usize
@@ -48,11 +57,6 @@ impl Config {
         rne::Config {
             shift: self.source_fraction_bits - self.input_fraction_bits,
             input_bits: 54,
-        }
-    }
-    fn max_config(self) -> max::Config {
-        max::Config {
-            bits: 56 - (self.source_fraction_bits - self.input_fraction_bits),
         }
     }
     fn scale(self) -> i64 {
@@ -64,7 +68,7 @@ impl Config {
             return Err("GELU binding");
         }
         let mut b = binding.to_vec();
-        b.extend_from_slice(b"tensor-gelu-signed-table-v1");
+        b.extend_from_slice(b"tensor-gelu-relu-correction-v2");
         b.extend(bincode::serialize(&self).map_err(|_| "GELU config")?);
         Ok(b)
     }
@@ -78,8 +82,7 @@ impl Config {
         if table.len() != self.entries()
             || <[u8; 32]>::from(hash.finalize()) != self.table_sha256
             || table[0] != 0
-            || table[self.cutoff_integer() as usize] != 0
-            || table[table.len() - 1] != (i64::from(self.cutoff) << self.output_fraction_bits)
+            || table[table.len() - 1] != 0
             || table.iter().any(|x| {
                 x.unsigned_abs() > ((u64::from(self.cutoff) + 1) << self.output_fraction_bits)
             })
@@ -92,11 +95,16 @@ impl Config {
 pub struct Trace {
     pub output: Vec<i64>,
     rounded: rne::Witness,
-    lower: max::Witness,
-    upper: max::Witness,
-    index: Vec<i64>,
-    value: Vec<i64>,
+    columns: Vec<Vec<i64>>,
 }
+// Nonnegative bit, ReLU, clipped absolute index, correction, tail difference,
+// shifted index. The absolute tensor itself is only an affine expression.
+const SIGN: usize = 0;
+const RELU: usize = 1;
+const INDEX: usize = 2;
+const VALUE: usize = 3;
+const DELTA: usize = 4;
+const SHIFTED: usize = 5;
 pub fn compute(c: Config, input: &[i64], table: &[i64]) -> Result<Trace, &'static str> {
     c.validate_table(table)?;
     if !input.len().is_power_of_two()
@@ -107,41 +115,33 @@ pub fn compute(c: Config, input: &[i64], table: &[i64]) -> Result<Trace, &'stati
         return Err("GELU input bound");
     }
     let rounded = rne::compute(input, c.rounding())?;
-    let shifted: Vec<_> = rounded.columns[rne::ROUNDED]
-        .iter()
-        .map(|q| q + c.cutoff_integer())
-        .collect();
-    let zeros = vec![0; input.len()];
-    let lower = max::compute(&shifted, &zeros, c.max_config())?;
-    let shifted: Vec<_> = lower.columns[max::OUTPUT]
-        .iter()
-        .map(|q| q - 2 * c.cutoff_integer())
-        .collect();
-    let upper = max::compute(&shifted, &zeros, c.max_config())?;
-    let index: Vec<_> = lower.columns[max::OUTPUT]
-        .iter()
-        .zip(&upper.columns[max::OUTPUT])
-        .map(|(u, v)| u - v)
-        .collect();
-    if index.iter().any(|&i| i < 0 || i as usize >= table.len()) {
-        return Err("GELU table index");
+    let mut columns = vec![Vec::with_capacity(input.len()); 6];
+    let mut output = Vec::with_capacity(input.len());
+    for &q in &rounded.columns[rne::ROUNDED] {
+        let bit = i64::from(q >= 0);
+        let relu = bit * q;
+        let a = q.abs();
+        let index = a.min(c.cutoff_integer());
+        let value = table[index as usize];
+        for (col, x) in columns.iter_mut().zip([
+            bit,
+            relu,
+            index,
+            value,
+            a - index,
+            index - c.cutoff_integer(),
+        ]) {
+            col.push(x);
+        }
+        output.push(
+            i64::try_from(i128::from(value) + i128::from(relu) * i128::from(c.scale()))
+                .map_err(|_| "GELU output overflow")?,
+        );
     }
-    let value: Vec<_> = index.iter().map(|&i| table[i as usize]).collect();
-    let output = value
-        .iter()
-        .zip(&upper.columns[max::OUTPUT])
-        .map(|(&t, &v)| {
-            i64::try_from(i128::from(t) + i128::from(v) * i128::from(c.scale()))
-                .map_err(|_| "GELU output overflow")
-        })
-        .collect::<Result<_, _>>()?;
     Ok(Trace {
         output,
         rounded,
-        lower,
-        upper,
-        index,
-        value,
+        columns,
     })
 }
 pub struct StaticTable {
@@ -164,77 +164,79 @@ pub fn commit_table(b: &Backend, c: Config, t: &[i64]) -> Result<StaticTable, &'
 pub struct Proof {
     rounded: rne::Roots,
     rounding: rne::Proof,
-    lower: max::PublicConstantRoots,
-    lower_proof: max::PublicConstantProof,
-    upper: max::PublicConstantRoots,
-    upper_proof: max::PublicConstantProof,
-    index: Commitment,
-    value: Commitment,
+    columns: Vec<Commitment>,
+    sign: projection::Proof,
+    relu: product::Proof,
     links: Vec<affine::Proof>,
-    low: range::Proof,
-    high: range::Proof,
+    ranges: Vec<range::Proof>,
+    tail: product::VirtualProof,
     lookup: lookup::HeterogeneousProof,
     output: av::Proof,
 }
 #[cfg(feature = "research-test-hooks")]
 impl Proof {
     pub fn research_wrong_index(&mut self) {
-        self.links[2].research_shift_value(0, Scalar::new(1));
+        self.links[0].research_shift_value(0, Scalar::new(1));
     }
     pub fn research_wrong_rounding(&mut self) {
-        self.links[0].research_shift_value(1, Scalar::new(1));
+        self.relu.research_shift_left_value(Scalar::new(1));
     }
 }
-fn statements(
-    c: Config,
-    r: &rne::Roots,
-    l: &max::PublicConstantRoots,
-    u: &max::PublicConstantRoots,
-    i: &Commitment,
-) -> Result<Vec<affine::Statement>, &'static str> {
+fn statements(c: Config, r: &rne::Roots, v: &[Commitment]) -> Vec<affine::Statement> {
     let s = |roots, cs: Vec<i64>, constant| affine::Statement {
         roots,
         coefficients: cs.into_iter().map(range::signed).collect(),
         constant: range::signed(constant),
     };
-    Ok(vec![
+    vec![
         s(
             vec![
-                l.column(max::LEFT)?.clone(),
+                v[DELTA].clone(),
+                v[RELU].clone(),
                 r.columns[rne::ROUNDED].clone(),
+                v[INDEX].clone(),
             ],
-            vec![1, -1],
-            -c.cutoff_integer(),
-        ),
-        s(
-            vec![u.column(max::LEFT)?.clone(), l.column(max::OUTPUT)?.clone()],
-            vec![1, -1],
-            2 * c.cutoff_integer(),
-        ),
-        s(
-            vec![
-                i.clone(),
-                l.column(max::OUTPUT)?.clone(),
-                u.column(max::OUTPUT)?.clone(),
-            ],
-            vec![1, -1, 1],
+            vec![1, -2, 1, 1],
             0,
         ),
-    ])
+        s(
+            vec![v[SHIFTED].clone(), v[INDEX].clone()],
+            vec![1, -1],
+            c.cutoff_integer(),
+        ),
+    ]
+}
+fn zero_claim(
+    b: &Backend,
+    c: Config,
+    roots: &[Commitment],
+    binding: &[u8],
+) -> Result<Evaluation, &'static str> {
+    let mut ctx = b.context();
+    ctx.append(b"gelu-saturation-zero-v2", binding);
+    ctx.append(b"config", &bincode::serialize(&c).map_err(|_| "config")?);
+    for root in roots {
+        b.bind_commitment(root, &mut ctx).map_err(|_| "root")?;
+    }
+    Ok(Evaluation {
+        point: (0..b.num_variables())
+            .map(|_| ctx.challenge(b"zero-coordinate"))
+            .collect(),
+        value: Scalar::new(0),
+    })
 }
 fn output_statement<'a>(
     b: &'a Backend,
     c: Config,
-    v: &'a Commitment,
-    u: &'a max::PublicConstantRoots,
+    v: &'a [Commitment],
 ) -> Result<av::Statement<'a>, &'static str> {
     Ok(av::Statement {
-        columns: vec![(v, 1), (u.column(max::OUTPUT)?, c.scale())]
+        columns: vec![(VALUE, 1), (RELU, c.scale())]
             .into_iter()
-            .map(|(root, k)| {
+            .map(|(i, k)| {
                 Ok(av::Column {
                     backend: b,
-                    root,
+                    root: &v[i],
                     coefficient: range::signed(k),
                     role: OpeningRole::Dynamic,
                     map: AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?,
@@ -252,14 +254,10 @@ fn check(
     binding: &[u8],
 ) -> Result<(Vec<u8>, u8), &'static str> {
     let scope = c.scope(binding)?;
-    if tb.num_variables() != c.table_variables() {
-        return Err("GELU table domain");
+    if tb.num_variables() != c.table_variables() || b.num_variables() > 19 {
+        return Err("GELU tensor/table domain");
     }
-    let bits = c.entries().next_power_of_two().trailing_zeros() as u8;
-    if b.num_variables() > 24 {
-        return Err("GELU tensor domain");
-    }
-    Ok((scope, bits))
+    Ok((scope, c.table_variables() as u8))
 }
 fn public_output(output: &[i64], claim: &Evaluation) -> Result<(), &'static str> {
     if output.len() != 1usize << claim.point.len() {
@@ -277,6 +275,20 @@ fn public_output(output: &[i64], claim: &Evaluation) -> Result<(), &'static str>
     }
     Ok(())
 }
+fn ranges(c: Config, bits: u8) -> Result<Vec<(usize, i64, u8)>, &'static str> {
+    Ok(vec![
+        (INDEX, 0, bits),
+        (INDEX, c.entries() as i64 - (1i64 << bits), bits),
+        (DELTA, 0, rne::rounded_width(c.rounding())?),
+    ])
+}
+fn relu_roots(r: &rne::Roots, v: &[Commitment]) -> product::Roots {
+    product::Roots {
+        left: v[SIGN].clone(),
+        right: r.columns[rne::ROUNDED].clone(),
+        output: v[RELU].clone(),
+    }
+}
 pub fn prove(
     b: &Backend,
     tb: &Backend,
@@ -289,11 +301,11 @@ pub fn prove(
     let _scope = zkie_core::metrics::Scope::new("gelu");
     let (scope, bits) = check(c, b, tb, binding)?;
     c.validate_table(t)?;
-    if w.output.len() != 1usize << b.num_variables() {
+    if w.output.len() != 1 << b.num_variables() {
         return Err("GELU trace shape");
     }
     let (rounded, rd) = rne::commit_witness(b, &w.rounded)?;
-    let (rounding, input_claim) = rne::prove(
+    let (rounding, input_claim, shared) = rne::prove_with_rounded_bits(
         &GraphBoundary,
         b,
         &rounded,
@@ -302,36 +314,60 @@ pub fn prove(
         c.rounding(),
         &scope,
     )?;
-    let (lower, ld) = max::commit_public_constant(b, &w.lower, c.max_config(), 0)?;
-    let lower_proof =
-        max::prove_public_constant(&GraphBoundary, b, c.max_config(), 0, &lower, &ld, &w.lower)?;
-    let (upper, ud) = max::commit_public_constant(b, &w.upper, c.max_config(), 0)?;
-    let upper_proof =
-        max::prove_public_constant(&GraphBoundary, b, c.max_config(), 0, &upper, &ud, &w.upper)?;
-    let commit = |v: &[i64]| {
-        b.commit(
-            &v.iter().copied().map(range::signed).collect::<Vec<_>>(),
-            &mut b.context(),
-        )
-        .map_err(|_| "GELU column commitment")
+    let mut columns = Vec::new();
+    let mut data = Vec::new();
+    for v in &w.columns {
+        let (root, d) = b
+            .commit(
+                &v.iter().copied().map(range::signed).collect::<Vec<_>>(),
+                &mut b.context(),
+            )
+            .map_err(|_| "GELU column")?;
+        columns.push(root);
+        data.push(d);
+    }
+    let width = rne::rounded_width(c.rounding())?;
+    let sign = range::bit_slice::prove(
+        &GraphBoundary,
+        b,
+        &shared,
+        width,
+        (width - 1) as usize,
+        &columns[SIGN],
+        &data[SIGN],
+        &scope,
+    )?;
+    let sign_values =
+        range::bit_slice::values(&shared, width, b.num_variables(), (width - 1) as usize)?;
+    let relu = {
+        let _scope = zkie_core::metrics::Scope::new("relu-product");
+        product::prove(
+            &GraphBoundary,
+            product::Version::Variables(b.num_variables()),
+            b,
+            &relu_roots(&rounded, &columns),
+            &product::Data {
+                left: data[SIGN].clone(),
+                right: rd.columns[rne::ROUNDED].clone(),
+                output: data[RELU].clone(),
+            },
+            &sign_values,
+            &w.rounded.columns[rne::ROUNDED]
+                .iter()
+                .copied()
+                .map(range::signed)
+                .collect::<Vec<_>>(),
+        )?
     };
-    let (index, id) = commit(&w.index)?;
-    let (value, vd) = commit(&w.value)?;
-    let ss = statements(c, &rounded, &lower, &upper, &index)?;
+    let ss = statements(c, &rounded, &columns);
     let dd = vec![
         vec![
-            ld.column(max::LEFT)?.clone(),
+            data[DELTA].clone(),
+            data[RELU].clone(),
             rd.columns[rne::ROUNDED].clone(),
+            data[INDEX].clone(),
         ],
-        vec![
-            ud.column(max::LEFT)?.clone(),
-            ld.column(max::OUTPUT)?.clone(),
-        ],
-        vec![
-            id.clone(),
-            ld.column(max::OUTPUT)?.clone(),
-            ud.column(max::OUTPUT)?.clone(),
-        ],
+        vec![data[SHIFTED].clone(), data[INDEX].clone()],
     ];
     let links = ss
         .iter()
@@ -346,46 +382,87 @@ pub fn prove(
             )
         })
         .collect::<Result<_, _>>()?;
-    let low = range::prove(&GraphBoundary, b, &index, id.clone(), &w.index, 0, bits)?;
-    let high = range::prove(
-        &GraphBoundary,
-        b,
-        &index,
-        id.clone(),
-        &w.index,
-        c.entries() as i64 - (1i64 << bits),
-        bits,
-    )?;
-    let roots = lookup::Roots {
-        index: index.clone(),
-        value: value.clone(),
-        table: table.root.clone(),
+    let ranges = ranges(c, bits)?
+        .into_iter()
+        .map(|(i, min, width)| {
+            let label = if i == DELTA {
+                "tail-difference-range"
+            } else if min == 0 {
+                "index-lower-range"
+            } else {
+                "index-upper-range"
+            };
+            let _scope = zkie_core::metrics::Scope::new(label);
+            range::prove(
+                &GraphBoundary,
+                b,
+                &columns[i],
+                data[i].clone(),
+                &w.columns[i],
+                min,
+                width,
+            )
+        })
+        .collect::<Result<_, _>>()?;
+    let tail = {
+        let _scope = zkie_core::metrics::Scope::new("saturation-zero");
+        product::prove_virtual(
+            &GraphBoundary,
+            b,
+            &columns[DELTA],
+            &columns[SHIFTED],
+            &data[DELTA],
+            &data[SHIFTED],
+            &w.columns[DELTA]
+                .iter()
+                .copied()
+                .map(range::signed)
+                .collect::<Vec<_>>(),
+            &w.columns[SHIFTED]
+                .iter()
+                .copied()
+                .map(range::signed)
+                .collect::<Vec<_>>(),
+            &zero_claim(b, c, &columns, &scope)?,
+            &scope,
+        )?
     };
-    let data = lookup::Data {
-        index: id,
-        value: vd.clone(),
-        table: table.data.clone(),
-    };
-    let indices: Vec<_> = w.index.iter().map(|&v| v as usize).collect();
-    let values: Vec<_> = w.value.iter().copied().map(range::signed).collect();
     let mut tv: Vec<_> = t.iter().copied().map(range::signed).collect();
     tv.resize(1 << tb.num_variables(), Scalar::new(0));
-    let lookup = lookup::prove_heterogeneous(
-        &GraphBoundary,
-        b,
-        tb,
-        &roots,
-        &data,
-        &indices,
-        &values,
-        &tv,
-        &scope,
-    )?;
+    let lookup = {
+        let _scope = zkie_core::metrics::Scope::new("native-lookup");
+        lookup::prove_heterogeneous(
+            &GraphBoundary,
+            b,
+            tb,
+            &lookup::Roots {
+                index: columns[INDEX].clone(),
+                value: columns[VALUE].clone(),
+                table: table.root.clone(),
+            },
+            &lookup::Data {
+                index: data[INDEX].clone(),
+                value: data[VALUE].clone(),
+                table: table.data.clone(),
+            },
+            &w.columns[INDEX]
+                .iter()
+                .map(|&x| x as usize)
+                .collect::<Vec<_>>(),
+            &w.columns[VALUE]
+                .iter()
+                .copied()
+                .map(range::signed)
+                .collect::<Vec<_>>(),
+            &tv,
+            &scope,
+        )?
+    };
     let (output, claim) = av::prove_virtual_column(
         &GraphBoundary,
         b,
-        &output_statement(b, c, &value, &upper)?,
-        &[vd, ud.column(max::OUTPUT)?.clone()],
+        &output_statement(b, c, &columns)?,
+        &[data[VALUE].clone(), data[RELU].clone()],
         &scope,
         range::signed(-1),
     )?;
@@ -394,15 +471,12 @@ pub fn prove(
         Proof {
             rounded,
             rounding,
-            lower,
-            lower_proof,
-            upper,
-            upper_proof,
-            index,
-            value,
+            columns,
+            sign,
+            relu,
             links,
-            low,
-            high,
+            ranges,
+            tail,
             lookup,
             output,
         },
@@ -420,7 +494,10 @@ pub fn verify(
 ) -> Result<Evaluation, &'static str> {
     let _scope = zkie_core::metrics::Scope::new("gelu");
     let (scope, bits) = check(c, b, tb, binding)?;
-    let input_claim = rne::verify(
+    if p.columns.len() != 6 || p.links.len() != 2 || p.ranges.len() != 3 {
+        return Err("GELU relation count");
+    }
+    let input = rne::verify(
         &GraphBoundary,
         b,
         &p.rounded,
@@ -428,27 +505,25 @@ pub fn verify(
         &p.rounding,
         &scope,
     )?;
-    max::verify_public_constant(
+    let width = rne::rounded_width(c.rounding())?;
+    range::bit_slice::verify(
         &GraphBoundary,
         b,
-        c.max_config(),
-        0,
-        &p.lower,
-        &p.lower_proof,
+        rne::rounded_bit_roots(&p.rounding),
+        width,
+        (width - 1) as usize,
+        &p.columns[SIGN],
+        &scope,
+        &p.sign,
     )?;
-    max::verify_public_constant(
+    product::verify(
         &GraphBoundary,
+        product::Version::Variables(b.num_variables()),
         b,
-        c.max_config(),
-        0,
-        &p.upper,
-        &p.upper_proof,
+        &relu_roots(&p.rounded, &p.columns),
+        &p.relu,
     )?;
-    let ss = statements(c, &p.rounded, &p.lower, &p.upper, &p.index)?;
-    if ss.len() != p.links.len() {
-        return Err("GELU relation count");
-    }
-    for (s, p) in ss.iter().zip(&p.links) {
+    for (s, p) in statements(c, &p.rounded, &p.columns).iter().zip(&p.links) {
         affine::verify(
             &GraphBoundary,
             affine::Version::Variables(b.num_variables()),
@@ -457,22 +532,25 @@ pub fn verify(
             p,
         )?;
     }
-    range::verify(&GraphBoundary, b, &p.index, 0, bits, &p.low)?;
-    range::verify(
+    for ((i, min, width), rp) in ranges(c, bits)?.into_iter().zip(&p.ranges) {
+        range::verify(&GraphBoundary, b, &p.columns[i], min, width, rp)?;
+    }
+    product::verify_virtual(
         &GraphBoundary,
         b,
-        &p.index,
-        c.entries() as i64 - (1i64 << bits),
-        bits,
-        &p.high,
+        &p.columns[DELTA],
+        &p.columns[SHIFTED],
+        &zero_claim(b, c, &p.columns, &scope)?,
+        &scope,
+        &p.tail,
     )?;
     lookup::verify_heterogeneous(
         &GraphBoundary,
         b,
         tb,
         &lookup::Roots {
-            index: p.index.clone(),
-            value: p.value.clone(),
+            index: p.columns[INDEX].clone(),
+            value: p.columns[VALUE].clone(),
             table: table.clone(),
         },
         &p.lookup,
@@ -481,22 +559,21 @@ pub fn verify(
     let claim = av::verify_virtual_column(
         &GraphBoundary,
         b,
-        &output_statement(b, c, &p.value, &p.upper)?,
+        &output_statement(b, c, &p.columns)?,
         &p.output,
         &scope,
         range::signed(-1),
     )?;
     public_output(output, &claim)?;
-    Ok(input_claim)
+    Ok(input)
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
     use zkie_core::pcs::whir::Parameters;
     fn fixture() -> (Config, Vec<i64>) {
-        let table: Vec<_> = (-5120i64..=5120)
+        let table: Vec<_> = (0i64..=5120)
             .map(|k| {
                 let x = k as f64 / 1024.;
                 (4096.
@@ -505,6 +582,7 @@ mod tests {
                     * (1.
                         + ((2. / std::f64::consts::PI).sqrt() * (x + 0.044715 * x * x * x)).tanh()))
                 .round_ties_even() as i64
+                    - 4 * k
             })
             .collect();
         let mut h = Sha256::new();
@@ -513,6 +591,7 @@ mod tests {
         }
         (
             Config {
+                variant: Variant::ReluEvenCorrectionV2,
                 source_fraction_bits: 24,
                 input_fraction_bits: 10,
                 output_fraction_bits: 12,
@@ -547,6 +626,9 @@ mod tests {
         let mut bad = c;
         bad.output_fraction_bits = 8;
         assert!(compute(bad, &input, &t).is_err());
+        let mut equal = c;
+        equal.output_fraction_bits = equal.input_fraction_bits;
+        assert!(equal.validate().is_err());
         let mut badt = t.clone();
         badt[1] += 1;
         assert!(compute(c, &input, &badt).is_err());
@@ -594,6 +676,20 @@ mod tests {
         wrong[0] += 1;
         assert!(verify(&b, &tb, c, &table.root, &wrong, b"gelu-component-test", &p).is_err());
         assert!(verify(&b, &tb, c, &table.root, &w.output, b"other-request", &p).is_err());
+        for column in [SIGN, INDEX, DELTA] {
+            let mut bad: Proof = bincode::deserialize(&bincode::serialize(&p).unwrap()).unwrap();
+            bad.columns[column] = bad.columns[VALUE].clone();
+            assert!(verify(
+                &b,
+                &tb,
+                c,
+                &table.root,
+                &w.output,
+                b"gelu-component-test",
+                &bad
+            )
+            .is_err());
+        }
         let link = p.links.pop().unwrap();
         assert!(verify(
             &b,

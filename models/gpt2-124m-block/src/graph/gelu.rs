@@ -36,7 +36,7 @@ pub(crate) fn build(
     let tp = numerics(
         p.clone(),
         vec![c.entries() as u64],
-        "gelu-native-signed-table",
+        "gelu-native-even-correction-table",
         32,
         c.output_fraction_bits,
         -(1 << c.output_fraction_bits),

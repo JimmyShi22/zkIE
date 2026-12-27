@@ -134,7 +134,7 @@ impl Commitments {
         }
     }
     pub fn to_public_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-bucket-v6-gelu".to_vec();
+        let mut bytes = b"zkie-independent-bucket-v7-gelu-symmetry".to_vec();
         bytes.extend(
             bincode::serialize(&(
                 self.bucket,
@@ -350,14 +350,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v18-gelu".to_vec();
+        let mut bytes = b"zkie-independent-proof-v19-gelu-symmetry".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v18-gelu")
+            .strip_prefix(b"zkie-independent-proof-v19-gelu-symmetry")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -472,7 +472,7 @@ impl Gpt2Block {
     ) -> Result<Commitments, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-independent-bucket-v6-gelu")
+            .strip_prefix(b"zkie-independent-bucket-v7-gelu-symmetry")
             .ok_or("bucket publication version")?;
         let (
             bucket,

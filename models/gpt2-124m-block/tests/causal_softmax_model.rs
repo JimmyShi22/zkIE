@@ -652,6 +652,7 @@ fn published_fixture() -> (
         gh.update(v.to_le_bytes());
     }
     let gelu_precision = zkie_graph::node::op_node::gelu::tensor::Config {
+        variant: zkie_graph::node::op_node::gelu::tensor::Variant::ReluEvenCorrectionV2,
         source_fraction_bits: 24,
         input_fraction_bits: 12,
         output_fraction_bits: 14,

@@ -1,5 +1,6 @@
 //! Offset range argument using bit tensors and per-chunk claim aggregation.
 //! Returned data claims must still be authenticated by the caller.
+pub mod bit_slice;
 const CENTERED_MAX: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
 
 pub fn checked_bounds(min: i64, width: u8) -> Result<(), &'static str> {
