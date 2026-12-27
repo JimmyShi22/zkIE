@@ -35,5 +35,5 @@ examples to be reproduced. No E OpNode, graph integration, model proof,
 independent verification, performance benchmark, workspace regression or
 Gpt2Block E acceptance has been performed. Historical A/D numbers belong to
 prior tested source, not this numerical checkpoint. No observed sample error
-is asserted to be a global bound. The decision to accept a worst-case budget
-or revise the E relation remains open.
+is asserted to be a global bound. The project decision is to retain this as a research result for review; no
+threshold adjustment or E proof implementation is being pursued in this round.

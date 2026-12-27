@@ -19,3 +19,7 @@ bounded-relation candidate, not a proof of identical deterministic execution.
 
 All proof construction and acceptance are pending. Numerical samples alone do
 not establish the error budget, completeness, or the integer proof relation.
+
+Status: the mathematical boundary and reproducible numerical checks are complete
+for review. Per the project decision, implementation and full-model acceptance
+are not being pursued in this round. A remains the default and D is retained.
