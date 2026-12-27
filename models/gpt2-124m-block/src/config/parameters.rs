@@ -38,7 +38,10 @@ pub struct ModelParameters {
     pub probability_bits: u8,
     pub table_digest: [u8; 32],
     pub table: Vec<i64>,
+    /// Requested WHIR security parameter, not an end-to-end security claim.
+    /// Bound with pow to model, DAG and static publication identities.
     pub security: usize,
+    /// WHIR grinding budget. Every derived PCS inherits this instance value.
     pub pow: usize,
     pub resources: ExecutionResources,
 }

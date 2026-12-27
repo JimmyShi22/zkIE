@@ -750,14 +750,28 @@ fn published_fixture() -> (
             .unwrap_or(16),
         table_digest,
         table,
-        security: 32,
-        pow: 10,
+        security: std::env::var("ZKIE_PCS_SECURITY")
+            .map(|s| s.parse().expect("ZKIE_PCS_SECURITY integer"))
+            .unwrap_or(32),
+        pow: std::env::var("ZKIE_PCS_POW")
+            .map(|s| s.parse().expect("ZKIE_PCS_POW integer"))
+            .unwrap_or(10),
         resources: zkie_gpt2_124m_block::config::execution::ExecutionConfig { pcs_threads: 16 }
             .resources()
             .unwrap(),
     };
     (p, input)
 }
+#[cfg(feature = "research-test-hooks")]
+fn check_pcs_parameters(p: &zkie_gpt2_124m_block::config::parameters::ModelParameters) {
+    let audit = zkie_core::pcs::whir::research_parameter_audit();
+    assert!(!audit.is_empty());
+    assert!(audit
+        .iter()
+        .all(|a| a.version == 1 && a.security_bits == p.security && a.pow_bits == p.pow));
+    eprintln!("pcs_parameter_audit={audit:?}");
+}
+
 #[test]
 #[ignore = "requires captured GPT-2 fixture"]
 fn real_60_independent_bucket_model() {
@@ -773,6 +787,10 @@ fn real_60_independent_bucket_model() {
     use std::time::Instant;
     use zkie_gpt2_124m_block::model::block::{Gpt2Block, Statement};
     let (p, input) = published_fixture();
+    eprintln!(
+        "pcs_instance_parameters security={} pow={}",
+        p.security, p.pow
+    );
     let length = input.0.len();
     let bucket = [16usize, 64, 512]
         .into_iter()
@@ -1204,6 +1222,15 @@ fn real_60_independent_bucket_model() {
             "selected_ln2_controls_wrong_weights_config_and_existing_negative_controls=rejected"
         );
     }
+    for (security, pow) in [(p.security + 1, p.pow), (p.security, p.pow + 1)] {
+        let mut incompatible = p.clone();
+        incompatible.security = security;
+        incompatible.pow = pow;
+        assert!(Gpt2Block::verifier(&incompatible, &c.public(), c.identity()).is_err());
+    }
+    eprintln!("pcs_parameter_binding_controls=2 rejected");
+    #[cfg(feature = "research-test-hooks")]
+    check_pcs_parameters(&p);
     memory("after_negative_controls");
     eprintln!(
         "reference_equal={} wrong_length_output_padding_cross_context=rejected",
@@ -1262,6 +1289,8 @@ fn independent_bucket_saved_proof_verifier() {
     let output = Output(read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap())));
     v.verify(&Statement { input, output }, &c.public(), &proof)
         .unwrap();
+    #[cfg(feature = "research-test-hooks")]
+    check_pcs_parameters(&p);
     eprintln!("independent_bucket_saved_proof_verified");
 }
 

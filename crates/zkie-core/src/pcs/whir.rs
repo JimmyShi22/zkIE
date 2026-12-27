@@ -153,6 +153,16 @@ impl Transcript for Context {
     }
 }
 
+/// Research-only audit of constructor parameters, including derived PCS domains.
+/// No execution, numerical or transcript settings are changed by this observer.
+#[cfg(feature = "research-test-hooks")]
+static PARAMETER_AUDIT: std::sync::Mutex<Vec<Parameters>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(feature = "research-test-hooks")]
+pub fn research_parameter_audit() -> Vec<Parameters> {
+    PARAMETER_AUDIT.lock().expect("PCS parameter audit").clone()
+}
+
 impl Backend {
     pub fn new(params: Parameters) -> Result<Self, Error> {
         if params.version != 1 {
@@ -181,8 +191,22 @@ impl Backend {
             starting_log_inv_rate: 1,
             round_log_inv_rates: rates,
         };
-        let config = WhirConfig::<Ext, Scalar, Challenger>::new(params.num_variables, p)
-            .map_err(|_| Error::InvalidParameters)?;
+        let config = WhirConfig::<Ext, Scalar, Challenger>::new(params.num_variables, p).map_err(
+            |error| {
+                #[cfg(feature = "research-test-hooks")]
+                eprintln!("whir_configuration_rejected parameters={params:?} error={error:?}");
+                #[cfg(not(feature = "research-test-hooks"))]
+                let _ = error;
+                Error::InvalidParameters
+            },
+        )?;
+        #[cfg(feature = "research-test-hooks")]
+        {
+            let mut audit = PARAMETER_AUDIT.lock().expect("PCS parameter audit");
+            if !audit.contains(&params) {
+                audit.push(params);
+            }
+        }
         let fft_size = 1_usize
             .checked_shl(config.max_fft_size() as u32)
             .ok_or(Error::InvalidParameters)?;
