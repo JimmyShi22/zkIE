@@ -1,0 +1,82 @@
+[
+  {
+    "fixture": "block_input_q12",
+    "bytes": 393216,
+    "sha256": "b9dc11db40a6273f6a6bbba0f3fed236e823f33828e84d4eff69eab82df84ef1"
+  },
+  {
+    "fixture": "qkv_weight_q12",
+    "bytes": 14155776,
+    "sha256": "272098f0664c96cddae89e138003ea7844b3d2a5b791830b8d1a142167d71fee"
+  },
+  {
+    "fixture": "qkv_bias_q12",
+    "bytes": 18432,
+    "sha256": "5a56aaedc6b66893d3c86bfe9db916aca43863cc8798976db8d6523bfe66ffd6"
+  },
+  {
+    "fixture": "exp_q14_q15",
+    "bytes": 2097160,
+    "sha256": "d407d56440fa7741f5b62d831a9e88cff861ba2ff2350db0f011adb0d5fcca69"
+  },
+  {
+    "fixture": "gelu_table",
+    "bytes": 163848,
+    "sha256": "d439f46e70a994088efe4d7e1a1d54f8f1ae3772bd7f86420f24f5d624df6076"
+  },
+  {
+    "fixture": "gelu_reference",
+    "bytes": 1572864,
+    "sha256": "b97f06319c376f43516d741faf86bf756b4dbdb34fb7b02665107e7519c2f68b"
+  },
+  {
+    "fixture": "ln1_fixture",
+    "bytes": 444123,
+    "sha256": "beb01b0bc497665c0acec87549d3d9aee9fbcc0c4a9c1ce7ef5d768adeedd9b9"
+  },
+  {
+    "fixture": "attention_projection/weight-q12.i64le",
+    "bytes": 4718592,
+    "sha256": "d74918834b39be0e531f4ebd058ca23b7b2b5806a1be97898397086eb00dc22d"
+  },
+  {
+    "fixture": "attention_projection/bias.i64le",
+    "bytes": 6144,
+    "sha256": "3eb0867e3f2d23e8fccc2727a725541d93c9f619e4e79e755b253b942284e3fc"
+  },
+  {
+    "fixture": "ln2/gamma-q12.i64le",
+    "bytes": 6144,
+    "sha256": "f21519943a943ef6099e72742505a94ab7f1004b8043cf11c2a006508e63e254"
+  },
+  {
+    "fixture": "ln2/beta-q12.i64le",
+    "bytes": 6144,
+    "sha256": "e22a2322e8963bf865dabf469a977ded2764f85d0fb72c79a0779920438bfc2a"
+  },
+  {
+    "fixture": "mlp_fc/weight-q12.i64le",
+    "bytes": 18874368,
+    "sha256": "1ed2b508bdaf4626d0d58c0aa1a8dc9234c7410d45068243b1a85c1a43fd6e14"
+  },
+  {
+    "fixture": "mlp_fc/bias-q12.i64le",
+    "bytes": 24576,
+    "sha256": "8d1b4bb74414905a80e662606f75689bfb77a0d3c7927685b5f439668f3f9839"
+  },
+  {
+    "fixture": "mlp_output/weight-q12.i64le",
+    "bytes": 18874368,
+    "sha256": "9ecb4afca1f019e3bc3653aa8a7d2ee3ba27ba16085b1322feb05e18b54a3aac"
+  },
+  {
+    "fixture": "mlp_output/bias-q12.i64le",
+    "bytes": 6144,
+    "sha256": "12e88e1e6dd8a19de76c4503facf366d7ddeeb8dadaff79606c26a8b065ec3c0"
+  },
+  {
+    "fixture": "mlp_output/output-q26.i64le",
+    "bytes": 393216,
+    "sha256": "6c50e2a3254efa5e4f4108c5cd6e27ad43598745a9fd067c28e3a162f814cda7"
+  }
+]

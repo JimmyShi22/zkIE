@@ -24,3 +24,7 @@ report.
 - [Step 4.2.10.1: symmetric GELU](step42101-gelu-symmetry/REPORT.md):
   exact baseline integer equality, reused quotient sign bit, bounded clipping;
   old signed-table experiment retained in step4210-gelu.
+
+- [Step 4.2.11: MLP output projection](step4211-mlp-output/REPORT.md):
+  native Q26 c_proj, generic Linear reuse and GELU virtual output reduction.
+  No second residual addition.

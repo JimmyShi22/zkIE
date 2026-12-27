@@ -68,7 +68,7 @@ handles QKV, attention output projection and c_fc. See the
 [reproduction](../../research/step429-mlp-fc/REPRODUCE.md).
 
 
-The current Block output is GELU [T,3072] Q14 with zero padding. The checkpoint
+GELU is an internal [T,3072] Q14 tensor. The checkpoint
 uses gelu_new. ModelParameters.gelu_precision and gelu_table freeze signed Q24
 to Q12 nearest-even conversion, an even correction table on [0,5], Q14 values and constrained
 identity/zero tails. The table is static and native-sized, shared by all feature
@@ -76,8 +76,26 @@ chunks; each input claim reduces through the existing Linear direct-claim path.
 Inference retains the GELU trace in the request witness context. The old fixed-Q8
 GELU remains a historical reduced-model relation, not this model's activation.
 See [Step 4.2.10](../../research/step4210-gelu/REPORT.md) for numerical bounds,
-full-model evidence and limitations. No mlp.c_proj is included.
+full-model evidence and limitations for that historical activation milestone.
 
 The selected GELU Q12/Q14 instance uses the nonnegative correction table,
 domain32768, with output integers unchanged. Its new relation/publication
 identity is intentionally distinct from the signed-table baseline.
+
+
+The current public output is Block0 mlp.c_proj [T,768] Q26. It consumes
+GELU Q14, real Q12 weights [3072,768], and Q12 bias aligned exactly by
+2^(26-12), with no Rescale. Configure mlp_output_precision,
+mlp_output_weights and mlp_output_bias in ModelParameters.
+Both MLP projections instantiate the same generic Linear and Direct Claim
+implementation. Three c_proj output-chunk claims per GELU source chunk are
+merged and reduced through GELU's affine output, without a GELU output,
+Linear accumulator or Linear output commitment. Only native static
+weights/bias add commitments. Invalid rows remain publicly zero; authenticated
+static padding rows support the internal polynomial computation.
+
+Scheme A's existing normalization relations give a tighter output contract
+without changing its integers, rounding or proof constraints. The full bound
+derivation, Q26 reference and measured acceptance are recorded in
+[Step 4.2.11](../../research/step4211-mlp-output/REPORT.md).
+This stage stops before the second residual addition.

@@ -148,3 +148,15 @@ Core range bit slices authenticate existing range bit planes; Graph combines
 RNE, sign reuse, exact bounded saturation and native indexed lookup.
 The model binds the approved table and precision; Engine remains generic.
 See research/step42101-gelu-symmetry for measured costs and configuration limits.
+
+
+## MLP projection instances
+The real Block's two MLP projections use the same internal Linear composition
+and Graph Linear/Direct Claim implementation, with explicit instance precision,
+shape, input contract, padding row and input chunk layout. Native backend
+capacity is derived from row and input dimensions. Core's affine evaluation
+adapter can authenticate native columns at a downstream evaluation point;
+Graph GELU organizes its use, Engine reduces same-source consumer claims, and
+the Block composes the instances. No intermediate GELU/Linear output PCS is
+introduced. The model publication binds both projections' static parameters
+and the compiled graph; the current public output is Q26 mlp.c_proj.

@@ -1,0 +1,65 @@
+{
+  "baseline_commit": "9668636475b676a32739eccbbf12f7af5f43196c",
+  "tested_commit": "498aa8def38b65f45666d11568360f028dbd8cc4",
+  "baseline": {
+    "stages": {
+      "commit": 0.8357377340000001,
+      "inference": 1.23497682,
+      "prove": 42.679151859,
+      "verify": 1.3064746
+    },
+    "proof_bytes": 19954551,
+    "memory_kib": {
+      "after_commit": {
+        "VmHWM": 459460,
+        "VmRSS": 459460
+      },
+      "after_prove": {
+        "VmHWM": 1012572,
+        "VmRSS": 1012572
+      },
+      "after_verify_before_controls": {
+        "VmHWM": 1012572,
+        "VmRSS": 1012572
+      },
+      "after_negative_controls": {
+        "VmHWM": 1543192,
+        "VmRSS": 1176200
+      }
+    }
+  },
+  "final": {
+    "stages": {
+      "commit": 1.178497644,
+      "inference": 2.310311506,
+      "prove": 43.093944319,
+      "verify": 1.318745794
+    },
+    "proof_bytes": 20079851,
+    "memory_kib": {
+      "after_commit": {
+        "VmHWM": 647644,
+        "VmRSS": 647644
+      },
+      "after_prove": {
+        "VmHWM": 1228880,
+        "VmRSS": 1228880
+      },
+      "after_verify_before_controls": {
+        "VmHWM": 1228884,
+        "VmRSS": 1228884
+      },
+      "after_negative_controls": {
+        "VmHWM": 2256796,
+        "VmRSS": 1202600
+      }
+    }
+  },
+  "stage_delta_seconds": {
+    "commit": 0.34275990999999983,
+    "inference": 1.0753346860000002,
+    "prove": 0.41479246000000103,
+    "verify": 0.012271193999999985
+  },
+  "proof_delta_bytes": 125300
+}

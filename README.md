@@ -31,7 +31,7 @@ use the commit recorded by a report when reproducing a historical command.
 Native Hint files and calibration research are offline quality evidence, not
 inputs to the deterministic proof-mode execution.
 
-The real GPT-2 124M Block 0 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It includes LN1, fused QKV, scaled attention score, causal Softmax, Attention×V, head concatenation, output projection, residual and LN2 for the real 60-token input in the 64-token bucket; MLP and later operators remain outside the current scope. See the [score plan](docs/development/step423-score-plan.md) and [results](research/step423-attention-score/RESULTS.md). The earlier LN-only 2/16/32/64-token studies are retained.
+The real GPT-2 124M Block 0 experiment is in [models/gpt2-124m-block](models/gpt2-124m-block/README.md). It includes LN1, fused QKV, scaled attention score, causal Softmax, Attention×V, head concatenation, attention output projection, residual, LN2, MLP c_fc, GELU and MLP c_proj for the real 60-token input in the 64-token bucket. The current public output is Q26 mlp.c_proj; the second residual and later operators remain outside the current scope. See the [latest report](research/step4211-mlp-output/REPORT.md). See the [score plan](docs/development/step423-score-plan.md) and [results](research/step423-attention-score/RESULTS.md). The earlier LN-only 2/16/32/64-token studies are retained.
 
 The [PCS execution and directory study](research/step4241-pcs/PLAN.md) records the configurable PCS worker pool and the serial and parallel measurements.
 

@@ -1,0 +1,5002 @@
+{
+  "stages": {
+    "commit": 1.178497644,
+    "inference": 2.310311506,
+    "prove": 43.093944319,
+    "verify": 1.318745794
+  },
+  "proof_bytes": 20079851,
+  "dag": "606d7403d75cd573d020e919d43c50a2e77c28686d049fa9b4200ed6948a0d45",
+  "metrics": {
+    "commit": {
+      "pcs_commit": {
+        "count": 34,
+        "seconds": 1.046848297
+      },
+      "pcs_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "pcs_verify_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "affine_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "affine_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "product_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "product_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "merge_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "merge_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "floor_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "floor_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "constant_divisor_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "constant_divisor_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "mul_reduction_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "mul_reduction_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "linear_sumcheck_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "linear_sumcheck_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "product_sumcheck_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "product_sumcheck_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_bit_merge_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_bit_merge_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "equality_basis": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_tensor": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_weights": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_reconstruction": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_boolean": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_query_inverse_commit": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_table_inverse_commit": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_multiplicity_commit": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_query_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_table_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_query_verify_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_table_verify_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "relation_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "relation_verify": {
+        "count": 0,
+        "seconds": 0.0
+      }
+    },
+    "prove": {
+      "pcs_commit": {
+        "count": 534,
+        "seconds": 10.032072232
+      },
+      "pcs_open": {
+        "count": 859,
+        "seconds": 19.084588476
+      },
+      "pcs_verify_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_prove": {
+        "count": 128,
+        "seconds": 37.106888849
+      },
+      "range_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "affine_prove": {
+        "count": 63,
+        "seconds": 1.026292137
+      },
+      "affine_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "product_prove": {
+        "count": 27,
+        "seconds": 0.5910031
+      },
+      "product_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "merge_prove": {
+        "count": 486,
+        "seconds": 3.024240581
+      },
+      "merge_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "floor_prove": {
+        "count": 12,
+        "seconds": 3.43857387
+      },
+      "floor_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "constant_divisor_prove": {
+        "count": 2,
+        "seconds": 0.555556926
+      },
+      "constant_divisor_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "mul_reduction_prove": {
+        "count": 425,
+        "seconds": 6.739692276
+      },
+      "mul_reduction_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "linear_sumcheck_prove": {
+        "count": 4,
+        "seconds": 0.001694555
+      },
+      "linear_sumcheck_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "product_sumcheck_prove": {
+        "count": 870,
+        "seconds": 4.18523361
+      },
+      "product_sumcheck_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_bit_merge_prove": {
+        "count": 370,
+        "seconds": 2.938016685
+      },
+      "range_bit_merge_verify": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "equality_basis": {
+        "count": 2011,
+        "seconds": 0.954096485
+      },
+      "range_tensor": {
+        "count": 370,
+        "seconds": 0.068964584
+      },
+      "range_weights": {
+        "count": 370,
+        "seconds": 0.205533497
+      },
+      "range_reconstruction": {
+        "count": 370,
+        "seconds": 1.969811336
+      },
+      "range_boolean": {
+        "count": 370,
+        "seconds": 6.538597664
+      },
+      "lookup_query_inverse_commit": {
+        "count": 4,
+        "seconds": 0.02240393
+      },
+      "lookup_table_inverse_commit": {
+        "count": 4,
+        "seconds": 0.055020506
+      },
+      "lookup_multiplicity_commit": {
+        "count": 4,
+        "seconds": 0.055756125
+      },
+      "lookup_query_open": {
+        "count": 16,
+        "seconds": 0.14041276
+      },
+      "lookup_table_open": {
+        "count": 16,
+        "seconds": 0.349611801
+      },
+      "lookup_query_verify_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_table_verify_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "relation_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "relation_verify": {
+        "count": 0,
+        "seconds": 0.0
+      }
+    },
+    "verify": {
+      "pcs_commit": {
+        "count": 12,
+        "seconds": 0.001041649
+      },
+      "pcs_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "pcs_verify_open": {
+        "count": 859,
+        "seconds": 0.746204814
+      },
+      "range_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_verify": {
+        "count": 128,
+        "seconds": 0.787134759
+      },
+      "affine_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "affine_verify": {
+        "count": 63,
+        "seconds": 0.142231884
+      },
+      "product_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "product_verify": {
+        "count": 27,
+        "seconds": 0.068120466
+      },
+      "merge_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "merge_verify": {
+        "count": 486,
+        "seconds": 0.112347359
+      },
+      "floor_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "floor_verify": {
+        "count": 12,
+        "seconds": 0.135789393
+      },
+      "constant_divisor_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "constant_divisor_verify": {
+        "count": 2,
+        "seconds": 0.034550646
+      },
+      "mul_reduction_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "mul_reduction_verify": {
+        "count": 425,
+        "seconds": 0.118827479
+      },
+      "linear_sumcheck_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "linear_sumcheck_verify": {
+        "count": 4,
+        "seconds": 0.000447207
+      },
+      "product_sumcheck_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "product_sumcheck_verify": {
+        "count": 870,
+        "seconds": 0.131748184
+      },
+      "range_bit_merge_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_bit_merge_verify": {
+        "count": 370,
+        "seconds": 0.087796849
+      },
+      "equality_basis": {
+        "count": 399,
+        "seconds": 0.001991963
+      },
+      "range_tensor": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_weights": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_reconstruction": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "range_boolean": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_query_inverse_commit": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_table_inverse_commit": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_multiplicity_commit": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_query_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_table_open": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "lookup_query_verify_open": {
+        "count": 16,
+        "seconds": 0.01476429
+      },
+      "lookup_table_verify_open": {
+        "count": 16,
+        "seconds": 0.014933982
+      },
+      "relation_prove": {
+        "count": 0,
+        "seconds": 0.0
+      },
+      "relation_verify": {
+        "count": 0,
+        "seconds": 0.0
+      }
+    }
+  },
+  "node_seconds": {
+    "commit": 0.312410695,
+    "commit_with_table": 0.36465315,
+    "mlp_commit": 0.333539475,
+    "gelu_commit": 0.003322386,
+    "mlp_output_commit": 0.333332224,
+    "inference": 0.209990291,
+    "attention_value_inference": 0.002602232,
+    "output_projection_inference": 0.081195731,
+    "residual_inference": 0.000126726,
+    "ln2_inference": 0.027527328,
+    "mlp_inference": 0.913887784,
+    "gelu_inference": 0.015321625,
+    "mlp_output_inference": 0.989025526,
+    "mlp_output_prove": 0.481620662,
+    "gelu_prove": 15.999568981,
+    "mlp_prove": 0.45414814,
+    "ln2_prove": 6.344665201,
+    "output_projection_prove": 0.241369503,
+    "attention_value_prove": 0.633484214,
+    "softmax_prove": 12.259239019,
+    "soft_prove_commit_ns": 3.122244971,
+    "soft_prove_open_ns": 5.186444688,
+    "soft_prove_verify_open_ns": 0.0,
+    "softmax_c_constraints_prove": 0.082781203,
+    "softmax_exp_lookup_prove": 12.101864028,
+    "softmax_normalization_prove": 0.059449274,
+    "softmax_binding_prove": 0.009292804,
+    "softmax_mask_prove": 0.005253571,
+    "score_prove": 6.610586941,
+    "score_prove_commit_ns": 1.425239923,
+    "score_prove_open_ns": 3.14015265,
+    "score_prove_verify_open_ns": 0.0,
+    "qkv_commit": 0.310421055,
+    "qkv_inference": 0.200011481,
+    "score_inference": 0.002610891,
+    "score_tensor_prove": 0.000741866,
+    "operand_tensor_ranges_prove": 1.255231319,
+    "view_claim_merge_prove": 0.015119745,
+    "qkv_direct_prove": 5.339346343,
+    "ln_commit": 0.003537985,
+    "linear_commit": 0.000606772,
+    "ln_inference": 0.021557071,
+    "linear_inference": 0.1783641,
+    "qkv_direct_linear_prove": 0.455984615,
+    "qkv_prove_commit_ns": 0.0,
+    "qkv_prove_open_ns": 0.427885265,
+    "qkv_prove_verify_open_ns": 0.0,
+    "qkv_direct_ln_prove": 4.88323109,
+    "ln_prove_commit_ns": 1.095935047,
+    "ln_prove_open_ns": 2.221480285,
+    "ln_prove_verify_open_ns": 0.0,
+    "residual_claim_prove": 0.000825158,
+    "ln2_rescale_inference": 0.00929966,
+    "ln2_relation_inference": 0.018142809,
+    "ln2_rescale_range_prove": 1.025476746,
+    "ln2_relation_prove": 5.231806052,
+    "ln2_rescale_prove_including_merge": 0.086372742,
+    "mlp_output_verify": 0.006228061,
+    "gelu_verify": 0.346093867,
+    "mlp_verify": 0.005905777,
+    "ln2_verify": 0.427019116,
+    "output_projection_verify": 0.003287587,
+    "attention_value_verify": 0.007317594,
+    "softmax_verify": 0.215692417,
+    "soft_verify_commit_ns": 0.0,
+    "soft_verify_open_ns": 0.0,
+    "soft_verify_verify_open_ns": 0.137623779,
+    "softmax_c_constraints_verify": 0.014555904,
+    "softmax_exp_lookup_verify": 0.186448758,
+    "softmax_normalization_verify": 0.012268323,
+    "softmax_binding_verify": 0.001645255,
+    "softmax_mask_verify": 0.000770772,
+    "score_verify": 0.271213375,
+    "score_verify_commit_ns": 0.000512174,
+    "score_verify_open_ns": 0.0,
+    "score_verify_verify_open_ns": 0.164478441,
+    "score_tensor_verify": 0.000254322,
+    "operand_tensor_ranges_verify": 0.014018126,
+    "view_claim_merge_verify": 0.001050667,
+    "qkv_direct_verify": 0.255762498,
+    "qkv_direct_linear_verify": 0.005981847,
+    "qkv_verify_commit_ns": 0.0,
+    "qkv_verify_open_ns": 0.0,
+    "qkv_verify_verify_open_ns": 0.005193917,
+    "qkv_direct_ln_verify": 0.249706195,
+    "ln_verify_commit_ns": 0.000512174,
+    "ln_verify_open_ns": 0.0,
+    "ln_verify_verify_open_ns": 0.151858537,
+    "residual_claim_verify": 0.000962145,
+    "ln2_relation_verify": 0.316753122,
+    "ln2_rescale_verify_before_merge": 0.10991386,
+    "ln2_residual_merge_verify": 0.00034839
+  },
+  "node_counts": {
+    "soft_prove_commit_count": 100,
+    "soft_prove_open_count": 141,
+    "soft_prove_verify_open_count": 0,
+    "score_prove_commit_count": 126,
+    "score_prove_open_count": 216,
+    "score_prove_verify_open_count": 0,
+    "qkv_prove_commit_count": 0,
+    "qkv_prove_open_count": 6,
+    "qkv_prove_verify_open_count": 0,
+    "ln_prove_commit_count": 120,
+    "ln_prove_open_count": 204,
+    "ln_prove_verify_open_count": 0,
+    "soft_verify_commit_count": 0,
+    "soft_verify_open_count": 0,
+    "soft_verify_verify_open_count": 141,
+    "score_verify_commit_count": 6,
+    "score_verify_open_count": 0,
+    "score_verify_verify_open_count": 216,
+    "qkv_verify_commit_count": 0,
+    "qkv_verify_open_count": 0,
+    "qkv_verify_verify_open_count": 6,
+    "ln_verify_commit_count": 6,
+    "ln_verify_open_count": 0,
+    "ln_verify_verify_open_count": 204
+  },
+  "memory_kib": {
+    "after_commit": {
+      "VmHWM": 647644,
+      "VmRSS": 647644
+    },
+    "after_prove": {
+      "VmHWM": 1228880,
+      "VmRSS": 1228880
+    },
+    "after_verify_before_controls": {
+      "VmHWM": 1228884,
+      "VmRSS": 1228884
+    },
+    "after_negative_controls": {
+      "VmHWM": 2256796,
+      "VmRSS": 1202600
+    }
+  },
+  "measure": {
+    "wall_seconds": 80.554982,
+    "user_seconds": 393.086948,
+    "system_seconds": 1.940311,
+    "cpu_percent": 490.38,
+    "peak_rss_kib": 2256796.0,
+    "exit_code": 0.0
+  },
+  "scopes": {
+    "commit_scopes": [
+      {
+        "scope": "mlp-output-projection",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.296528697
+      },
+      {
+        "scope": "mlp-projection",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.298282208
+      },
+      {
+        "scope": "static-exp-table",
+        "event": "pcs_commit",
+        "count": 1,
+        "seconds": 0.050801192
+      },
+      {
+        "scope": "static-gelu-table",
+        "event": "pcs_commit",
+        "count": 1,
+        "seconds": 0.003130822
+      },
+      {
+        "scope": "static-layer-norm",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.000506386
+      },
+      {
+        "scope": "static-output-projection",
+        "event": "pcs_commit",
+        "count": 2,
+        "seconds": 0.099093758
+      },
+      {
+        "scope": "static-qkv",
+        "event": "pcs_commit",
+        "count": 3,
+        "seconds": 0.000526948
+      },
+      {
+        "scope": "static-qkv/static-layer-norm",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.000549237
+      },
+      {
+        "scope": "static-weights",
+        "event": "pcs_commit",
+        "count": 3,
+        "seconds": 0.297429049
+      }
+    ],
+    "prove_scopes": [
+      {
+        "scope": "attention-score",
+        "event": "mul_reduction_prove",
+        "count": 1,
+        "seconds": 0.00021557
+      },
+      {
+        "scope": "attention-score",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 5.017e-06
+      },
+      {
+        "scope": "attention-score/merge",
+        "event": "merge_prove",
+        "count": 3,
+        "seconds": 0.007578101
+      },
+      {
+        "scope": "attention-score/merge",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.004160696
+      },
+      {
+        "scope": "attention-score/merge",
+        "event": "equality_basis",
+        "count": 14,
+        "seconds": 0.001844375
+      },
+      {
+        "scope": "attention-score/qkv",
+        "event": "pcs_commit",
+        "count": 2,
+        "seconds": 0.000125973
+      },
+      {
+        "scope": "attention-score/qkv",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.427885265
+      },
+      {
+        "scope": "attention-score/qkv",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.000341464
+      },
+      {
+        "scope": "attention-score/qkv",
+        "event": "equality_basis",
+        "count": 30,
+        "seconds": 0.001117926
+      },
+      {
+        "scope": "attention-score/qkv/mean",
+        "event": "pcs_commit",
+        "count": 4,
+        "seconds": 0.00581933
+      },
+      {
+        "scope": "attention-score/qkv/mean",
+        "event": "pcs_open",
+        "count": 3,
+        "seconds": 0.018081821
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor",
+        "event": "constant_divisor_prove",
+        "count": 1,
+        "seconds": 0.281101071
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/affine",
+        "event": "pcs_open",
+        "count": 5,
+        "seconds": 0.023183173
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/affine",
+        "event": "affine_prove",
+        "count": 2,
+        "seconds": 0.023483603
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.061901602
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "pcs_open",
+        "count": 9,
+        "seconds": 0.120005253
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "range_prove",
+        "count": 3,
+        "seconds": 0.257343178
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.036983618
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.013091319
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "range_bit_merge_prove",
+        "count": 6,
+        "seconds": 0.018629556
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "equality_basis",
+        "count": 15,
+        "seconds": 0.002980227
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "range_tensor",
+        "count": 6,
+        "seconds": 0.000359443
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "range_weights",
+        "count": 6,
+        "seconds": 0.001216098
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "range_reconstruction",
+        "count": 6,
+        "seconds": 0.013098598
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range",
+        "event": "range_boolean",
+        "count": 6,
+        "seconds": 0.036990908
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range/merge",
+        "event": "merge_prove",
+        "count": 6,
+        "seconds": 0.018623864
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.013212052
+      },
+      {
+        "scope": "attention-score/qkv/mean/constant-divisor/range/merge",
+        "event": "equality_basis",
+        "count": 12,
+        "seconds": 0.003156834
+      },
+      {
+        "scope": "attention-score/qkv/mean/merge",
+        "event": "merge_prove",
+        "count": 21,
+        "seconds": 0.012045929
+      },
+      {
+        "scope": "attention-score/qkv/mean/merge",
+        "event": "product_sumcheck_prove",
+        "count": 21,
+        "seconds": 0.008373414
+      },
+      {
+        "scope": "attention-score/qkv/mean/merge",
+        "event": "equality_basis",
+        "count": 42,
+        "seconds": 0.001349939
+      },
+      {
+        "scope": "attention-score/qkv/output",
+        "event": "pcs_commit",
+        "count": 18,
+        "seconds": 0.02619319
+      },
+      {
+        "scope": "attention-score/qkv/output",
+        "event": "pcs_open",
+        "count": 24,
+        "seconds": 0.083299869
+      },
+      {
+        "scope": "attention-score/qkv/output",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.009576978
+      },
+      {
+        "scope": "attention-score/qkv/output",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 0.000379823
+      },
+      {
+        "scope": "attention-score/qkv/output/floor",
+        "event": "floor_prove",
+        "count": 6,
+        "seconds": 1.692393914
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/affine",
+        "event": "pcs_open",
+        "count": 18,
+        "seconds": 0.08495962
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/affine",
+        "event": "affine_prove",
+        "count": 6,
+        "seconds": 0.085964524
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "pcs_commit",
+        "count": 18,
+        "seconds": 0.387014668
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "pcs_open",
+        "count": 30,
+        "seconds": 0.679643283
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "range_prove",
+        "count": 12,
+        "seconds": 1.605470452
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "mul_reduction_prove",
+        "count": 18,
+        "seconds": 0.300071644
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "product_sumcheck_prove",
+        "count": 18,
+        "seconds": 0.07628741
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "range_bit_merge_prove",
+        "count": 18,
+        "seconds": 0.125868408
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "equality_basis",
+        "count": 48,
+        "seconds": 0.017661079
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "range_tensor",
+        "count": 18,
+        "seconds": 0.00222683
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "range_weights",
+        "count": 18,
+        "seconds": 0.007402244
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "range_reconstruction",
+        "count": 18,
+        "seconds": 0.076317255
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range",
+        "event": "range_boolean",
+        "count": 18,
+        "seconds": 0.300098708
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range/merge",
+        "event": "merge_prove",
+        "count": 18,
+        "seconds": 0.125849352
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 18,
+        "seconds": 0.094034521
+      },
+      {
+        "scope": "attention-score/qkv/output/floor/range/merge",
+        "event": "equality_basis",
+        "count": 36,
+        "seconds": 0.019536358
+      },
+      {
+        "scope": "attention-score/qkv/output/merge",
+        "event": "merge_prove",
+        "count": 3,
+        "seconds": 0.002244315
+      },
+      {
+        "scope": "attention-score/qkv/output/merge",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.00145035
+      },
+      {
+        "scope": "attention-score/qkv/output/merge",
+        "event": "equality_basis",
+        "count": 9,
+        "seconds": 0.000302671
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "pcs_commit",
+        "count": 5,
+        "seconds": 0.000537187
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "pcs_open",
+        "count": 7,
+        "seconds": 0.017425333
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "range_prove",
+        "count": 2,
+        "seconds": 0.020526517
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "mul_reduction_prove",
+        "count": 5,
+        "seconds": 0.000842083
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "product_sumcheck_prove",
+        "count": 5,
+        "seconds": 0.000436468
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "range_bit_merge_prove",
+        "count": 5,
+        "seconds": 0.000706026
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "equality_basis",
+        "count": 12,
+        "seconds": 1.8754e-05
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "range_tensor",
+        "count": 5,
+        "seconds": 4.996e-06
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "range_weights",
+        "count": 5,
+        "seconds": 7.411e-06
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "range_reconstruction",
+        "count": 5,
+        "seconds": 0.000438118
+      },
+      {
+        "scope": "attention-score/qkv/range",
+        "event": "range_boolean",
+        "count": 5,
+        "seconds": 0.000843772
+      },
+      {
+        "scope": "attention-score/qkv/range/merge",
+        "event": "merge_prove",
+        "count": 5,
+        "seconds": 0.000704452
+      },
+      {
+        "scope": "attention-score/qkv/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 5,
+        "seconds": 0.000433092
+      },
+      {
+        "scope": "attention-score/qkv/range/merge",
+        "event": "equality_basis",
+        "count": 10,
+        "seconds": 1.8251e-05
+      },
+      {
+        "scope": "attention-score/qkv/scale",
+        "event": "pcs_commit",
+        "count": 20,
+        "seconds": 0.02804532
+      },
+      {
+        "scope": "attention-score/qkv/scale",
+        "event": "pcs_open",
+        "count": 10,
+        "seconds": 0.020315831
+      },
+      {
+        "scope": "attention-score/qkv/scale",
+        "event": "mul_reduction_prove",
+        "count": 3,
+        "seconds": 0.004588043
+      },
+      {
+        "scope": "attention-score/qkv/scale",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 0.000184988
+      },
+      {
+        "scope": "attention-score/qkv/scale/affine",
+        "event": "pcs_open",
+        "count": 23,
+        "seconds": 0.090391492
+      },
+      {
+        "scope": "attention-score/qkv/scale/affine",
+        "event": "affine_prove",
+        "count": 8,
+        "seconds": 0.091715422
+      },
+      {
+        "scope": "attention-score/qkv/scale/merge",
+        "event": "merge_prove",
+        "count": 28,
+        "seconds": 0.01659971
+      },
+      {
+        "scope": "attention-score/qkv/scale/merge",
+        "event": "product_sumcheck_prove",
+        "count": 28,
+        "seconds": 0.01166934
+      },
+      {
+        "scope": "attention-score/qkv/scale/merge",
+        "event": "equality_basis",
+        "count": 57,
+        "seconds": 0.001817444
+      },
+      {
+        "scope": "attention-score/qkv/scale/product",
+        "event": "pcs_open",
+        "count": 12,
+        "seconds": 0.054015555
+      },
+      {
+        "scope": "attention-score/qkv/scale/product",
+        "event": "product_prove",
+        "count": 4,
+        "seconds": 0.059777687
+      },
+      {
+        "scope": "attention-score/qkv/scale/product",
+        "event": "mul_reduction_prove",
+        "count": 4,
+        "seconds": 0.005142626
+      },
+      {
+        "scope": "attention-score/qkv/scale/product",
+        "event": "equality_basis",
+        "count": 4,
+        "seconds": 0.000265381
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "pcs_commit",
+        "count": 47,
+        "seconds": 0.586297777
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "pcs_open",
+        "count": 63,
+        "seconds": 1.030159055
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "range_prove",
+        "count": 16,
+        "seconds": 2.35975747
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "mul_reduction_prove",
+        "count": 47,
+        "seconds": 0.365625704
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "product_sumcheck_prove",
+        "count": 47,
+        "seconds": 0.129521678
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "range_bit_merge_prove",
+        "count": 47,
+        "seconds": 0.18474308
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "equality_basis",
+        "count": 110,
+        "seconds": 0.028968288
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "range_tensor",
+        "count": 47,
+        "seconds": 0.003675264
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "range_weights",
+        "count": 47,
+        "seconds": 0.012131734
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "range_reconstruction",
+        "count": 47,
+        "seconds": 0.129579942
+      },
+      {
+        "scope": "attention-score/qkv/scale/range",
+        "event": "range_boolean",
+        "count": 47,
+        "seconds": 0.365682433
+      },
+      {
+        "scope": "attention-score/qkv/scale/range/merge",
+        "event": "merge_prove",
+        "count": 47,
+        "seconds": 0.184697269
+      },
+      {
+        "scope": "attention-score/qkv/scale/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 47,
+        "seconds": 0.131072397
+      },
+      {
+        "scope": "attention-score/qkv/scale/range/merge",
+        "event": "equality_basis",
+        "count": 94,
+        "seconds": 0.031730649
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.329304876
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.4907871
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "range_prove",
+        "count": 2,
+        "seconds": 1.25494251
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.238733867
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.064757027
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "range_bit_merge_prove",
+        "count": 6,
+        "seconds": 0.100593619
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "equality_basis",
+        "count": 14,
+        "seconds": 0.015204337
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "range_tensor",
+        "count": 6,
+        "seconds": 0.002488488
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "range_weights",
+        "count": 6,
+        "seconds": 0.006404213
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "range_reconstruction",
+        "count": 6,
+        "seconds": 0.064766167
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "range_boolean",
+        "count": 6,
+        "seconds": 0.23874424
+      },
+      {
+        "scope": "attention-score/range/merge",
+        "event": "merge_prove",
+        "count": 6,
+        "seconds": 0.100586025
+      },
+      {
+        "scope": "attention-score/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.073634677
+      },
+      {
+        "scope": "attention-score/range/merge",
+        "event": "equality_basis",
+        "count": 12,
+        "seconds": 0.017345661
+      },
+      {
+        "scope": "attention-value",
+        "event": "mul_reduction_prove",
+        "count": 1,
+        "seconds": 0.00021103
+      },
+      {
+        "scope": "attention-value",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 5.805e-06
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "pcs_commit",
+        "count": 3,
+        "seconds": 0.164039676
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "pcs_open",
+        "count": 3,
+        "seconds": 0.246342257
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "range_prove",
+        "count": 1,
+        "seconds": 0.629977348
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "mul_reduction_prove",
+        "count": 3,
+        "seconds": 0.120661072
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.033118347
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "range_bit_merge_prove",
+        "count": 3,
+        "seconds": 0.050536201
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "equality_basis",
+        "count": 7,
+        "seconds": 0.007695019
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "range_tensor",
+        "count": 3,
+        "seconds": 0.001022801
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "range_weights",
+        "count": 3,
+        "seconds": 0.003205895
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "range_reconstruction",
+        "count": 3,
+        "seconds": 0.033124016
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "range_boolean",
+        "count": 3,
+        "seconds": 0.120666704
+      },
+      {
+        "scope": "attention-value/range/merge",
+        "event": "merge_prove",
+        "count": 3,
+        "seconds": 0.050532397
+      },
+      {
+        "scope": "attention-value/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.036914763
+      },
+      {
+        "scope": "attention-value/range/merge",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 0.008809597
+      },
+      {
+        "scope": "gelu",
+        "event": "pcs_commit",
+        "count": 18,
+        "seconds": 0.10272552
+      },
+      {
+        "scope": "gelu/affine",
+        "event": "pcs_open",
+        "count": 24,
+        "seconds": 0.226198599
+      },
+      {
+        "scope": "gelu/affine",
+        "event": "affine_prove",
+        "count": 9,
+        "seconds": 0.230902978
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "pcs_commit",
+        "count": 12,
+        "seconds": 0.264358238
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "pcs_open",
+        "count": 15,
+        "seconds": 0.426916973
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "range_prove",
+        "count": 3,
+        "seconds": 1.054953035
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "mul_reduction_prove",
+        "count": 12,
+        "seconds": 0.20126882
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "product_sumcheck_prove",
+        "count": 12,
+        "seconds": 0.052423092
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "range_bit_merge_prove",
+        "count": 12,
+        "seconds": 0.08351466
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "equality_basis",
+        "count": 27,
+        "seconds": 0.011759845
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "range_tensor",
+        "count": 12,
+        "seconds": 0.001896083
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "range_weights",
+        "count": 12,
+        "seconds": 0.005506223
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "range_reconstruction",
+        "count": 12,
+        "seconds": 0.052439965
+      },
+      {
+        "scope": "gelu/index-lower-range/range",
+        "event": "range_boolean",
+        "count": 12,
+        "seconds": 0.201285171
+      },
+      {
+        "scope": "gelu/index-lower-range/range/merge",
+        "event": "merge_prove",
+        "count": 12,
+        "seconds": 0.083500124
+      },
+      {
+        "scope": "gelu/index-lower-range/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 12,
+        "seconds": 0.06259688
+      },
+      {
+        "scope": "gelu/index-lower-range/range/merge",
+        "event": "equality_basis",
+        "count": 24,
+        "seconds": 0.012544989
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "pcs_commit",
+        "count": 12,
+        "seconds": 0.26072605
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "pcs_open",
+        "count": 15,
+        "seconds": 0.425390718
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "range_prove",
+        "count": 3,
+        "seconds": 1.05622589
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "mul_reduction_prove",
+        "count": 12,
+        "seconds": 0.207472398
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "product_sumcheck_prove",
+        "count": 12,
+        "seconds": 0.052030867
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "range_bit_merge_prove",
+        "count": 12,
+        "seconds": 0.084691074
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "equality_basis",
+        "count": 27,
+        "seconds": 0.011738403
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "range_tensor",
+        "count": 12,
+        "seconds": 0.001678395
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "range_weights",
+        "count": 12,
+        "seconds": 0.005503795
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "range_reconstruction",
+        "count": 12,
+        "seconds": 0.052048375
+      },
+      {
+        "scope": "gelu/index-upper-range/range",
+        "event": "range_boolean",
+        "count": 12,
+        "seconds": 0.207493363
+      },
+      {
+        "scope": "gelu/index-upper-range/range/merge",
+        "event": "merge_prove",
+        "count": 12,
+        "seconds": 0.084678928
+      },
+      {
+        "scope": "gelu/index-upper-range/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 12,
+        "seconds": 0.063688906
+      },
+      {
+        "scope": "gelu/index-upper-range/range/merge",
+        "event": "equality_basis",
+        "count": 24,
+        "seconds": 0.012502979
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.027444117
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup",
+        "event": "linear_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.001270672
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.002172755
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 0.001088593
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/multiplicity",
+        "event": "pcs_commit",
+        "count": 3,
+        "seconds": 0.008572544
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/multiplicity",
+        "event": "lookup_multiplicity_commit",
+        "count": 3,
+        "seconds": 0.008650937
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/query",
+        "event": "pcs_commit",
+        "count": 3,
+        "seconds": 0.01674135
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/query",
+        "event": "pcs_open",
+        "count": 12,
+        "seconds": 0.109752198
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/query",
+        "event": "lookup_query_inverse_commit",
+        "count": 3,
+        "seconds": 0.016816152
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/query",
+        "event": "lookup_query_open",
+        "count": 12,
+        "seconds": 0.109785302
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/table",
+        "event": "pcs_commit",
+        "count": 3,
+        "seconds": 0.008476828
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/table",
+        "event": "pcs_open",
+        "count": 12,
+        "seconds": 0.063264557
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/table",
+        "event": "lookup_table_inverse_commit",
+        "count": 3,
+        "seconds": 0.008555917
+      },
+      {
+        "scope": "gelu/native-lookup/indexed-lookup/table",
+        "event": "lookup_table_open",
+        "count": 12,
+        "seconds": 0.063287206
+      },
+      {
+        "scope": "gelu/relu-product/product",
+        "event": "pcs_open",
+        "count": 9,
+        "seconds": 0.076129434
+      },
+      {
+        "scope": "gelu/relu-product/product",
+        "event": "product_prove",
+        "count": 3,
+        "seconds": 0.092759241
+      },
+      {
+        "scope": "gelu/relu-product/product",
+        "event": "mul_reduction_prove",
+        "count": 3,
+        "seconds": 0.015245386
+      },
+      {
+        "scope": "gelu/relu-product/product",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 0.000737223
+      },
+      {
+        "scope": "gelu/reused-bit-slice",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.139554705
+      },
+      {
+        "scope": "gelu/rne",
+        "event": "pcs_commit",
+        "count": 24,
+        "seconds": 0.139015352
+      },
+      {
+        "scope": "gelu/rne/affine",
+        "event": "pcs_open",
+        "count": 27,
+        "seconds": 0.222342288
+      },
+      {
+        "scope": "gelu/rne/affine",
+        "event": "affine_prove",
+        "count": 12,
+        "seconds": 0.227813182
+      },
+      {
+        "scope": "gelu/rne/product",
+        "event": "pcs_open",
+        "count": 18,
+        "seconds": 0.163753674
+      },
+      {
+        "scope": "gelu/rne/product",
+        "event": "product_prove",
+        "count": 6,
+        "seconds": 0.199267149
+      },
+      {
+        "scope": "gelu/rne/product",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.032739494
+      },
+      {
+        "scope": "gelu/rne/product",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 0.001462738
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "pcs_commit",
+        "count": 60,
+        "seconds": 2.399617378
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "pcs_open",
+        "count": 81,
+        "seconds": 3.84129417
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "range_prove",
+        "count": 21,
+        "seconds": 9.617660972
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "mul_reduction_prove",
+        "count": 60,
+        "seconds": 1.842297192
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "product_sumcheck_prove",
+        "count": 60,
+        "seconds": 0.505397312
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "range_bit_merge_prove",
+        "count": 60,
+        "seconds": 0.77341614
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "equality_basis",
+        "count": 141,
+        "seconds": 0.110310508
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "range_tensor",
+        "count": 60,
+        "seconds": 0.020195266
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "range_weights",
+        "count": 60,
+        "seconds": 0.054905034
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "range_reconstruction",
+        "count": 60,
+        "seconds": 0.505488252
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "range_boolean",
+        "count": 60,
+        "seconds": 1.842409147
+      },
+      {
+        "scope": "gelu/rne/range/merge",
+        "event": "merge_prove",
+        "count": 60,
+        "seconds": 0.773345446
+      },
+      {
+        "scope": "gelu/rne/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 60,
+        "seconds": 0.577477378
+      },
+      {
+        "scope": "gelu/rne/range/merge",
+        "event": "equality_basis",
+        "count": 120,
+        "seconds": 0.122479098
+      },
+      {
+        "scope": "gelu/saturation-zero/product",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.045204786
+      },
+      {
+        "scope": "gelu/saturation-zero/product",
+        "event": "product_prove",
+        "count": 3,
+        "seconds": 0.058622775
+      },
+      {
+        "scope": "gelu/saturation-zero/product",
+        "event": "mul_reduction_prove",
+        "count": 3,
+        "seconds": 0.012182607
+      },
+      {
+        "scope": "gelu/saturation-zero/product",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 0.000802835
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "pcs_commit",
+        "count": 12,
+        "seconds": 0.667810279
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "pcs_open",
+        "count": 15,
+        "seconds": 1.035353982
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "range_prove",
+        "count": 3,
+        "seconds": 2.60402637
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "mul_reduction_prove",
+        "count": 12,
+        "seconds": 0.434885924
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "product_sumcheck_prove",
+        "count": 12,
+        "seconds": 0.159722601
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "range_bit_merge_prove",
+        "count": 12,
+        "seconds": 0.226541088
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "equality_basis",
+        "count": 27,
+        "seconds": 0.035275483
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "range_tensor",
+        "count": 12,
+        "seconds": 0.005124007
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "range_weights",
+        "count": 12,
+        "seconds": 0.018958226
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "range_reconstruction",
+        "count": 12,
+        "seconds": 0.159743689
+      },
+      {
+        "scope": "gelu/tail-difference-range/range",
+        "event": "range_boolean",
+        "count": 12,
+        "seconds": 0.434910116
+      },
+      {
+        "scope": "gelu/tail-difference-range/range/merge",
+        "event": "merge_prove",
+        "count": 12,
+        "seconds": 0.226526179
+      },
+      {
+        "scope": "gelu/tail-difference-range/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 12,
+        "seconds": 0.157269744
+      },
+      {
+        "scope": "gelu/tail-difference-range/range/merge",
+        "event": "equality_basis",
+        "count": 24,
+        "seconds": 0.045151475
+      },
+      {
+        "scope": "ln2",
+        "event": "pcs_commit",
+        "count": 5,
+        "seconds": 0.004516742
+      },
+      {
+        "scope": "ln2",
+        "event": "pcs_open",
+        "count": 3,
+        "seconds": 0.013301818
+      },
+      {
+        "scope": "ln2/mean",
+        "event": "pcs_commit",
+        "count": 4,
+        "seconds": 0.005818949
+      },
+      {
+        "scope": "ln2/mean",
+        "event": "pcs_open",
+        "count": 3,
+        "seconds": 0.012530922
+      },
+      {
+        "scope": "ln2/mean/constant-divisor",
+        "event": "constant_divisor_prove",
+        "count": 1,
+        "seconds": 0.274455855
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/affine",
+        "event": "pcs_open",
+        "count": 5,
+        "seconds": 0.020052683
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/affine",
+        "event": "affine_prove",
+        "count": 2,
+        "seconds": 0.020357853
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.062896629
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "pcs_open",
+        "count": 9,
+        "seconds": 0.115310282
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "range_prove",
+        "count": 3,
+        "seconds": 0.253819261
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.037118235
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.013140483
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "range_bit_merge_prove",
+        "count": 6,
+        "seconds": 0.018585493
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "equality_basis",
+        "count": 15,
+        "seconds": 0.00304959
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "range_tensor",
+        "count": 6,
+        "seconds": 0.00035558
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "range_weights",
+        "count": 6,
+        "seconds": 0.001281466
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "range_reconstruction",
+        "count": 6,
+        "seconds": 0.013150867
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "range_boolean",
+        "count": 6,
+        "seconds": 0.037129515
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range/merge",
+        "event": "merge_prove",
+        "count": 6,
+        "seconds": 0.018578457
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.013070422
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range/merge",
+        "event": "equality_basis",
+        "count": 12,
+        "seconds": 0.003194105
+      },
+      {
+        "scope": "ln2/mean/merge",
+        "event": "merge_prove",
+        "count": 21,
+        "seconds": 0.011996386
+      },
+      {
+        "scope": "ln2/mean/merge",
+        "event": "product_sumcheck_prove",
+        "count": 21,
+        "seconds": 0.008368649
+      },
+      {
+        "scope": "ln2/mean/merge",
+        "event": "equality_basis",
+        "count": 42,
+        "seconds": 0.001334034
+      },
+      {
+        "scope": "ln2/merge",
+        "event": "merge_prove",
+        "count": 4,
+        "seconds": 0.004871782
+      },
+      {
+        "scope": "ln2/merge",
+        "event": "product_sumcheck_prove",
+        "count": 4,
+        "seconds": 0.002838236
+      },
+      {
+        "scope": "ln2/merge",
+        "event": "equality_basis",
+        "count": 18,
+        "seconds": 0.000897621
+      },
+      {
+        "scope": "ln2/output",
+        "event": "pcs_commit",
+        "count": 18,
+        "seconds": 0.026263516
+      },
+      {
+        "scope": "ln2/output",
+        "event": "pcs_open",
+        "count": 24,
+        "seconds": 0.087313752
+      },
+      {
+        "scope": "ln2/output",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.009507377
+      },
+      {
+        "scope": "ln2/output",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 0.000391417
+      },
+      {
+        "scope": "ln2/output/floor",
+        "event": "floor_prove",
+        "count": 6,
+        "seconds": 1.746179956
+      },
+      {
+        "scope": "ln2/output/floor/affine",
+        "event": "pcs_open",
+        "count": 18,
+        "seconds": 0.064692363
+      },
+      {
+        "scope": "ln2/output/floor/affine",
+        "event": "affine_prove",
+        "count": 6,
+        "seconds": 0.065742612
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "pcs_commit",
+        "count": 30,
+        "seconds": 0.412880581
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "pcs_open",
+        "count": 42,
+        "seconds": 0.685072372
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "range_prove",
+        "count": 12,
+        "seconds": 1.679446217
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "mul_reduction_prove",
+        "count": 30,
+        "seconds": 0.323940457
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "product_sumcheck_prove",
+        "count": 30,
+        "seconds": 0.082732692
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "range_bit_merge_prove",
+        "count": 30,
+        "seconds": 0.134439192
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "equality_basis",
+        "count": 72,
+        "seconds": 0.018785354
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "range_tensor",
+        "count": 30,
+        "seconds": 0.002417917
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "range_weights",
+        "count": 30,
+        "seconds": 0.007954809
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "range_reconstruction",
+        "count": 30,
+        "seconds": 0.082766878
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "range_boolean",
+        "count": 30,
+        "seconds": 0.323978013
+      },
+      {
+        "scope": "ln2/output/floor/range/merge",
+        "event": "merge_prove",
+        "count": 30,
+        "seconds": 0.13441094
+      },
+      {
+        "scope": "ln2/output/floor/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 30,
+        "seconds": 0.099892755
+      },
+      {
+        "scope": "ln2/output/floor/range/merge",
+        "event": "equality_basis",
+        "count": 60,
+        "seconds": 0.020701252
+      },
+      {
+        "scope": "ln2/output/merge",
+        "event": "merge_prove",
+        "count": 3,
+        "seconds": 0.002298655
+      },
+      {
+        "scope": "ln2/output/merge",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.001522354
+      },
+      {
+        "scope": "ln2/output/merge",
+        "event": "equality_basis",
+        "count": 9,
+        "seconds": 0.000289322
+      },
+      {
+        "scope": "ln2/range",
+        "event": "pcs_commit",
+        "count": 28,
+        "seconds": 0.253346339
+      },
+      {
+        "scope": "ln2/range",
+        "event": "pcs_open",
+        "count": 33,
+        "seconds": 0.416312911
+      },
+      {
+        "scope": "ln2/range",
+        "event": "range_prove",
+        "count": 8,
+        "seconds": 1.033687612
+      },
+      {
+        "scope": "ln2/range",
+        "event": "mul_reduction_prove",
+        "count": 28,
+        "seconds": 0.201625047
+      },
+      {
+        "scope": "ln2/range",
+        "event": "product_sumcheck_prove",
+        "count": 28,
+        "seconds": 0.052157561
+      },
+      {
+        "scope": "ln2/range",
+        "event": "range_bit_merge_prove",
+        "count": 28,
+        "seconds": 0.084040881
+      },
+      {
+        "scope": "ln2/range",
+        "event": "equality_basis",
+        "count": 64,
+        "seconds": 0.011614054
+      },
+      {
+        "scope": "ln2/range",
+        "event": "range_tensor",
+        "count": 28,
+        "seconds": 0.00157496
+      },
+      {
+        "scope": "ln2/range",
+        "event": "range_weights",
+        "count": 28,
+        "seconds": 0.004909298
+      },
+      {
+        "scope": "ln2/range",
+        "event": "range_reconstruction",
+        "count": 28,
+        "seconds": 0.052180483
+      },
+      {
+        "scope": "ln2/range",
+        "event": "range_boolean",
+        "count": 28,
+        "seconds": 0.201647861
+      },
+      {
+        "scope": "ln2/range/merge",
+        "event": "merge_prove",
+        "count": 28,
+        "seconds": 0.084021327
+      },
+      {
+        "scope": "ln2/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 28,
+        "seconds": 0.062189253
+      },
+      {
+        "scope": "ln2/range/merge",
+        "event": "equality_basis",
+        "count": 56,
+        "seconds": 0.012804878
+      },
+      {
+        "scope": "ln2/scale",
+        "event": "pcs_commit",
+        "count": 20,
+        "seconds": 0.02799786
+      },
+      {
+        "scope": "ln2/scale",
+        "event": "pcs_open",
+        "count": 10,
+        "seconds": 0.040858552
+      },
+      {
+        "scope": "ln2/scale",
+        "event": "mul_reduction_prove",
+        "count": 3,
+        "seconds": 0.004527169
+      },
+      {
+        "scope": "ln2/scale",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 0.000180821
+      },
+      {
+        "scope": "ln2/scale/affine",
+        "event": "pcs_open",
+        "count": 23,
+        "seconds": 0.104026598
+      },
+      {
+        "scope": "ln2/scale/affine",
+        "event": "affine_prove",
+        "count": 8,
+        "seconds": 0.10535372
+      },
+      {
+        "scope": "ln2/scale/merge",
+        "event": "merge_prove",
+        "count": 28,
+        "seconds": 0.01669562
+      },
+      {
+        "scope": "ln2/scale/merge",
+        "event": "product_sumcheck_prove",
+        "count": 28,
+        "seconds": 0.011760585
+      },
+      {
+        "scope": "ln2/scale/merge",
+        "event": "equality_basis",
+        "count": 57,
+        "seconds": 0.001814244
+      },
+      {
+        "scope": "ln2/scale/product",
+        "event": "pcs_open",
+        "count": 12,
+        "seconds": 0.041289576
+      },
+      {
+        "scope": "ln2/scale/product",
+        "event": "product_prove",
+        "count": 4,
+        "seconds": 0.047042187
+      },
+      {
+        "scope": "ln2/scale/product",
+        "event": "mul_reduction_prove",
+        "count": 4,
+        "seconds": 0.005145309
+      },
+      {
+        "scope": "ln2/scale/product",
+        "event": "equality_basis",
+        "count": 4,
+        "seconds": 0.000258578
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "pcs_commit",
+        "count": 47,
+        "seconds": 0.658783507
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "pcs_open",
+        "count": 63,
+        "seconds": 1.135567373
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "range_prove",
+        "count": 16,
+        "seconds": 2.60172616
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "mul_reduction_prove",
+        "count": 47,
+        "seconds": 0.398132609
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "product_sumcheck_prove",
+        "count": 47,
+        "seconds": 0.140829262
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "range_bit_merge_prove",
+        "count": 47,
+        "seconds": 0.200022173
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "equality_basis",
+        "count": 110,
+        "seconds": 0.031813422
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "range_tensor",
+        "count": 47,
+        "seconds": 0.003953633
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "range_weights",
+        "count": 47,
+        "seconds": 0.01330287
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "range_reconstruction",
+        "count": 47,
+        "seconds": 0.140881483
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "range_boolean",
+        "count": 47,
+        "seconds": 0.398186393
+      },
+      {
+        "scope": "ln2/scale/range/merge",
+        "event": "merge_prove",
+        "count": 47,
+        "seconds": 0.199977583
+      },
+      {
+        "scope": "ln2/scale/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 47,
+        "seconds": 0.141311335
+      },
+      {
+        "scope": "ln2/scale/range/merge",
+        "event": "equality_basis",
+        "count": 94,
+        "seconds": 0.035276846
+      },
+      {
+        "scope": "merge",
+        "event": "merge_prove",
+        "count": 3,
+        "seconds": 0.007418456
+      },
+      {
+        "scope": "merge",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.005052854
+      },
+      {
+        "scope": "merge",
+        "event": "equality_basis",
+        "count": 9,
+        "seconds": 0.001239588
+      },
+      {
+        "scope": "mlp-output-projection",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.42774431
+      },
+      {
+        "scope": "mlp-output-projection",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.000594693
+      },
+      {
+        "scope": "mlp-output-projection",
+        "event": "equality_basis",
+        "count": 18,
+        "seconds": 0.001504365
+      },
+      {
+        "scope": "mlp-projection",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.424687782
+      },
+      {
+        "scope": "mlp-projection",
+        "event": "product_sumcheck_prove",
+        "count": 3,
+        "seconds": 0.000344324
+      },
+      {
+        "scope": "mlp-projection",
+        "event": "equality_basis",
+        "count": 18,
+        "seconds": 0.000334291
+      },
+      {
+        "scope": "output-projection",
+        "event": "pcs_open",
+        "count": 2,
+        "seconds": 0.147731503
+      },
+      {
+        "scope": "output-projection",
+        "event": "product_sumcheck_prove",
+        "count": 1,
+        "seconds": 0.000113702
+      },
+      {
+        "scope": "output-projection",
+        "event": "equality_basis",
+        "count": 8,
+        "seconds": 0.000651648
+      },
+      {
+        "scope": "output-projection/merge",
+        "event": "merge_prove",
+        "count": 1,
+        "seconds": 0.002126897
+      },
+      {
+        "scope": "output-projection/merge",
+        "event": "product_sumcheck_prove",
+        "count": 1,
+        "seconds": 0.001362845
+      },
+      {
+        "scope": "output-projection/merge",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 0.000412511
+      },
+      {
+        "scope": "softmax",
+        "event": "pcs_commit",
+        "count": 1,
+        "seconds": 0.000202602
+      },
+      {
+        "scope": "softmax/active-padding",
+        "event": "pcs_open",
+        "count": 1,
+        "seconds": 0.000292361
+      },
+      {
+        "scope": "softmax/active-padding/product",
+        "event": "product_prove",
+        "count": 1,
+        "seconds": 0.000257977
+      },
+      {
+        "scope": "softmax/active-padding/product",
+        "event": "mul_reduction_prove",
+        "count": 1,
+        "seconds": 0.00022381
+      },
+      {
+        "scope": "softmax/active-padding/product",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 1.0173e-05
+      },
+      {
+        "scope": "softmax/affine",
+        "event": "pcs_open",
+        "count": 2,
+        "seconds": 0.008837307
+      },
+      {
+        "scope": "softmax/affine",
+        "event": "affine_prove",
+        "count": 1,
+        "seconds": 0.009287513
+      },
+      {
+        "scope": "softmax/causal-mask/product",
+        "event": "product_prove",
+        "count": 1,
+        "seconds": 0.005168167
+      },
+      {
+        "scope": "softmax/causal-mask/product",
+        "event": "mul_reduction_prove",
+        "count": 1,
+        "seconds": 0.004425879
+      },
+      {
+        "scope": "softmax/causal-mask/product",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 0.000509865
+      },
+      {
+        "scope": "softmax/exp-lookup",
+        "event": "pcs_commit",
+        "count": 1,
+        "seconds": 0.005542513
+      },
+      {
+        "scope": "softmax/exp-lookup/affine",
+        "event": "pcs_open",
+        "count": 2,
+        "seconds": 0.015685735
+      },
+      {
+        "scope": "softmax/exp-lookup/affine",
+        "event": "affine_prove",
+        "count": 1,
+        "seconds": 0.016036391
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup",
+        "event": "mul_reduction_prove",
+        "count": 2,
+        "seconds": 0.048311027
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup",
+        "event": "linear_sumcheck_prove",
+        "count": 1,
+        "seconds": 0.000423883
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup",
+        "event": "product_sumcheck_prove",
+        "count": 1,
+        "seconds": 0.009500183
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 0.002247464
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/multiplicity",
+        "event": "pcs_commit",
+        "count": 1,
+        "seconds": 0.047072659
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/multiplicity",
+        "event": "lookup_multiplicity_commit",
+        "count": 1,
+        "seconds": 0.047105188
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/query",
+        "event": "pcs_commit",
+        "count": 1,
+        "seconds": 0.00556065
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/query",
+        "event": "pcs_open",
+        "count": 4,
+        "seconds": 0.030617577
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/query",
+        "event": "lookup_query_inverse_commit",
+        "count": 1,
+        "seconds": 0.005587778
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/query",
+        "event": "lookup_query_open",
+        "count": 4,
+        "seconds": 0.030627458
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/table",
+        "event": "pcs_commit",
+        "count": 1,
+        "seconds": 0.046433264
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/table",
+        "event": "pcs_open",
+        "count": 4,
+        "seconds": 0.286314466
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/table",
+        "event": "lookup_table_inverse_commit",
+        "count": 1,
+        "seconds": 0.046464589
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/table",
+        "event": "lookup_table_open",
+        "count": 4,
+        "seconds": 0.286324595
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max",
+        "event": "pcs_commit",
+        "count": 8,
+        "seconds": 0.045193431
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/affine",
+        "event": "pcs_open",
+        "count": 8,
+        "seconds": 0.061534658
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/affine",
+        "event": "affine_prove",
+        "count": 4,
+        "seconds": 0.062920336
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/product",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.050895982
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/product",
+        "event": "product_prove",
+        "count": 2,
+        "seconds": 0.060837287
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/product",
+        "event": "mul_reduction_prove",
+        "count": 2,
+        "seconds": 0.008976573
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/product",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 0.000516071
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "pcs_commit",
+        "count": 17,
+        "seconds": 0.630539046
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "pcs_open",
+        "count": 22,
+        "seconds": 0.997674209
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "range_prove",
+        "count": 5,
+        "seconds": 2.388006384
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "mul_reduction_prove",
+        "count": 17,
+        "seconds": 0.38454803
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "product_sumcheck_prove",
+        "count": 17,
+        "seconds": 0.126908651
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "range_bit_merge_prove",
+        "count": 17,
+        "seconds": 0.181798256
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "equality_basis",
+        "count": 39,
+        "seconds": 0.028616091
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "range_tensor",
+        "count": 17,
+        "seconds": 0.004689905
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "range_weights",
+        "count": 17,
+        "seconds": 0.017774853
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "range_reconstruction",
+        "count": 17,
+        "seconds": 0.126933697
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "range_boolean",
+        "count": 17,
+        "seconds": 0.384575164
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range/merge",
+        "event": "merge_prove",
+        "count": 17,
+        "seconds": 0.181779243
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 17,
+        "seconds": 0.130816039
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range/merge",
+        "event": "equality_basis",
+        "count": 34,
+        "seconds": 0.031821346
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.2229391
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "pcs_open",
+        "count": 8,
+        "seconds": 0.354244168
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "range_prove",
+        "count": 2,
+        "seconds": 0.849085188
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.140716641
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.044542987
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "range_bit_merge_prove",
+        "count": 6,
+        "seconds": 0.064371589
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "equality_basis",
+        "count": 14,
+        "seconds": 0.009748628
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "range_tensor",
+        "count": 6,
+        "seconds": 0.001847791
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "range_weights",
+        "count": 6,
+        "seconds": 0.00459445
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "range_reconstruction",
+        "count": 6,
+        "seconds": 0.044550726
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "range_boolean",
+        "count": 6,
+        "seconds": 0.140726613
+      },
+      {
+        "scope": "softmax/exp-lookup/range/merge",
+        "event": "merge_prove",
+        "count": 6,
+        "seconds": 0.064364924
+      },
+      {
+        "scope": "softmax/exp-lookup/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.04721623
+      },
+      {
+        "scope": "softmax/exp-lookup/range/merge",
+        "event": "equality_basis",
+        "count": 12,
+        "seconds": 0.010457007
+      },
+      {
+        "scope": "softmax/exp-lookup/rne",
+        "event": "pcs_commit",
+        "count": 9,
+        "seconds": 0.051795181
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/affine",
+        "event": "pcs_open",
+        "count": 10,
+        "seconds": 0.084989496
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/affine",
+        "event": "affine_prove",
+        "count": 4,
+        "seconds": 0.086714003
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/product",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.052455775
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/product",
+        "event": "product_prove",
+        "count": 2,
+        "seconds": 0.062309086
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/product",
+        "event": "mul_reduction_prove",
+        "count": 2,
+        "seconds": 0.008939199
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/product",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 0.000531152
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "pcs_commit",
+        "count": 37,
+        "seconds": 2.049598318
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "pcs_open",
+        "count": 47,
+        "seconds": 3.159974828
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "range_prove",
+        "count": 10,
+        "seconds": 7.715484669
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "mul_reduction_prove",
+        "count": 37,
+        "seconds": 1.288166275
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "product_sumcheck_prove",
+        "count": 37,
+        "seconds": 0.416869746
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "range_bit_merge_prove",
+        "count": 37,
+        "seconds": 0.597643565
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "equality_basis",
+        "count": 84,
+        "seconds": 0.091302417
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "range_tensor",
+        "count": 37,
+        "seconds": 0.015342344
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "range_weights",
+        "count": 37,
+        "seconds": 0.040126934
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "range_reconstruction",
+        "count": 37,
+        "seconds": 0.416937344
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "range_boolean",
+        "count": 37,
+        "seconds": 1.288232712
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range/merge",
+        "event": "merge_prove",
+        "count": 37,
+        "seconds": 0.597595997
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 37,
+        "seconds": 0.434521743
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range/merge",
+        "event": "equality_basis",
+        "count": 74,
+        "seconds": 0.102835236
+      },
+      {
+        "scope": "softmax/range",
+        "event": "pcs_commit",
+        "count": 10,
+        "seconds": 0.011553689
+      },
+      {
+        "scope": "softmax/range",
+        "event": "pcs_open",
+        "count": 12,
+        "seconds": 0.04968417
+      },
+      {
+        "scope": "softmax/range",
+        "event": "range_prove",
+        "count": 2,
+        "seconds": 0.081966772
+      },
+      {
+        "scope": "softmax/range",
+        "event": "mul_reduction_prove",
+        "count": 10,
+        "seconds": 0.009996791
+      },
+      {
+        "scope": "softmax/range",
+        "event": "product_sumcheck_prove",
+        "count": 10,
+        "seconds": 0.003371189
+      },
+      {
+        "scope": "softmax/range",
+        "event": "range_bit_merge_prove",
+        "count": 10,
+        "seconds": 0.004991782
+      },
+      {
+        "scope": "softmax/range",
+        "event": "equality_basis",
+        "count": 22,
+        "seconds": 0.000507258
+      },
+      {
+        "scope": "softmax/range",
+        "event": "range_tensor",
+        "count": 10,
+        "seconds": 7.8002e-05
+      },
+      {
+        "scope": "softmax/range",
+        "event": "range_weights",
+        "count": 10,
+        "seconds": 0.000237398
+      },
+      {
+        "scope": "softmax/range",
+        "event": "range_reconstruction",
+        "count": 10,
+        "seconds": 0.003376003
+      },
+      {
+        "scope": "softmax/range",
+        "event": "range_boolean",
+        "count": 10,
+        "seconds": 0.010001645
+      },
+      {
+        "scope": "softmax/range/merge",
+        "event": "merge_prove",
+        "count": 10,
+        "seconds": 0.004986644
+      },
+      {
+        "scope": "softmax/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 10,
+        "seconds": 0.003504937
+      },
+      {
+        "scope": "softmax/range/merge",
+        "event": "equality_basis",
+        "count": 20,
+        "seconds": 0.000511315
+      },
+      {
+        "scope": "softmax/row-sum-normalization",
+        "event": "pcs_open",
+        "count": 1,
+        "seconds": 0.007838735
+      },
+      {
+        "scope": "softmax/row-sum-normalization/merge",
+        "event": "merge_prove",
+        "count": 1,
+        "seconds": 0.002725623
+      },
+      {
+        "scope": "softmax/row-sum-normalization/merge",
+        "event": "product_sumcheck_prove",
+        "count": 1,
+        "seconds": 0.001472155
+      },
+      {
+        "scope": "softmax/row-sum-normalization/merge",
+        "event": "equality_basis",
+        "count": 5,
+        "seconds": 0.000679914
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 1.0051e-05
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "pcs_commit",
+        "count": 2,
+        "seconds": 0.001592896
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "pcs_open",
+        "count": 2,
+        "seconds": 0.007297347
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "range_prove",
+        "count": 2,
+        "seconds": 0.011947501
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "mul_reduction_prove",
+        "count": 2,
+        "seconds": 0.001293341
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "product_sumcheck_prove",
+        "count": 2,
+        "seconds": 0.000511648
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "range_bit_merge_prove",
+        "count": 2,
+        "seconds": 0.000753176
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 7.485e-05
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "range_tensor",
+        "count": 2,
+        "seconds": 6.712e-06
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "range_weights",
+        "count": 2,
+        "seconds": 3.0325e-05
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "range_reconstruction",
+        "count": 2,
+        "seconds": 0.000512617
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "range_boolean",
+        "count": 2,
+        "seconds": 0.001294342
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range/merge",
+        "event": "merge_prove",
+        "count": 2,
+        "seconds": 0.000752155
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 2,
+        "seconds": 0.00050643
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range/merge",
+        "event": "equality_basis",
+        "count": 4,
+        "seconds": 6.3756e-05
+      },
+      {
+        "scope": "softmax/row-sum-normalization/product",
+        "event": "product_prove",
+        "count": 1,
+        "seconds": 0.004961544
+      },
+      {
+        "scope": "softmax/row-sum-normalization/product",
+        "event": "mul_reduction_prove",
+        "count": 1,
+        "seconds": 0.004212184
+      },
+      {
+        "scope": "softmax/row-sum-normalization/product",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 0.000496072
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.004221622
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "pcs_open",
+        "count": 6,
+        "seconds": 0.018107874
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "range_prove",
+        "count": 2,
+        "seconds": 0.030835343
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "mul_reduction_prove",
+        "count": 6,
+        "seconds": 0.00369815
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.001474245
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "range_bit_merge_prove",
+        "count": 6,
+        "seconds": 0.002130726
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "equality_basis",
+        "count": 14,
+        "seconds": 0.00018291
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "range_tensor",
+        "count": 6,
+        "seconds": 2.6167e-05
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "range_weights",
+        "count": 6,
+        "seconds": 8.0221e-05
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "range_reconstruction",
+        "count": 6,
+        "seconds": 0.001476861
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "range_boolean",
+        "count": 6,
+        "seconds": 0.003700844
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range/merge",
+        "event": "merge_prove",
+        "count": 6,
+        "seconds": 0.002127801
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range/merge",
+        "event": "product_sumcheck_prove",
+        "count": 6,
+        "seconds": 0.001446872
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range/merge",
+        "event": "equality_basis",
+        "count": 12,
+        "seconds": 0.000174376
+      }
+    ],
+    "verify_scopes": [
+      {
+        "scope": "attention-score",
+        "event": "mul_reduction_verify",
+        "count": 1,
+        "seconds": 0.000177138
+      },
+      {
+        "scope": "attention-score/merge",
+        "event": "merge_verify",
+        "count": 3,
+        "seconds": 0.000957411
+      },
+      {
+        "scope": "attention-score/merge",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000437911
+      },
+      {
+        "scope": "attention-score/qkv",
+        "event": "pcs_verify_open",
+        "count": 6,
+        "seconds": 0.005193917
+      },
+      {
+        "scope": "attention-score/qkv",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000283608
+      },
+      {
+        "scope": "attention-score/qkv",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 1.104e-06
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.000512174
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm",
+        "event": "equality_basis",
+        "count": 12,
+        "seconds": 0.000805181
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean",
+        "event": "pcs_verify_open",
+        "count": 3,
+        "seconds": 0.001569207
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor",
+        "event": "constant_divisor_verify",
+        "count": 1,
+        "seconds": 0.017264657
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/affine",
+        "event": "pcs_verify_open",
+        "count": 5,
+        "seconds": 0.003755072
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/affine",
+        "event": "affine_verify",
+        "count": 2,
+        "seconds": 0.003909897
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/range",
+        "event": "pcs_verify_open",
+        "count": 9,
+        "seconds": 0.008291392
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/range",
+        "event": "range_verify",
+        "count": 3,
+        "seconds": 0.01335137
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/range",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.00169516
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/range",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.000930822
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/range",
+        "event": "range_bit_merge_verify",
+        "count": 6,
+        "seconds": 0.00139957
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/range",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 3.452e-06
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/range/merge",
+        "event": "merge_verify",
+        "count": 6,
+        "seconds": 0.001396746
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/constant-divisor/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.000906741
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/merge",
+        "event": "merge_verify",
+        "count": 21,
+        "seconds": 0.004216136
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/mean/merge",
+        "event": "product_sumcheck_verify",
+        "count": 21,
+        "seconds": 0.002686236
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output",
+        "event": "pcs_verify_open",
+        "count": 24,
+        "seconds": 0.010837913
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001423408
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor",
+        "event": "floor_verify",
+        "count": 6,
+        "seconds": 0.058966267
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/affine",
+        "event": "pcs_verify_open",
+        "count": 18,
+        "seconds": 0.013586937
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/affine",
+        "event": "affine_verify",
+        "count": 6,
+        "seconds": 0.014072877
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/range",
+        "event": "pcs_verify_open",
+        "count": 30,
+        "seconds": 0.028391272
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/range",
+        "event": "range_verify",
+        "count": 12,
+        "seconds": 0.0448828
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/range",
+        "event": "mul_reduction_verify",
+        "count": 18,
+        "seconds": 0.005285174
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/range",
+        "event": "product_sumcheck_verify",
+        "count": 18,
+        "seconds": 0.002887817
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/range",
+        "event": "range_bit_merge_verify",
+        "count": 18,
+        "seconds": 0.004380695
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/range",
+        "event": "equality_basis",
+        "count": 18,
+        "seconds": 1.0052e-05
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/range/merge",
+        "event": "merge_verify",
+        "count": 18,
+        "seconds": 0.004373147
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/floor/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 18,
+        "seconds": 0.002844115
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/merge",
+        "event": "merge_verify",
+        "count": 3,
+        "seconds": 0.000720304
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/output/merge",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000401609
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/range",
+        "event": "pcs_verify_open",
+        "count": 7,
+        "seconds": 0.001301364
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/range",
+        "event": "range_verify",
+        "count": 2,
+        "seconds": 0.00346532
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/range",
+        "event": "mul_reduction_verify",
+        "count": 5,
+        "seconds": 0.000719428
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/range",
+        "event": "product_sumcheck_verify",
+        "count": 5,
+        "seconds": 0.000407256
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/range",
+        "event": "range_bit_merge_verify",
+        "count": 5,
+        "seconds": 0.00063338
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/range",
+        "event": "equality_basis",
+        "count": 5,
+        "seconds": 2.319e-06
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/range/merge",
+        "event": "merge_verify",
+        "count": 5,
+        "seconds": 0.000631589
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 5,
+        "seconds": 0.000387704
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale",
+        "event": "pcs_verify_open",
+        "count": 10,
+        "seconds": 0.006090566
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale",
+        "event": "mul_reduction_verify",
+        "count": 3,
+        "seconds": 0.000705605
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/affine",
+        "event": "pcs_verify_open",
+        "count": 23,
+        "seconds": 0.017063615
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/affine",
+        "event": "affine_verify",
+        "count": 8,
+        "seconds": 0.017704484
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/merge",
+        "event": "merge_verify",
+        "count": 28,
+        "seconds": 0.005652518
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/merge",
+        "event": "product_sumcheck_verify",
+        "count": 28,
+        "seconds": 0.003576268
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/product",
+        "event": "pcs_verify_open",
+        "count": 12,
+        "seconds": 0.008591738
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/product",
+        "event": "product_verify",
+        "count": 4,
+        "seconds": 0.009826127
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/product",
+        "event": "mul_reduction_verify",
+        "count": 4,
+        "seconds": 0.000947828
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/range",
+        "event": "pcs_verify_open",
+        "count": 63,
+        "seconds": 0.052379461
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/range",
+        "event": "range_verify",
+        "count": 16,
+        "seconds": 0.091744424
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/range",
+        "event": "mul_reduction_verify",
+        "count": 47,
+        "seconds": 0.013102721
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/range",
+        "event": "product_sumcheck_verify",
+        "count": 47,
+        "seconds": 0.007264398
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/range",
+        "event": "range_bit_merge_verify",
+        "count": 47,
+        "seconds": 0.01098226
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/range",
+        "event": "equality_basis",
+        "count": 47,
+        "seconds": 2.1273e-05
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/range/merge",
+        "event": "merge_verify",
+        "count": 47,
+        "seconds": 0.010962408
+      },
+      {
+        "scope": "attention-score/qkv/layer-norm/scale/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 47,
+        "seconds": 0.007126209
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "pcs_verify_open",
+        "count": 6,
+        "seconds": 0.007425987
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "range_verify",
+        "count": 2,
+        "seconds": 0.013822243
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001918963
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.001071635
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "range_bit_merge_verify",
+        "count": 6,
+        "seconds": 0.001588068
+      },
+      {
+        "scope": "attention-score/range",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 2.979e-06
+      },
+      {
+        "scope": "attention-score/range/merge",
+        "event": "merge_verify",
+        "count": 6,
+        "seconds": 0.001586006
+      },
+      {
+        "scope": "attention-score/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.001037702
+      },
+      {
+        "scope": "attention-value",
+        "event": "mul_reduction_verify",
+        "count": 1,
+        "seconds": 0.000169566
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "pcs_verify_open",
+        "count": 3,
+        "seconds": 0.003784317
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "range_verify",
+        "count": 1,
+        "seconds": 0.006980124
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "mul_reduction_verify",
+        "count": 3,
+        "seconds": 0.000952206
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000521168
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "range_bit_merge_verify",
+        "count": 3,
+        "seconds": 0.000799054
+      },
+      {
+        "scope": "attention-value/range",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 1.349e-06
+      },
+      {
+        "scope": "attention-value/range/merge",
+        "event": "merge_verify",
+        "count": 3,
+        "seconds": 0.000798062
+      },
+      {
+        "scope": "attention-value/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.00051701
+      },
+      {
+        "scope": "gelu/affine",
+        "event": "pcs_verify_open",
+        "count": 24,
+        "seconds": 0.021904579
+      },
+      {
+        "scope": "gelu/affine",
+        "event": "affine_verify",
+        "count": 9,
+        "seconds": 0.023479306
+      },
+      {
+        "scope": "gelu/indexed-lookup",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001563018
+      },
+      {
+        "scope": "gelu/indexed-lookup",
+        "event": "linear_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000335432
+      },
+      {
+        "scope": "gelu/indexed-lookup",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000413184
+      },
+      {
+        "scope": "gelu/indexed-lookup/query",
+        "event": "pcs_verify_open",
+        "count": 12,
+        "seconds": 0.011066473
+      },
+      {
+        "scope": "gelu/indexed-lookup/query",
+        "event": "lookup_query_verify_open",
+        "count": 12,
+        "seconds": 0.011073018
+      },
+      {
+        "scope": "gelu/indexed-lookup/table",
+        "event": "pcs_verify_open",
+        "count": 12,
+        "seconds": 0.009958913
+      },
+      {
+        "scope": "gelu/indexed-lookup/table",
+        "event": "lookup_table_verify_open",
+        "count": 12,
+        "seconds": 0.009965248
+      },
+      {
+        "scope": "gelu/product",
+        "event": "pcs_verify_open",
+        "count": 15,
+        "seconds": 0.01372728
+      },
+      {
+        "scope": "gelu/product",
+        "event": "product_verify",
+        "count": 6,
+        "seconds": 0.015723798
+      },
+      {
+        "scope": "gelu/product",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001634042
+      },
+      {
+        "scope": "gelu/range",
+        "event": "pcs_verify_open",
+        "count": 45,
+        "seconds": 0.046717966
+      },
+      {
+        "scope": "gelu/range",
+        "event": "range_verify",
+        "count": 9,
+        "seconds": 0.081438848
+      },
+      {
+        "scope": "gelu/range",
+        "event": "mul_reduction_verify",
+        "count": 36,
+        "seconds": 0.010971019
+      },
+      {
+        "scope": "gelu/range",
+        "event": "product_sumcheck_verify",
+        "count": 36,
+        "seconds": 0.00606976
+      },
+      {
+        "scope": "gelu/range",
+        "event": "range_bit_merge_verify",
+        "count": 36,
+        "seconds": 0.009077806
+      },
+      {
+        "scope": "gelu/range",
+        "event": "equality_basis",
+        "count": 36,
+        "seconds": 1.4759e-05
+      },
+      {
+        "scope": "gelu/range/merge",
+        "event": "merge_verify",
+        "count": 36,
+        "seconds": 0.0090663
+      },
+      {
+        "scope": "gelu/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 36,
+        "seconds": 0.005921373
+      },
+      {
+        "scope": "gelu/reused-bit-slice",
+        "event": "pcs_verify_open",
+        "count": 6,
+        "seconds": 0.006154272
+      },
+      {
+        "scope": "gelu/rne/affine",
+        "event": "pcs_verify_open",
+        "count": 27,
+        "seconds": 0.024774257
+      },
+      {
+        "scope": "gelu/rne/affine",
+        "event": "affine_verify",
+        "count": 12,
+        "seconds": 0.026580344
+      },
+      {
+        "scope": "gelu/rne/product",
+        "event": "pcs_verify_open",
+        "count": 18,
+        "seconds": 0.016486689
+      },
+      {
+        "scope": "gelu/rne/product",
+        "event": "product_verify",
+        "count": 6,
+        "seconds": 0.018574281
+      },
+      {
+        "scope": "gelu/rne/product",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001612427
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "pcs_verify_open",
+        "count": 81,
+        "seconds": 0.08875564
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "range_verify",
+        "count": 21,
+        "seconds": 0.148221069
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "mul_reduction_verify",
+        "count": 60,
+        "seconds": 0.01847848
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "product_sumcheck_verify",
+        "count": 60,
+        "seconds": 0.010124794
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "range_bit_merge_verify",
+        "count": 60,
+        "seconds": 0.015263304
+      },
+      {
+        "scope": "gelu/rne/range",
+        "event": "equality_basis",
+        "count": 60,
+        "seconds": 2.3867e-05
+      },
+      {
+        "scope": "gelu/rne/range/merge",
+        "event": "merge_verify",
+        "count": 60,
+        "seconds": 0.015238896
+      },
+      {
+        "scope": "gelu/rne/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 60,
+        "seconds": 0.009983649
+      },
+      {
+        "scope": "ln2",
+        "event": "pcs_commit",
+        "count": 6,
+        "seconds": 0.000529475
+      },
+      {
+        "scope": "ln2",
+        "event": "pcs_verify_open",
+        "count": 3,
+        "seconds": 0.002245615
+      },
+      {
+        "scope": "ln2/mean",
+        "event": "pcs_verify_open",
+        "count": 3,
+        "seconds": 0.001553956
+      },
+      {
+        "scope": "ln2/mean/constant-divisor",
+        "event": "constant_divisor_verify",
+        "count": 1,
+        "seconds": 0.017285989
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/affine",
+        "event": "pcs_verify_open",
+        "count": 5,
+        "seconds": 0.003736991
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/affine",
+        "event": "affine_verify",
+        "count": 2,
+        "seconds": 0.003896104
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "pcs_verify_open",
+        "count": 9,
+        "seconds": 0.008381784
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "range_verify",
+        "count": 3,
+        "seconds": 0.013386026
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001668374
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.000919616
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "range_bit_merge_verify",
+        "count": 6,
+        "seconds": 0.001391784
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 2.774e-06
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range/merge",
+        "event": "merge_verify",
+        "count": 6,
+        "seconds": 0.001389361
+      },
+      {
+        "scope": "ln2/mean/constant-divisor/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.00089966
+      },
+      {
+        "scope": "ln2/mean/merge",
+        "event": "merge_verify",
+        "count": 21,
+        "seconds": 0.004220989
+      },
+      {
+        "scope": "ln2/mean/merge",
+        "event": "product_sumcheck_verify",
+        "count": 21,
+        "seconds": 0.002682136
+      },
+      {
+        "scope": "ln2/merge",
+        "event": "merge_verify",
+        "count": 4,
+        "seconds": 0.001162719
+      },
+      {
+        "scope": "ln2/merge",
+        "event": "product_sumcheck_verify",
+        "count": 4,
+        "seconds": 0.000539727
+      },
+      {
+        "scope": "ln2/output",
+        "event": "pcs_verify_open",
+        "count": 24,
+        "seconds": 0.010906009
+      },
+      {
+        "scope": "ln2/output",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001410439
+      },
+      {
+        "scope": "ln2/output/floor",
+        "event": "floor_verify",
+        "count": 6,
+        "seconds": 0.076823126
+      },
+      {
+        "scope": "ln2/output/floor/affine",
+        "event": "pcs_verify_open",
+        "count": 18,
+        "seconds": 0.013682481
+      },
+      {
+        "scope": "ln2/output/floor/affine",
+        "event": "affine_verify",
+        "count": 6,
+        "seconds": 0.014168568
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "pcs_verify_open",
+        "count": 42,
+        "seconds": 0.037945324
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "range_verify",
+        "count": 12,
+        "seconds": 0.062644219
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "mul_reduction_verify",
+        "count": 30,
+        "seconds": 0.008145188
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "product_sumcheck_verify",
+        "count": 30,
+        "seconds": 0.004528206
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "range_bit_merge_verify",
+        "count": 30,
+        "seconds": 0.006900642
+      },
+      {
+        "scope": "ln2/output/floor/range",
+        "event": "equality_basis",
+        "count": 30,
+        "seconds": 1.3503e-05
+      },
+      {
+        "scope": "ln2/output/floor/range/merge",
+        "event": "merge_verify",
+        "count": 30,
+        "seconds": 0.006889839
+      },
+      {
+        "scope": "ln2/output/floor/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 30,
+        "seconds": 0.004466545
+      },
+      {
+        "scope": "ln2/output/merge",
+        "event": "merge_verify",
+        "count": 3,
+        "seconds": 0.000724129
+      },
+      {
+        "scope": "ln2/output/merge",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000394701
+      },
+      {
+        "scope": "ln2/range",
+        "event": "pcs_verify_open",
+        "count": 33,
+        "seconds": 0.023290123
+      },
+      {
+        "scope": "ln2/range",
+        "event": "range_verify",
+        "count": 8,
+        "seconds": 0.042920796
+      },
+      {
+        "scope": "ln2/range",
+        "event": "mul_reduction_verify",
+        "count": 28,
+        "seconds": 0.006537342
+      },
+      {
+        "scope": "ln2/range",
+        "event": "product_sumcheck_verify",
+        "count": 28,
+        "seconds": 0.003655194
+      },
+      {
+        "scope": "ln2/range",
+        "event": "range_bit_merge_verify",
+        "count": 28,
+        "seconds": 0.005552546
+      },
+      {
+        "scope": "ln2/range",
+        "event": "equality_basis",
+        "count": 28,
+        "seconds": 1.0302e-05
+      },
+      {
+        "scope": "ln2/range/merge",
+        "event": "merge_verify",
+        "count": 28,
+        "seconds": 0.005543144
+      },
+      {
+        "scope": "ln2/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 28,
+        "seconds": 0.003568004
+      },
+      {
+        "scope": "ln2/scale",
+        "event": "pcs_verify_open",
+        "count": 10,
+        "seconds": 0.006151653
+      },
+      {
+        "scope": "ln2/scale",
+        "event": "mul_reduction_verify",
+        "count": 3,
+        "seconds": 0.000708412
+      },
+      {
+        "scope": "ln2/scale/affine",
+        "event": "pcs_verify_open",
+        "count": 23,
+        "seconds": 0.017077961
+      },
+      {
+        "scope": "ln2/scale/affine",
+        "event": "affine_verify",
+        "count": 8,
+        "seconds": 0.017716097
+      },
+      {
+        "scope": "ln2/scale/merge",
+        "event": "merge_verify",
+        "count": 28,
+        "seconds": 0.005663224
+      },
+      {
+        "scope": "ln2/scale/merge",
+        "event": "product_sumcheck_verify",
+        "count": 28,
+        "seconds": 0.003598511
+      },
+      {
+        "scope": "ln2/scale/product",
+        "event": "pcs_verify_open",
+        "count": 12,
+        "seconds": 0.00858751
+      },
+      {
+        "scope": "ln2/scale/product",
+        "event": "product_verify",
+        "count": 4,
+        "seconds": 0.009827935
+      },
+      {
+        "scope": "ln2/scale/product",
+        "event": "mul_reduction_verify",
+        "count": 4,
+        "seconds": 0.000953667
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "pcs_verify_open",
+        "count": 63,
+        "seconds": 0.055614014
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "range_verify",
+        "count": 16,
+        "seconds": 0.095450707
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "mul_reduction_verify",
+        "count": 47,
+        "seconds": 0.013238991
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "product_sumcheck_verify",
+        "count": 47,
+        "seconds": 0.007326421
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "range_bit_merge_verify",
+        "count": 47,
+        "seconds": 0.011043966
+      },
+      {
+        "scope": "ln2/scale/range",
+        "event": "equality_basis",
+        "count": 47,
+        "seconds": 2.2199e-05
+      },
+      {
+        "scope": "ln2/scale/range/merge",
+        "event": "merge_verify",
+        "count": 47,
+        "seconds": 0.011025866
+      },
+      {
+        "scope": "ln2/scale/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 47,
+        "seconds": 0.007157673
+      },
+      {
+        "scope": "merge",
+        "event": "merge_verify",
+        "count": 3,
+        "seconds": 0.000789925
+      },
+      {
+        "scope": "merge",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000443921
+      },
+      {
+        "scope": "mlp-output-projection",
+        "event": "pcs_verify_open",
+        "count": 6,
+        "seconds": 0.004737505
+      },
+      {
+        "scope": "mlp-output-projection",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000350151
+      },
+      {
+        "scope": "mlp-output-projection",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 1.26e-06
+      },
+      {
+        "scope": "mlp-projection",
+        "event": "pcs_verify_open",
+        "count": 6,
+        "seconds": 0.005111475
+      },
+      {
+        "scope": "mlp-projection",
+        "event": "product_sumcheck_verify",
+        "count": 3,
+        "seconds": 0.000285127
+      },
+      {
+        "scope": "mlp-projection",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 1.098e-06
+      },
+      {
+        "scope": "output-projection",
+        "event": "pcs_verify_open",
+        "count": 2,
+        "seconds": 0.001749807
+      },
+      {
+        "scope": "output-projection",
+        "event": "product_sumcheck_verify",
+        "count": 1,
+        "seconds": 0.00010438
+      },
+      {
+        "scope": "output-projection",
+        "event": "equality_basis",
+        "count": 3,
+        "seconds": 0.000536549
+      },
+      {
+        "scope": "output-projection/merge",
+        "event": "merge_verify",
+        "count": 1,
+        "seconds": 0.000259602
+      },
+      {
+        "scope": "output-projection/merge",
+        "event": "product_sumcheck_verify",
+        "count": 1,
+        "seconds": 0.000145279
+      },
+      {
+        "scope": "softmax/active-padding",
+        "event": "pcs_verify_open",
+        "count": 1,
+        "seconds": 0.000386069
+      },
+      {
+        "scope": "softmax/active-padding/product",
+        "event": "product_verify",
+        "count": 1,
+        "seconds": 0.000207124
+      },
+      {
+        "scope": "softmax/active-padding/product",
+        "event": "mul_reduction_verify",
+        "count": 1,
+        "seconds": 0.000174619
+      },
+      {
+        "scope": "softmax/active-padding/product",
+        "event": "equality_basis",
+        "count": 1,
+        "seconds": 6.27e-06
+      },
+      {
+        "scope": "softmax/affine",
+        "event": "pcs_verify_open",
+        "count": 2,
+        "seconds": 0.001333032
+      },
+      {
+        "scope": "softmax/affine",
+        "event": "affine_verify",
+        "count": 1,
+        "seconds": 0.001643798
+      },
+      {
+        "scope": "softmax/causal-mask/product",
+        "event": "product_verify",
+        "count": 1,
+        "seconds": 0.000769761
+      },
+      {
+        "scope": "softmax/causal-mask/product",
+        "event": "mul_reduction_verify",
+        "count": 1,
+        "seconds": 0.00027487
+      },
+      {
+        "scope": "softmax/causal-mask/product",
+        "event": "equality_basis",
+        "count": 1,
+        "seconds": 0.000230983
+      },
+      {
+        "scope": "softmax/exp-lookup/affine",
+        "event": "pcs_verify_open",
+        "count": 2,
+        "seconds": 0.001816592
+      },
+      {
+        "scope": "softmax/exp-lookup/affine",
+        "event": "affine_verify",
+        "count": 1,
+        "seconds": 0.00189684
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup",
+        "event": "mul_reduction_verify",
+        "count": 2,
+        "seconds": 0.000588317
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup",
+        "event": "linear_sumcheck_verify",
+        "count": 1,
+        "seconds": 0.000111775
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup",
+        "event": "product_sumcheck_verify",
+        "count": 1,
+        "seconds": 0.000172194
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/query",
+        "event": "pcs_verify_open",
+        "count": 4,
+        "seconds": 0.003688252
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/query",
+        "event": "lookup_query_verify_open",
+        "count": 4,
+        "seconds": 0.003691272
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/table",
+        "event": "pcs_verify_open",
+        "count": 4,
+        "seconds": 0.004966199
+      },
+      {
+        "scope": "softmax/exp-lookup/indexed-lookup/table",
+        "event": "lookup_table_verify_open",
+        "count": 4,
+        "seconds": 0.004968734
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/affine",
+        "event": "pcs_verify_open",
+        "count": 8,
+        "seconds": 0.007265137
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/affine",
+        "event": "affine_verify",
+        "count": 4,
+        "seconds": 0.007586448
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/product",
+        "event": "pcs_verify_open",
+        "count": 6,
+        "seconds": 0.005525985
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/product",
+        "event": "product_verify",
+        "count": 2,
+        "seconds": 0.006230592
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/product",
+        "event": "mul_reduction_verify",
+        "count": 2,
+        "seconds": 0.000544792
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "pcs_verify_open",
+        "count": 22,
+        "seconds": 0.022506346
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "range_verify",
+        "count": 5,
+        "seconds": 0.038819872
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "mul_reduction_verify",
+        "count": 17,
+        "seconds": 0.005102679
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "product_sumcheck_verify",
+        "count": 17,
+        "seconds": 0.002812445
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "range_bit_merge_verify",
+        "count": 17,
+        "seconds": 0.004282086
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range",
+        "event": "equality_basis",
+        "count": 17,
+        "seconds": 6.311e-06
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range/merge",
+        "event": "merge_verify",
+        "count": 17,
+        "seconds": 0.004275818
+      },
+      {
+        "scope": "softmax/exp-lookup/public-constant-max/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 17,
+        "seconds": 0.002808617
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "pcs_verify_open",
+        "count": 8,
+        "seconds": 0.008534583
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "range_verify",
+        "count": 2,
+        "seconds": 0.014246195
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001796892
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.000984913
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "range_bit_merge_verify",
+        "count": 6,
+        "seconds": 0.001500686
+      },
+      {
+        "scope": "softmax/exp-lookup/range",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 2.214e-06
+      },
+      {
+        "scope": "softmax/exp-lookup/range/merge",
+        "event": "merge_verify",
+        "count": 6,
+        "seconds": 0.001497569
+      },
+      {
+        "scope": "softmax/exp-lookup/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.000959504
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/affine",
+        "event": "pcs_verify_open",
+        "count": 10,
+        "seconds": 0.009238166
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/affine",
+        "event": "affine_verify",
+        "count": 4,
+        "seconds": 0.009577121
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/product",
+        "event": "pcs_verify_open",
+        "count": 6,
+        "seconds": 0.005490209
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/product",
+        "event": "product_verify",
+        "count": 2,
+        "seconds": 0.006183472
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/product",
+        "event": "mul_reduction_verify",
+        "count": 2,
+        "seconds": 0.000537222
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "pcs_verify_open",
+        "count": 47,
+        "seconds": 0.053601654
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "range_verify",
+        "count": 10,
+        "seconds": 0.092136903
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "mul_reduction_verify",
+        "count": 37,
+        "seconds": 0.011623807
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "product_sumcheck_verify",
+        "count": 37,
+        "seconds": 0.00638174
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "range_bit_merge_verify",
+        "count": 37,
+        "seconds": 0.009660652
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range",
+        "event": "equality_basis",
+        "count": 37,
+        "seconds": 1.6315e-05
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range/merge",
+        "event": "merge_verify",
+        "count": 37,
+        "seconds": 0.009645367
+      },
+      {
+        "scope": "softmax/exp-lookup/rne/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 37,
+        "seconds": 0.006299947
+      },
+      {
+        "scope": "softmax/range",
+        "event": "pcs_verify_open",
+        "count": 12,
+        "seconds": 0.007524779
+      },
+      {
+        "scope": "softmax/range",
+        "event": "range_verify",
+        "count": 2,
+        "seconds": 0.013840047
+      },
+      {
+        "scope": "softmax/range",
+        "event": "mul_reduction_verify",
+        "count": 10,
+        "seconds": 0.002201424
+      },
+      {
+        "scope": "softmax/range",
+        "event": "product_sumcheck_verify",
+        "count": 10,
+        "seconds": 0.001242311
+      },
+      {
+        "scope": "softmax/range",
+        "event": "range_bit_merge_verify",
+        "count": 10,
+        "seconds": 0.001880843
+      },
+      {
+        "scope": "softmax/range",
+        "event": "equality_basis",
+        "count": 10,
+        "seconds": 4.864e-06
+      },
+      {
+        "scope": "softmax/range/merge",
+        "event": "merge_verify",
+        "count": 10,
+        "seconds": 0.001877341
+      },
+      {
+        "scope": "softmax/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 10,
+        "seconds": 0.001194786
+      },
+      {
+        "scope": "softmax/row-sum-normalization",
+        "event": "pcs_verify_open",
+        "count": 1,
+        "seconds": 0.000940999
+      },
+      {
+        "scope": "softmax/row-sum-normalization/merge",
+        "event": "merge_verify",
+        "count": 1,
+        "seconds": 0.000326917
+      },
+      {
+        "scope": "softmax/row-sum-normalization/merge",
+        "event": "product_sumcheck_verify",
+        "count": 1,
+        "seconds": 0.000144273
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 1.0712e-05
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "pcs_verify_open",
+        "count": 2,
+        "seconds": 0.001385581
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "range_verify",
+        "count": 2,
+        "seconds": 0.002715872
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "mul_reduction_verify",
+        "count": 2,
+        "seconds": 0.000443449
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "product_sumcheck_verify",
+        "count": 2,
+        "seconds": 0.000241747
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "range_bit_merge_verify",
+        "count": 2,
+        "seconds": 0.000372976
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range",
+        "event": "equality_basis",
+        "count": 2,
+        "seconds": 8.85e-07
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range/merge",
+        "event": "merge_verify",
+        "count": 2,
+        "seconds": 0.000371785
+      },
+      {
+        "scope": "softmax/row-sum-normalization/normalization/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 2,
+        "seconds": 0.000235875
+      },
+      {
+        "scope": "softmax/row-sum-normalization/product",
+        "event": "product_verify",
+        "count": 1,
+        "seconds": 0.000777376
+      },
+      {
+        "scope": "softmax/row-sum-normalization/product",
+        "event": "mul_reduction_verify",
+        "count": 1,
+        "seconds": 0.000277071
+      },
+      {
+        "scope": "softmax/row-sum-normalization/product",
+        "event": "equality_basis",
+        "count": 1,
+        "seconds": 0.000236769
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "pcs_verify_open",
+        "count": 6,
+        "seconds": 0.003420196
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "range_verify",
+        "count": 2,
+        "seconds": 0.007067924
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "mul_reduction_verify",
+        "count": 6,
+        "seconds": 0.001243741
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.000706746
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "range_bit_merge_verify",
+        "count": 6,
+        "seconds": 0.001086531
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range",
+        "event": "equality_basis",
+        "count": 6,
+        "seconds": 2.62e-06
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range/merge",
+        "event": "merge_verify",
+        "count": 6,
+        "seconds": 0.001084241
+      },
+      {
+        "scope": "softmax/row-sum-normalization/range/merge",
+        "event": "product_sumcheck_verify",
+        "count": 6,
+        "seconds": 0.000696865
+      }
+    ]
+  }
+}
