@@ -197,7 +197,7 @@ fn verify_saved_in_fresh_process() {
 
 #[test]
 fn native_q12_two_token_model() {
-    use zkie_gpt2_124m_block::config::{q12_config, q8_config};
+    use zkie_gpt2_124m_block::config::q8_config;
     let f: Value = serde_json::from_str(include_str!("fixtures/validation.json")).unwrap();
     let rows = &f["cases"][2]["rows"];
     assert_eq!(f["cases"][2]["bits"], 12);
@@ -211,7 +211,14 @@ fn native_q12_two_token_model() {
         security_bits: 32,
         pow_bits: 10,
     };
-    let m = Gpt2LayerNorm::new(gamma.clone(), beta.clone(), params, q12_config(), 2).unwrap();
+    let m = Gpt2LayerNorm::new(
+        gamma.clone(),
+        beta.clone(),
+        params,
+        archived_q12_floor_config(),
+        2,
+    )
+    .unwrap();
     let t = std::time::Instant::now();
     let c = m.commit().unwrap();
     eprintln!("commit={:?} dag={:?}", t.elapsed(), c.dag_id());
@@ -233,8 +240,15 @@ fn native_q12_two_token_model() {
     if let Ok(path) = std::env::var("ZKIE_LN1_Q12_PROOF") {
         std::fs::write(path, &bytes).unwrap();
     }
-    let verifier =
-        Gpt2LayerNorm::verifier(gamma, beta, params, q12_config(), 2, c.dag_id()).unwrap();
+    let verifier = Gpt2LayerNorm::verifier(
+        gamma,
+        beta,
+        params,
+        archived_q12_floor_config(),
+        2,
+        c.dag_id(),
+    )
+    .unwrap();
     let stmt = Statement {
         input: input.clone(),
         output: output.clone(),
@@ -272,6 +286,12 @@ mod support;
 // Floor contract. Current half-offset Q12 is covered by batch/model tests.
 fn archived_floor_config() -> zkie_gpt2_124m_block::Config {
     let mut config = zkie_gpt2_124m_block::config::q8_config();
+    config.requantization = zkie_core::protocols::division::constant_floor::Rounding::Floor;
+    config
+}
+
+fn archived_q12_floor_config() -> zkie_gpt2_124m_block::Config {
+    let mut config = zkie_gpt2_124m_block::config::q12_config();
     config.requantization = zkie_core::protocols::division::constant_floor::Rounding::Floor;
     config
 }
