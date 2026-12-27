@@ -27,6 +27,7 @@ pub(crate) struct Component {
     columns: usize,
     backend: Backend,
     padding: Vec<i64>,
+    timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
 }
 pub(crate) struct Witness {
     pub projected: Vec<i64>,
@@ -42,6 +43,16 @@ pub(crate) struct Proof {
     source_chunks: Vec<Scalar>,
 }
 impl Component {
+    pub fn timings(&self) -> Vec<(&'static str, u128)> {
+        self.timings.lock().expect("block timings").clone()
+    }
+    fn record(&self, name: &'static str, t: std::time::Instant) {
+        self.timings
+            .lock()
+            .expect("block timings")
+            .push((name, t.elapsed().as_nanos()));
+    }
+
     pub fn new(
         tokens: usize,
         linear: &mlp::Component,
@@ -73,6 +84,7 @@ impl Component {
             columns: linear.output_columns()?,
             backend,
             padding,
+            timings: std::sync::Mutex::new(Vec::new()),
         })
     }
     pub fn compute(
@@ -88,6 +100,7 @@ impl Component {
         {
             return Err("block output shape");
         }
+        let started = std::time::Instant::now();
         let conversion = rne::compute(&self.padded(&projected), self.config)?;
         let rounded: Vec<i64> = (0..self.tokens)
             .flat_map(|row| {
@@ -97,6 +110,8 @@ impl Component {
                     .copied()
             })
             .collect();
+        self.record("mlp_rescale_inference", started);
+        let started = std::time::Instant::now();
         let mut output = vec![0; projected.len()];
         for row in 0..valid {
             if x.0[row].len() != self.features {
@@ -111,6 +126,7 @@ impl Component {
                 output[i] = i64::try_from(y).map_err(|_| "block output overflow")?;
             }
         }
+        self.record("residual2_inference", started);
         Ok((
             output,
             Witness {
@@ -169,8 +185,11 @@ impl Component {
     ) -> Result<(Proof, Vec<OutputClaim>, Vec<Vec<C>>), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("block-output");
         let rw = &w.conversion;
+        let started = std::time::Instant::now();
         let (prepared, range) = rne::prepare(&self.backend, self.config, rw, binding)?;
+        self.record("mlp_rescale_prepare_prove", started);
         let scope = rne::binding(binding, self.config, &prepared.proof)?;
+        let started = std::time::Instant::now();
         let out = self.output_claim(output, valid, &scope)?;
         let skip_flat: Vec<_> = x.0.iter().flatten().copied().collect();
         let skip_table = self.padded(&skip_flat);
@@ -182,7 +201,9 @@ impl Component {
         let rounded =
             AddNode::reduce_scaled_public::<GoldilocksSumcheckField>(&out, &skip, &Scalar::new(1))
                 .map_err(|_| "residual2 relation")?;
+        self.record("residual2_reduce_prove", started);
         let table: Vec<_> = rw.quotient.iter().copied().map(signed).collect();
+        let started = std::time::Instant::now();
         let (merged, merge) = claims::prove(
             &self.backend,
             &scope,
@@ -190,7 +211,10 @@ impl Component {
             &[rounded, range],
             &table,
         )?;
+        self.record("mlp_rescale_consumer_merge_prove", started);
+        let started = std::time::Instant::now();
         let (proof, source) = rne::prove(&self.backend, self.config, prepared, &merged, binding)?;
+        self.record("mlp_rescale_reduce_prove", started);
         let skip_chunks =
             chunk_claim::evaluate(&skip_flat, &skip, self.tokens, self.features, 256)?;
         let source_chunks = chunk_claim::evaluate(
@@ -250,8 +274,11 @@ impl Component {
         node: NodeId,
     ) -> Result<(Vec<OutputClaim>, Vec<Vec<C>>), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("block-output");
+        let started = std::time::Instant::now();
         let range = rne::verify_ranges(&self.backend, self.config, &p.rne, binding)?;
+        self.record("mlp_rescale_ranges_verify", started);
         let scope = rne::binding(binding, self.config, &p.rne.prepared)?;
+        let started = std::time::Instant::now();
         let out = self.output_claim(output, valid, &scope)?;
         let skip = C {
             point: out.point.clone(),
@@ -260,6 +287,8 @@ impl Component {
         let rounded =
             AddNode::reduce_scaled_public::<GoldilocksSumcheckField>(&out, &skip, &Scalar::new(1))
                 .map_err(|_| "residual2 relation")?;
+        self.record("residual2_reduce_verify", started);
+        let started = std::time::Instant::now();
         let merged = claims::verify(
             &self.backend,
             &scope,
@@ -267,7 +296,10 @@ impl Component {
             &[rounded, range],
             &p.merge,
         )?;
+        self.record("mlp_rescale_consumer_merge_verify", started);
+        let started = std::time::Instant::now();
         let source = rne::verify(&self.backend, self.config, &p.rne, &merged, binding)?;
+        self.record("mlp_rescale_reduce_verify", started);
         self.route(&source, &skip, &p.source_chunks, &p.skip_chunks)
     }
 }

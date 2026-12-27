@@ -391,6 +391,7 @@ impl Component {
                 .prove_virtual_output(&witness.input, c, &witness.inner, &claims, &scope)?;
         self.record("ln2_relation_prove", start);
         let start = std::time::Instant::now();
+        let mut shared_merge_ns = 0u128;
         let mut floors = Vec::new();
         let mut source_claims = Vec::new();
         if pending.len() != layout.chunks {
@@ -423,8 +424,10 @@ impl Component {
                 node: shared_node,
                 chunk,
             };
+            let merge_started = std::time::Instant::now();
             let (claim, quotient_merge) =
                 zkie_engine::execution::claims::prove(&backend, &scope, key, &consumers, &table)?;
+            shared_merge_ns += merge_started.elapsed().as_nanos();
             let (proof, source) = rne::prove(&backend, self.rescale, p, &claim, &b)?;
             source_claims.push(linked::lift_chunk_claim(
                 zkie_core::protocols::multipoint::Evaluation {
@@ -441,6 +444,10 @@ impl Component {
                 quotient_merge,
             });
         }
+        self.timings
+            .lock()
+            .expect("ln2 timings")
+            .push(("shared_x12_consumer_merge_prove", shared_merge_ns));
         let table = linked::padded_scalar_table(residual, self.tokens, features);
         let (claim, merge) = zkie_engine::execution::claims::prove(
             &self.source_backend()?,
@@ -507,6 +514,7 @@ impl Component {
         self.record("ln2_relation_verify", start);
         let start = std::time::Instant::now();
         let mut source_claims = Vec::new();
+        let mut shared_merge_ns = 0u128;
         for (chunk, floor) in proof.floors.iter().enumerate() {
             let b = linked::chunk_binding(binding, chunk)?;
             let range = rne::verify_ranges(&backend, self.rescale, &floor.proof, &b)?;
@@ -525,6 +533,7 @@ impl Component {
                 node: shared_node,
                 chunk,
             };
+            let merge_started = std::time::Instant::now();
             let quotient = zkie_engine::execution::claims::verify(
                 &backend,
                 &scope,
@@ -532,6 +541,7 @@ impl Component {
                 &consumers,
                 &floor.quotient_merge,
             )?;
+            shared_merge_ns += merge_started.elapsed().as_nanos();
             let source = rne::verify(&backend, self.rescale, &floor.proof, &quotient, &b)?;
             source_claims.push(linked::lift_chunk_claim(
                 zkie_core::protocols::multipoint::Evaluation {
@@ -544,6 +554,10 @@ impl Component {
                 chunk,
             )?);
         }
+        self.timings
+            .lock()
+            .expect("ln2 timings")
+            .push(("shared_x12_consumer_merge_verify", shared_merge_ns));
         self.record("ln2_rescale_verify_before_merge", start);
         let start = std::time::Instant::now();
         let claim = zkie_engine::execution::claims::verify(

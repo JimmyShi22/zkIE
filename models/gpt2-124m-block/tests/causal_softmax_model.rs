@@ -975,6 +975,7 @@ fn real_60_independent_bucket_model() {
             Proof::research_wrong_ln2_a,
             Proof::research_wrong_ln2_b,
         ]);
+        eprintln!("proof_mutation_controls={}", controls.len());
         for mutate in controls {
             let mut bad = Proof::from_bytes(&bytes).unwrap();
             mutate(&mut bad);

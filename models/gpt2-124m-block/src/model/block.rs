@@ -600,6 +600,7 @@ impl Gpt2Block {
         let mut result = self.softmax.timings();
         result.extend(self.projection.timings());
         result.extend(self.ln2.timings());
+        result.extend(self.block_output.timings());
         result
     }
     pub fn read_public_commitments(

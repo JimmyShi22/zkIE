@@ -43,7 +43,7 @@ See the Step 4.2.7 report for bounds, test coverage and limitations.
 
 
 LN2 uses its own Block 0 gamma, beta and frozen configuration. The Q51
-residual is converted using signed Euclidean floor to a constrained 19-bit Q12
+residual is converted using nearest-even rounding to a constrained 19-bit Q12
 input; outputs outside that range are rejected. LN2 uses a configured 48-bit
 square-root radicand and 24-bit positive divisor; LN1 retains its previous
 40/20-bit settings. The graph routes the residual through the independent conversion to LN2.
@@ -83,7 +83,7 @@ domain32768, with output integers unchanged. Its new relation/publication
 identity is intentionally distinct from the signed-table baseline.
 
 
-The current public output is Block0 mlp.c_proj [T,768] Q26. It consumes
+The MLP projection produces an internal Block0 mlp.c_proj [T,768] Q26 tensor. It consumes
 GELU Q14, real Q12 weights [3072,768], and Q12 bias aligned exactly by
 2^(26-12), with no Rescale. Configure mlp_output_precision,
 mlp_output_weights and mlp_output_bias in ModelParameters.
@@ -99,3 +99,23 @@ without changing its integers, rounding or proof constraints. The full bound
 derivation, Q26 reference and measured acceptance are recorded in
 [Step 4.2.11](../../research/step4211-mlp-output/REPORT.md).
 This stage stops before the second residual addition.
+
+
+## Complete single Block Q12 output
+
+The public output is now [T,768] Q12. The unique first Residual Q51-to-Q12
+conversion uses nearest-even rounding and shares its DataNode and stored
+Witness between LN2 and the second residual skip. The MLP projection Q26
+is converted by the same generic nearest-even relation to Q12; the two
+Q12 tensors are added exactly. Both shifts are derived from instance precision.
+The old signed-floor production baseline remains at commit
+189feacca7f73a0acce6faadcaaf1d90ed212258 with its original reports and data.
+No second production graph is maintained.
+
+Both conversion outputs and the MLP projection remain virtual. Necessary
+parity/remainder/range protocol witnesses remain committed; shared input
+consumer claims are merged through Engine before returning to the producer.
+Inference stores conversion witnesses for Prove reuse. Only PCS is parallel.
+See [Step 4.2.12](../../research/step4212-second-residual/REPORT.md) for the
+final measured acceptance scope, numerical migration and reproduction.
+This is one Block only; no multilayer execution is implemented.
