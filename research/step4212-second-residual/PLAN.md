@@ -1,18 +1,18 @@
 # Step 4.2.12 — second residual and complete Q12 Block
 
-Status: integrated candidate; component RNE and real Commit/Inference reference checks passed. Full-model proof and final regression pending.
+Status: final real60/T64 complete Block and independent saved-proof verification passed at 19c5aa9; Workspace 320 passed / 0 failed / 50 ignored, Release targets/default build and fmt passed. See research/step4212-second-residual/VALIDATION.md for exact scope.
 Baseline: 189feacca7f73a0acce6faadcaaf1d90ed212258.
 
 ## Confirmed semantic decision
 
-The existing LN2 input conversion calls Conversion::checked_floor_down in
-models/gpt2-124m-block/src/model/ln2.rs. Compute uses linked::compute and
-proofs use linked::VirtualQuotientProof: this is signed Euclidean floor,
+The archived baseline LN2 input conversion called Conversion::checked_floor_down in
+models/gpt2-124m-block/src/model/ln2.rs. Its Compute used linked::compute and
+proofs used linked::VirtualQuotientProof: that was signed Euclidean floor,
 not nearest-even rounding. The requested shared Q12 input uses RNE instead.
 Changing that conversion changes LN2 and downstream integer outputs. The
 baseline source, saved proofs, references and reports remain unchanged.
-Jimmy explicitly approved migration to RNE at 20:21 Taipei. Production will
-use one RNE graph; the exact old floor baseline and evidence remain archived.
+Jimmy explicitly approved migration to RNE at 20:21 Taipei. Production now
+uses one RNE graph; the exact old floor baseline and evidence remain archived.
 
 ## Implementation and acceptance
 
@@ -35,9 +35,3 @@ use one RNE graph; the exact old floor baseline and evidence remain archived.
    existing PR branch only after final checks, then release resources.
 
 Only one Block is in scope; no multilayer execution or extra RNE optimization.
-
-## Final acceptance
-
-Completed at executable source 19c5aa9. See REPORT.md and VALIDATION.md for
-actual runtime/build scope and limits; REPLAY.md for internal saved evidence.
-Delivery adds documentation only. Stop at one complete Q12 Block for Review.
