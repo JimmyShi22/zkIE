@@ -68,7 +68,7 @@ pub(crate) fn build(
     s.rules
         .extend(bincode::serialize(&c).map_err(|_| "GELU config")?);
     s.relation_versions
-        .extend(b";gelu-new-signed-rne-piecewise-v1");
+        .extend(b";gelu-new-signed-half-offset-piecewise-v2");
     Ok((
         op,
         y,

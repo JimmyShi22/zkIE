@@ -1,10 +1,10 @@
 //! Native nonnegative correction table: GELU(q)=scale*ReLU(q)+C(min(abs(q),cut)).
-//! Sign is reused from the authenticated RNE quotient bit tensor.
+//! Sign is reused from the authenticated rescale quotient bit tensor.
 //! Saturation is an exact bounded disjunction, not a pair of Max relations.
 use crate::node::data_node::GraphBoundary;
 use zkie_core::protocols::{
     arithmetic::{affine, affine_broadcast as av, pointwise_product as product},
-    division::nearest_even as rne,
+    division::constant_floor as rescale,
     lookup::logup_indexed as lookup,
     multipoint::Evaluation,
     opening::OpeningRole,
@@ -17,7 +17,7 @@ use zkie_core::{
 };
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Variant {
-    ReluEvenCorrectionV2,
+    ReluEvenCorrectionHalfOffsetV3,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
@@ -61,10 +61,18 @@ impl Config {
     pub fn table_variables(self) -> usize {
         self.entries().next_power_of_two().trailing_zeros() as usize
     }
-    fn rounding(self) -> rne::Config {
-        rne::Config {
-            shift: self.source_fraction_bits - self.input_fraction_bits,
-            input_bits: 54,
+    fn rounding(self) -> rescale::Config {
+        let shift = self.source_fraction_bits - self.input_fraction_bits;
+        let width = 54 - shift + 2;
+        let offset = 1i64 << (shift - 1);
+        let quotient_min = -(1i64 << (width - 1));
+        rescale::Config {
+            shift,
+            offset,
+            numerator_min: quotient_min * (1i64 << shift) - offset,
+            numerator_bits: width + shift,
+            quotient_min,
+            quotient_bits: width,
         }
     }
     fn scale(self) -> i64 {
@@ -102,13 +110,13 @@ impl Config {
 }
 pub struct Trace {
     pub output: Vec<i64>,
-    rounded: rne::Witness,
+    rounded: rescale::Witness,
     columns: Vec<Vec<i64>>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl Trace {
     pub fn research_input(&self) -> &[i64] {
-        &self.rounded.columns[0]
+        &self.rounded.numerator
     }
 }
 // Nonnegative bit, ReLU, clipped absolute index, correction, tail difference,
@@ -128,10 +136,10 @@ pub fn compute(c: Config, input: &[i64], table: &[i64]) -> Result<Trace, &'stati
     {
         return Err("GELU input bound");
     }
-    let rounded = rne::compute(input, c.rounding())?;
+    let rounded = rescale::compute(input, c.rounding())?;
     let mut columns = vec![Vec::with_capacity(input.len()); 6];
     let mut output = Vec::with_capacity(input.len());
-    for &q in &rounded.columns[rne::ROUNDED] {
+    for &q in &rounded.quotient {
         let bit = i64::from(q >= 0);
         let relu = bit * q;
         let a = q.abs();
@@ -176,8 +184,8 @@ pub fn commit_table(b: &Backend, c: Config, t: &[i64]) -> Result<StaticTable, &'
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
-    rounded: rne::Roots,
-    rounding: rne::Proof,
+    rounded: rescale::VirtualRoots,
+    rounding: rescale::SharedProof,
     columns: Vec<Commitment>,
     sign: projection::Proof,
     relu: product::Proof,
@@ -196,7 +204,7 @@ impl Proof {
         self.relu.research_shift_left_value(Scalar::new(1));
     }
 }
-fn statements(c: Config, r: &rne::Roots, v: &[Commitment]) -> Vec<affine::Statement> {
+fn statements(c: Config, r: &rescale::VirtualRoots, v: &[Commitment]) -> Vec<affine::Statement> {
     let s = |roots, cs: Vec<i64>, constant| affine::Statement {
         roots,
         coefficients: cs.into_iter().map(range::signed).collect(),
@@ -207,7 +215,7 @@ fn statements(c: Config, r: &rne::Roots, v: &[Commitment]) -> Vec<affine::Statem
             vec![
                 v[DELTA].clone(),
                 v[RELU].clone(),
-                r.columns[rne::ROUNDED].clone(),
+                r.quotient.clone(),
                 v[INDEX].clone(),
             ],
             vec![1, -2, 1, 1],
@@ -293,13 +301,13 @@ fn ranges(c: Config, bits: u8) -> Result<Vec<(usize, i64, u8)>, &'static str> {
     Ok(vec![
         (INDEX, 0, bits),
         (INDEX, c.entries() as i64 - (1i64 << bits), bits),
-        (DELTA, 0, rne::rounded_width(c.rounding())?),
+        (DELTA, 0, c.rounding().quotient_bits),
     ])
 }
-fn relu_roots(r: &rne::Roots, v: &[Commitment]) -> product::Roots {
+fn relu_roots(r: &rescale::VirtualRoots, v: &[Commitment]) -> product::Roots {
     product::Roots {
         left: v[SIGN].clone(),
-        right: r.columns[rne::ROUNDED].clone(),
+        right: r.quotient.clone(),
         output: v[RELU].clone(),
     }
 }
@@ -319,14 +327,14 @@ pub fn prove_impl(
     if w.output.len() != 1 << b.num_variables() {
         return Err("GELU trace shape");
     }
-    let (rounded, rd) = rne::commit_witness(b, &w.rounded)?;
-    let (rounding, input_claim, shared) = rne::prove_with_rounded_bits(
+    let (rounded, rd) = rescale::commit_virtual(b, &w.rounded)?;
+    let (rounding, input_claim, shared) = rescale::prove_shared_bits(
         &GraphBoundary,
         b,
+        c.rounding(),
         &rounded,
         &rd,
         &w.rounded,
-        c.rounding(),
         &scope,
     )?;
     let mut columns = Vec::new();
@@ -341,7 +349,7 @@ pub fn prove_impl(
         columns.push(root);
         data.push(d);
     }
-    let width = rne::rounded_width(c.rounding())?;
+    let width = c.rounding().quotient_bits;
     let sign = range::bit_slice::prove(
         &GraphBoundary,
         b,
@@ -363,11 +371,12 @@ pub fn prove_impl(
             &relu_roots(&rounded, &columns),
             &product::Data {
                 left: data[SIGN].clone(),
-                right: rd.columns[rne::ROUNDED].clone(),
+                right: rd.quotient.clone(),
                 output: data[RELU].clone(),
             },
             &sign_values,
-            &w.rounded.columns[rne::ROUNDED]
+            &w.rounded
+                .quotient
                 .iter()
                 .copied()
                 .map(range::signed)
@@ -379,7 +388,7 @@ pub fn prove_impl(
         vec![
             data[DELTA].clone(),
             data[RELU].clone(),
-            rd.columns[rne::ROUNDED].clone(),
+            rd.quotient.clone(),
             data[INDEX].clone(),
         ],
         vec![data[SHIFTED].clone(), data[INDEX].clone()],
@@ -525,19 +534,19 @@ pub fn verify_impl(
     if p.columns.len() != 6 || p.links.len() != 2 || p.ranges.len() != 3 {
         return Err("GELU relation count");
     }
-    let input = rne::verify(
+    let input = rescale::verify_shared_bits(
         &GraphBoundary,
         b,
-        &p.rounded,
         c.rounding(),
+        &p.rounded,
         &p.rounding,
         &scope,
     )?;
-    let width = rne::rounded_width(c.rounding())?;
+    let width = c.rounding().quotient_bits;
     range::bit_slice::verify(
         &GraphBoundary,
         b,
-        rne::rounded_bit_roots(&p.rounding),
+        p.rounding.quotient_bits(),
         width,
         (width - 1) as usize,
         &p.columns[SIGN],
@@ -653,7 +662,7 @@ mod tests {
         }
         (
             Config {
-                variant: Variant::ReluEvenCorrectionV2,
+                variant: Variant::ReluEvenCorrectionHalfOffsetV3,
                 source_fraction_bits: 24,
                 input_fraction_bits: 10,
                 output_fraction_bits: 12,
@@ -680,9 +689,9 @@ mod tests {
             cut + 1,
         ];
         let w = compute(c, &input, &t).unwrap();
-        assert_eq!(w.rounded.columns[rne::ROUNDED][3], 0);
-        assert_eq!(w.rounded.columns[rne::ROUNDED][4], 0);
-        assert_eq!(w.rounded.columns[rne::ROUNDED][5], 2);
+        assert_eq!(w.rounded.quotient[3], 0);
+        assert_eq!(w.rounded.quotient[4], 1);
+        assert_eq!(w.rounded.quotient[5], 2);
         assert_eq!(w.output[0], 0);
         assert_eq!(w.output[7], 5 << 12);
         let mut bad = c;

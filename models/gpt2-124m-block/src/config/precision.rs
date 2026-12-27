@@ -3,6 +3,7 @@ pub(crate) const BACKEND_VARIABLES: usize = 20;
 pub const FEATURES: usize = 768;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
+    pub requantization: zkie_core::protocols::division::constant_floor::Rounding,
     pub fx: u32,
     pub input_bits: u8,
     pub sqrt_bits: u8,
@@ -16,6 +17,8 @@ pub struct Config {
 }
 pub fn q8_config() -> Config {
     Config {
+        requantization:
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         fx: 8,
         input_bits: 12,
         sqrt_bits: 40,
@@ -30,6 +33,8 @@ pub fn q8_config() -> Config {
 }
 pub fn q12_config() -> Config {
     Config {
+        requantization:
+            zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
         fx: 12,
         input_bits: 16,
         sqrt_bits: 40,
@@ -126,6 +131,7 @@ pub fn floor_config(
     let n = width(maxnum)?;
     let q = width(maxquot)?;
     Ok(zkie_core::protocols::division::constant_floor::Config {
+        offset: c.requantization.offset(c.k as u8)?,
         shift: c.k as u8,
         numerator_min: -(1i64 << (n - 1)),
         numerator_bits: n,

@@ -8,7 +8,7 @@ use zkie_core::protocols::{
     projection, range,
 };
 use zkie_core::{OpeningProver, OpeningVerifier};
-use zkie_graph::node::op_node::causal_softmax::rne_score as rne;
+use zkie_graph::node::op_node::causal_softmax::requantize as rescale;
 struct Direct;
 impl OpeningBoundary for Direct {
     fn open(
@@ -69,23 +69,17 @@ fn rounding_zero_tail_and_real_lookup() {
         -((1i64 << 61) + (1i64 << 55)),
     ];
     let input: Vec<_> = (0..32).map(|i| patterns[i % patterns.len()]).collect();
-    let rw = rne::compute(&input, 37).unwrap();
-    let (rr, rd) = rne::commit_witness(&s, &rw).unwrap();
-    let rp = rne::prove(&Direct, &s, &rr, &rd, &rw, 37).unwrap();
-    let shifted: Vec<_> = rw.columns[rne::ROUNDED]
-        .iter()
-        .map(|&v| v + 262144)
-        .collect();
+    let rw = rescale::compute(&input, 37).unwrap();
+    let (rr, rd) = rescale::commit_witness(&s, &rw).unwrap();
+    let rp = rescale::prove(&Direct, &s, &rr, &rd, &rw, 37).unwrap();
+    let shifted: Vec<_> = rw.quotient.iter().map(|&v| v + 262144).collect();
     let mw =
         bounded_max::compute(&shifted, &vec![0; 32], bounded_max::Config { bits: 25 }).unwrap();
     let (mr, md) = bounded_max::commit(&s, &mw).unwrap();
     let mp =
         bounded_max::prove(&Direct, &s, bounded_max::Config { bits: 25 }, &mr, &md, &mw).unwrap();
     let connect = affine::Statement {
-        roots: vec![
-            mr.columns[bounded_max::LEFT].clone(),
-            rr.columns[rne::ROUNDED].clone(),
-        ],
+        roots: vec![mr.columns[bounded_max::LEFT].clone(), rr.quotient.clone()],
         coefficients: vec![Scalar::new(1), Scalar::new(0) - Scalar::new(1)],
         constant: Scalar::new(0) - Scalar::new(262144),
     };
@@ -94,10 +88,7 @@ fn rounding_zero_tail_and_real_lookup() {
         affine::Version::Variables(5),
         &s,
         &connect,
-        &[
-            md.columns[bounded_max::LEFT].clone(),
-            rd.columns[rne::ROUNDED].clone(),
-        ],
+        &[md.columns[bounded_max::LEFT].clone(), rd.quotient.clone()],
     )
     .unwrap();
     let zero = affine::Statement {
@@ -182,7 +173,7 @@ fn rounding_zero_tail_and_real_lookup() {
         19,
     )
     .unwrap();
-    rne::verify(&Direct, &s, &rr, 37, &rp).unwrap();
+    rescale::verify(&Direct, &s, &rr, 37, &rp).unwrap();
     bounded_max::verify(&Direct, &s, bounded_max::Config { bits: 25 }, &mr, &mp).unwrap();
     affine::verify(&Direct, affine::Version::Variables(5), &s, &connect, &cp).unwrap();
     affine::verify(&Direct, affine::Version::Variables(5), &s, &zero, &zp).unwrap();

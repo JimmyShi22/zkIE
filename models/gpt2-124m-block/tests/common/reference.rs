@@ -82,12 +82,28 @@ pub fn compute_row(
             .checked_sub(a)
             .and_then(|v| v.checked_mul(b))
             .ok_or("overflow")?;
-        let zi = floor_div(num, divisor)?.0;
+        let rounding_bias = if c.requantization
+            == zkie_core::protocols::division::constant_floor::Rounding::Floor
+        {
+            0
+        } else {
+            divisor / 2
+        };
+        let zi = floor_div(num + rounding_bias, divisor)?.0;
         let gn = g.checked_mul(zi).ok_or("overflow")?;
-        let yi = floor_div(gn, affine_divisor)?
-            .0
-            .checked_add(bias)
-            .ok_or("overflow")?;
+        let yi = floor_div(
+            gn + if c.requantization
+                == zkie_core::protocols::division::constant_floor::Rounding::Floor
+            {
+                0
+            } else {
+                affine_divisor / 2
+            },
+            affine_divisor,
+        )?
+        .0
+        .checked_add(bias)
+        .ok_or("overflow")?;
         z.push(zi);
         y.push(yi);
     }
@@ -146,6 +162,7 @@ mod tests {
         let gamma = vec![256; FEATURES];
         let beta = vec![0; FEATURES];
         let c = Config {
+            requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
             fx: 8,
             input_bits: 12,
             sqrt_bits: 40,
@@ -165,6 +182,7 @@ mod tests {
     #[test]
     fn errors() {
         let c = Config {
+            requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
             fx: 8,
             input_bits: 12,
             sqrt_bits: 40,

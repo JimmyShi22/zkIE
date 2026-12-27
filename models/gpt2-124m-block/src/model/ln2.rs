@@ -2,14 +2,14 @@
 use super::{block::Input, layer_norm};
 use crate::config::Config;
 use zkie_core::pcs::whir::Parameters;
-use zkie_graph::node::op_node::rescale::{linked, nearest_even as rne};
+use zkie_graph::node::op_node::rescale::{configured as rescale, linked};
 
 pub(crate) struct Component {
     tokens: usize,
     config: Config,
     beta: Vec<i64>,
     pub(crate) inner: layer_norm::LayerNormComponent,
-    pub(crate) rescale: rne::Config,
+    pub(crate) rescale: rescale::Config,
     timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
 }
 pub(crate) struct Witness {
@@ -17,7 +17,7 @@ pub(crate) struct Witness {
     pub(crate) output: layer_norm::Output,
     pub(crate) inner: layer_norm::Witness,
     pub(crate) remainder: Vec<i64>,
-    conversions: Vec<rne::Witness>,
+    conversions: Vec<rescale::Witness>,
 }
 impl Component {
     pub(crate) fn new(
@@ -33,15 +33,9 @@ impl Component {
         crate::config::validate_layer_norm(config, 768)?;
         let target = u8::try_from(config.fx).map_err(|_| "ln2 precision")?;
         let min = crate::config::input_min(config);
-        let shift = residual_fraction_bits
-            .checked_sub(target)
-            .ok_or("ln2 rescale precision")?;
-        let rescale = rne::Config::new(
+        let rescale = rescale::Config::new(
             residual_fraction_bits,
             target,
-            crate::config::input_width(config)
-                .checked_add(shift)
-                .ok_or("ln2 width")?,
             min,
             crate::config::input_width(config),
         )?;
@@ -126,7 +120,7 @@ impl Component {
                 layout.features_per_chunk,
                 chunk,
             )?;
-            let w = rne::compute(&values, self.rescale)?;
+            let w = rescale::compute(&values, self.rescale)?;
             for row in 0..self.tokens {
                 for col in 0..layout.features_per_chunk {
                     quotient[row][chunk * layout.features_per_chunk + col] =
@@ -169,7 +163,7 @@ impl Component {
     }
 }
 
-// LN input is shared by its consumers and the nearest-even relation. The outer caller must
+// LN input is shared by its consumers and the nearest (ties toward +infinity) relation. The outer caller must
 // close the returned residual claim against its producer.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Proof {
@@ -179,7 +173,7 @@ pub(crate) struct Proof {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 struct FloorProof {
-    proof: rne::Proof,
+    proof: rescale::Proof,
     quotient_merge: zkie_engine::execution::claims::Reduction,
 }
 
@@ -291,14 +285,17 @@ impl Component {
             return Err("ln2 binding");
         }
         let mut result = binding.to_vec();
-        result.extend_from_slice(b"ln2-rne-virtual-quotient-v1");
+        result.extend_from_slice(b"ln2-rescale-offset-virtual-quotient-v2");
         for bytes in floors {
             result.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
             result.extend_from_slice(&bytes);
         }
         Ok(result)
     }
-    fn prepared_binding(binding: &[u8], floors: &[rne::Prepared]) -> Result<Vec<u8>, &'static str> {
+    fn prepared_binding(
+        binding: &[u8],
+        floors: &[rescale::Prepared],
+    ) -> Result<Vec<u8>, &'static str> {
         let entries = floors
             .iter()
             .map(|f| bincode::serialize(&f.proof).map_err(|_| "ln2 binding encoding"))
@@ -376,9 +373,9 @@ impl Component {
             let w = witness
                 .conversions
                 .get(chunk)
-                .ok_or("missing RNE witness")?;
+                .ok_or("missing rescale witness")?;
             let b = linked::chunk_binding(binding, chunk)?;
-            let (p, range_claim) = rne::prepare(&backend, self.rescale, w, &b)?;
+            let (p, range_claim) = rescale::prepare(&backend, self.rescale, w, &b)?;
             quotients.push(w.quotient.clone());
             prepared.push(p);
             range_claims.push(range_claim);
@@ -428,7 +425,7 @@ impl Component {
             let (claim, quotient_merge) =
                 zkie_engine::execution::claims::prove(&backend, &scope, key, &consumers, &table)?;
             shared_merge_ns += merge_started.elapsed().as_nanos();
-            let (proof, source) = rne::prove(&backend, self.rescale, p, &claim, &b)?;
+            let (proof, source) = rescale::prove(&backend, self.rescale, p, &claim, &b)?;
             source_claims.push(linked::lift_chunk_claim(
                 zkie_core::protocols::multipoint::Evaluation {
                     point: source.point,
@@ -517,7 +514,7 @@ impl Component {
         let mut shared_merge_ns = 0u128;
         for (chunk, floor) in proof.floors.iter().enumerate() {
             let b = linked::chunk_binding(binding, chunk)?;
-            let range = rne::verify_ranges(&backend, self.rescale, &floor.proof, &b)?;
+            let range = rescale::verify_ranges(&backend, self.rescale, &floor.proof, &b)?;
             let mut consumers = pending[chunk].clone();
             if !skip.is_empty() {
                 if skip.len() != layout.chunks {
@@ -542,7 +539,7 @@ impl Component {
                 &floor.quotient_merge,
             )?;
             shared_merge_ns += merge_started.elapsed().as_nanos();
-            let source = rne::verify(&backend, self.rescale, &floor.proof, &quotient, &b)?;
+            let source = rescale::verify(&backend, self.rescale, &floor.proof, &quotient, &b)?;
             source_claims.push(linked::lift_chunk_claim(
                 zkie_core::protocols::multipoint::Evaluation {
                     point: source.point,

@@ -1,7 +1,9 @@
 //! EXP-table building block for causal Softmax; this is not a complete node.
 //! The caller must bind the input/output roots, authenticated table, tensor
 //! layout, causal mask, C selection, and all outstanding graph claims.
-use super::{rne_score as rne, EXP_CLIP_MAGNITUDE, PROBABILITY_FRACTION_BITS, SCORE_FRACTION_BITS};
+use super::{
+    requantize as rescale, EXP_CLIP_MAGNITUDE, PROBABILITY_FRACTION_BITS, SCORE_FRACTION_BITS,
+};
 use crate::node::data_node::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{
@@ -12,8 +14,8 @@ use zkie_core::protocols::{
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct LookupProof {
-    rounded: rne::Roots,
-    rounded_proof: rne::Proof,
+    rounded: rescale::Roots,
+    rounded_proof: rescale::Proof,
     clamped: bounded_max::PublicConstantRoots,
     clamped_proof: bounded_max::PublicConstantProof,
     offset_proof: affine::Proof,
@@ -25,7 +27,7 @@ pub struct LookupProof {
 }
 impl LookupProof {
     pub fn input_root(&self) -> Option<&Commitment> {
-        self.rounded.columns.get(rne::INPUT)
+        Some(&self.rounded.numerator)
     }
     pub fn output_root(&self) -> &Commitment {
         &self.value_root
@@ -59,15 +61,12 @@ fn checked(bits: u8, small: &Backend, wide: &Backend) -> Result<(usize, usize, i
     Ok((n, wide_len, cutoff as i64))
 }
 fn offset_statement(
-    r: &rne::Roots,
+    r: &rescale::Roots,
     m: &bounded_max::PublicConstantRoots,
     cutoff: i64,
 ) -> Result<affine::Statement, &'static str> {
     Ok(affine::Statement {
-        roots: vec![
-            m.column(bounded_max::LEFT)?.clone(),
-            r.columns[rne::ROUNDED].clone(),
-        ],
+        roots: vec![m.column(bounded_max::LEFT)?.clone(), r.quotient.clone()],
         coefficients: vec![Scalar::new(1), Scalar::new(0) - Scalar::new(1)],
         constant: Scalar::new(0) - Scalar::new(cutoff as u64),
     })
@@ -143,9 +142,9 @@ pub fn prove_lookup_reusing_table_precision(
     {
         return Err("softmax lookup input");
     }
-    let rw = rne::compute(delta, SCORE_FRACTION_BITS - bits)?;
-    let (rr, rd) = rne::commit_witness(small, &rw)?;
-    let rp = rne::prove(
+    let rw = rescale::compute(delta, SCORE_FRACTION_BITS - bits)?;
+    let (rr, rd) = rescale::commit_witness(small, &rw)?;
+    let rp = rescale::prove(
         &GraphBoundary,
         small,
         &rr,
@@ -153,10 +152,7 @@ pub fn prove_lookup_reusing_table_precision(
         &rw,
         SCORE_FRACTION_BITS - bits,
     )?;
-    let shifted: Vec<i64> = rw.columns[rne::ROUNDED]
-        .iter()
-        .map(|&v| v + cutoff)
-        .collect();
+    let shifted: Vec<i64> = rw.quotient.iter().map(|&v| v + cutoff).collect();
     let max_config = bounded_max::Config { bits: bits + 11 };
     let mw = bounded_max::compute(&shifted, &vec![0; n], max_config)?;
     let (mr, md) = bounded_max::commit_public_constant(small, &mw, max_config, 0)?;
@@ -168,10 +164,7 @@ pub fn prove_lookup_reusing_table_precision(
         affine::Version::Variables(small.num_variables()),
         small,
         &offset,
-        &[
-            md.column(bounded_max::LEFT)?.clone(),
-            rd.columns[rne::ROUNDED].clone(),
-        ],
+        &[md.column(bounded_max::LEFT)?.clone(), rd.quotient.clone()],
     )?;
     let index_i64 = &mw.columns[bounded_max::OUTPUT];
     let indices: Vec<usize> = index_i64.iter().map(|&v| v as usize).collect();
@@ -225,7 +218,7 @@ pub fn prove_lookup_reusing_table_precision(
         binding,
     )?;
     let witness = LookupWitness {
-        input: rd.columns[rne::INPUT].clone(),
+        input: rd.numerator.clone(),
         output: value_data,
     };
     Ok((
@@ -259,7 +252,7 @@ pub fn verify_lookup(
     if binding.is_empty() || &p.lookup_roots.table != expected_table {
         return Err("softmax table binding");
     }
-    rne::verify(
+    rescale::verify(
         &GraphBoundary,
         small,
         &p.rounded,

@@ -98,6 +98,7 @@ pub(crate) fn spec(
                 ("fb", c.fb as u64),
                 ("fy", c.fy as u64),
                 ("k", c.k as u64),
+                ("requantization", c.requantization as u64),
                 ("epsilon", c.epsilon as u64),
                 ("target", c.target as u64),
                 ("lmin", c.l_min as u64),
@@ -177,7 +178,7 @@ pub(crate) fn spec(
         model.extend(n.to_le_bytes());
     }
     let c = config;
-    let rules=format!("kind={kind:?};tokens={};features={};N={};fx={};fg={};fb={};fy={};k={};E={};T={};Lmin={};input-width={};B-width={};output-limit={};floor;native-row-feature-roots-v1",layout.tokens,layout.features_per_chunk,layout.features_per_chunk*layout.chunks,c.fx,c.fg,c.fb,c.fy,c.k,c.epsilon,c.target,c.l_min,input_width(c),b_width(c),output_limit(c)).into_bytes();
+    let rules=format!("kind={kind:?};tokens={};features={};N={};fx={};fg={};fb={};fy={};k={};E={};T={};Lmin={};input-width={};B-width={};output-limit={};requantization={:?};native-row-feature-roots-v2",layout.tokens,layout.features_per_chunk,layout.features_per_chunk*layout.chunks,c.fx,c.fg,c.fb,c.fy,c.k,c.epsilon,c.target,c.l_min,input_width(c),b_width(c),output_limit(c),c.requantization).into_bytes();
     let mut spec = CompiledSpec {
         shape_authority: None,
         approved_graph: built.plan.topology_bytes()?,

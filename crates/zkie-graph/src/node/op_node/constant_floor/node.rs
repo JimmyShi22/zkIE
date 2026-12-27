@@ -35,8 +35,8 @@ impl Relation for ConstantFloor {
             return Err("constant floor numerator range");
         }
         let d = 1i128 << c.shift;
-        let lo = a.lo.div_euclid(d);
-        let hi = a.hi.div_euclid(d);
+        let lo = (a.lo + i128::from(c.offset)).div_euclid(d);
+        let hi = (a.hi + i128::from(c.offset)).div_euclid(d);
         let qhi = i128::from(c.quotient_min) + (1i128 << c.quotient_bits) - 1;
         if lo < i128::from(c.quotient_min) || hi > qhi {
             return Err("constant floor quotient range");
@@ -60,17 +60,18 @@ impl Relation for ConstantFloor {
         vec![self.numerator]
     }
     fn numeric_version(&self) -> Option<&'static [u8]> {
-        Some(b"constant-floor-pow2-v1")
+        Some(b"rescale-pow2-offset-v2")
     }
     fn numeric_configuration(&self) -> Vec<u8> {
         let c = self.config;
         let mut v = vec![c.shift, c.numerator_bits, c.quotient_bits];
+        v.extend(c.offset.to_le_bytes());
         v.extend(c.numerator_min.to_le_bytes());
         v.extend(c.quotient_min.to_le_bytes());
         v
     }
     fn bind(&self, c: &mut Context) {
-        c.append(b"node-type", b"constant-floor-pow2-v1");
+        c.append(b"node-type", b"rescale-pow2-offset-v2");
         c.append(b"config", &self.numeric_configuration());
     }
     fn compute(&self, s: &mut ComputeState) -> Result<(), &'static str> {

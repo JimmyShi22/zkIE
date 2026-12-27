@@ -48,40 +48,22 @@ pub fn verify_virtual(
     core::verify_virtual(&GraphBoundary, b, config, roots, proof, binding)
 }
 
-/// A floor relation whose numerator and quotient are both virtual. The caller
-/// must merge the returned quotient range claim with every quotient consumer,
-/// then route the returned numerator claim to the numerator's producer.
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct VirtualQuotientProof {
-    pub remainder: zkie_core::pcs::whir::Commitment,
-    pub quotient_range: zkie_core::protocols::range::VirtualProof,
-    pub remainder_range: zkie_core::protocols::range::Proof,
-    pub remainder_value: zkie_core::pcs::whir::Scalar,
-    pub remainder_opening: zkie_core::pcs::whir::Opening,
-}
-pub struct VirtualQuotientPrepared {
-    pub remainder: zkie_core::pcs::whir::Commitment,
-    pub remainder_data: zkie_core::pcs::whir::ProverData,
-    pub quotient_range: zkie_core::protocols::range::VirtualProof,
-    pub remainder_range: zkie_core::protocols::range::Proof,
-}
+pub use core::virtual_output::{
+    Prepared as VirtualQuotientPrepared, Proof as VirtualQuotientProof,
+};
+type C = crate::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>;
 pub fn virtual_quotient_binding(
-    binding: &[u8],
-    root: &zkie_core::pcs::whir::Commitment,
+    base: &[u8],
+    cfg: Config,
+    p: &core::virtual_output::PreparedProof,
 ) -> Result<Vec<u8>, &'static str> {
-    if binding.is_empty() {
-        return Err("floor binding");
-    }
-    let mut result = binding.to_vec();
-    result.extend_from_slice(b"zkie-floor-virtual-quotient-v1");
-    result.extend(bincode::serialize(root).map_err(|_| "floor root encoding")?);
-    Ok(result)
+    core::virtual_output::binding(base, cfg, p)
 }
 pub fn prepare_virtual_quotient(
     b: &Backend,
-    cfg: Config,
-    witness: &Witness,
-    binding: &[u8],
+    c: Config,
+    w: &Witness,
+    base: &[u8],
 ) -> Result<
     (
         VirtualQuotientPrepared,
@@ -89,162 +71,65 @@ pub fn prepare_virtual_quotient(
     ),
     &'static str,
 > {
-    use zkie_core::protocols::range;
-    cfg.validate()?;
-    if !cfg.numerator_range_implied()?
-        || witness.quotient.len() != (1usize << b.num_variables())
-        || witness.remainder.len() != witness.quotient.len()
-    {
-        return Err("virtual quotient floor shape");
-    }
-    let table: Vec<_> = witness
-        .remainder
-        .iter()
-        .copied()
-        .map(range::signed)
-        .collect();
-    let (remainder, remainder_data) = b
-        .commit(&table, &mut b.context())
-        .map_err(|_| "floor remainder commit")?;
-    let scope = virtual_quotient_binding(binding, &remainder)?;
-    let (quotient_range, claim) = range::prove_virtual_bound(
-        &GraphBoundary,
-        b,
-        &witness.quotient,
-        cfg.quotient_min,
-        cfg.quotient_bits,
-        &scope,
-    )?;
-    let remainder_range = range::prove_bound(
-        &GraphBoundary,
-        b,
-        &remainder,
-        remainder_data.clone(),
-        &witness.remainder,
-        0,
-        cfg.shift,
-        &scope,
-    )?;
-    Ok((
-        VirtualQuotientPrepared {
-            remainder,
-            remainder_data,
-            quotient_range,
-            remainder_range,
-        },
-        claim,
-    ))
+    core::virtual_output::prepare(&GraphBoundary, b, w, c, base)
 }
 pub fn verify_virtual_quotient_ranges(
     b: &Backend,
-    cfg: Config,
-    proof: &VirtualQuotientProof,
-    binding: &[u8],
+    c: Config,
+    p: &VirtualQuotientProof,
+    base: &[u8],
 ) -> Result<zkie_core::protocols::multipoint::Evaluation, &'static str> {
-    use zkie_core::protocols::range;
-    cfg.validate()?;
-    if !cfg.numerator_range_implied()? {
-        return Err("floor bound");
-    }
-    let scope = virtual_quotient_binding(binding, &proof.remainder)?;
-    let claim = range::verify_virtual_bound(
-        &GraphBoundary,
-        b,
-        cfg.quotient_min,
-        cfg.quotient_bits,
-        &proof.quotient_range,
-        &scope,
-    )?;
-    range::verify_bound(
-        &GraphBoundary,
-        b,
-        &proof.remainder,
-        0,
-        cfg.shift,
-        &proof.remainder_range,
-        &scope,
-    )?;
-    Ok(claim)
+    core::virtual_output::verify_prepared(&GraphBoundary, b, c, &p.prepared, base)
 }
 pub fn prove_virtual_quotient_opening(
     b: &Backend,
-    cfg: Config,
-    prepared: VirtualQuotientPrepared,
-    claim: &crate::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>,
-    binding: &[u8],
-) -> Result<
-    (
-        VirtualQuotientProof,
-        crate::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>,
-    ),
-    &'static str,
-> {
-    use zkie_core::pcs::whir::Scalar;
-    use zkie_core::protocols::{
-        opening::OpeningRole,
-        tensor::{axis_map::AxisMap, broadcast},
-    };
-    let scope = virtual_quotient_binding(binding, &prepared.remainder)?;
-    let map = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
-    let (value, opening) = broadcast::prove_native(
+    c: Config,
+    p: VirtualQuotientPrepared,
+    q: &C,
+    base: &[u8],
+) -> Result<(VirtualQuotientProof, C), &'static str> {
+    let (p, q) = core::virtual_output::prove(
         &GraphBoundary,
         b,
-        OpeningRole::Dynamic,
-        &prepared.remainder,
-        &prepared.remainder_data,
-        &map,
-        &claim.point,
-        &scope,
-    )?;
-    let source = crate::Claim {
-        point: claim.point.clone(),
-        value: claim.value * Scalar::new(1u64 << cfg.shift) + value,
-    };
-    Ok((
-        VirtualQuotientProof {
-            remainder: prepared.remainder,
-            quotient_range: prepared.quotient_range,
-            remainder_range: prepared.remainder_range,
-            remainder_value: value,
-            remainder_opening: opening,
+        c,
+        p,
+        &zkie_core::protocols::multipoint::Evaluation {
+            point: q.point.clone(),
+            value: q.value,
         },
-        source,
+        base,
+    )?;
+    Ok((
+        p,
+        C {
+            point: q.point,
+            value: q.value,
+        },
     ))
 }
 pub fn verify_virtual_quotient_opening(
     b: &Backend,
-    cfg: Config,
-    proof: &VirtualQuotientProof,
-    claim: &crate::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>,
-    binding: &[u8],
-) -> Result<
-    crate::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>,
-    &'static str,
-> {
-    use zkie_core::pcs::whir::Scalar;
-    use zkie_core::protocols::{
-        opening::OpeningRole,
-        tensor::{axis_map::AxisMap, broadcast},
-    };
-    let scope = virtual_quotient_binding(binding, &proof.remainder)?;
-    let map = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
-    broadcast::verify_native(
+    c: Config,
+    p: &VirtualQuotientProof,
+    q: &C,
+    base: &[u8],
+) -> Result<C, &'static str> {
+    let q = core::virtual_output::verify(
         &GraphBoundary,
         b,
-        OpeningRole::Dynamic,
-        &proof.remainder,
-        &map,
-        &claim.point,
-        proof.remainder_value,
-        &scope,
-        &proof.remainder_opening,
+        c,
+        p,
+        &zkie_core::protocols::multipoint::Evaluation {
+            point: q.point.clone(),
+            value: q.value,
+        },
+        base,
     )?;
-    Ok(crate::Claim {
-        point: claim.point.clone(),
-        value: claim.value * Scalar::new(1u64 << cfg.shift) + proof.remainder_value,
+    Ok(C {
+        point: q.point,
+        value: q.value,
     })
 }
-
 #[cfg(test)]
 mod virtual_quotient_tests {
     use super::*;
@@ -272,6 +157,7 @@ mod virtual_quotient_tests {
         })
         .unwrap();
         let cfg = Config {
+            offset: 0,
             shift: 5,
             numerator_min: -512,
             numerator_bits: 10,
@@ -297,7 +183,7 @@ mod virtual_quotient_tests {
         assert_eq!(checked.value, source.value);
         assert_eq!(checked.value, eval(&values, &checked.point));
         assert!(verify_virtual_quotient_ranges(&b, cfg, &proof, b"other").is_err());
-        proof.remainder_value += Scalar::new(1);
+        proof.value += Scalar::new(1);
         assert!(verify_virtual_quotient_opening(&b, cfg, &proof, &claim, b"floor-test").is_err());
     }
     #[test]
@@ -336,7 +222,7 @@ mod virtual_quotient_tests {
         assert_eq!(checked.value, source.value);
         assert_eq!(checked.value, eval(&values, &checked.point));
         assert!(verify_virtual_quotient_ranges(&b, cfg, &proof, b"different-request").is_err());
-        proof.remainder_value += Scalar::new(1);
+        proof.value += Scalar::new(1);
         assert!(verify_virtual_quotient_opening(&b, cfg, &proof, &claim, b"ln2-q51-q12").is_err());
     }
 }

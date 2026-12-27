@@ -16,6 +16,7 @@ fn floor(g: &mut Builder, x: Slot, shift: u8, bits: u8, qbits: u8) -> Slot {
     g.floor_div_const(
         x,
         constant_floor::Config {
+            offset: 0,
             shift,
             numerator_min: 0,
             numerator_bits: bits,

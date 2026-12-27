@@ -1,7 +1,7 @@
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
 use zkie_core::protocols::opening::{OpeningBoundary, OpeningRole};
 use zkie_core::{OpeningProver, OpeningVerifier};
-use zkie_graph::node::op_node::causal_softmax::rne_score as rne;
+use zkie_graph::node::op_node::causal_softmax::requantize as rescale;
 struct Direct;
 impl OpeningBoundary for Direct {
     fn open(
@@ -50,47 +50,38 @@ fn negative_q51_rounding_ties_and_bounds() {
             -((1i64 << 61) + (1i64 << 55)),
         ];
         let z: Vec<_> = (0..32).map(|i| cases[i % cases.len()]).collect();
-        let w = rne::compute(&z, shift).unwrap();
-        assert_eq!(w.columns[1][2], 0);
-        assert_eq!(w.columns[1][5], -2);
-        assert_eq!(w.columns[1][6], -2);
-        let (roots, data) = rne::commit_witness(&b, &w).unwrap();
-        let proof = rne::prove(&Direct, &b, &roots, &data, &w, shift).unwrap();
-        assert!(rne::verify(&Direct, &b, &roots, shift, &proof).is_ok());
-        let mut changed = w.columns[0].clone();
+        let w = rescale::compute(&z, shift).unwrap();
+        assert_eq!(w.quotient[2], 0);
+        assert_eq!(w.quotient[5], -1);
+        assert_eq!(w.quotient[6], -2);
+        let (roots, data) = rescale::commit_witness(&b, &w).unwrap();
+        let proof = rescale::prove(&Direct, &b, &roots, &data, &w, shift).unwrap();
+        assert!(rescale::verify(&Direct, &b, &roots, shift, &proof).is_ok());
+        let mut changed = w.numerator.clone();
         changed[0] = -1;
         let changed: Vec<_> = changed
             .iter()
             .map(|&v| zkie_core::protocols::range::signed(v))
             .collect();
         let (bad, _) = b.commit(&changed, &mut b.context()).unwrap();
-        let mut wrong = rne::Roots {
-            columns: roots.columns.clone(),
+        let wrong = rescale::Roots {
+            numerator: bad,
+            quotient: roots.quotient.clone(),
+            remainder: roots.remainder.clone(),
         };
-        wrong.columns[0] = bad;
-        assert!(rne::verify(&Direct, &b, &wrong, shift, &proof).is_err());
-        let mut bad = rne::compute(&z, shift).unwrap();
-        // −half = −1*scale + half; odd quotient is forbidden at a tie.
-        for (col, value) in [
-            (1, -1),
-            (2, half),
-            (3, -1),
-            (4, 1),
-            (5, 2 * half - 1),
-            (6, -1),
-            (7, 2 * half - 1),
-            (8, -1),
-        ] {
-            bad.columns[col][2] = value;
-        }
-        let (br, bd) = rne::commit_witness(&b, &bad).unwrap();
-        assert!(rne::prove(&Direct, &b, &br, &bd, &bad, shift).is_err());
+        assert!(rescale::verify(&Direct, &b, &wrong, shift, &proof).is_err());
+        let mut bad = rescale::compute(&z, shift).unwrap();
+        // At -half nearest-up is zero. Trying -1 requires R=scale, excluded.
+        bad.quotient[2] = -1;
+        bad.remainder[2] = 2 * half;
+        let (br, bd) = rescale::commit_witness(&b, &bad).unwrap();
+        assert!(rescale::prove(&Direct, &b, &br, &bd, &bad, shift).is_err());
     }
 }
 
 #[test]
 #[ignore = "requires real score and C fixtures; large serial proof"]
-fn real_q51_tensor_rne() {
+fn real_q51_tensor_rescale() {
     fn read(path: &std::path::Path) -> Vec<i64> {
         std::fs::read(path)
             .unwrap()
@@ -121,13 +112,13 @@ fn real_q51_tensor_rne() {
         pow_bits: 10,
     })
     .unwrap();
-    let w = rne::compute(&z, shift).unwrap();
-    let (roots, data) = rne::commit_witness(&b, &w).unwrap();
+    let w = rescale::compute(&z, shift).unwrap();
+    let (roots, data) = rescale::commit_witness(&b, &w).unwrap();
     let t = std::time::Instant::now();
-    let proof = rne::prove(&Direct, &b, &roots, &data, &w, shift).unwrap();
+    let proof = rescale::prove(&Direct, &b, &roots, &data, &w, shift).unwrap();
     eprintln!("rne_q{bits}_prove={:?} lanes={}", t.elapsed(), z.len());
     let t = std::time::Instant::now();
-    rne::verify(&Direct, &b, &roots, shift, &proof).unwrap();
+    rescale::verify(&Direct, &b, &roots, shift, &proof).unwrap();
     eprintln!("rne_q{bits}_verify={:?}", t.elapsed());
 }
 

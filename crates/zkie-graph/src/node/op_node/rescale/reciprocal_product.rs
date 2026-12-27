@@ -108,6 +108,7 @@ pub fn append(
     let h = g.floor_div_const(
         input,
         constant_floor::Config {
+            offset: 0,
             shift: p.split,
             numerator_min: cfg.input_min,
             numerator_bits: cfg.input_bits,
@@ -122,6 +123,7 @@ pub fn append(
     let carry = g.floor_div_const(
         low_product,
         constant_floor::Config {
+            offset: 0,
             shift: p.split,
             numerator_min: 0,
             numerator_bits: p.split + p.multiplier_bits,
@@ -136,6 +138,7 @@ pub fn append(
     let quotient = g.floor_div_const(
         combined,
         constant_floor::Config {
+            offset: 0,
             shift: p.high_shift,
             numerator_min: -(1i64 << (p.high_numerator_bits - 1)),
             numerator_bits: p.high_numerator_bits,

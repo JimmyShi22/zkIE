@@ -100,6 +100,7 @@ impl FrozenNodeConfigs {
                         out.push(match rounding {
                             Rounding::Exact => 0,
                             Rounding::NearestTiesEven => 1,
+                            Rounding::NearestTiesPositiveInfinity => 2,
                         });
                     }
                     Parameter::Unsigned(v) => {

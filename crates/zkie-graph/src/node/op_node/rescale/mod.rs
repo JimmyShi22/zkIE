@@ -10,12 +10,7 @@ pub enum Conversion {
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
-pub(crate) struct ExactUpProof {
-    root: Commitment,
-    range: zkie_core::protocols::range::Proof,
-    opening: Opening,
-    value: Scalar,
-}
+pub(crate) struct ExactUpProof;
 
 impl Conversion {
     /// Check a producer range against the constrained quotient/remainder range.
@@ -34,8 +29,10 @@ impl Conversion {
             return Err("linked source range");
         }
         let d = 1i128 << c.shift;
-        let lo = i128::from(c.quotient_min) * d;
-        let hi = (i128::from(c.quotient_min) + (1i128 << c.quotient_bits) - 1) * d + d - 1;
+        let lo = i128::from(c.quotient_min) * d - i128::from(c.offset);
+        let hi = (i128::from(c.quotient_min) + (1i128 << c.quotient_bits) - 1) * d + d
+            - 1
+            - i128::from(c.offset);
         let center = crate::numeric::contract::CENTERED_MAX;
         if i128::from(source_min) < -center
             || i128::from(source_max) > center
@@ -47,6 +44,24 @@ impl Conversion {
         Ok(())
     }
 
+    pub fn checked_down(
+        source: u8,
+        target: u8,
+        min: i64,
+        bits: u8,
+        rounding: zkie_core::protocols::division::constant_floor::Rounding,
+    ) -> Result<Self, &'static str> {
+        let Self::FloorDown(mut c) = Self::checked_floor_down(source, target, min, bits)? else {
+            return Err("rescale conversion");
+        };
+        c.offset = rounding.offset(c.shift)?;
+        c.numerator_min = c
+            .numerator_min
+            .checked_sub(c.offset)
+            .ok_or("rescale minimum")?;
+        c.validate()?;
+        Ok(Self::FloorDown(c))
+    }
     /// Construct Euclidean downscaling from port precision and quotient bounds.
     /// The caller must bind and enforce the resulting numerator range.
     pub fn checked_floor_down(
@@ -69,6 +84,7 @@ impl Conversion {
             .checked_mul(1i128 << shift)
             .ok_or("rescale bound")?;
         let config = FloorConfig {
+            offset: 0,
             shift,
             numerator_min: i64::try_from(minimum).map_err(|_| "rescale bound")?,
             numerator_bits,
@@ -94,8 +110,7 @@ impl Rescale {
     pub fn validate(&self) -> Result<(), &'static str> {
         match self.conversion {
             Conversion::ExactUp { shift, min, width }
-                if shift > 0
-                    && shift <= 30
+                if shift <= 30
                     && self.source_fraction_bits.checked_add(shift)
                         == Some(self.target_fraction_bits) =>
             {
@@ -157,7 +172,7 @@ impl Relation for Rescale {
         vec![self.input]
     }
     fn numeric_version(&self) -> Option<&'static [u8]> {
-        Some(b"rescale-v1")
+        Some(b"rescale-offset-v2")
     }
     fn numeric_configuration(&self) -> Vec<u8> {
         let mut result = vec![self.source_fraction_bits, self.target_fraction_bits];
@@ -210,7 +225,7 @@ impl Relation for Rescale {
         Ok(())
     }
     fn bind(&self, ctx: &mut Context) {
-        ctx.append(b"node-type", b"rescale-v1");
+        ctx.append(b"node-type", b"rescale-offset-v2");
         ctx.append(b"config", &self.numeric_configuration());
     }
     fn infer_numeric_bounds(
@@ -267,40 +282,11 @@ impl Relation for Rescale {
         self.validate()?;
         match self.conversion {
             Conversion::FloorDown(c) => self.floor(c).prove(state),
-            Conversion::ExactUp { shift, min, width } => {
+            Conversion::ExactUp { shift, .. } => {
                 let claim = state.take(self.out)?;
-                let table = state.table(self.input)?.to_vec();
-                let values: Vec<_> = table.iter().copied().map(to_signed).collect();
-                let b = state.backend;
-                let (root, data) = b
-                    .commit(&table, &mut b.context())
-                    .map_err(|_| "rescale commit")?;
-                let range = zkie_core::protocols::range::prove(
-                    &crate::node::data_node::GraphBoundary,
-                    b,
-                    &root,
-                    data.clone(),
-                    &values,
-                    min,
-                    width,
-                )?;
-                let ctx = state.transcript()?;
-                b.bind_commitment(&root, ctx).map_err(|_| "rescale bind")?;
-                let (opening, value) = crate::node::data_node::whir_open(
-                    b,
-                    DataKind::Dynamic,
-                    &root,
-                    data,
-                    &claim.point,
-                    ctx,
-                )?;
+                let value = claim.value / Scalar::new(1u64 << shift);
                 self.apply_up(state, claim, value, shift)?;
-                Ok(Rc::new(ExactUpProof {
-                    root,
-                    range,
-                    opening,
-                    value,
-                }))
+                Ok(Rc::new(ExactUpProof))
             }
         }
     }
@@ -308,33 +294,13 @@ impl Relation for Rescale {
         self.validate()?;
         match self.conversion {
             Conversion::FloorDown(c) => self.floor(c).verify(state, proof),
-            Conversion::ExactUp { shift, min, width } => {
-                let proof = proof
+            Conversion::ExactUp { shift, .. } => {
+                proof
                     .downcast_ref::<ExactUpProof>()
                     .ok_or("rescale proof")?;
                 let claim = state.take(self.out)?;
-                let b = state.backend;
-                zkie_core::protocols::range::verify(
-                    &crate::node::data_node::GraphBoundary,
-                    b,
-                    &proof.root,
-                    min,
-                    width,
-                    &proof.range,
-                )?;
-                let ctx = state.transcript()?;
-                b.bind_commitment(&proof.root, ctx)
-                    .map_err(|_| "rescale bind")?;
-                crate::node::data_node::whir_verify(
-                    b,
-                    DataKind::Dynamic,
-                    &proof.root,
-                    &claim.point,
-                    &proof.value,
-                    &proof.opening,
-                    ctx,
-                )?;
-                self.apply_up(state, claim, proof.value, shift)
+                let value = claim.value / Scalar::new(1u64 << shift);
+                self.apply_up(state, claim, value, shift)
             }
         }
     }
@@ -386,6 +352,7 @@ mod tests {
             source_fraction_bits: 12,
             target_fraction_bits: 8,
             conversion: Conversion::FloorDown(FloorConfig {
+                offset: 0,
                 shift: 4,
                 numerator_min: -1024,
                 numerator_bits: 11,
@@ -395,7 +362,7 @@ mod tests {
         };
         let mut config = NodeConfig {
             instance: 1,
-            relation: "rescale-v1".into(),
+            relation: "rescale-offset-v2".into(),
             parameters: vec![
                 ("input-0".into(), fixed(12, -1024, 1023)),
                 ("output".into(), fixed(8, -64, 63)),
@@ -424,4 +391,4 @@ pub mod linked;
 
 pub mod floor;
 
-pub mod nearest_even;
+pub mod configured;

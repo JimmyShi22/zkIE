@@ -66,7 +66,7 @@ impl Linear {
         }
         let mut output = vec![0; c.rows * c.output_features];
         let mut accumulators = vec![0; c.rows * c.output_features];
-        let divisor = 1i128 << self.bounds.right_shift;
+
         for row in 0..c.rows {
             for col in 0..c.output_features {
                 let mut sum = 0i128;
@@ -76,9 +76,14 @@ impl Linear {
                 }
                 accumulators[row * c.output_features + col] =
                     i64::try_from(sum).map_err(|_| "linear accumulator overflow")?;
-                output[row * c.output_features + col] =
-                    i64::try_from(sum.div_euclid(divisor) + i128::from(bias[col]))
-                        .map_err(|_| "linear output overflow")?;
+                output[row * c.output_features + col] = i64::try_from(
+                    zkie_core::protocols::division::constant_floor::requantize(
+                        sum,
+                        self.bounds.right_shift,
+                        zkie_core::protocols::division::constant_floor::Rounding::Floor,
+                    )? + i128::from(bias[col]),
+                )
+                .map_err(|_| "linear output overflow")?;
             }
         }
         Ok((output, accumulators))

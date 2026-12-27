@@ -21,7 +21,7 @@ The existing versioned proof serialization in `claim::serialization` still enume
 
 ## Tensor protocols and execution resources
 
-The reusable tensor relations, including repeated-prefix static binding, are grouped in `zkie-core/src/protocols/tensor/`. The score-specific Q51 nearest-even adapter and its fixed numeric bounds belong to Graph's causal Softmax operator; generic affine, product and range relations remain in Core. Historical graph adapters with current test or model dependencies are retained.
+The reusable tensor relations, including repeated-prefix static binding, are grouped in `zkie-core/src/protocols/tensor/`. The reusable offset rescale relation and virtual quotient/bit-sharing variants belong to Core division/constant_floor/. Graph Rescale adapts it to node boundaries; Softmax retains only its nonpositive Score contract. Generic affine, product and range relations remain in Core. Historical graph adapters with current test or model dependencies are retained.
 
 Engine `execution::resources` owns the generic shared worker pool. Core PCS runs Merkle commitment work in the supplied pool, while the Core Sumcheck and graph scheduler remain serial. Execution settings are not part of the numeric configuration or proof identity. The real model separates `config/{precision,execution}`, `graph/` specifications and `model/` lifecycle entry points. The formal real-model entry is `model/block.rs`; parameters are in `config/parameters.rs` and model-specific commitment binding is in `model/publication.rs`. Independent operator components remain available for targeted tests.
 
@@ -160,3 +160,15 @@ Graph GELU organizes its use, Engine reduces same-source consumer claims, and
 the Block composes the instances. No intermediate GELU/Linear output PCS is
 introduced. The model publication binds both projections' static parameters
 and the compiled graph; the current public output is Q26 mlp.c_proj.
+
+## Unified dynamic rescale
+The real Block uses Core's frozen x+b=2^s q+r relation: Floor has b=0;
+nearest-up has b=2^(s-1), with signed ties toward positive infinity.
+Graph Rescale is the standalone conversion node. Tensor operators invoke
+the same Core relation internally rather than mechanically expanding the DAG.
+Mathematical mean/root/inverse floor division and static table/weight rounding
+are separate semantics. Identity/upscale is exact affine reduction, with
+authenticated producer bounds and no added conversion range proof.
+A quotient's authenticated bit tensors may be reused for sign consumers;
+every virtual range/consumer claim must still close upstream. See
+../../research/step4213-unified-rescale/MATHEMATICS.md and ARCHIVE.md.

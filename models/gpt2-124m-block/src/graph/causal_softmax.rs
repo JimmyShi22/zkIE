@@ -210,10 +210,14 @@ pub(super) fn build(
             Parameter::Unsigned(u64::from_le_bytes(chunk.try_into().map_err(|_| "hash")?)),
         ));
     }
+    params.push((
+        "requantization_offset".into(),
+        Parameter::Signed(1i64 << (cfg.score_fraction_bits - cfg.exp_fraction_bits - 1)),
+    ));
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {
         instance: op.0 as u64,
-        relation: "tensor-causal-softmax-normalized-c-prefix-v4-heterogeneous-lookup".into(),
+        relation: "tensor-causal-softmax-normalized-c-prefix-v5-offset-rescale".into(),
         parameters: params,
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "softmax node config")?;
@@ -221,7 +225,7 @@ pub(super) fn build(
     spec.model
         .extend(b";causal-softmax-prefix-v4-heterogeneous-lookup");
     spec.relation_versions
-        .extend(b";round-even-v1;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1;public-constant-max-v1;virtual-range-input-v1");
+        .extend(b";rescale-half-offset-v2;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1;public-constant-max-v1;virtual-range-input-v1");
     spec.rules
         .extend(b";shared-c-with-normalization;canonical-inactive-c;causal-prefix-mask-from-length;table-tail-zero;score-q51");
     spec.static_commitments

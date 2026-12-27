@@ -22,6 +22,7 @@ fn backend_512_supports_reused_integer_relations() {
     let r = g.sqrt(q).unwrap();
     let m = g.max(r, min).unwrap();
     let cfg = zkie_core::protocols::division::constant_floor::Config {
+        offset: 0,
         shift: 2,
         numerator_min: 0,
         numerator_bits: 16,

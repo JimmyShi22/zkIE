@@ -1,4 +1,4 @@
-//! LN2 graph assembly: configured nearest-even conversion and independent LN instance.
+//! LN2 graph assembly: configured nearest (ties toward +infinity) conversion and independent LN instance.
 use super::builder::{dataspec, link, numerics};
 use crate::config::{self, Config};
 use zkie_graph::node::config::{NodeConfig, Parameter};
@@ -22,19 +22,12 @@ pub(super) fn build(
     static_roots: &[u8],
     tokens: usize,
 ) -> Result<(NodeId, NodeId, NodeId, NodeId, Vec<NodeConfig>), &'static str> {
-    use zkie_graph::node::op_node::rescale::nearest_even::Config as RneConfig;
+    use zkie_graph::node::op_node::rescale::configured::Config as RescaleConfig;
     config::validate_layer_norm(config, 768)?;
     let target = u8::try_from(config.fx).map_err(|_| "ln2 precision")?;
-    let shift = residual_port
-        .fraction_bits
-        .checked_sub(target)
-        .ok_or("ln2 rescale precision")?;
-    let floor = RneConfig::new(
+    let floor = RescaleConfig::new(
         residual_port.fraction_bits,
         target,
-        config::input_width(config)
-            .checked_add(shift)
-            .ok_or("ln2 rescale width")?,
         config::input_min(config),
         config::input_width(config),
     )?;
@@ -58,7 +51,7 @@ pub(super) fn build(
         config::input_min(config),
         -config::input_min(config) - 1,
     );
-    qp.rounding = zkie_graph::numeric::contract::Rounding::NearestTiesEven;
+    qp.rounding = zkie_graph::numeric::contract::Rounding::NearestTiesPositiveInfinity;
     let qw = link(graph, spec, q, rescale, ComputeRole::Write, qp.clone())?;
     spec.data_nodes
         .push(dataspec(q, DataSource::Virtual { producer_port: qw }, &qp));
@@ -126,11 +119,11 @@ pub(super) fn build(
     spec.static_commitments.extend_from_slice(static_roots);
     spec.rules.extend_from_slice(&ln_dag.0);
     spec.relation_versions
-        .extend(b";ln2-rescale-nearest-even-v1;ln2-tensor-v1");
+        .extend(b";ln2-rescale-nearest (ties toward +infinity)-v1;ln2-tensor-v1");
     let nodes = vec![
         NodeConfig {
             instance: rescale.0 as u64,
-            relation: "rescale-rne-virtual-quotient-v1".into(),
+            relation: "rescale-offset-virtual-quotient-v2".into(),
             parameters: vec![
                 (
                     "source_fraction".into(),
@@ -141,13 +134,14 @@ pub(super) fn build(
                     Parameter::Unsigned(u64::from(config.fx)),
                 ),
                 ("shift".into(), Parameter::Unsigned(u64::from(floor.shift))),
+                ("offset".into(), Parameter::Signed(floor.core()?.offset)),
                 (
                     "numerator_min".into(),
-                    Parameter::Signed(-(1i64 << floor.input_bits)),
+                    Parameter::Signed(floor.core()?.numerator_min),
                 ),
                 (
                     "numerator_bits".into(),
-                    Parameter::Unsigned(u64::from(floor.input_bits)),
+                    Parameter::Unsigned(u64::from(floor.core()?.numerator_bits)),
                 ),
                 ("quotient_min".into(), Parameter::Signed(floor.quotient_min)),
                 (

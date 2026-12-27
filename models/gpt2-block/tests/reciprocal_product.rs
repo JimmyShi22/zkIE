@@ -40,6 +40,7 @@ fn split_product_candidate_component_and_negatives() {
         .floor_div_const(
             shifted,
             constant_floor::Config {
+                offset: 0,
                 shift: 18,
                 numerator_min: 0,
                 numerator_bits: 18,
@@ -126,6 +127,7 @@ fn split_product_candidate_component_and_negatives() {
         .floor_div_const(
             shifted,
             constant_floor::Config {
+                offset: 0,
                 shift: 18,
                 numerator_min: 0,
                 numerator_bits: 18,

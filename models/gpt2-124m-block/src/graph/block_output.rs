@@ -3,7 +3,7 @@ use super::builder::{dataspec, link, numerics};
 use zkie_graph::{
     node::{
         config::{NodeConfig, Parameter},
-        op_node::{linear::Linear, rescale::nearest_even::Config},
+        op_node::{linear::Linear, rescale::configured::Config},
     },
     numeric::contract::{CompiledSpec, DataSource, Rounding},
     port::ComputeRole,
@@ -39,13 +39,13 @@ pub(crate) fn build(
     let mut qp = numerics(
         mp.clone(),
         mp.shape.clone(),
-        "block-rne-output-native-v1",
+        "block-rescale-output-native-v2",
         c.quotient_bits,
         c.target_fraction_bits,
         c.quotient_min,
         c.quotient_min + (1i64 << c.quotient_bits) - 1,
     );
-    qp.rounding = Rounding::NearestTiesEven;
+    qp.rounding = Rounding::NearestTiesPositiveInfinity;
     let qw = link(g, s, m12, rescale, ComputeRole::Write, qp.clone())?;
     s.data_nodes.push(dataspec(
         m12,
@@ -79,7 +79,7 @@ pub(crate) fn build(
     s.data_nodes
         .push(dataspec(y, DataSource::Virtual { producer_port: yw }, &yp));
     s.relation_versions
-        .extend(b";block-residual2-rne-shared-v1");
+        .extend(b";block-residual2-offset-shared-v2");
     Ok((
         rescale,
         add,
@@ -87,7 +87,7 @@ pub(crate) fn build(
         vec![
             NodeConfig {
                 instance: rescale.0 as u64,
-                relation: "rescale-rne-virtual-v1".into(),
+                relation: "rescale-offset-virtual-v2".into(),
                 parameters: vec![
                     (
                         "source_fraction".into(),
@@ -98,9 +98,14 @@ pub(crate) fn build(
                         Parameter::Unsigned(c.target_fraction_bits as u64),
                     ),
                     ("shift".into(), Parameter::Unsigned(c.shift as u64)),
+                    ("offset".into(), Parameter::Signed(c.core()?.offset)),
                     (
-                        "input_bits".into(),
-                        Parameter::Unsigned(c.input_bits as u64),
+                        "numerator_min".into(),
+                        Parameter::Signed(c.core()?.numerator_min),
+                    ),
+                    (
+                        "numerator_bits".into(),
+                        Parameter::Unsigned(c.core()?.numerator_bits as u64),
                     ),
                     ("quotient_min".into(), Parameter::Signed(c.quotient_min)),
                     (

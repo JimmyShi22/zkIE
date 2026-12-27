@@ -33,6 +33,7 @@ impl OpeningBoundary for Direct {
 #[test]
 fn signed_floor_and_batched_dimensions() {
     let cfg = Config {
+        offset: 0,
         shift: 2,
         numerator_min: -128,
         numerator_bits: 8,
@@ -60,6 +61,7 @@ fn signed_floor_and_batched_dimensions() {
         assert!(floor::prove(&Direct, &b, cfg, &r, &d, &bad).is_err());
     }
     assert!(Config {
+        offset: 0,
         shift: 30,
         numerator_min: -(1i64 << 61),
         numerator_bits: 62,
@@ -73,6 +75,7 @@ fn signed_floor_and_batched_dimensions() {
 #[test]
 fn numerator_range_is_reused_only_when_mathematically_implied() {
     let aligned = Config {
+        offset: 0,
         shift: 2,
         numerator_min: -128,
         numerator_bits: 8,
@@ -116,6 +119,7 @@ mod support;
 #[test]
 fn virtual_floor_returns_a_claim_bound_to_its_numerator() {
     let cfg = Config {
+        offset: 0,
         shift: 2,
         numerator_min: -128,
         numerator_bits: 8,
@@ -166,6 +170,7 @@ fn q51_to_q12_floor_preserves_signed_remainder_and_boundaries() {
     let shift = 51 - 12;
     let divisor = 1i64 << shift;
     let cfg = Config {
+        offset: 0,
         shift,
         numerator_min: -(1i64 << 57),
         numerator_bits: 58,
@@ -221,4 +226,74 @@ fn q51_to_q12_floor_preserves_signed_remainder_and_boundaries() {
     assert!(
         floor::prove_virtual(&Direct, &b, cfg, &bad_roots, &bad_data, &bad, b"q51-to-q12").is_err()
     );
+}
+
+#[test]
+fn half_offset_signed_ties_and_virtual_claim_roundtrip() {
+    use floor::{requantize, virtual_output as v, Rounding};
+    for shift in [1, 12, 14, 39] {
+        let d = 1i64 << shift;
+        let c = Config {
+            shift,
+            offset: d / 2,
+            numerator_min: -16 * d - d / 2,
+            numerator_bits: shift + 5,
+            quotient_min: -16,
+            quotient_bits: 5,
+        };
+        for q in -5..5 {
+            for e in [-1, 0, 1] {
+                let x = q * d + d / 2 + e;
+                let w = floor::compute(&[x], c).unwrap();
+                assert_eq!(w.quotient[0], q + i64::from(e >= 0));
+                assert_eq!(
+                    i128::from(x) + i128::from(c.offset),
+                    i128::from(d) * i128::from(w.quotient[0]) + i128::from(w.remainder[0])
+                );
+            }
+        }
+        let ties = [-3 * d / 2, -d / 2, d / 2, 3 * d / 2];
+        assert_eq!(floor::compute(&ties, c).unwrap().quotient, [-1, 0, 1, 2]);
+        assert_eq!(
+            ties.map(|x| requantize(x.into(), shift, Rounding::Floor).unwrap()),
+            [-2, -1, 0, 1]
+        );
+        let b = support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let values: Vec<_> = (0..256)
+            .map(|i| ((i % 11) as i64 - 5) * d + d / 2 + (i % 3) as i64 - 1)
+            .collect();
+        let w = floor::compute(&values, c).unwrap();
+        let (prepared, range) = v::prepare(&Direct, &b, &w, c, b"offset-test").unwrap();
+        let (proof, input) = v::prove(&Direct, &b, c, prepared, &range, b"offset-test").unwrap();
+        let q = v::verify_prepared(&Direct, &b, c, &proof.prepared, b"offset-test").unwrap();
+        let checked = v::verify(&Direct, &b, c, &proof, &q, b"offset-test").unwrap();
+        assert_eq!(checked.value, input.value);
+        let expected = zkie_core::protocols::tensor::public::evaluate(&checked.point, |i| {
+            zkie_core::protocols::range::signed(values[i])
+        })
+        .unwrap();
+        assert_eq!(checked.value, expected);
+        assert!(v::verify_prepared(
+            &Direct,
+            &b,
+            Config { offset: 0, ..c },
+            &proof.prepared,
+            b"offset-test"
+        )
+        .is_err());
+        assert!(v::verify_prepared(&Direct, &b, c, &proof.prepared, b"other").is_err());
+    }
+    for x in [-123i128, 0, 123] {
+        assert_eq!(
+            requantize(x, 0, Rounding::NearestTiesPositiveInfinity).unwrap(),
+            x
+        );
+    }
+    assert!(requantize(i128::MAX, 1, Rounding::NearestTiesPositiveInfinity).is_err());
 }

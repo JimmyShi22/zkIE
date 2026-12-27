@@ -25,6 +25,7 @@ fn real_64_q_chunk_rescale() {
         }
     }
     let config = rescaling::Config {
+        offset: 0,
         shift: 12,
         numerator_min: -(1i64 << 36),
         numerator_bits: 37,

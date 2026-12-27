@@ -23,6 +23,7 @@ fn construct(spec: Option<&CompiledSpec>) -> (Plan, Slot, Slot) {
     let x = b.terminal();
     let source = b.add_op(x, x).unwrap();
     let cfg = Config {
+        offset: 0,
         shift: 4,
         numerator_min: -1024,
         numerator_bits: 11,

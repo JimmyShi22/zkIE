@@ -43,7 +43,9 @@ fn check(from: u8, to: u8, conversion: Conversion, source: &[i64], expected: &[i
     let x = b.terminal();
     let y = b.rescale(x, from, to, conversion).unwrap();
     assert_eq!(y, b.rescale(x, from, to, conversion).unwrap());
-    assert!(b.rescale(x, from, from, conversion).is_err());
+    if from != to {
+        assert!(b.rescale(x, from, from, conversion).is_err());
+    }
     let plan = b.finish(y, false).unwrap();
     let min = *source.iter().min().unwrap() as i128;
     let max = *source.iter().max().unwrap() as i128;
@@ -100,6 +102,7 @@ fn check(from: u8, to: u8, conversion: Conversion, source: &[i64], expected: &[i
 #[test]
 fn euclidean_floor_down_and_exact_up_prove_end_to_end() {
     let c = Config {
+        offset: 0,
         shift: 4,
         numerator_min: -1024,
         numerator_bits: 11,
@@ -131,6 +134,7 @@ fn different_source_or_conversion_is_not_reused() {
     let x = b.terminal();
     let y = b.terminal();
     let c = Config {
+        offset: 0,
         shift: 4,
         numerator_min: -1024,
         numerator_bits: 11,
@@ -183,6 +187,7 @@ fn rejects_invalid_precision_and_wrap_bounds() {
 #[test]
 fn shared_q12_with_two_q8_consumers_and_q12_branch() {
     let cfg = Config {
+        offset: 0,
         shift: 4,
         numerator_min: -1024,
         numerator_bits: 11,
@@ -241,3 +246,27 @@ fn shared_q12_with_two_q8_consumers_and_q12_branch() {
 }
 
 mod support;
+
+#[test]
+fn identity_and_nearest_offset_use_the_same_rescale_node() {
+    check(
+        12,
+        12,
+        Conversion::ExactUp {
+            shift: 0,
+            min: -64,
+            width: 7,
+        },
+        &[-33, -1, 0, 1, 33],
+        &[-33, -1, 0, 1, 33],
+    );
+    let c = Conversion::checked_down(
+        12,
+        8,
+        -64,
+        7,
+        zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,
+    )
+    .unwrap();
+    check(12, 8, c, &[-24, -8, 8, 24], &[-1, 0, 1, 2]);
+}

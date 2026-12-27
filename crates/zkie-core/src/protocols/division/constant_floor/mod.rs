@@ -1,11 +1,39 @@
-//! Fixed power-of-two Euclidean floor relation on committed integer vectors.
+//! Unified power-of-two rescale: X + offset = 2^shift Y + R.
+//! Zero offset is Floor; half-scale offset is nearest, ties toward +infinity.
 //! The surrounding graph must bind the input and output commitments.
 use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use crate::protocols::{arithmetic::affine, opening::OpeningBoundary, range, shape::Shape};
 
+/// Dynamic requantization policy; static table rounding is independent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Rounding {
+    Floor,
+    NearestTiesPositiveInfinity,
+}
+impl Rounding {
+    pub fn offset(self, shift: u8) -> Result<i64, &'static str> {
+        if shift > 62 {
+            return Err("rescale shift");
+        }
+        Ok(if shift == 0 || self == Self::Floor {
+            0
+        } else {
+            1i64 << (shift - 1)
+        })
+    }
+}
+/// Signed Euclidean division, including exact identity. Upscaling is affine.
+pub fn requantize(value: i128, shift: u8, rounding: Rounding) -> Result<i128, &'static str> {
+    let bias = i128::from(rounding.offset(shift)?);
+    Ok(value
+        .checked_add(bias)
+        .ok_or("rescale integer overflow")?
+        .div_euclid(1i128 << shift))
+}
 const CENTER: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
+    pub offset: i64,
     pub shift: u8,
     pub numerator_min: i64,
     pub numerator_bits: u8,
@@ -22,11 +50,15 @@ impl Config {
         let qhi = qlo + (1i128 << self.quotient_bits) - 1;
         let nlo = i128::from(self.numerator_min);
         let nhi = nlo + (1i128 << self.numerator_bits) - 1;
-        Ok(qlo * d >= nlo && qhi * d + d - 1 <= nhi)
+        Ok(qlo * d - i128::from(self.offset) >= nlo
+            && qhi * d + d - 1 - i128::from(self.offset) <= nhi)
     }
     pub fn validate(self) -> Result<(), &'static str> {
         if self.shift == 0 || self.shift > 62 {
             return Err("shift");
+        }
+        if self.offset != 0 && self.offset != (1i64 << (self.shift - 1)) {
+            return Err("rescale offset");
         }
         range::checked_bounds(self.numerator_min, self.numerator_bits)?;
         range::checked_bounds(self.quotient_min, self.quotient_bits)?;
@@ -35,8 +67,8 @@ impl Config {
         let d = 1i128 << self.shift;
         let nlo = i128::from(self.numerator_min);
         let nhi = nlo + (1i128 << self.numerator_bits) - 1;
-        let plo = qlo * d;
-        let phi = qhi * d + d - 1;
+        let plo = qlo * d - i128::from(self.offset);
+        let phi = qhi * d + d - 1 - i128::from(self.offset);
         if plo < -CENTER || phi > CENTER || nlo - phi < -CENTER || nhi - plo > CENTER {
             return Err("field wrap");
         }
@@ -79,7 +111,7 @@ fn statement(r: &Roots, c: Config) -> affine::Statement {
             Scalar::new(0) - Scalar::new(1u64 << c.shift),
             Scalar::new(0) - Scalar::new(1),
         ],
-        constant: Scalar::new(0),
+        constant: range::signed(c.offset),
     }
 }
 pub fn compute(values: &[i64], cfg: Config) -> Result<Witness, &'static str> {
@@ -88,8 +120,15 @@ pub fn compute(values: &[i64], cfg: Config) -> Result<Witness, &'static str> {
     let mut q = Vec::with_capacity(values.len());
     let mut r = Vec::with_capacity(values.len());
     for &v in values {
-        q.push(v.div_euclid(d));
-        r.push(v.rem_euclid(d));
+        let biased = i128::from(v) + i128::from(cfg.offset);
+        q.push(
+            i64::try_from(biased.div_euclid(i128::from(d)))
+                .map_err(|_| "rescale quotient overflow")?,
+        );
+        r.push(
+            i64::try_from(biased.rem_euclid(i128::from(d)))
+                .map_err(|_| "rescale remainder overflow")?,
+        );
     }
     range::decompose(values, cfg.numerator_min, cfg.numerator_bits)?;
     range::decompose(&q, cfg.quotient_min, cfg.quotient_bits)?;
@@ -133,6 +172,7 @@ pub fn prove(
     d: &Data,
     w: &Witness,
 ) -> Result<Proof, &'static str> {
+    let _scope = crate::metrics::Scope::new("rescale");
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::FloorProve);
     cfg.validate()?;
     let len = Shape::new(b.num_variables())?.lanes();
@@ -179,6 +219,7 @@ pub fn verify(
     r: &Roots,
     p: &Proof,
 ) -> Result<(), &'static str> {
+    let _scope = crate::metrics::Scope::new("rescale");
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::FloorVerify);
     cfg.validate()?;
     let mut cols = Vec::new();
@@ -219,8 +260,9 @@ fn virtual_scope(cfg: Config, binding: &[u8]) -> Result<Vec<u8>, &'static str> {
         return Err("virtual floor requires binding and implied numerator range");
     }
     let mut out = binding.to_vec();
-    out.extend_from_slice(b"zkie-virtual-floor-v1");
+    out.extend_from_slice(b"zkie-rescale-offset-v2");
     out.push(cfg.shift);
+    out.extend_from_slice(&cfg.offset.to_le_bytes());
     out.extend_from_slice(&cfg.numerator_min.to_le_bytes());
     out.push(cfg.numerator_bits);
     out.extend_from_slice(&cfg.quotient_min.to_le_bytes());
@@ -266,7 +308,7 @@ fn virtual_statement<'a>(
     };
     let map = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
     Ok(Statement {
-        constant: Scalar::new(0),
+        constant: range::signed(cfg.offset),
         columns: vec![
             Column {
                 backend: b,
@@ -296,6 +338,7 @@ pub fn prove_virtual(
     w: &Witness,
     binding: &[u8],
 ) -> Result<(VirtualProof, crate::protocols::multipoint::Evaluation), &'static str> {
+    let _scope = crate::metrics::Scope::new("rescale");
     let scope = virtual_scope(cfg, binding)?;
     let len = Shape::new(b.num_variables())?.lanes();
     if [w.numerator.len(), w.quotient.len(), w.remainder.len()] != [len; 3] {
@@ -345,6 +388,7 @@ pub fn verify_virtual(
     p: &VirtualProof,
     binding: &[u8],
 ) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let _scope = crate::metrics::Scope::new("rescale");
     let scope = virtual_scope(cfg, binding)?;
     range::verify(
         boundary,
@@ -390,6 +434,7 @@ pub fn prove_virtual_shared_range(
     ),
     &'static str,
 > {
+    let _scope = crate::metrics::Scope::new("rescale");
     let scope = virtual_scope(cfg, binding)?;
     let len = Shape::new(b.num_variables())?.lanes();
     if [w.numerator.len(), w.quotient.len(), w.remainder.len()] != [len; 3] {
@@ -431,6 +476,7 @@ pub fn verify_virtual_shared_range(
     p: &VirtualSharedRangeProof,
     binding: &[u8],
 ) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let _scope = crate::metrics::Scope::new("rescale");
     let scope = virtual_scope(cfg, binding)?;
     range::verify(
         boundary,
@@ -446,6 +492,114 @@ pub fn verify_virtual_shared_range(
         boundary,
         b,
         &statement,
+        &p.equation,
+        &scope,
+        Scalar::new(1),
+    )
+}
+
+pub mod virtual_output;
+
+/// A committed quotient range whose authenticated bit tensors can be reused.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct SharedProof {
+    quotient_range: range::Proof,
+    remainder_range: range::Proof,
+    equation: crate::protocols::arithmetic::affine_broadcast::Proof,
+}
+impl SharedProof {
+    pub fn quotient_bits(&self) -> &[Commitment] {
+        self.quotient_range.bit_roots()
+    }
+}
+pub fn prove_shared_bits(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &VirtualRoots,
+    d: &VirtualData,
+    w: &Witness,
+    base: &[u8],
+) -> Result<
+    (
+        SharedProof,
+        crate::protocols::multipoint::Evaluation,
+        range::SharedBitWitness,
+    ),
+    &'static str,
+> {
+    let _scope = crate::metrics::Scope::new("rescale");
+    let scope = virtual_scope(c, base)?;
+    let (quotient_range, bits) = range::prove_shared_bound(
+        boundary,
+        b,
+        &r.quotient,
+        d.quotient.clone(),
+        &w.quotient,
+        c.quotient_min,
+        c.quotient_bits,
+        &scope,
+    )?;
+    let remainder_range = range::prove_bound(
+        boundary,
+        b,
+        &r.remainder,
+        d.remainder.clone(),
+        &w.remainder,
+        0,
+        c.shift,
+        &scope,
+    )?;
+    let (equation, claim) = crate::protocols::arithmetic::affine_broadcast::prove_virtual_column(
+        boundary,
+        b,
+        &virtual_statement(b, r, c)?,
+        &[d.quotient.clone(), d.remainder.clone()],
+        &scope,
+        Scalar::new(1),
+    )?;
+    Ok((
+        SharedProof {
+            quotient_range,
+            remainder_range,
+            equation,
+        },
+        claim,
+        bits,
+    ))
+}
+pub fn verify_shared_bits(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &VirtualRoots,
+    p: &SharedProof,
+    base: &[u8],
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    let _scope = crate::metrics::Scope::new("rescale");
+    let scope = virtual_scope(c, base)?;
+    range::verify_bound(
+        boundary,
+        b,
+        &r.quotient,
+        c.quotient_min,
+        c.quotient_bits,
+        &p.quotient_range,
+        &scope,
+    )?;
+    range::verify_bound(
+        boundary,
+        b,
+        &r.remainder,
+        0,
+        c.shift,
+        &p.remainder_range,
+        &scope,
+    )?;
+    crate::protocols::arithmetic::affine_broadcast::verify_virtual_column(
+        boundary,
+        b,
+        &virtual_statement(b, r, c)?,
         &p.equation,
         &scope,
         Scalar::new(1),

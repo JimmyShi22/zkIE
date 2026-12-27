@@ -42,7 +42,7 @@ impl Proof {
     pub fn research_wrong_floor(&mut self) {
         match &mut self.source {
             SourceProof::Floor { proof, .. } => {
-                proof.remainder_value += Scalar::new(1);
+                proof.value += Scalar::new(1);
             }
             SourceProof::Direct { .. } => {
                 self.linear.clear();
@@ -136,6 +136,7 @@ impl Component {
             None
         } else {
             let f = floor::Config {
+                offset: 0,
                 shift: precision.rescale_shift,
                 numerator_min: -(1i64 << (precision.numerator_bits - 1)),
                 numerator_bits: precision.numerator_bits,
@@ -422,9 +423,11 @@ impl Component {
             None
         };
         let downstream = match &floor_state {
-            Some((prepared, _)) => {
-                rescaling::virtual_quotient_binding(binding, &prepared.remainder)?
-            }
+            Some((prepared, _)) => rescaling::virtual_quotient_binding(
+                binding,
+                self.floor.ok_or("projection rescale configuration")?,
+                &prepared.proof,
+            )?,
             None => {
                 let mut v = binding.to_vec();
                 v.extend_from_slice(b"projection-direct-context-v1");
@@ -547,7 +550,11 @@ impl Component {
         let _scope = zkie_core::metrics::Scope::new("output-projection");
         let downstream = match &proof.source {
             SourceProof::Floor { proof, .. } if self.floor.is_some() => {
-                rescaling::virtual_quotient_binding(binding, &proof.remainder)?
+                rescaling::virtual_quotient_binding(
+                    binding,
+                    self.floor.ok_or("projection rescale configuration")?,
+                    &proof.prepared,
+                )?
             }
             SourceProof::Direct { .. } if self.floor.is_none() => {
                 let mut v = binding.to_vec();

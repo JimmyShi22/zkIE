@@ -652,7 +652,7 @@ fn published_fixture() -> (
         gh.update(v.to_le_bytes());
     }
     let gelu_precision = zkie_graph::node::op_node::gelu::tensor::Config {
-        variant: zkie_graph::node::op_node::gelu::tensor::Variant::ReluEvenCorrectionV2,
+        variant: zkie_graph::node::op_node::gelu::tensor::Variant::ReluEvenCorrectionHalfOffsetV3,
         source_fraction_bits: 24,
         input_fraction_bits: 12,
         output_fraction_bits: 14,
@@ -1288,4 +1288,11 @@ fn mlp_output_compute_reference() {
              .0,
         read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
     );
+}
+
+#[test]
+#[ignore = "requires preserved Step 4.2.12 proof bytes"]
+fn archived_rne_block_proof_is_rejected() {
+    let bytes = std::fs::read(std::env::var("ZKIE_OLD_RNE_BLOCK_PROOF").unwrap()).unwrap();
+    assert!(zkie_gpt2_124m_block::model::block::Proof::from_bytes(&bytes).is_err());
 }

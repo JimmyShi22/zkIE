@@ -13,7 +13,7 @@ pub mod lookup;
 pub mod proof;
 pub mod rows;
 
-pub mod rne_score;
+pub mod requantize;
 
 pub mod mask;
 pub mod normalization;

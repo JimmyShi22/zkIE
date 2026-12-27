@@ -150,7 +150,7 @@ impl Commitments {
         }
     }
     pub fn to_public_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-bucket-v9-block-output-rne".to_vec();
+        let mut bytes = b"zkie-independent-bucket-v10-unified-rescale".to_vec();
         bytes.extend(
             bincode::serialize(&(
                 self.bucket,
@@ -450,14 +450,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v21-block-output-rne".to_vec();
+        let mut bytes = b"zkie-independent-proof-v22-unified-rescale".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v21-block-output-rne")
+            .strip_prefix(b"zkie-independent-proof-v22-unified-rescale")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -610,7 +610,7 @@ impl Gpt2Block {
     ) -> Result<Commitments, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-independent-bucket-v9-block-output-rne")
+            .strip_prefix(b"zkie-independent-bucket-v10-unified-rescale")
             .ok_or("bucket publication version")?;
         let (
             bucket,
@@ -948,7 +948,7 @@ impl Gpt2Block {
 }
 fn request_binding(input: &Input, output: &Output, c: &Commitments) -> Vec<u8> {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block-block-output-rne-request-v1");
+    h.update(b"gpt2-block-unified-rescale-request-v2");
     h.update(c.identity.0);
     h.update(c.dag.0);
     h.update((input.0.len() as u64).to_le_bytes());

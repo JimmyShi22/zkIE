@@ -95,15 +95,12 @@ pub struct Witness {
 pub struct CausalSoftmax {
     config: Config,
 }
-fn rne(value: i128, shift: u8) -> Result<i128, &'static str> {
-    let d = 1_i128.checked_shl(shift.into()).ok_or("softmax shift")?;
-    let q = value.div_euclid(d);
-    let r = value.rem_euclid(d);
-    let half = d / 2;
-    Ok(q + i128::from(r > half || (r == half && q.rem_euclid(2) == 1)))
+fn requantize(value: i128, shift: u8) -> Result<i128, &'static str> {
+    use zkie_core::protocols::division::constant_floor::{requantize, Rounding};
+    requantize(value, shift, Rounding::NearestTiesPositiveInfinity)
 }
 fn lookup(delta: i128, cfg: Config, table: &[i64]) -> Result<(i64, i64), &'static str> {
-    let index = rne(delta, cfg.score_fraction_bits - cfg.exp_fraction_bits)?;
+    let index = requantize(delta, cfg.score_fraction_bits - cfg.exp_fraction_bits)?;
     if index > 0 {
         return Err("softmax positive exp index");
     }
@@ -406,18 +403,18 @@ mod tests {
             .is_err());
     }
     #[test]
-    fn signed_half_even() {
+    fn signed_half_toward_positive_infinity() {
         for (x, y) in [
-            (-7, -4),
+            (-7, -3),
             (-5, -2),
-            (-3, -2),
+            (-3, -1),
             (-1, 0),
-            (1, 0),
+            (1, 1),
             (3, 2),
-            (5, 2),
+            (5, 3),
             (7, 4),
         ] {
-            assert_eq!(rne(x, 1).unwrap(), y);
+            assert_eq!(requantize(x, 1).unwrap(), y);
         }
     }
 }

@@ -1,4 +1,4 @@
-//! Final Block composition: configured nearest-even conversion and residual add.
+//! Final Block composition: configured nearest (ties toward +infinity) conversion and residual add.
 //! Mathematical relations and chunk claim mappings are provided by Graph/Core.
 use super::{block::Input, mlp};
 use zkie_core::{
@@ -11,16 +11,14 @@ use zkie_graph::{
     node::{
         data_node::chunk_claim,
         op_node::{
-            add::relation::AddNode,
-            linear::proof::OutputClaim,
-            rescale::{linked, nearest_even as rne},
+            add::relation::AddNode, linear::proof::OutputClaim, rescale::configured as rescale,
         },
     },
     Claim, NodeId,
 };
 type C = Claim<Vec<Scalar>, Scalar>;
 pub(crate) struct Component {
-    pub config: rne::Config,
+    pub config: rescale::Config,
     pub bound: i64,
     tokens: usize,
     features: usize,
@@ -32,11 +30,11 @@ pub(crate) struct Component {
 pub(crate) struct Witness {
     pub projected: Vec<i64>,
     pub rounded: Vec<i64>,
-    conversion: rne::Witness,
+    conversion: rescale::Witness,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Proof {
-    rne: rne::Proof,
+    conversion: rescale::Proof,
     merge: claims::Reduction,
     skip_value: Scalar,
     skip_chunks: Vec<Scalar>,
@@ -62,7 +60,7 @@ impl Component {
         source: &Backend,
     ) -> Result<Self, &'static str> {
         let c = linear.op.config();
-        let config = rne::Config::from_source_bound(
+        let config = rescale::Config::from_source_bound(
             c.output_fraction_bits,
             target,
             linear.op.bounds().output_abs,
@@ -75,7 +73,7 @@ impl Component {
         let backend = source
             .with_num_variables((tokens * features.next_power_of_two()).trailing_zeros() as usize)
             .map_err(|_| "block output backend")?;
-        let padding = rne::compute(linear.padding_row(), config)?.quotient;
+        let padding = rescale::compute(linear.padding_row(), config)?.quotient;
         Ok(Self {
             config,
             bound,
@@ -101,7 +99,7 @@ impl Component {
             return Err("block output shape");
         }
         let started = std::time::Instant::now();
-        let conversion = rne::compute(&self.padded(&projected), self.config)?;
+        let conversion = rescale::compute(&self.padded(&projected), self.config)?;
         let rounded: Vec<i64> = (0..self.tokens)
             .flat_map(|row| {
                 conversion.quotient[row * self.features.next_power_of_two()
@@ -186,9 +184,9 @@ impl Component {
         let _scope = zkie_core::metrics::Scope::new("block-output");
         let rw = &w.conversion;
         let started = std::time::Instant::now();
-        let (prepared, range) = rne::prepare(&self.backend, self.config, rw, binding)?;
+        let (prepared, range) = rescale::prepare(&self.backend, self.config, rw, binding)?;
         self.record("mlp_rescale_prepare_prove", started);
-        let scope = rne::binding(binding, self.config, &prepared.proof)?;
+        let scope = rescale::binding(binding, self.config, &prepared.proof)?;
         let started = std::time::Instant::now();
         let out = self.output_claim(output, valid, &scope)?;
         let skip_flat: Vec<_> = x.0.iter().flatten().copied().collect();
@@ -213,7 +211,8 @@ impl Component {
         )?;
         self.record("mlp_rescale_consumer_merge_prove", started);
         let started = std::time::Instant::now();
-        let (proof, source) = rne::prove(&self.backend, self.config, prepared, &merged, binding)?;
+        let (proof, source) =
+            rescale::prove(&self.backend, self.config, prepared, &merged, binding)?;
         self.record("mlp_rescale_reduce_prove", started);
         let skip_chunks =
             chunk_claim::evaluate(&skip_flat, &skip, self.tokens, self.features, 256)?;
@@ -227,7 +226,7 @@ impl Component {
         let (linear, skips) = self.route(&source, &skip, &source_chunks, &skip_chunks)?;
         Ok((
             Proof {
-                rne: proof,
+                conversion: proof,
                 merge,
                 skip_value,
                 skip_chunks,
@@ -275,9 +274,9 @@ impl Component {
     ) -> Result<(Vec<OutputClaim>, Vec<Vec<C>>), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("block-output");
         let started = std::time::Instant::now();
-        let range = rne::verify_ranges(&self.backend, self.config, &p.rne, binding)?;
+        let range = rescale::verify_ranges(&self.backend, self.config, &p.conversion, binding)?;
         self.record("mlp_rescale_ranges_verify", started);
-        let scope = rne::binding(binding, self.config, &p.rne.prepared)?;
+        let scope = rescale::binding(binding, self.config, &p.conversion.prepared)?;
         let started = std::time::Instant::now();
         let out = self.output_claim(output, valid, &scope)?;
         let skip = C {
@@ -298,7 +297,7 @@ impl Component {
         )?;
         self.record("mlp_rescale_consumer_merge_verify", started);
         let started = std::time::Instant::now();
-        let source = rne::verify(&self.backend, self.config, &p.rne, &merged, binding)?;
+        let source = rescale::verify(&self.backend, self.config, &p.conversion, &merged, binding)?;
         self.record("mlp_rescale_reduce_verify", started);
         self.route(&source, &skip, &p.source_chunks, &p.skip_chunks)
     }

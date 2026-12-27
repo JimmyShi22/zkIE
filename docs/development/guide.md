@@ -126,3 +126,11 @@ roots through Core adapters; a derived sign must refer to the rounded value,
 not the original input. Padded lookup domains do not remove valid-index
 requirements. Report actual nested PCS/range counts rather than table-size
 reductions alone.
+
+Dynamic requantization must name its signed tie policy and freeze its offset,
+range and scale in the DAG. Use Core division/constant_floor and Graph
+rescale/configured; do not add operator-specific RNE/parity protocols.
+Nearest-up is not nearest-even. Test positive and negative half points and
+their adjacent integers. Keep static table quantization and mathematical
+floor division unchanged unless explicitly authorized. Preserve prior replay
+assets and version the model/proof when numerical semantics change.
