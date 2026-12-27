@@ -35,3 +35,15 @@ Initial candidate compilation found a normal Rust claim-type adapter mismatch; f
 Release model target compilation passed. Inclusive-bound tests (including +/-2^60 endpoints, out-of-range values and request/consumer binding) passed. Range chunk layout coverage for native domains16/19/20/21/22/24 passed. The configured29-bit real L500 Model Commit/Inference test passed: all393216 output integers including padding equal the unchanged independent reference. It also checked changed DAG/configuration rejection and unsupported width30 rejection. This is not full proof acceptance.
 
 Observed independent Score extrema are -104665399688240014 and110924961679038219, within the retained contract. These observations justify attempting this fixed fixture; the explicit range relation, not the observed extrema, enforces the bound.
+
+## Expected cost, to be checked against actual counters
+
+This functional fix is deliberately not presented as a performance improvement. With the existing range chunk allocation, two62-bit Score intervals require12 bit-tensor chunks for T64 (native16 variables) and124 for T512 (native22 variables). Each chunk keeps its existing commitment/opening/reconstruction/boolean work. The extra output-range consumer claims require one merge before MatMul. These are layout-derived expectations, not measured final PCS totals. Full model counters and nested timings must be reported separately. Widening Q/K from28 to29 also changes their range chunk layout. No quantization error is added: all scales and operations are unchanged, and the fixed real500 output matched the independent reference in Commit/Inference testing.
+
+### First complete run and replay harness correction
+
+The37b84d2 production source completed real L500/T512 C/I/P/V and all41 existing proof mutation controls. C1.263809153s, I17.555220532s, P748.775904401s, V3.491563064s, proof41275816bytes. Dynamic C957/O1187, Range96, Merge961; normal HWM12936088KiB. Full output393216 integers and recorded intermediate references matched.
+
+The first independent replay stopped before Verify at a test-only assertion expecting15 initialization commitments. Actual T512 count is13: the existing Linear layout increases the MLP output weight domain from2^20 to2^21 to accommodate512rows by4096 padded input features; its768 output columns require two rather than three chunks. Weight/bias roots decrease by two. The verifier still authenticates the actual static roots. The count is now recorded as a metric instead of assuming T64 layout. This changes no production source or saved proof. The original failed replay log is retained; the same proof must pass the corrected independent replay before acceptance.
+
+Final functional validation: both full cases and independent replay passed; Workspace329/0/53, basic buckets, Release workspace targets and fmt passed. See BASELINE.md for exact scope and costs.

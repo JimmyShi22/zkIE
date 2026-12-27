@@ -1,4 +1,6 @@
-# T512 baseline checkpoint — not accepted
+# T512 baseline checkpoint — historical failed attempt
+
+Current follow-up: [functional baseline](BASELINE.md). The original failure evidence below is preserved.
 
 PR #53 was merged normally at `ea9558e11d0b7bf3b870b2815b575fd2342baa2e`.
 The merged tree equals accepted `1b510514fbaeadaa2303d0e8005d86ee52453db3`.
