@@ -20,3 +20,18 @@ source authentication, transcript binding and claim closure.
    PCS/range counts, elapsed times and RSS, with the 52f8f7f4 baseline.
 5. Record tested source/tree, limitations and evidence hashes, retain all old
    results, release the coordinator allocation, and fast-forward the existing PR.
+
+
+## Completion and review boundary
+
+The frozen executable source is e3323507ded34224d492b8abad3de35d0d1f70bb.
+The real Q12/Q19 T64 model, independent verifier, reference comparisons,
+negative controls, T16/T512 basic paths and Workspace regular regression
+completed; see [REPORT.md](REPORT.md) and its evidence manifest. The existing
+A configuration remains the default and its previously saved proof was checked.
+
+Middle-fragment bit decompositions and commitments are shared across consumers,
+but direct projection of every limb claim to the original range bit tensors is
+not implemented. T16 statistics retain their committed padding path. These are
+documented optimization boundaries, not claims of full intermediate
+virtualization; no full T512 proof was run. B history remains unchanged.

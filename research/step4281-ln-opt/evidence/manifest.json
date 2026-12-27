@@ -1,0 +1,108 @@
+{
+  "tested_commit": "e3323507ded34224d492b8abad3de35d0d1f70bb",
+  "tested_tree": "42115526be7de8d6994efcaba1dc96a26c1c7007",
+  "baseline": "52f8f7f4a5b3df3087473b2f6b1f1ef0bd06f431",
+  "runs": {
+    "q12": {
+      "model_identity": "e7b7da331fa0818be6e16b426344a9f6ed68b98ed976b87b3b854d7669ff8425",
+      "proof_dag_id": "4c6bd6186094f6e6bacc1fda349c34962f6cd6ba7749dced76c0d161aa2a379f",
+      "artifacts": {
+        "proof.bin": {
+          "sha256": "38bac07bd21bf2cd29f423fb8aa498059b4320b1b715a9823d1518db70d2ebcc",
+          "bytes": 19111345
+        },
+        "commitment.bin": {
+          "sha256": "6d7237fbafbb743e31dc74d18ad6335360522b35b0e7fb58bed0970ad1415d85",
+          "bytes": 1897
+        },
+        "identity.bin": {
+          "sha256": "f341d709fc97267b7e8f426d740f7108e2d455e851cc287925e6866a4ff3fa96",
+          "bytes": 32
+        },
+        "model.log": {
+          "sha256": "4da64df5a4a2b74b7545c051addc2f2015b8221bbfea61357a45441ceac4416e",
+          "bytes": 61363
+        },
+        "independent.log": {
+          "sha256": "82bdcfc71f91f00c29296525350bc42e8193328b0cefa7b1fff9cfd85733f123",
+          "bytes": 299
+        },
+        "buckets.log": {
+          "sha256": "b85627a9006c7c85c51e5cdc6bcb7d660b07352e29fe16a5d9db415d0b1ea13f",
+          "bytes": 561
+        },
+        "controls.log": {
+          "sha256": "c92f3a86c6e1fbdc103775ab3ca725e903b1e55580e0af6a577273e39bdcb02e",
+          "bytes": 264
+        },
+        "test-binary.sha256": {
+          "sha256": "ff8911446c96cd2a12cfa1f47937f43ce3ef026cb3bf9b8dcef2c389fa982fbf",
+          "bytes": 149
+        }
+      },
+      "reference_json_sha256": "9201b81bfbb14763e82f7cc607ec2304002ecaccf0227e76b5da70d49546d465"
+    },
+    "q19": {
+      "model_identity": "81628673e174369e97c6e165c42e429a6b5e25991fbdff498d98ce66b7b7af0f",
+      "proof_dag_id": "36ee1ba2d5d56ed8b018ffc81ab4d3e2b11eeacaf4563ea5bba4c41c90f62b54",
+      "artifacts": {
+        "proof.bin": {
+          "sha256": "e45b074bf679e60a4030eb23382c9253a5d9370dcaef2439668295a0f0a4209e",
+          "bytes": 19335353
+        },
+        "commitment.bin": {
+          "sha256": "3681c1018920151a81551cdf4a9cd46d1fc3c6ccb679c922c2c19e8c119dd8ad",
+          "bytes": 1897
+        },
+        "identity.bin": {
+          "sha256": "a61869d0d9879c60eb4882878fff6a2c9a98ce015054e7a9677b2406ec251b57",
+          "bytes": 32
+        },
+        "model.log": {
+          "sha256": "c039ca31f9a47c495b8149e5605e3e7fab53fca907afd2b39b4bcf079ee094a6",
+          "bytes": 61371
+        },
+        "independent.log": {
+          "sha256": "f59186c08b052bdeeabbe4daf7fd07d0cd535425c1b25848c76bb9f1fdaae4f7",
+          "bytes": 299
+        },
+        "buckets.log": {
+          "sha256": "cf9f1fb6929e9e8f78a3182f658149aa60fddc311aef3035d055aa4c89893ca9",
+          "bytes": 561
+        },
+        "controls.log": {
+          "sha256": "5cd1fe9cc524b3218502ae682f8e0e13f43e6492f44d37a16df8721ee1846162",
+          "bytes": 264
+        },
+        "test-binary.sha256": {
+          "sha256": "ff8911446c96cd2a12cfa1f47937f43ce3ef026cb3bf9b8dcef2c389fa982fbf",
+          "bytes": 149
+        }
+      },
+      "reference_json_sha256": "acd42eda3ea542f27f7908cf5d19312d54701d5018678f27b5d0160b1fdb8ef9"
+    }
+  },
+  "workspace": {
+    "test_original_sha256": "bb213bed187ee792e724edff70c6815eae284218798a842f2d34fa99bf7a9bfe",
+    "test_sanitized_sha256": "82c1447388c7014c90d768857662fd88fa04992b4d5b532a70a193225b4a6be0",
+    "summary": {
+      "command": "cargo test --workspace --locked --offline",
+      "suites": 108,
+      "passed": 327,
+      "failed": 0,
+      "ignored": 53,
+      "measurement": {
+        "exit": 0,
+        "wall_seconds": 1108.3672134927474,
+        "user_seconds": 1231.270956,
+        "system_seconds": 46.998785,
+        "peak_rss_kib": 625584
+      },
+      "debug_test_targets": "passed",
+      "release_test_targets": "passed",
+      "fmt_check": "passed",
+      "log_note": "Paths to the testing environment are replaced in committed log copies; hashes refer to originals."
+    }
+  },
+  "raw_artifact_manifest_sha256": "274a499bc4c6b6c82aa84d7e1f9e075e9fc6990f3cce6f3e76acb4457591d1c4"
+}
