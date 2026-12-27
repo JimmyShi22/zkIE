@@ -987,8 +987,13 @@ fn real_60_independent_bucket_model() {
         assert!(Gpt2Block::verifier(&bad_ln2_beta, &c.public(), c.identity()).is_err());
         let mut bad_ln2_config = p.clone();
         bad_ln2_config.ln2_precision.input_bits += 1;
-        assert!(Gpt2Block::new(&bad_ln2_config, statement.input.0.len()).is_err());
+        // A different supported instance configuration may be constructed, but
+        // it cannot verify a proof bound to the original configuration.
+        assert!(Gpt2Block::new(&bad_ln2_config, statement.input.0.len()).is_ok());
         assert!(Gpt2Block::verifier(&bad_ln2_config, &c.public(), c.identity()).is_err());
+        let mut invalid_ln2_config = p.clone();
+        invalid_ln2_config.ln2_precision.input_bits = 1;
+        assert!(Gpt2Block::new(&invalid_ln2_config, statement.input.0.len()).is_err());
         let mut bad_table = p.clone();
         let middle = bad_table.table.len() / 2;
         bad_table.table[middle] += 1;

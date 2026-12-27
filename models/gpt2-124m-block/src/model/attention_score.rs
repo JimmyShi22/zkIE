@@ -256,6 +256,9 @@ impl AttentionScoreComponent {
         m.approved = Some(dag);
         Ok(m)
     }
+    pub(crate) fn enable_virtual_ln_inputs(&mut self) -> Result<(), &'static str> {
+        self.qkv.enable_virtual_ln_inputs()
+    }
     pub(crate) fn set_ln1_precision(
         &mut self,
         cfg: crate::config::Config,

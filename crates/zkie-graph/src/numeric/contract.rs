@@ -62,7 +62,11 @@ pub enum DataSource {
     Static,
     Dynamic,
     Public,
-    Virtual { producer_port: u64 },
+    /// External virtual producer, whose claim must close in the enclosing graph.
+    Deferred,
+    Virtual {
+        producer_port: u64,
+    },
 }
 impl DataSpec {
     fn append(&self, bytes: &mut Vec<u8>) {
@@ -71,6 +75,7 @@ impl DataSpec {
             DataSource::Static => bytes.push(0),
             DataSource::Dynamic => bytes.push(1),
             DataSource::Public => bytes.push(3),
+            DataSource::Deferred => bytes.push(4),
             DataSource::Virtual { producer_port } => {
                 bytes.push(2);
                 bytes.extend(producer_port.to_le_bytes());

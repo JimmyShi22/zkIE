@@ -71,6 +71,7 @@ pub struct Proof {
     dynamic: BTreeMap<String, Commitment>,
     ranges: Vec<zkie_graph::node::op_node::range8::Proof>,
     graphs: Vec<Vec<u8>>,
+    virtual_graphs: Option<zkie_graph::node::op_node::layer_norm::virtual_input::DeferredProof>,
 }
 impl Proof {
     pub(crate) fn input_root(&self, chunk: usize) -> Option<&Commitment> {
@@ -85,23 +86,24 @@ impl Proof {
     }
     #[cfg(feature = "research-test-hooks")]
     pub(crate) fn research_wrong_aux(&mut self, name: &str) {
-        if let Some(other) = self.dynamic.get("x0").cloned() {
+        let other_name = if name == "a" { "b" } else { "a" };
+        if let Some(other) = self.dynamic.get("x0").or_else(|| self.dynamic.get(other_name)).cloned() {
             self.dynamic.insert(name.into(), other);
         }
     }
 
     pub fn internal_graph_count(&self) -> usize {
-        self.graphs.len()
+        self.virtual_graphs.as_ref().map_or(self.graphs.len(), |p| p.graph_count())
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-ln-native-dimensions-v1".to_vec();
+        let mut out = b"zkie-ln-native-dimensions-v2".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let bytes = bytes
-            .strip_prefix(b"zkie-ln-native-dimensions-v1")
+            .strip_prefix(b"zkie-ln-native-dimensions-v2")
             .ok_or("proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -112,6 +114,9 @@ impl Proof {
     }
     #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
     pub fn omit_graph(&mut self) -> Result<(), &'static str> {
+        if let Some(proof) = &mut self.virtual_graphs {
+            return proof.omit_graph();
+        }
         self.graphs.pop().ok_or("graph")?;
         Ok(())
     }
@@ -207,6 +212,7 @@ pub struct LayerNormComponent {
     beta: Vec<i64>,
     config: Config,
     layout: Layout,
+    virtual_inputs: bool,
     approved: Option<ProofDagId>,
     timings: Mutex<Vec<Timing>>,
     static_roots: std::sync::Arc<Mutex<Option<BTreeMap<String, Commitment>>>>,
@@ -215,11 +221,22 @@ impl LayerNormComponent {
     pub(crate) fn precision(&self) -> Config {
         self.config
     }
+    pub(crate) fn layout(&self) -> Layout {
+        self.layout
+    }
+    pub(crate) fn enable_virtual_inputs(&mut self) -> Result<(), &'static str> {
+        if self.static_roots.lock().map_err(|_| "static cache")?.is_some() {
+            return Err("layer norm already frozen");
+        }
+        self.virtual_inputs = true;
+        Ok(())
+    }
     pub(crate) fn affine_weights(&self) -> (&[i64], &[i64]) {
         (&self.gamma, &self.beta)
     }
     pub(crate) fn inherit_execution_resources(&mut self, other: &Self) {
         self.backend.inherit_execution_pool(&other.backend);
+        self.virtual_inputs = other.virtual_inputs;
         if self.gamma == other.gamma
             && self.beta == other.beta
             && self.config == other.config
@@ -265,6 +282,7 @@ impl LayerNormComponent {
             beta,
             config,
             layout,
+            virtual_inputs: false,
             approved: None,
             timings: Mutex::new(Vec::new()),
             static_roots: std::sync::Arc::new(Mutex::new(None)),
@@ -293,7 +311,7 @@ impl LayerNormComponent {
         )
             -> Result<(R, zkie_graph::node::op_node::layer_norm::Coverage), &'static str>,
     {
-        let op = graph::op(self.layout, self.config)?;
+        let op = graph::op_with_input_mode(self.layout, self.config, self.virtual_inputs)?;
         let program = zkie_graph::node::op_node::layer_norm::program(op)?;
         let mut state = TensorRun {
             phase,
@@ -404,7 +422,15 @@ impl LayerNormComponent {
         roots: &BTreeMap<String, Commitment>,
         values: &BTreeMap<String, Vec<i64>>,
     ) -> Result<CompiledSpec, &'static str> {
-        graph::layer_norm::spec(self.layout, self.config, self.params, kind, roots, values)
+        graph::layer_norm::spec(
+            self.layout,
+            self.config,
+            self.params,
+            kind,
+            roots,
+            values,
+            self.virtual_inputs,
+        )
     }
     fn dag(specs: &[CompiledSpec]) -> Result<ProofDagId, &'static str> {
         graph::layer_norm::dag(specs)
@@ -563,8 +589,15 @@ impl LayerNormComponent {
         witness: &Witness,
         claims: &OutputClaims,
     ) -> Result<Proof, &'static str> {
-        self.prove_output_witness_with_data(input, c, witness, claims)
-            .map(|(proof, _)| proof)
+        if self.virtual_inputs {
+            let binding = self.public_input_binding(input, c)?;
+            let (proof, pending) = self.prove_virtual_output(input, c, witness, claims, &binding)?;
+            self.close_public_inputs(input, &pending)?;
+            Ok(proof)
+        } else {
+            self.prove_output_witness_with_data(input, c, witness, claims)
+                .map(|(proof, _)| proof)
+        }
     }
 
     pub(crate) fn prove_output_witness_with_data(
@@ -628,9 +661,94 @@ impl LayerNormComponent {
                 dynamic: roots,
                 ranges,
                 graphs: proofs,
+                virtual_graphs: None,
             },
             data,
         ))
+    }
+
+    fn public_input_binding(&self, input: &Input, c: &Commitments) -> Result<Vec<u8>, &'static str> {
+        use sha2::{Digest, Sha256};
+        self.input_ok(input)?;
+        let mut h = Sha256::new();
+        h.update(b"layer-norm-public-input-v1");
+        h.update(c.dag.0);
+        for row in &input.0 {
+            for value in row { h.update(value.to_le_bytes()); }
+        }
+        Ok(h.finalize().to_vec())
+    }
+
+    fn close_public_inputs(&self, input: &Input, pending: &OutputClaims) -> Result<(), &'static str> {
+        self.input_ok(input)?;
+        if pending.len() != self.layout.chunks { return Err("public input claim count"); }
+        let tables = self.packed(input);
+        for (chunk, group) in pending.iter().enumerate() {
+            if group.is_empty() { return Err("public input claim"); }
+            let table = tables.get(&format!("x{chunk}")).ok_or("public input")?;
+            for claim in group {
+                let value = zkie_core::protocols::tensor::public::evaluate(
+                    &claim.point, |i| scalar(table[i]))?;
+                if claim.value != value { return Err("public input claim"); }
+            }
+        }
+        Ok(())
+    }
+
+    /// Return input obligations to the enclosing producer for closure.
+    pub(crate) fn prove_virtual_output(
+        &self, input: &Input, c: &Commitments, witness: &Witness,
+        claims: &OutputClaims, binding: &[u8],
+    ) -> Result<(Proof, OutputClaims), &'static str> {
+        if !self.virtual_inputs { return Err("layer norm input mode"); }
+        self.input_ok(input)?;
+        self.check(c)?;
+        if witness.a.len() != self.layout.tokens || witness.b.len() != self.layout.tokens
+            || witness.tables.len() != self.kinds().len() { return Err("witness shape"); }
+        let dynamic = self.dynamic_values(input, witness);
+        let (mut roots, mut data, mut ranges) = (BTreeMap::new(), BTreeMap::new(), Vec::new());
+        for name in ["a", "b"] {
+            let backend = self.terminal_backend(name)?;
+            let values = self.padded_terminal(name, dynamic.get(name).ok_or("dynamic")?)?;
+            let (root, opening) = backend.commit(&vals(&values), &mut backend.context())
+                .map_err(|_| "dynamic commit")?;
+            let (min, width) = self.range_config(name);
+            ranges.push(zkie_graph::node::op_node::range8::prove(
+                &backend, &root, opening.clone(), &values, min, width)?);
+            roots.insert(name.to_owned(), root);
+            data.insert(name.to_owned(), opening);
+        }
+        let static_data = c.data.as_ref().ok_or("static opening data")?;
+        let (graphs, pending) = self.dispatch_tensor(zkie_graph::plan::execution::Phase::Prove, |op| {
+            let (proof, pending, coverage) = op.prove_virtual_inputs(
+                &self.backend, &c.specs, &roots, &c.roots, &data, static_data,
+                &witness.tables, claims, binding, |kind, p, s, phase| self.drive(kind, p, s, phase))?;
+            Ok(((proof, pending), coverage))
+        })?;
+        Ok((Proof { dag: c.dag.0, dynamic: roots, ranges, graphs: Vec::new(),
+            virtual_graphs: Some(graphs) }, pending))
+    }
+
+    /// Verify local relations; caller must close the returned input obligations.
+    pub(crate) fn verify_virtual_output(
+        &self, c: &Commitments, proof: &Proof, claims: &OutputClaims, binding: &[u8],
+    ) -> Result<OutputClaims, &'static str> {
+        if !self.virtual_inputs { return Err("layer norm input mode"); }
+        self.check(c)?;
+        if self.approved != Some(c.dag) || proof.dag != c.dag.0 || !proof.graphs.is_empty()
+            || proof.dynamic.len() != 2 || proof.ranges.len() != 2 { return Err("proof identity"); }
+        for (name, range) in ["a", "b"].iter().zip(&proof.ranges) {
+            let (min, width) = self.range_config(name);
+            zkie_graph::node::op_node::range8::verify(&self.terminal_backend(name)?,
+                proof.dynamic.get(*name).ok_or("dynamic root")?, min, width, range)?;
+        }
+        self.dispatch_tensor(zkie_graph::plan::execution::Phase::Verify, |op| {
+            let (pending, coverage) = op.verify_virtual_inputs(&self.backend, &c.specs,
+                &proof.dynamic, &c.roots, claims, binding,
+                proof.virtual_graphs.as_ref().ok_or("virtual graphs")?,
+                |kind, p, s, phase| self.drive(kind, p, s, phase))?;
+            Ok((pending, coverage))
+        })
     }
 
     /// Verify downstream claims and close each through the LN graph.
@@ -643,6 +761,11 @@ impl LayerNormComponent {
     ) -> Result<(), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("layer-norm");
         self.input_ok(input)?;
+        if self.virtual_inputs {
+            let binding = self.public_input_binding(input, c)?;
+            let pending = self.verify_virtual_output(c, p, claims, &binding)?;
+            return self.close_public_inputs(input, &pending);
+        }
         self.check(c)?;
         let names = self.names();
         let kinds = self.kinds();
@@ -751,9 +874,15 @@ impl LayerNormComponent {
             .collect::<Result<Vec<_>, _>>()?;
         let dag = Self::dag(&specs)?;
         for (i, kind) in self.kinds().into_iter().enumerate() {
-            graph::build(self.layout, kind, self.config, Some(&specs[i]))?
-                .plan
-                .prepare_compute()?;
+            graph::build_with_input_mode(
+                self.layout,
+                kind,
+                self.config,
+                Some(&specs[i]),
+                self.virtual_inputs,
+            )?
+            .plan
+            .prepare_compute()?;
         }
         *self.static_roots.lock().map_err(|_| "static cache")? = Some(roots.clone());
         Ok(Commitments {
@@ -793,7 +922,7 @@ impl LayerNormComponent {
     ) -> Result<(Output, Witness), &'static str> {
         self.input_ok(input)?;
         self.check(c)?;
-        let op = graph::op(self.layout, self.config)?;
+        let op = graph::op_with_input_mode(self.layout, self.config, self.virtual_inputs)?;
         let (a, b) = op.auxiliary(&input.0)?;
         let mut w = Witness {
             a,
@@ -886,6 +1015,7 @@ impl LayerNormComponent {
             dynamic: roots,
             ranges,
             graphs: proofs,
+            virtual_graphs: None,
         })
     }
     #[doc(hidden)]
@@ -991,3 +1121,137 @@ mod static_cache_tests {
 
 mod reciprocal;
 pub(crate) use reciprocal::ReciprocalWitness;
+
+#[cfg(test)]
+mod virtual_input_tests {
+    use super::*;
+    use zkie_core::protocols::tensor::public::evaluate;
+
+    #[test]
+    fn virtual_public_input_model_path_binds_request_and_closes_claims() {
+        let params = Parameters { version: 1, num_variables: 9, security_bits: 32, pow_bits: 10 };
+        let mut model = LayerNormComponent::new(vec![4096; 768], vec![0; 768],
+            params, crate::config::q12_config(), 2).unwrap();
+        model.enable_virtual_inputs().unwrap();
+        let c = model.commit_static().unwrap();
+        let input = Input(vec![vec![0; 768], (0..768).map(|i| (i % 17) as i64 - 8).collect()]);
+        let (out, witness) = model.compute_component(&input, &c).unwrap();
+        let point = vec![Scalar::new(3); model.backend.num_variables()];
+        let claims: OutputClaims = (0..model.layout.chunks).map(|chunk| {
+            let table: Vec<_> = (0..model.layout.lanes)
+                .map(|i| scalar(out.0[i / 256][chunk * 256 + i % 256])).collect();
+            vec![zkie_graph::Claim { point: point.clone(),
+                value: evaluate(&point, |i| table[i]).unwrap() }]
+        }).collect();
+        let proof = model.prove_output_witness(&input, &c, &witness, &claims).unwrap();
+        let mut verifier = LayerNormComponent::verifier(vec![4096; 768], vec![0; 768],
+            params, crate::config::q12_config(), 2, c.dag).unwrap();
+        verifier.enable_virtual_inputs().unwrap();
+        verifier.verify_output_claims(&input, &c.public(), &proof, &claims).unwrap();
+        let mut changed = input.clone();
+        changed.0[0][0] += 1;
+        assert!(verifier.verify_output_claims(&changed, &c.public(), &proof, &claims).is_err());
+        let mut wrong = claims.clone();
+        wrong[0][0].value += Scalar::new(1);
+        assert!(verifier.verify_output_claims(&input, &c.public(), &proof, &wrong).is_err());
+    }
+
+    #[test]
+    fn deferred_layer_norm_claims_close_against_public_input() {
+        let params = Parameters {
+            version: 1,
+            num_variables: 9,
+            security_bits: 32,
+            pow_bits: 10,
+        };
+        let mut model = LayerNormComponent::new(
+            vec![4096; 768],
+            vec![0; 768],
+            params,
+            crate::config::q12_config(),
+            2,
+        )
+        .unwrap();
+        model.virtual_inputs = true;
+        let commitments = model.commit_static().unwrap();
+        let input = Input(vec![
+            vec![0; 768],
+            (0..768).map(|i| (i % 17) as i64 - 8).collect(),
+        ]);
+        let (output, witness) = model.compute_component(&input, &commitments).unwrap();
+        let mut dynamic_roots = BTreeMap::new();
+        let mut dynamic_data = BTreeMap::new();
+        let dynamic = model.dynamic_values(&input, &witness);
+        for name in ["a", "b"] {
+            let backend = model.terminal_backend(name).unwrap();
+            let values = model.padded_terminal(name, &dynamic[name]).unwrap();
+            let (root, data) = backend
+                .commit(&vals(&values), &mut backend.context())
+                .unwrap();
+            dynamic_roots.insert(name.to_string(), root);
+            dynamic_data.insert(name.to_string(), data);
+        }
+        let point = vec![Scalar::new(3); model.backend.num_variables()];
+        let mut claims = Vec::new();
+        for chunk in 0..model.layout.chunks {
+            let table: Vec<_> = (0..model.layout.lanes)
+                .map(|i| scalar(output.0[i / 256][chunk * 256 + i % 256]))
+                .collect();
+            let value = evaluate(&point, |i| table[i]).unwrap();
+            claims.push(vec![zkie_graph::Claim {
+                point: point.clone(),
+                value,
+            }]);
+        }
+        let op = graph::op_with_input_mode(model.layout, model.config, true).unwrap();
+        let (proof, pending, _) = op
+            .prove_virtual_inputs(
+                &model.backend,
+                &commitments.specs,
+                &dynamic_roots,
+                &commitments.roots,
+                &dynamic_data,
+                commitments.data.as_ref().unwrap(),
+                &witness.tables,
+                &claims,
+                b"public-input-test",
+                |kind, p, s, phase| model.drive(kind, p, s, phase),
+            )
+            .unwrap();
+        let (checked, _) = op
+            .verify_virtual_inputs(
+                &model.backend,
+                &commitments.specs,
+                &dynamic_roots,
+                &commitments.roots,
+                &claims,
+                b"public-input-test",
+                &proof,
+                |kind, p, s, phase| model.drive(kind, p, s, phase),
+            )
+            .unwrap();
+        assert_eq!(pending.len(), 3);
+        for (chunk, group) in checked.iter().enumerate() {
+            assert_eq!(group.len(), pending[chunk].len());
+            let x = &dynamic[&format!("x{chunk}")];
+            for claim in group {
+                assert_eq!(
+                    claim.value,
+                    evaluate(&claim.point, |i| scalar(x[i])).unwrap()
+                );
+            }
+        }
+        assert!(op
+            .verify_virtual_inputs(
+                &model.backend,
+                &commitments.specs,
+                &dynamic_roots,
+                &commitments.roots,
+                &claims,
+                b"wrong-request",
+                &proof,
+                |kind, p, s, phase| model.drive(kind, p, s, phase),
+            )
+            .is_err());
+    }
+}

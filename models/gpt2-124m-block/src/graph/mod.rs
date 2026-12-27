@@ -95,6 +95,27 @@ pub fn build(
 ) -> Result<Built, &'static str> {
     op(layout, config)?.plan(kind, spec)
 }
+pub(crate) fn op_with_input_mode(
+    layout: Layout,
+    config: Config,
+    virtual_inputs: bool,
+) -> Result<zkie_graph::node::op_node::layer_norm::LayerNorm, &'static str> {
+    let op = op(layout, config)?;
+    Ok(if virtual_inputs {
+        op.with_virtual_inputs()
+    } else {
+        op
+    })
+}
+pub(crate) fn build_with_input_mode(
+    layout: Layout,
+    kind: Kind,
+    config: Config,
+    spec: Option<&CompiledSpec>,
+    virtual_inputs: bool,
+) -> Result<Built, &'static str> {
+    op_with_input_mode(layout, config, virtual_inputs)?.plan(kind, spec)
+}
 
 /// Named tensor identities in the composed LN and fused projection graph.
 pub struct QkvTopology {

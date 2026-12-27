@@ -518,6 +518,11 @@ impl Plan {
                     return Err("dynamic source");
                 }
                 DataSource::Dynamic
+            } else if relation.as_ref().type_id() == std::any::TypeId::of::<DeferredTerminal>() {
+                if !writers.is_empty() {
+                    return Err("deferred source");
+                }
+                DataSource::Deferred
             } else if relation.as_ref().type_id() == std::any::TypeId::of::<StaticTerminal>() {
                 if !writers.is_empty() {
                     return Err("static source");

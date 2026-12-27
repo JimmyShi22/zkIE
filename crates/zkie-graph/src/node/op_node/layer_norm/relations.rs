@@ -4,9 +4,12 @@ fn terminal(
     m: &mut BTreeMap<String, Slot>,
     name: String,
     is_static: bool,
+    virtual_input: bool,
 ) -> Slot {
     let s = if is_static {
         g.static_terminal()
+    } else if virtual_input {
+        g.deferred_terminal()
     } else {
         g.terminal()
     };
@@ -52,6 +55,15 @@ pub fn build(
     config: Config,
     spec: Option<&CompiledSpec>,
 ) -> Result<Built, &'static str> {
+    build_mode(layout, kind, config, spec, false)
+}
+pub(super) fn build_mode(
+    layout: Layout,
+    kind: Kind,
+    config: Config,
+    spec: Option<&CompiledSpec>,
+    virtual_inputs: bool,
+) -> Result<Built, &'static str> {
     if let Kind::Output(i) = kind {
         if i >= layout.chunks {
             return Err("chunk");
@@ -61,9 +73,15 @@ pub fn build(
     let mut slots = BTreeMap::new();
     let chunks: Vec<Slot> = match kind {
         Kind::Mean | Kind::Scale => (0..layout.chunks)
-            .map(|i| terminal(&mut g, &mut slots, format!("x{i}"), false))
+            .map(|i| terminal(&mut g, &mut slots, format!("x{i}"), false, virtual_inputs))
             .collect(),
-        Kind::Output(i) => vec![terminal(&mut g, &mut slots, format!("x{i}"), false)],
+        Kind::Output(i) => vec![terminal(
+            &mut g,
+            &mut slots,
+            format!("x{i}"),
+            false,
+            virtual_inputs,
+        )],
     };
     let a = row_value(&mut g, &mut slots, "a", layout)?;
     let root = match kind {

@@ -413,6 +413,9 @@ impl ProjectionComponent {
         model.approved = Some(approved);
         Ok(model)
     }
+    pub(crate) fn enable_virtual_ln_inputs(&mut self) -> Result<(), &'static str> {
+        self.ln.enable_virtual_inputs()
+    }
     /// Configure this LN instance before model commitment.
     pub(crate) fn set_ln_precision(&mut self, config: config::Config) -> Result<(), &'static str> {
         config::validate_layer_norm(config, 768)?;

@@ -1,9 +1,85 @@
 //! Reusable signed-floor conversion linked to an authenticated quotient.
 //! The caller must bind the quotient and close the returned numerator claim.
+pub use crate::node::op_node::linear::rescaling::{
+    prepare_virtual_quotient, prove_virtual_quotient_opening, verify_virtual_quotient_opening,
+    verify_virtual_quotient_ranges, VirtualQuotientPrepared, VirtualQuotientProof,
+};
 use zkie_core::{
     pcs::whir::{Backend, Commitment, ProverData},
     protocols::{division::constant_floor, multipoint::Evaluation, range},
 };
+
+/// Extract one feature chunk in token-major order.
+pub fn chunk_values(
+    values: &[i64],
+    tokens: usize,
+    features: usize,
+    chunk_width: usize,
+    chunk: usize,
+) -> Result<Vec<i64>, &'static str> {
+    if chunk_width == 0
+        || features == 0
+        || features % chunk_width != 0
+        || tokens.checked_mul(features) != Some(values.len())
+        || chunk >= features / chunk_width
+    {
+        return Err("rescale chunk shape");
+    }
+    let start = chunk * chunk_width;
+    Ok((0..tokens)
+        .flat_map(|row| {
+            values[row * features + start..row * features + start + chunk_width]
+                .iter()
+                .copied()
+        })
+        .collect())
+}
+
+/// Extend a chunk-local MLE point to the padded full feature axis.
+pub fn lift_chunk_claim(
+    local: Evaluation,
+    tokens: usize,
+    features: usize,
+    chunk_width: usize,
+    chunk: usize,
+) -> Result<
+    crate::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>,
+    &'static str,
+> {
+    use zkie_core::pcs::whir::Scalar;
+    if !tokens.is_power_of_two()
+        || !chunk_width.is_power_of_two()
+        || features == 0
+        || features % chunk_width != 0
+    {
+        return Err("rescale claim shape");
+    }
+    let chunks = features / chunk_width;
+    let feature_bits = chunk_width.trailing_zeros() as usize;
+    let chunk_bits = chunks.next_power_of_two().trailing_zeros() as usize;
+    let token_bits = tokens.trailing_zeros() as usize;
+    if chunk >= chunks || local.point.len() != feature_bits + token_bits {
+        return Err("rescale claim shape");
+    }
+    let mut point = local.point[..feature_bits].to_vec();
+    point.extend((0..chunk_bits).map(|i| Scalar::new(((chunk >> i) & 1) as u64)));
+    point.extend_from_slice(&local.point[feature_bits..]);
+    Ok(crate::Claim {
+        point,
+        value: local.value,
+    })
+}
+
+/// Bind a chunk to the caller-provided request and node scope.
+pub fn chunk_binding(binding: &[u8], chunk: usize) -> Result<Vec<u8>, &'static str> {
+    if binding.is_empty() {
+        return Err("rescale binding");
+    }
+    let mut result = binding.to_vec();
+    result.extend_from_slice(b"rescale-floor-linked-shared-range-v2");
+    result.extend_from_slice(&(chunk as u64).to_le_bytes());
+    Ok(result)
+}
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct LinkedFloorProof {
@@ -78,6 +154,41 @@ mod tests {
     use super::*;
     use crate::node::op_node::rescale::Conversion;
     use zkie_core::pcs::whir::Parameters;
+
+    #[test]
+    fn chunk_mapping_preserves_point_evaluation_and_rejects_invalid_shapes() {
+        use zkie_core::{pcs::whir::Scalar, protocols::tensor::public::evaluate};
+        let values: Vec<i64> = (0..24).map(|i| i * 3 - 11).collect();
+        let chunk = chunk_values(&values, 4, 6, 2, 2).unwrap();
+        let point = vec![Scalar::new(7), Scalar::new(11), Scalar::new(13)];
+        let value = evaluate(&point, |i| range::signed(chunk[i])).unwrap();
+        let full = lift_chunk_claim(Evaluation { point, value }, 4, 6, 2, 2).unwrap();
+        let actual = evaluate(&full.point, |i| {
+            let row = i / 8;
+            let feature = i % 8;
+            if feature < 6 {
+                range::signed(values[row * 6 + feature])
+            } else {
+                Scalar::new(0)
+            }
+        })
+        .unwrap();
+        assert_eq!(full.value, actual);
+        assert!(chunk_values(&values, 4, 6, 2, 3).is_err());
+        assert!(chunk_values(&values, 3, 6, 2, 0).is_err());
+        assert!(lift_chunk_claim(
+            Evaluation {
+                point: vec![],
+                value
+            },
+            4,
+            6,
+            2,
+            0
+        )
+        .is_err());
+        assert!(chunk_binding(b"", 0).is_err());
+    }
 
     #[test]
     fn linked_floor_preserves_negative_floor_and_rejects_changed_binding() {

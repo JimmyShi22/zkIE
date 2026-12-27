@@ -19,8 +19,9 @@ pub(crate) fn spec(
     kind: Kind,
     roots: &BTreeMap<String, Commitment>,
     values: &BTreeMap<String, Vec<i64>>,
+    virtual_inputs: bool,
 ) -> Result<CompiledSpec, &'static str> {
-    let built = graph::build(layout, kind, config, None)?;
+    let built = graph::build_with_input_mode(layout, kind, config, None, virtual_inputs)?;
     let mut bounds = HashMap::<Slot, Bound>::new();
     for (name, slot) in &built.slots {
         let bound = if name.starts_with('x') || name == "a" {
@@ -165,7 +166,7 @@ pub(crate) fn spec(
     }
     let mut model = b"gpt2-layer-norm-tensor-op-v4-native".to_vec();
     model.extend(zkie_graph::node::op_node::layer_norm::topology()?);
-    model.extend(graph::op(layout, config)?.canonical_port_specs());
+    model.extend(graph::op_with_input_mode(layout, config, virtual_inputs)?.canonical_port_specs());
     for n in [
         params.version as u64,
         params.num_variables as u64,

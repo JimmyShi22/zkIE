@@ -109,6 +109,9 @@ impl ModelParameters {
         )?;
         component.score.set_ln1_precision(self.ln1_precision)?;
         component.score.set_reciprocal_ln1(self.reciprocal_ln1)?;
+        if self.reciprocal_ln1.is_none() {
+            component.score.enable_virtual_ln_inputs()?;
+        }
         Ok(component)
     }
     pub(crate) fn verifier_component(
@@ -133,6 +136,9 @@ impl ModelParameters {
         )?;
         component.score.set_ln1_precision(self.ln1_precision)?;
         component.score.set_reciprocal_ln1(self.reciprocal_ln1)?;
+        if self.reciprocal_ln1.is_none() {
+            component.score.enable_virtual_ln_inputs()?;
+        }
         Ok(component)
     }
 }

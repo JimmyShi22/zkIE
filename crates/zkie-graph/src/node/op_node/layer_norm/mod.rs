@@ -116,6 +116,7 @@ pub use relations::build;
 pub struct LayerNorm {
     layout: Layout,
     config: Config,
+    virtual_inputs: bool,
 }
 /// A receipt is issued only after all internal plans finish successfully.
 pub struct Coverage {
@@ -171,7 +172,17 @@ impl LayerNorm {
         {
             return Err("tensor configuration");
         }
-        Ok(Self { layout, config })
+        Ok(Self {
+            layout,
+            config,
+            virtual_inputs: false,
+        })
+    }
+
+    /// Defer all input chunks to their enclosing producer or public terminal.
+    pub fn with_virtual_inputs(mut self) -> Self {
+        self.virtual_inputs = true;
+        self
     }
 
     /// Canonical logical port shape, data role and instance precision.
@@ -315,7 +326,7 @@ impl LayerNorm {
         v
     }
     pub fn plan(&self, kind: Kind, spec: Option<&CompiledSpec>) -> Result<Built, &'static str> {
-        build(self.layout, kind, self.config, spec)
+        relations::build_mode(self.layout, kind, self.config, spec, self.virtual_inputs)
     }
 }
 fn signed(x: i64) -> zkie_core::pcs::whir::Scalar {
@@ -574,3 +585,5 @@ pub mod reciprocal_tensor_commit;
 pub mod reciprocal_tensor_ranges;
 
 pub mod reciprocal_tensor_proof;
+
+pub mod virtual_input;

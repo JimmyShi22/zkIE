@@ -168,6 +168,7 @@ impl LayerNormComponent {
             dynamic: BTreeMap::new(),
             ranges: Vec::new(),
             graphs: vec![bytes],
+            virtual_graphs: None,
         })
     }
     pub(crate) fn verify_reciprocal(

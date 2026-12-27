@@ -257,7 +257,10 @@ impl Graph {
                 .filter(|b| b.data == node && b.role == crate::port::ComputeRole::Write)
                 .collect();
             match data.source {
-                DataSource::Static | DataSource::Dynamic | DataSource::Public
+                DataSource::Static
+                | DataSource::Dynamic
+                | DataSource::Public
+                | DataSource::Deferred
                     if writers.is_empty() => {}
                 DataSource::Virtual { producer_port }
                     if writers.len() == 1 && writers[0].op_port.0 as u64 == producer_port => {}

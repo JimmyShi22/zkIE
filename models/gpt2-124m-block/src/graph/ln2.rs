@@ -23,9 +23,7 @@ pub(super) fn build(
     tokens: usize,
 ) -> Result<(NodeId, NodeId, Vec<NodeConfig>), &'static str> {
     use zkie_graph::node::op_node::rescale::Conversion;
-    if config != config::ln2_q12_config() {
-        return Err("unsupported ln2 precision");
-    }
+    config::validate_layer_norm(config, 768)?;
     let conversion = Conversion::checked_floor_down(
         residual_port.fraction_bits,
         u8::try_from(config.fx).map_err(|_| "ln2 precision")?,
@@ -49,7 +47,7 @@ pub(super) fn build(
     let qp = numerics(
         residual_port.clone(),
         vec![tokens as u64, 768],
-        "ln2-input-q12-v1",
+        "ln2-input-fixed-v2",
         config.input_bits,
         config.fx as u8,
         config::input_min(config),
@@ -126,7 +124,7 @@ pub(super) fn build(
     let nodes = vec![
         NodeConfig {
             instance: rescale.0 as u64,
-            relation: "rescale-floor-linked-shared-range-v2".into(),
+            relation: "rescale-floor-virtual-quotient-v3".into(),
             parameters: vec![
                 (
                     "source_fraction".into(),
