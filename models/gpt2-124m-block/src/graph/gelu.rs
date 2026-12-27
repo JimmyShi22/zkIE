@@ -16,7 +16,7 @@ pub(crate) fn build(
     input: NodeId,
     c: Config,
     root: &Commitment,
-) -> Result<(NodeId, NodeConfig), &'static str> {
+) -> Result<(NodeId, NodeId, NodeConfig), &'static str> {
     c.validate()?;
     let p = s
         .ports
@@ -45,12 +45,7 @@ pub(crate) fn build(
     link(g, s, t, op, ComputeRole::Read, tp.clone())?;
     s.data_nodes.push(dataspec(t, DataSource::Static, &tp));
     let y = g.add_node(NodeKind::Data);
-    let bound = (c.input_abs_bound as i128)
-        .checked_mul(1i128 << c.output_fraction_bits)
-        .ok_or("GELU capacity")?
-        / (1i128 << c.source_fraction_bits)
-        + (1i128 << c.output_fraction_bits);
-    let bound = i64::try_from(bound).map_err(|_| "GELU capacity")?;
+    let bound = c.output_abs_bound()?;
     let yp = numerics(
         p.clone(),
         p.shape.clone(),
@@ -76,6 +71,7 @@ pub(crate) fn build(
         .extend(b";gelu-new-signed-rne-piecewise-v1");
     Ok((
         op,
+        y,
         NodeConfig {
             instance: op.0 as u64,
             relation: "gelu-tensor-lookup-v1".into(),

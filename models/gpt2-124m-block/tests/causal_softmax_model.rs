@@ -657,10 +657,17 @@ fn published_fixture() -> (
         input_fraction_bits: 12,
         output_fraction_bits: 14,
         cutoff: 5,
-        input_abs_bound: 12586235205000288,
+        input_abs_bound: 1378585286400,
         table_sha256: gh.finalize().into(),
     };
     let p = ModelParameters {
+        mlp_output_weights: read(
+            &Path::new(&std::env::var("ZKIE_MLP_OUTPUT_NUMERIC").unwrap()).join("weight-q12.i64le"),
+        ),
+        mlp_output_bias: read(
+            &Path::new(&std::env::var("ZKIE_MLP_OUTPUT_NUMERIC").unwrap()).join("bias-q12.i64le"),
+        ),
+        mlp_output_precision: zkie_gpt2_124m_block::config::precision::mlp_output_q26(),
         gelu_table,
         gelu_precision,
         gamma: values("G"),
@@ -739,6 +746,8 @@ fn real_60_independent_bucket_model() {
     assert_eq!(m.bucket(), 64);
     assert_eq!(m.initialized_buckets(), [64]);
     #[cfg(feature = "research-test-hooks")]
+    eprintln!("mlp_output_contract={:?}", m.research_mlp_output_contract());
+    #[cfg(feature = "research-test-hooks")]
     eprintln!("residual_contract_t64={:?}", m.research_residual_contract());
     assert_eq!(m.actual_domains(), (65536, 524288, 524288));
     eprintln!(
@@ -769,6 +778,18 @@ fn real_60_independent_bucket_model() {
     let t = Instant::now();
     let ctx = m.inference(&input, &c).unwrap();
     eprintln!("independent_bucket_inference={:?}", t.elapsed());
+    #[cfg(feature = "research-test-hooks")]
+    {
+        let (_, w) = ctx
+            .for_request(&m.request_key(&input, &c).unwrap())
+            .unwrap();
+        assert_eq!(
+            w.research_gelu_output(input.0.len()),
+            read(Path::new(&std::env::var("ZKIE_GELU_REFERENCE").unwrap()))
+        );
+        eprintln!("unchanged_gelu_reference_equal=196608");
+    }
+
     eprintln!("inference_metrics={:?}", zkie_core::metrics::snapshot());
     eprintln!(
         "inference_scopes={:?}",
@@ -883,9 +904,9 @@ fn real_60_independent_bucket_model() {
     shorter_statement.input = input.clone();
     shorter_statement.output.0[1] = 1;
     assert!(v.verify(&shorter_statement, &c.public(), &proof).is_err());
-    assert!(out.0[60 * 3072..].iter().all(|&x| x == 0));
+    assert!(out.0[60 * 768..].iter().all(|&x| x == 0));
     let mut padded = out;
-    padded.0[60 * 3072] = 1;
+    padded.0[60 * 768] = 1;
     assert!(v
         .verify(
             &Statement {
@@ -900,6 +921,9 @@ fn real_60_independent_bucket_model() {
     {
         use zkie_gpt2_124m_block::model::block::Proof;
         let mut controls: Vec<fn(&mut Proof)> = vec![
+            Proof::research_omit_mlp_output,
+            Proof::research_omit_mlp_output_relation,
+            Proof::research_omit_gelu_merge,
             Proof::research_wrong_gelu_index,
             Proof::research_wrong_gelu_rounding,
             Proof::research_omit_gelu,
@@ -950,6 +974,18 @@ fn real_60_independent_bucket_model() {
         bad.gelu_table[1] += 1;
         assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
         let mut bad = p.clone();
+        bad.mlp_output_weights[0] += 1;
+        assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
+        let mut bad = p.clone();
+        bad.mlp_output_bias[0] += 1;
+        assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
+        let mut bad = p.clone();
+        bad.mlp_output_precision.bias_fraction_bits += 1;
+        assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
+        let mut bad = p.clone();
+        bad.mlp_output_precision.input_fraction_bits += 1;
+        assert!(Gpt2Block::new(&bad, 60).is_err());
+        let mut bad = p.clone();
         bad.mlp_weights[0] += 1;
         assert!(Gpt2Block::verifier(&bad, &c.public(), c.identity()).is_err());
         let mut bad = p.clone();
@@ -969,9 +1005,8 @@ fn real_60_independent_bucket_model() {
         assert!(Gpt2Block::verifier(&bad_ln2_beta, &c.public(), c.identity()).is_err());
         let mut bad_ln2_config = p.clone();
         bad_ln2_config.ln2_precision.input_bits += 1;
-        // Widening LN2 changes the certified c_fc bound. The frozen GELU input
-        // contract must reject this unsupported composition at construction.
-        assert!(Gpt2Block::new(&bad_ln2_config, statement.input.0.len()).is_err());
+        // Normalization-derived bound is independent of input width; the
+        // changed instance is nevertheless incompatible with the publication.
         assert!(Gpt2Block::verifier(&bad_ln2_config, &c.public(), c.identity()).is_err());
         let mut invalid_ln2_config = p.clone();
         invalid_ln2_config.ln2_precision.input_bits = 1;
@@ -1045,7 +1080,7 @@ fn real_60_independent_bucket_model() {
         );
     }
     memory("after_negative_controls");
-    eprintln!("reference_equal=196608 wrong_length_output_padding_cross_context=rejected");
+    eprintln!("reference_equal=49152 wrong_length_output_padding_cross_context=rejected");
 }
 
 #[test]
@@ -1090,7 +1125,7 @@ fn independent_bucket_saved_proof_verifier() {
         .find(|v| v.0 == "pcs_commit")
         .unwrap()
         .1;
-    assert_eq!(static_commits, 9);
+    assert_eq!(static_commits, 15);
     eprintln!("projection_and_mlp_static_authentication_commitments={static_commits}");
     let proof =
         Proof::from_bytes(&std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap())
@@ -1139,6 +1174,11 @@ fn independent_bucket_basic_16_and_512() {
         assert_eq!(model.initialized_buckets(), [bucket]);
         #[cfg(feature = "research-test-hooks")]
         eprintln!(
+            "mlp_output_contract_t{bucket}={:?}",
+            model.research_mlp_output_contract()
+        );
+        #[cfg(feature = "research-test-hooks")]
+        eprintln!(
             "residual_contract_t{bucket}={:?}",
             model.research_residual_contract()
         );
@@ -1153,10 +1193,10 @@ fn independent_bucket_basic_16_and_512() {
             .0
              .0;
         for i in 0..bucket {
-            for d in 0..3072 {
-                let v = output[i * 3072 + d];
+            for d in 0..768 {
+                let v = output[i * 768 + d];
                 if i < length.min(60) {
-                    assert_eq!(v, reference[i * 3072 + d]);
+                    assert_eq!(v, reference[i * 768 + d]);
                 }
                 if i >= length {
                     assert_eq!(v, 0);
@@ -1217,4 +1257,21 @@ fn q10_512_bucket_tolerance_is_rejected() {
         Ok(_) => panic!("unsafe normalization tolerance accepted"),
         Err(error) => eprintln!("q10_512_rejected={error}"),
     }
+}
+
+#[test]
+#[ignore = "requires captured GPT-2 fixture"]
+fn mlp_output_compute_reference() {
+    use zkie_gpt2_124m_block::model::block::Gpt2Block;
+    let (p, input) = published_fixture();
+    let m = Gpt2Block::new(&p, input.0.len()).unwrap();
+    let c = m.commit().unwrap();
+    let ctx = m.inference(&input, &c).unwrap();
+    assert_eq!(
+        ctx.for_request(&m.request_key(&input, &c).unwrap())
+            .unwrap()
+            .0
+             .0,
+        read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
+    );
 }

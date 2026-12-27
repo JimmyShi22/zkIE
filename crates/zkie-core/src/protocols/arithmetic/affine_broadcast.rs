@@ -279,3 +279,91 @@ pub fn verify_virtual_column(
         Scalar::new(0) - virtual_total(statement, &proof.values, &point) * coefficient.inverse();
     Ok(crate::protocols::multipoint::Evaluation { point, value })
 }
+
+/// Verify an affine evaluation at a downstream-selected point.
+/// The point and value are transcript-bound; each native column is opened
+/// using its declared axis map. No intermediate output commitment is needed.
+pub fn prove_evaluation(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    s: &Statement<'_>,
+    data: &[ProverData],
+    binding: &[u8],
+    claim: &crate::protocols::multipoint::Evaluation,
+) -> Result<Proof, &'static str> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::AffineProve);
+    if data.len() != s.columns.len() || claim.point.len() != b.num_variables() {
+        return Err("affine claim shape");
+    }
+    let mut scope = binding.to_vec();
+    scope.extend_from_slice(b"affine-downstream-evaluation-v1");
+    for x in &claim.point {
+        scope.extend(F::encode(x));
+    }
+    scope.extend(F::encode(&claim.value));
+    let (_, _, token) = start(b, s, &scope)?;
+    let mut values = Vec::new();
+    let mut openings = Vec::new();
+    for (i, (col, d)) in s.columns.iter().zip(data).enumerate() {
+        let mut label = token.clone();
+        label.extend_from_slice(&(i as u64).to_le_bytes());
+        let (v, o) = tensor_broadcast::prove_native(
+            boundary,
+            col.backend,
+            col.role,
+            col.root,
+            d,
+            &col.map,
+            &claim.point,
+            &label,
+        )?;
+        values.push(v);
+        openings.push(o);
+    }
+    if virtual_total(s, &values, &claim.point) != claim.value {
+        return Err("affine downstream value");
+    }
+    Ok(Proof { values, openings })
+}
+pub fn verify_evaluation(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    s: &Statement<'_>,
+    binding: &[u8],
+    claim: &crate::protocols::multipoint::Evaluation,
+    p: &Proof,
+) -> Result<(), &'static str> {
+    let _metric = crate::metrics::Guard::new(crate::metrics::Event::AffineVerify);
+    if p.values.len() != s.columns.len()
+        || p.openings.len() != s.columns.len()
+        || claim.point.len() != b.num_variables()
+    {
+        return Err("affine claim shape");
+    }
+    let mut scope = binding.to_vec();
+    scope.extend_from_slice(b"affine-downstream-evaluation-v1");
+    for x in &claim.point {
+        scope.extend(F::encode(x));
+    }
+    scope.extend(F::encode(&claim.value));
+    let (_, _, token) = start(b, s, &scope)?;
+    for (i, ((col, v), o)) in s.columns.iter().zip(&p.values).zip(&p.openings).enumerate() {
+        let mut label = token.clone();
+        label.extend_from_slice(&(i as u64).to_le_bytes());
+        tensor_broadcast::verify_native(
+            boundary,
+            col.backend,
+            col.role,
+            col.root,
+            &col.map,
+            &claim.point,
+            *v,
+            &label,
+            o,
+        )?;
+    }
+    if virtual_total(s, &p.values, &claim.point) != claim.value {
+        return Err("affine downstream value");
+    }
+    Ok(())
+}

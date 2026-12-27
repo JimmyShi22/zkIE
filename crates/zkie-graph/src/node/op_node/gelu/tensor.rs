@@ -44,6 +44,14 @@ impl Config {
         }
         self.rounding().validate()
     }
+    pub fn output_abs_bound(self) -> Result<i64, &'static str> {
+        self.validate()?;
+        let shift = self.source_fraction_bits - self.input_fraction_bits;
+        let q = (i128::from(self.input_abs_bound) + (1i128 << shift) - 1) >> shift;
+        let bound = q * i128::from(self.scale())
+            + ((i128::from(self.cutoff) + 1) << self.output_fraction_bits);
+        i64::try_from(bound).map_err(|_| "GELU output bound")
+    }
     pub fn cutoff_integer(self) -> i64 {
         i64::from(self.cutoff) << self.input_fraction_bits
     }
@@ -289,7 +297,7 @@ fn relu_roots(r: &rne::Roots, v: &[Commitment]) -> product::Roots {
         output: v[RELU].clone(),
     }
 }
-pub fn prove(
+pub fn prove_impl(
     b: &Backend,
     tb: &Backend,
     c: Config,
@@ -297,6 +305,7 @@ pub fn prove(
     table: &StaticTable,
     w: &Trace,
     binding: &[u8],
+    downstream: Option<&Evaluation>,
 ) -> Result<(Proof, Evaluation), &'static str> {
     let _scope = zkie_core::metrics::Scope::new("gelu");
     let (scope, bits) = check(c, b, tb, binding)?;
@@ -458,15 +467,27 @@ pub fn prove(
             &scope,
         )?
     };
-    let (output, claim) = av::prove_virtual_column(
-        &GraphBoundary,
-        b,
-        &output_statement(b, c, &columns)?,
-        &[data[VALUE].clone(), data[RELU].clone()],
-        &scope,
-        range::signed(-1),
-    )?;
-    public_output(&w.output, &claim)?;
+    let output = if let Some(claim) = downstream {
+        av::prove_evaluation(
+            &GraphBoundary,
+            b,
+            &output_statement(b, c, &columns)?,
+            &[data[VALUE].clone(), data[RELU].clone()],
+            &scope,
+            claim,
+        )?
+    } else {
+        let (p, claim) = av::prove_virtual_column(
+            &GraphBoundary,
+            b,
+            &output_statement(b, c, &columns)?,
+            &[data[VALUE].clone(), data[RELU].clone()],
+            &scope,
+            range::signed(-1),
+        )?;
+        public_output(&w.output, &claim)?;
+        p
+    };
     Ok((
         Proof {
             rounded,
@@ -483,7 +504,7 @@ pub fn prove(
         input_claim,
     ))
 }
-pub fn verify(
+pub fn verify_impl(
     b: &Backend,
     tb: &Backend,
     c: Config,
@@ -491,6 +512,7 @@ pub fn verify(
     output: &[i64],
     binding: &[u8],
     p: &Proof,
+    downstream: Option<&Evaluation>,
 ) -> Result<Evaluation, &'static str> {
     let _scope = zkie_core::metrics::Scope::new("gelu");
     let (scope, bits) = check(c, b, tb, binding)?;
@@ -556,16 +578,50 @@ pub fn verify(
         &p.lookup,
         &scope,
     )?;
-    let claim = av::verify_virtual_column(
-        &GraphBoundary,
-        b,
-        &output_statement(b, c, &p.columns)?,
-        &p.output,
-        &scope,
-        range::signed(-1),
-    )?;
-    public_output(output, &claim)?;
+    if let Some(claim) = downstream {
+        av::verify_evaluation(
+            &GraphBoundary,
+            b,
+            &output_statement(b, c, &p.columns)?,
+            &scope,
+            claim,
+            &p.output,
+        )?;
+    } else {
+        let claim = av::verify_virtual_column(
+            &GraphBoundary,
+            b,
+            &output_statement(b, c, &p.columns)?,
+            &p.output,
+            &scope,
+            range::signed(-1),
+        )?;
+        public_output(output, &claim)?;
+    }
     Ok(input)
+}
+
+pub fn prove(
+    b: &Backend,
+    tb: &Backend,
+    c: Config,
+    t: &[i64],
+    table: &StaticTable,
+    w: &Trace,
+    binding: &[u8],
+) -> Result<(Proof, Evaluation), &'static str> {
+    prove_impl(b, tb, c, t, table, w, binding, None)
+}
+pub fn verify(
+    b: &Backend,
+    tb: &Backend,
+    c: Config,
+    table: &Commitment,
+    output: &[i64],
+    binding: &[u8],
+    p: &Proof,
+) -> Result<Evaluation, &'static str> {
+    verify_impl(b, tb, c, table, output, binding, p, None)
 }
 #[cfg(test)]
 mod tests {
@@ -714,5 +770,90 @@ mod tests {
             &p,
         )
         .unwrap();
+    }
+    #[test]
+    fn downstream_affine_claim_matches_public_and_rejects_changes() {
+        let (c, t) = fixture();
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 8,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let tb = b.with_num_variables(c.table_variables()).unwrap();
+        let table = commit_table(&tb, c, &t).unwrap();
+        let x: Vec<_> = (0..256).map(|i| (i as i64 - 128) * (1 << 20)).collect();
+        let w = compute(c, &x, &t).unwrap();
+        let point = vec![Scalar::new(7); 8];
+        let mut vals: Vec<_> = w.output.iter().copied().map(range::signed).collect();
+        for r in &point {
+            for i in 0..vals.len() / 2 {
+                vals[i] = vals[2 * i] + *r * (vals[2 * i + 1] - vals[2 * i]);
+            }
+            vals.truncate(vals.len() / 2);
+        }
+        let claim = Evaluation {
+            point,
+            value: vals[0],
+        };
+        let (proof, input) =
+            prove_impl(&b, &tb, c, &t, &table, &w, b"downstream-test", Some(&claim)).unwrap();
+        assert_eq!(
+            input,
+            verify_impl(
+                &b,
+                &tb,
+                c,
+                &table.root,
+                &[],
+                b"downstream-test",
+                &proof,
+                Some(&claim)
+            )
+            .unwrap()
+        );
+        public_output(&x, &input).unwrap();
+        let mut wrong = claim.clone();
+        wrong.value += Scalar::new(1);
+        assert!(verify_impl(
+            &b,
+            &tb,
+            c,
+            &table.root,
+            &[],
+            b"downstream-test",
+            &proof,
+            Some(&wrong)
+        )
+        .is_err());
+        wrong = claim.clone();
+        wrong.point[0] += Scalar::new(1);
+        assert!(verify_impl(
+            &b,
+            &tb,
+            c,
+            &table.root,
+            &[],
+            b"downstream-test",
+            &proof,
+            Some(&wrong)
+        )
+        .is_err());
+        assert!(verify_impl(
+            &b,
+            &tb,
+            c,
+            &table.root,
+            &w.output,
+            b"downstream-test",
+            &proof,
+            None
+        )
+        .is_err());
+        assert!(w
+            .output
+            .iter()
+            .all(|v| v.unsigned_abs() <= c.output_abs_bound().unwrap() as u64));
     }
 }

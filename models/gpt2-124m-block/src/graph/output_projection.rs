@@ -23,7 +23,7 @@ pub(crate) fn compile(
     bias_roots: &[Commitment],
     ln2_instance: super::ln2::Instance<'_>,
     mlp_instance: super::linear::Instance<'_>,
-) -> Result<(ProofDagId, NodeId), &'static str> {
+) -> Result<(ProofDagId, NodeId, NodeId), &'static str> {
     let (mut graph, mut spec, context) =
         super::attention_value::build(graph, spec, score, soft, table, security, pow, av)?;
     let template = spec
@@ -198,16 +198,32 @@ pub(crate) fn compile(
         av.tokens,
     )?;
     let activation = mlp_instance.activation;
+    let proj = mlp_instance
+        .projection
+        .ok_or("missing MLP output instance")?;
     let (mlp, mlp_output, mlp_config) =
         super::linear::build(&mut graph, &mut spec, ln2_output, mlp_instance)?;
-    let (gelu, gelu_config) = super::gelu::build(
+    let (gelu, gelu_output, gelu_config) = super::gelu::build(
         &mut graph,
         &mut spec,
         mlp_output,
         activation.0,
         activation.1,
     )?;
+    let (mlp_proj, _, mlp_proj_config) = super::linear::build(
+        &mut graph,
+        &mut spec,
+        gelu_output,
+        super::linear::Instance {
+            op: proj.0,
+            weights: proj.1,
+            bias: proj.2,
+            activation,
+            projection: None,
+        },
+    )?;
     let mut dependencies = vec![
+        (mlp_proj, gelu),
         (gelu, mlp),
         (mlp, ln2),
         (linear, view),
@@ -277,6 +293,7 @@ pub(crate) fn compile(
     nodes.extend(ln2_nodes);
     nodes.push(mlp_config);
     nodes.push(gelu_config);
+    nodes.push(mlp_proj_config);
     nodes.push(NodeConfig {
         instance: linear.0 as u64,
         relation: "linear-direct-claim-static-column-bound-v2".into(),
@@ -325,5 +342,9 @@ pub(crate) fn compile(
     graph
         .freeze_data_shapes(&mut spec)
         .map_err(|_| "projection graph shapes")?;
-    Ok((spec.id().map_err(|_| "projection dag")?, residual_output))
+    Ok((
+        spec.id().map_err(|_| "projection dag")?,
+        residual_output,
+        gelu_output,
+    ))
 }

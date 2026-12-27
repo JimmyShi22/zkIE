@@ -29,6 +29,7 @@ pub(crate) struct Witness {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Proof {
     pub chunks: Vec<gelu::Proof>,
+    pub merges: Vec<zkie_engine::execution::claims::Reduction>,
 }
 impl Component {
     pub fn new(
@@ -69,6 +70,9 @@ impl Component {
             padding,
         })
     }
+    pub fn padding_row(&self) -> &[i64] {
+        &self.padding
+    }
     pub fn commit(&self) -> Result<Commitments, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("static-gelu-table");
         let c = gelu::commit_table(&self.table_backend, self.config, &self.table)?;
@@ -103,7 +107,7 @@ impl Component {
         }
         Ok(v)
     }
-    fn internal(&self, x: &[i64], valid: usize) -> Result<Vec<i64>, &'static str> {
+    pub fn internal(&self, x: &[i64], valid: usize) -> Result<Vec<i64>, &'static str> {
         if valid == 0
             || valid > self.rows
             || x.len() != self.rows * self.features
@@ -138,17 +142,20 @@ impl Component {
         }
         Ok((output, Witness { traces }))
     }
-    pub fn prove(
+
+    pub fn prove_claims(
         &self,
         c: &Commitments,
         w: &Witness,
-        output: &[i64],
+        external: &[Vec<
+            zkie_graph::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>,
+        >],
         valid: usize,
         binding: &[u8],
+        node: zkie_graph::NodeId,
     ) -> Result<(Proof, Vec<OutputClaim>), &'static str> {
-        let internal = self.internal(output, valid)?;
-        if w.traces.len() != self.features / self.chunk {
-            return Err("GELU trace count");
+        if w.traces.len() != self.features / self.chunk || external.len() != w.traces.len() {
+            return Err("GELU claim shape");
         }
         let table = gelu::StaticTable {
             root: c.root.clone(),
@@ -156,57 +163,93 @@ impl Component {
         };
         let mut chunks = Vec::new();
         let mut claims = Vec::new();
+        let mut merges = Vec::new();
         for (i, t) in w.traces.iter().enumerate() {
-            if t.output != self.chunk(&internal, i)? {
-                return Err("GELU witness output");
-            }
-            let (p, q) = gelu::prove(
+            let scope = self.scope(binding, i, valid)?;
+            let values: Vec<_> = t
+                .output
+                .iter()
+                .copied()
+                .map(zkie_core::protocols::range::signed)
+                .collect();
+            let (q, m) = zkie_engine::execution::claims::prove(
+                &self.backend,
+                &scope,
+                zkie_engine::execution::claims::PolynomialKey { node, chunk: i },
+                &external[i],
+                &values,
+            )?;
+            let e = zkie_core::protocols::multipoint::Evaluation {
+                point: q.point,
+                value: q.value,
+            };
+            let (p, input) = gelu::prove_impl(
                 &self.backend,
                 &self.table_backend,
                 self.config,
                 &self.table,
                 &table,
                 t,
-                &self.scope(binding, i, valid)?,
+                &scope,
+                Some(&e),
             )?;
             chunks.push(p);
+            merges.push(m);
             claims.push(OutputClaim {
                 chunk: i,
-                point: q.point,
-                value: q.value,
+                point: input.point,
+                value: input.value,
             });
         }
-        Ok((Proof { chunks }, claims))
+        Ok((Proof { chunks, merges }, claims))
     }
-    pub fn verify(
+    pub fn verify_claims(
         &self,
         c: &Commitments,
-        output: &[i64],
+        external: &[Vec<
+            zkie_graph::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>,
+        >],
         valid: usize,
         binding: &[u8],
         p: &Proof,
+        node: zkie_graph::NodeId,
     ) -> Result<Vec<OutputClaim>, &'static str> {
-        let internal = self.internal(output, valid)?;
-        if p.chunks.len() != self.features / self.chunk {
-            return Err("GELU proof count");
+        if p.chunks.len() != self.features / self.chunk
+            || p.merges.len() != p.chunks.len()
+            || external.len() != p.chunks.len()
+        {
+            return Err("GELU proof claim shape");
         }
         p.chunks
             .iter()
             .enumerate()
-            .map(|(i, p)| {
-                let q = gelu::verify(
+            .map(|(i, piece)| {
+                let scope = self.scope(binding, i, valid)?;
+                let q = zkie_engine::execution::claims::verify(
+                    &self.backend,
+                    &scope,
+                    zkie_engine::execution::claims::PolynomialKey { node, chunk: i },
+                    &external[i],
+                    &p.merges[i],
+                )?;
+                let e = zkie_core::protocols::multipoint::Evaluation {
+                    point: q.point,
+                    value: q.value,
+                };
+                let input = gelu::verify_impl(
                     &self.backend,
                     &self.table_backend,
                     self.config,
                     &c.root,
-                    &self.chunk(&internal, i)?,
-                    &self.scope(binding, i, valid)?,
-                    p,
+                    &[],
+                    &scope,
+                    piece,
+                    Some(&e),
                 )?;
                 Ok(OutputClaim {
                     chunk: i,
-                    point: q.point,
-                    value: q.value,
+                    point: input.point,
+                    value: input.value,
                 })
             })
             .collect()

@@ -529,3 +529,23 @@ pub fn program<C: TensorRuntime>(
 }
 
 pub mod virtual_input;
+
+/// Consequence of the existing scale relation: q=sum(delta²)+epsilon,
+/// l=max(floor(sqrt(q))+1,l_min), b=floor(target/l).
+/// Thus |delta*b| < target for epsilon>0. Two Euclidean floors
+/// contribute at most one integer unit each. This changes no relation.
+pub fn normalized_affine_bound(
+    target: u128,
+    shift: u32,
+    gamma_abs: u128,
+    beta_abs: u128,
+) -> Result<i64, &'static str> {
+    let scale = 1u128.checked_shl(shift).ok_or("LN bound scale")?;
+    let z = target.checked_add(scale - 1).ok_or("LN bound")? / scale;
+    let y = z
+        .checked_mul(gamma_abs)
+        .and_then(|v| v.checked_add(scale - 1))
+        .ok_or("LN bound")?
+        / scale;
+    i64::try_from(y.checked_add(beta_abs).ok_or("LN bound")?).map_err(|_| "LN bound")
+}

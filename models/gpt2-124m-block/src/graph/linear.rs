@@ -7,6 +7,7 @@ use zkie_graph::numeric::contract::{CompiledSpec, DataSource};
 use zkie_graph::port::ComputeRole;
 use zkie_graph::{Graph, NodeId, NodeKind};
 pub(crate) struct Instance<'a> {
+    pub projection: Option<(&'a Linear, &'a [Commitment], &'a [Commitment])>,
     pub activation: (
         zkie_graph::node::op_node::gelu::tensor::Config,
         &'a Commitment,

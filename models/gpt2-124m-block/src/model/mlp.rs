@@ -1,4 +1,4 @@
-//! First MLP projection composition using the general Linear direct relation.
+//! Configured MLP linear components using the general Linear direct relation.
 use super::linear::Commitments;
 use crate::config::{precision::LinearPrecision, Config as LnConfig};
 use std::sync::Arc;
@@ -12,6 +12,8 @@ pub(crate) struct Component {
     weights: Vec<i64>,
     bias: Vec<i64>,
     padding_row: Vec<i64>,
+    chunk_bits: usize,
+    scope: &'static str,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct Proof {
@@ -38,12 +40,40 @@ impl Component {
         source: &Backend,
     ) -> Result<Self, &'static str> {
         crate::config::validate_layer_norm(ln, ln_beta.len())?;
-        let inputs = ln_beta.len();
+        if u32::from(precision.input_fraction_bits) != ln.fy {
+            return Err("MLP input precision");
+        }
+        Self::from_contract(
+            tokens,
+            precision,
+            weights,
+            bias,
+            ln_beta,
+            crate::config::output_limit(ln),
+            crate::config::INPUT_CHUNK_BITS,
+            "mlp-projection",
+            source,
+        )
+    }
+    pub fn from_contract(
+        tokens: usize,
+        precision: LinearPrecision,
+        weights: Vec<i64>,
+        bias: Vec<i64>,
+        padding_input: &[i64],
+        bound: i64,
+        chunk_bits: usize,
+        scope: &'static str,
+        source: &Backend,
+    ) -> Result<Self, &'static str> {
+        let inputs = padding_input.len();
         let outputs = bias.len();
         if inputs == 0
             || outputs == 0
             || weights.len() != inputs.checked_mul(outputs).ok_or("linear shape")?
-            || u32::from(precision.input_fraction_bits) != ln.fy
+            || bound <= 0
+            || chunk_bits > 20
+            || inputs % (1usize << chunk_bits) != 0
             || precision
                 .input_fraction_bits
                 .checked_add(precision.weight_fraction_bits)
@@ -69,7 +99,7 @@ impl Component {
             min: *x.iter().min().unwrap(),
             max: *x.iter().max().unwrap(),
         };
-        let bound = crate::config::output_limit(ln);
+
         let op = Linear::new_with_static_parameters(
             Config {
                 rows: tokens,
@@ -90,12 +120,12 @@ impl Component {
             &weights,
             &bias,
         )?;
-        // A zero padded residual passes through LN as beta. This authenticated
-        // static row is used only to reconstruct the unmasked Linear polynomial.
+        // The caller supplies the authenticated upstream padding row. It is
+        // used only to reconstruct the unmasked Linear polynomial.
         let padding_row = (0..outputs)
             .map(|j| {
                 let mut v = i128::from(bias[j]);
-                for (i, &x) in ln_beta.iter().enumerate() {
+                for (i, &x) in padding_input.iter().enumerate() {
                     if x < -bound || x > bound {
                         return Err("LN padding bound");
                     }
@@ -115,10 +145,12 @@ impl Component {
             weights,
             bias,
             padding_row,
+            chunk_bits,
+            scope,
         })
     }
     pub fn commit(&self) -> Result<Commitments, &'static str> {
-        let _scope = zkie_core::metrics::Scope::new("static-mlp-projection");
+        let _scope = zkie_core::metrics::Scope::new(self.scope);
         let w = Arc::new(self.op.commit_weights(&self.backend, &self.weights)?);
         let b = self.op.commit_bias(&self.backend, &self.bias)?;
         Ok(Commitments {
@@ -176,7 +208,7 @@ impl Component {
     }
     fn inputs(&self, input: &[Vec<i64>]) -> Result<Vec<Vec<Scalar>>, &'static str> {
         let c = self.op.config();
-        let chunk = 1usize << crate::config::INPUT_CHUNK_BITS;
+        let chunk = 1usize << self.chunk_bits;
         if input.len() != c.rows
             || input.iter().any(|r| r.len() != c.input_features)
             || c.input_features % chunk != 0
@@ -205,7 +237,7 @@ impl Component {
         valid: usize,
         binding: &[u8],
     ) -> Result<(Proof, Vec<Vec<Claim>>), &'static str> {
-        let _scope = zkie_core::metrics::Scope::new("mlp-projection");
+        let _scope = zkie_core::metrics::Scope::new(self.scope);
         let internal = self.internal_output(output, valid)?;
         let inputs = self.inputs(input)?;
         let mut all = vec![Vec::new(); inputs.len()];
@@ -222,7 +254,7 @@ impl Component {
                 c.weight_data.as_ref().ok_or("MLP weights")?,
                 c.bias_data.as_ref().ok_or("MLP bias")?,
                 binding,
-                crate::config::INPUT_CHUNK_BITS,
+                self.chunk_bits,
                 &inputs,
                 &claim,
             )?;
@@ -244,7 +276,7 @@ impl Component {
         binding: &[u8],
         proof: &Proof,
     ) -> Result<Vec<Vec<Claim>>, &'static str> {
-        let _scope = zkie_core::metrics::Scope::new("mlp-projection");
+        let _scope = zkie_core::metrics::Scope::new(self.scope);
         let internal = self.internal_output(output, valid)?;
         if c.weights.is_empty()
             || proof.linear.len() != c.weights.len()
@@ -252,11 +284,8 @@ impl Component {
         {
             return Err("MLP relation count");
         }
-        let mut all = vec![
-            Vec::new();
-            self.op.config().input_features
-                / (1usize << crate::config::INPUT_CHUNK_BITS)
-        ];
+        let mut all =
+            vec![Vec::new(); self.op.config().input_features / (1usize << self.chunk_bits)];
         for (chunk, p) in proof.linear.iter().enumerate() {
             let claim = self
                 .op
@@ -266,7 +295,7 @@ impl Component {
                 &c.weights,
                 &c.bias,
                 binding,
-                crate::config::INPUT_CHUNK_BITS,
+                self.chunk_bits,
                 &claim,
                 p,
             )?;
@@ -286,7 +315,7 @@ impl Component {
         external: &[zkie_graph::node::op_node::linear::proof::OutputClaim],
         binding: &[u8],
     ) -> Result<(Proof, Vec<Vec<Claim>>), &'static str> {
-        let _scope = zkie_core::metrics::Scope::new("mlp-projection");
+        let _scope = zkie_core::metrics::Scope::new(self.scope);
         if external.len() != c.weights.len() {
             return Err("MLP output claim count");
         }
@@ -306,7 +335,7 @@ impl Component {
                 c.weight_data.as_ref().ok_or("MLP weights")?,
                 c.bias_data.as_ref().ok_or("MLP bias")?,
                 binding,
-                crate::config::INPUT_CHUNK_BITS,
+                self.chunk_bits,
                 &inputs,
                 &claim,
             )?;
@@ -327,7 +356,7 @@ impl Component {
         binding: &[u8],
         proof: &Proof,
     ) -> Result<Vec<Vec<Claim>>, &'static str> {
-        let _scope = zkie_core::metrics::Scope::new("mlp-projection");
+        let _scope = zkie_core::metrics::Scope::new(self.scope);
         if external.len() != c.weights.len() {
             return Err("MLP output claim count");
         }
@@ -337,11 +366,8 @@ impl Component {
         {
             return Err("MLP relation count");
         }
-        let mut all = vec![
-            Vec::new();
-            self.op.config().input_features
-                / (1usize << crate::config::INPUT_CHUNK_BITS)
-        ];
+        let mut all =
+            vec![Vec::new(); self.op.config().input_features / (1usize << self.chunk_bits)];
         for (chunk, p) in proof.linear.iter().enumerate() {
             let claim = &external[chunk];
             if claim.chunk != chunk {
@@ -352,7 +378,7 @@ impl Component {
                 &c.weights,
                 &c.bias,
                 binding,
-                crate::config::INPUT_CHUNK_BITS,
+                self.chunk_bits,
                 &claim,
                 p,
             )?;

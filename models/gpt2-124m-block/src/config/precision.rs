@@ -138,7 +138,15 @@ pub fn output_limit(c: Config) -> i64 {
     let b = (1i128 << b_width(c)) - 1;
     let z = (x * b + (1i128 << c.k) - 1) >> c.k;
     let weight = 4096i128 << (c.fg - 8);
-    ((z * weight + (1i128 << c.fg) - 1) >> c.fg) as i64 + weight as i64
+    let previous = ((z * weight + (1i128 << c.fg) - 1) >> c.fg) as i64 + weight as i64;
+    let derived = zkie_graph::node::op_node::layer_norm::normalized_affine_bound(
+        c.target,
+        c.k,
+        weight as u128,
+        weight as u128,
+    )
+    .expect("validated LayerNorm capacity");
+    previous.min(derived)
 }
 
 /// Explicit numeric specification for the output projection instance.
@@ -254,6 +262,17 @@ pub fn mlp_projection_q24() -> LinearPrecision {
         weight_fraction_bits: 12,
         bias_fraction_bits: 12,
         output_fraction_bits: 24,
+        quality_budget_numerator: 1,
+        quality_budget_denominator: 1,
+    }
+}
+
+pub fn mlp_output_q26() -> LinearPrecision {
+    LinearPrecision {
+        input_fraction_bits: 14,
+        weight_fraction_bits: 12,
+        bias_fraction_bits: 12,
+        output_fraction_bits: 26,
         quality_budget_numerator: 1,
         quality_budget_denominator: 1,
     }
