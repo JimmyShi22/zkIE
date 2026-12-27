@@ -1175,6 +1175,13 @@ research/step4215-round2/resumed-local-measurements.json
 research/step4215-round2/verifier_node_timings.csv
 research/step4215-round2/verify_metrics.csv
 research/step4215-round2/verify_scopes.csv
+research/step4216-single-block/CHECKPOINT.md
+research/step4216-single-block/PLAN.md
+research/step4216-single-block/capture.py
+research/step4216-single-block/evidence/artifact-hashes.json
+research/step4216-single-block/evidence/baseline512-inference-failure.log
+research/step4216-single-block/evidence/range-observation.json
+research/step4216-single-block/reference.py
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

@@ -1,0 +1,28 @@
+{
+  "Q": {
+    "min": -135411652,
+    "max": 131166109,
+    "signed28_violations": 1,
+    "first": {
+      "token": 149,
+      "channel": 239,
+      "value": -135411652
+    }
+  },
+  "K": {
+    "min": -167640959,
+    "max": 150270983,
+    "signed28_violations": 36,
+    "first": {
+      "token": 168,
+      "channel": 232,
+      "value": 139809816
+    }
+  },
+  "V": {
+    "min": -39764724,
+    "max": 41315182,
+    "signed28_violations": 0,
+    "first": null
+  }
+}
