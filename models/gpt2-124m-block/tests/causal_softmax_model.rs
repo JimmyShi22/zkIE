@@ -766,7 +766,14 @@ fn real_60_independent_bucket_model() {
     eprintln!("mlp_output_contract={:?}", m.research_mlp_output_contract());
     #[cfg(feature = "research-test-hooks")]
     eprintln!("residual_contract_t64={:?}", m.research_residual_contract());
-    assert_eq!(m.actual_domains(), (65536, 524288, 524288));
+    assert_eq!(
+        m.actual_domains(),
+        (
+            65536,
+            p.table.len().next_power_of_two(),
+            p.table.len().next_power_of_two()
+        )
+    );
     eprintln!(
         "initialized_buckets={:?} query_table_multiplicity={:?}",
         m.initialized_buckets(),
@@ -1235,8 +1242,24 @@ fn independent_bucket_basic_16_and_512() {
     let (p, original) = published_fixture();
     let reference = read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()));
     for (length, bucket, domains) in [
-        (16usize, 16usize, (4096usize, 524288usize, 524288usize)),
-        (65usize, 512usize, (4194304usize, 524288usize, 524288usize)),
+        (
+            16usize,
+            16usize,
+            (
+                4096usize,
+                p.table.len().next_power_of_two(),
+                p.table.len().next_power_of_two(),
+            ),
+        ),
+        (
+            65usize,
+            512usize,
+            (
+                4194304usize,
+                p.table.len().next_power_of_two(),
+                p.table.len().next_power_of_two(),
+            ),
+        ),
     ] {
         let mut input = original.clone();
         input.0.resize(length, vec![0; 768]);
