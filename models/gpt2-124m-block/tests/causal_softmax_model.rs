@@ -224,7 +224,6 @@ fn real_model_commit_inference_prove_verify() {
     eprintln!("verify_metrics={:?}", zkie_core::metrics::snapshot());
     eprintln!("prover_node_timings={:?}", m.timings());
     eprintln!("verifier_node_timings={:?}", v.timings());
-    memory("after_verify_before_controls");
     #[cfg(feature = "research-test-hooks")]
     {
         let mut x = Proof::from_bytes(&bytes).unwrap();
@@ -811,6 +810,7 @@ fn real_60_independent_bucket_model() {
     eprintln!("verify_scopes={:?}", zkie_core::metrics::scoped_snapshot());
     eprintln!("node_timings={:?} dag={:?}", m.timings(), c.dag_id());
     eprintln!("verifier_node_timings={:?}", v.timings());
+    memory("after_verify_before_controls");
     let mut changed_input = input.clone();
     changed_input.0[0][0] += 1;
     assert!(v
