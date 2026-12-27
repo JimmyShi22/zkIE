@@ -120,3 +120,11 @@ tests live under their corresponding model directories. The research-only
 historical Softmax relation is retained alongside its regression test.
 The reduced `gpt2-block` and `poc-arithmetic` crates are regression models;
 `gpt2-124m-block` is the real-data model. See the [research index](../../research/README.md).
+
+
+The real Block currently extends through LN2 A and first MLP Linear.
+model/mlp.rs composes the existing Graph Linear direct relation;
+model/linear.rs shares static commitment storage, and graph/linear.rs provides
+configured wiring. Shape and precision remain instance data. No MLP-specific
+Core protocol or Engine dispatch is introduced. LN2 stays virtual, and
+Q24 [T,3072] public output is the current initial Claim source.

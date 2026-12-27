@@ -6,4 +6,4 @@ Scope: extend the sole Gpt2Block entry with real block0 c_fc, Q12 input and weig
 
 Acceptance: real 60/T64 C/I/P/V, saved-proof independent verification, independent integer reference, FP32 error attribution, padding and binding negative tests, T16/T512 basic checks, regular workspace tests, Release compilation and fmt. Record measured source/tree and raw evidence hashes. Report static/dynamic PCS, native domains and any unverified coverage. Compare the supplied Step 4.2.8.3 baseline; inspect allocation lifetimes without speculative RSS attribution.
 
-Status: implementation in progress; no Step 4.2.9 acceptance claimed.
+Status: implemented and validated on 83d6836; full real-model run, separate verification, bucket basic checks, regular Workspace execution, Release compilation and fmt passed. See REPORT.md and VALIDATION.md. Await Review after delivery; no GELU.

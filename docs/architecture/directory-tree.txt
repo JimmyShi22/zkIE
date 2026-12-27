@@ -301,6 +301,7 @@
 ./docs/development/step4252-virtual-general-plan.md
 ./docs/development/step426-concat-projection-plan.md
 ./docs/development/step4261-projection-plan.md
+./docs/development/step429-mlp-fc-plan.md
 ./docs/logup-batching-2026-10-22.md
 ./docs/model-adaptation.md
 ./docs/node-precision.md
@@ -328,6 +329,7 @@
 ./models/gpt2-124m-block/src/graph/builder.rs
 ./models/gpt2-124m-block/src/graph/causal_softmax.rs
 ./models/gpt2-124m-block/src/graph/layer_norm.rs
+./models/gpt2-124m-block/src/graph/linear.rs
 ./models/gpt2-124m-block/src/graph/ln2.rs
 ./models/gpt2-124m-block/src/graph/mod.rs
 ./models/gpt2-124m-block/src/graph/output_projection.rs
@@ -341,8 +343,11 @@
 ./models/gpt2-124m-block/src/model/layer_norm/proof.rs
 ./models/gpt2-124m-block/src/model/layer_norm/static_cache_tests.rs
 ./models/gpt2-124m-block/src/model/layer_norm/virtual_input_tests.rs
+./models/gpt2-124m-block/src/model/linear.rs
 ./models/gpt2-124m-block/src/model/ln2.rs
 ./models/gpt2-124m-block/src/model/ln2/tests.rs
+./models/gpt2-124m-block/src/model/mlp.rs
+./models/gpt2-124m-block/src/model/mlp/tests.rs
 ./models/gpt2-124m-block/src/model/mod.rs
 ./models/gpt2-124m-block/src/model/output_projection.rs
 ./models/gpt2-124m-block/src/model/publication.rs
@@ -1401,6 +1406,18 @@
 ./research/step4283-structure/evidence/precision.log
 ./research/step4283-structure/evidence/release-build.log
 ./research/step4283-structure/evidence/workspace.log
+./research/step429-mlp-fc/PLAN.md
+./research/step429-mlp-fc/REPORT.md
+./research/step429-mlp-fc/REPRODUCE.md
+./research/step429-mlp-fc/VALIDATION.md
+./research/step429-mlp-fc/artifact-manifest.json
+./research/step429-mlp-fc/evidence/source.txt
+./research/step429-mlp-fc/numeric-results.json
+./research/step429-mlp-fc/reference.py
+./research/step429-mlp-fc/results.json
+./research/step429-mlp-fc/run.sh
+./research/step429-mlp-fc/source.sha256
+./research/step429-mlp-fc/validation.json
 ./research/v13-step3/ARITHMETIC.md
 ./research/v13-step3/FORWARD.md
 ./research/v13-step3/FORWARD_A4.md

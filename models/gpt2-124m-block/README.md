@@ -1,6 +1,6 @@
 # GPT-2 124M Block 0 experiments
 
-The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score, causal Softmax, Attention×V, head concatenation, output projection, the first residual addition, and LayerNorm 2. They do not implement embeddings, MLP, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
+The formal entry is `model::block::Gpt2Block`, configured by `config::parameters::ModelParameters`. Its internal real-input components cover Block 0 LN1, fused QKV, attention score, causal Softmax, Attention×V, head concatenation, output projection, the first residual addition, LayerNorm 2, and the first MLP projection (c_fc). They do not implement embeddings, GELU, the second MLP projection, later operators or a complete GPT-2 block. The entry implements Commit, deterministic integer Inference, Prove and Verify. LN-only Q8 and Q12 instance configurations are supported; unsupported configurations are rejected.
 
 The internal LayerNorm component is accessible to standalone research tests via `model::component_test_support` when the `component-test-support` feature is enabled; its constructor accepts the token count and explicit instance configuration. The tensor operator uses three T x 256 feature tables and five internal graph proofs for all supported token counts; each row has shared A/B commitments. The same native 64-token capture supplies the 2/16/32/64-token experiments. A 512-token tensor shape is supported, but no real 512-token proof has been measured.
 
@@ -57,3 +57,13 @@ model paths.
 
 
 The model graph shares helpers in `src/graph/builder.rs`; LayerNorm and QKV graph instances are organized in their respective graph modules. Internal LayerNorm proof routing is in `src/model/layer_norm/proof.rs`. The sole production Model entry remains `src/model/block.rs`.
+
+
+The first MLP projection consumes virtual LN2 Q12 with real Q12 mlp.c_fc
+weights and Q12 bias exactly aligned to Q24. ModelParameters.mlp_precision,
+mlp_weights and mlp_bias configure it; the recommended precision is
+config::precision::mlp_projection_q24(). Public Block output is now [T,3072]
+Q24 with zero padding. The same general Linear direct-claim implementation
+handles QKV, attention output projection and c_fc. See the
+[Step 4.2.9 report](../../research/step429-mlp-fc/REPORT.md) and
+[reproduction](../../research/step429-mlp-fc/REPRODUCE.md).
