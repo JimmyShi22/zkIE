@@ -21,3 +21,6 @@ Jimmy approved32-bit alignment, prioritizing proof size over the measured30/29 a
 - 00:25 added EXP [-12,0] candidate. Exact frozen Q14/Q15 table prefix and all-grid mapping verified. Instance configuration controls support, table identity and domain; Q20 endpoints fail zero condition and retain16. C witness range and normalization/error budgets unchanged. Local old/new same-query proof comparison required before final model.
 
 Directory check: generic relations/PCS in Core; Tensor lookup/GELU adapters in their Graph OpNode directories; optional Claim counters in Engine; clip config and relation identity in Models; comparison programs and reports in research only. Standard Rust modules and existing dependency direction preserved.
+
+## Final acceptance
+Executable cb298cf: real60/T64 C/I/P/V,41 mutation controls plus instance bindings,separate saved-proof verifier,all49152 outputs/padding and frozen intermediates exact;T16/T512 basics;Workspace325/0/52;Debug/Release targets,default model and fmt passed. Prove28.924172s versus30.638635s round one and34.824061s4.2.14. Native LN row-domain execution remains assessed/not implemented; no duplicate-claim production path added for the observed zero rate. Report explicitly limits those claims. Final delivery commit changes only documents/evidence,not executable sources.

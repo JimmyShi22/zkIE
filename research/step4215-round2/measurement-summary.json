@@ -1,0 +1,926 @@
+{
+  "baseline": {
+    "commit_seconds": 1.198594659,
+    "inference_seconds": 2.266451133,
+    "prove_seconds": 30.638634671,
+    "verify_seconds": 1.050258981,
+    "proof_bytes": 14249400,
+    "dag_hex": "1d69745d79704d31a0ab0c69d312d856c2961cb9d72487ab99dfd252341b0763",
+    "normal_hwm_kib": 1195300,
+    "mutation_controls": 41,
+    "pcs": {
+      "commit": {
+        "pcs_commit": {
+          "count": 34,
+          "nanos": 1063744432
+        },
+        "pcs_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "pcs_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "affine_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "affine_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "merge_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "merge_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "floor_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "floor_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "constant_divisor_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "constant_divisor_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "mul_reduction_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "mul_reduction_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "linear_sumcheck_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "linear_sumcheck_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_sumcheck_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_sumcheck_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_bit_merge_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_bit_merge_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "equality_basis": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_tensor": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_weights": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_reconstruction": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_boolean": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_inverse_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_inverse_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_multiplicity_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_verify": {
+          "count": 0,
+          "nanos": 0
+        }
+      },
+      "prove": {
+        "pcs_commit": {
+          "count": 385,
+          "nanos": 6989306922
+        },
+        "pcs_open": {
+          "count": 626,
+          "nanos": 13709616204
+        },
+        "pcs_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_prove": {
+          "count": 95,
+          "nanos": 25551876726
+        },
+        "range_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "affine_prove": {
+          "count": 43,
+          "nanos": 659320458
+        },
+        "affine_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_prove": {
+          "count": 15,
+          "nanos": 266855178
+        },
+        "product_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "merge_prove": {
+          "count": 379,
+          "nanos": 2120965444
+        },
+        "merge_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "floor_prove": {
+          "count": 13,
+          "nanos": 6150495235
+        },
+        "floor_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "constant_divisor_prove": {
+          "count": 2,
+          "nanos": 551605262
+        },
+        "constant_divisor_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "mul_reduction_prove": {
+          "count": 305,
+          "nanos": 4640230175
+        },
+        "mul_reduction_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "linear_sumcheck_prove": {
+          "count": 4,
+          "nanos": 1659482
+        },
+        "linear_sumcheck_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_sumcheck_prove": {
+          "count": 655,
+          "nanos": 2787337063
+        },
+        "product_sumcheck_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_bit_merge_prove": {
+          "count": 262,
+          "nanos": 2032257389
+        },
+        "range_bit_merge_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "equality_basis": {
+          "count": 1547,
+          "nanos": 648663785
+        },
+        "range_tensor": {
+          "count": 262,
+          "nanos": 47803409
+        },
+        "range_weights": {
+          "count": 262,
+          "nanos": 136084185
+        },
+        "range_reconstruction": {
+          "count": 262,
+          "nanos": 1224019617
+        },
+        "range_boolean": {
+          "count": 262,
+          "nanos": 4489329317
+        },
+        "lookup_query_inverse_commit": {
+          "count": 4,
+          "nanos": 22453248
+        },
+        "lookup_table_inverse_commit": {
+          "count": 4,
+          "nanos": 55051096
+        },
+        "lookup_multiplicity_commit": {
+          "count": 4,
+          "nanos": 55850808
+        },
+        "lookup_query_open": {
+          "count": 16,
+          "nanos": 136583866
+        },
+        "lookup_table_open": {
+          "count": 16,
+          "nanos": 350302073
+        },
+        "lookup_query_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_verify": {
+          "count": 0,
+          "nanos": 0
+        }
+      },
+      "verify": {
+        "pcs_commit": {
+          "count": 12,
+          "nanos": 1098563
+        },
+        "pcs_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "pcs_verify_open": {
+          "count": 626,
+          "nanos": 531078033
+        },
+        "range_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_verify": {
+          "count": 95,
+          "nanos": 550651683
+        },
+        "affine_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "affine_verify": {
+          "count": 43,
+          "nanos": 99563584
+        },
+        "product_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_verify": {
+          "count": 15,
+          "nanos": 32149164
+        },
+        "merge_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "merge_verify": {
+          "count": 379,
+          "nanos": 85936074
+        },
+        "floor_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "floor_verify": {
+          "count": 13,
+          "nanos": 169544377
+        },
+        "constant_divisor_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "constant_divisor_verify": {
+          "count": 2,
+          "nanos": 34241553
+        },
+        "mul_reduction_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "mul_reduction_verify": {
+          "count": 305,
+          "nanos": 84444900
+        },
+        "linear_sumcheck_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "linear_sumcheck_verify": {
+          "count": 4,
+          "nanos": 449294
+        },
+        "product_sumcheck_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_sumcheck_verify": {
+          "count": 655,
+          "nanos": 96882191
+        },
+        "range_bit_merge_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_bit_merge_verify": {
+          "count": 262,
+          "nanos": 61184408
+        },
+        "equality_basis": {
+          "count": 292,
+          "nanos": 1961677
+        },
+        "range_tensor": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_weights": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_reconstruction": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_boolean": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_inverse_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_inverse_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_multiplicity_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_verify_open": {
+          "count": 16,
+          "nanos": 14632895
+        },
+        "lookup_table_verify_open": {
+          "count": 16,
+          "nanos": 14927999
+        },
+        "relation_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_verify": {
+          "count": 0,
+          "nanos": 0
+        }
+      }
+    }
+  },
+  "current": {
+    "commit_seconds": 1.154530605,
+    "inference_seconds": 2.291120786,
+    "prove_seconds": 28.92417202,
+    "verify_seconds": 1.00707512,
+    "proof_bytes": 13336045,
+    "dag_hex": "cf56d4872a9cee18160751aa7b32cbd73ffec1c1b80a150b4b4f1c04f02946df",
+    "normal_hwm_kib": 1080244,
+    "mutation_controls": 41,
+    "pcs": {
+      "commit": {
+        "pcs_commit": {
+          "count": 34,
+          "nanos": 1025543754
+        },
+        "pcs_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "pcs_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "affine_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "affine_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "merge_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "merge_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "floor_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "floor_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "constant_divisor_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "constant_divisor_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "mul_reduction_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "mul_reduction_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "linear_sumcheck_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "linear_sumcheck_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_sumcheck_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_sumcheck_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_bit_merge_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_bit_merge_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "equality_basis": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_tensor": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_weights": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_reconstruction": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_boolean": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_inverse_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_inverse_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_multiplicity_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_verify": {
+          "count": 0,
+          "nanos": 0
+        }
+      },
+      "prove": {
+        "pcs_commit": {
+          "count": 360,
+          "nanos": 6461122533
+        },
+        "pcs_open": {
+          "count": 592,
+          "nanos": 13327917110
+        },
+        "pcs_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_prove": {
+          "count": 94,
+          "nanos": 24122084355
+        },
+        "range_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "affine_prove": {
+          "count": 36,
+          "nanos": 559953184
+        },
+        "affine_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_prove": {
+          "count": 14,
+          "nanos": 225261301
+        },
+        "product_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "merge_prove": {
+          "count": 363,
+          "nanos": 2010722321
+        },
+        "merge_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "floor_prove": {
+          "count": 13,
+          "nanos": 6233619846
+        },
+        "floor_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "constant_divisor_prove": {
+          "count": 2,
+          "nanos": 552601220
+        },
+        "constant_divisor_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "mul_reduction_prove": {
+          "count": 288,
+          "nanos": 4430538772
+        },
+        "mul_reduction_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "linear_sumcheck_prove": {
+          "count": 4,
+          "nanos": 1597600
+        },
+        "linear_sumcheck_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_sumcheck_prove": {
+          "count": 623,
+          "nanos": 2713836834
+        },
+        "product_sumcheck_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_bit_merge_prove": {
+          "count": 246,
+          "nanos": 1922061813
+        },
+        "range_bit_merge_verify": {
+          "count": 0,
+          "nanos": 0
+        },
+        "equality_basis": {
+          "count": 1481,
+          "nanos": 619846333
+        },
+        "range_tensor": {
+          "count": 246,
+          "nanos": 45348979
+        },
+        "range_weights": {
+          "count": 246,
+          "nanos": 133875491
+        },
+        "range_reconstruction": {
+          "count": 246,
+          "nanos": 1232882648
+        },
+        "range_boolean": {
+          "count": 246,
+          "nanos": 4301768298
+        },
+        "lookup_query_inverse_commit": {
+          "count": 4,
+          "nanos": 22287689
+        },
+        "lookup_table_inverse_commit": {
+          "count": 4,
+          "nanos": 33025468
+        },
+        "lookup_multiplicity_commit": {
+          "count": 4,
+          "nanos": 32117522
+        },
+        "lookup_query_open": {
+          "count": 16,
+          "nanos": 147951072
+        },
+        "lookup_table_open": {
+          "count": 16,
+          "nanos": 215156603
+        },
+        "lookup_query_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_verify_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_verify": {
+          "count": 0,
+          "nanos": 0
+        }
+      },
+      "verify": {
+        "pcs_commit": {
+          "count": 12,
+          "nanos": 1064011
+        },
+        "pcs_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "pcs_verify_open": {
+          "count": 592,
+          "nanos": 500422798
+        },
+        "range_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_verify": {
+          "count": 94,
+          "nanos": 520072121
+        },
+        "affine_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "affine_verify": {
+          "count": 36,
+          "nanos": 87587665
+        },
+        "product_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_verify": {
+          "count": 14,
+          "nanos": 28219048
+        },
+        "merge_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "merge_verify": {
+          "count": 363,
+          "nanos": 82285834
+        },
+        "floor_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "floor_verify": {
+          "count": 13,
+          "nanos": 169979428
+        },
+        "constant_divisor_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "constant_divisor_verify": {
+          "count": 2,
+          "nanos": 34351952
+        },
+        "mul_reduction_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "mul_reduction_verify": {
+          "count": 288,
+          "nanos": 79133786
+        },
+        "linear_sumcheck_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "linear_sumcheck_verify": {
+          "count": 4,
+          "nanos": 447001
+        },
+        "product_sumcheck_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "product_sumcheck_verify": {
+          "count": 623,
+          "nanos": 92073046
+        },
+        "range_bit_merge_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_bit_merge_verify": {
+          "count": 246,
+          "nanos": 57427381
+        },
+        "equality_basis": {
+          "count": 276,
+          "nanos": 2088172
+        },
+        "range_tensor": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_weights": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_reconstruction": {
+          "count": 0,
+          "nanos": 0
+        },
+        "range_boolean": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_inverse_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_inverse_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_multiplicity_commit": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_table_open": {
+          "count": 0,
+          "nanos": 0
+        },
+        "lookup_query_verify_open": {
+          "count": 16,
+          "nanos": 14678992
+        },
+        "lookup_table_verify_open": {
+          "count": 16,
+          "nanos": 14465077
+        },
+        "relation_prove": {
+          "count": 0,
+          "nanos": 0
+        },
+        "relation_verify": {
+          "count": 0,
+          "nanos": 0
+        }
+      }
+    }
+  }
+}
