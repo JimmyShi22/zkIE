@@ -22,13 +22,15 @@ fn source(s: &str) -> Source {
     }
 }
 fn base() -> Backend {
-    Backend::new(Parameters {
+    let mut backend = Backend::new(Parameters {
         version: 1,
         num_variables: 7,
         security_bits: 32,
         pow_bits: 10,
     })
-    .unwrap()
+    .unwrap();
+    backend.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    backend
 }
 fn eval(v: &[Scalar], p: &[Scalar]) -> Scalar {
     let mut v = v.to_vec();
@@ -41,13 +43,7 @@ fn eval(v: &[Scalar], p: &[Scalar]) -> Scalar {
     v[0]
 }
 fn run(reverse: bool) -> (Vec<GroupRoot>, Vec<Obligation>, Vec<GroupProof>, Metrics) {
-    let session = Arc::new(
-        Session::new(
-            b"request-binding".to_vec(),
-            ExecutionResources::new(2).unwrap(),
-        )
-        .unwrap(),
-    );
+    let session = Arc::new(PolynomialRegistry::new(b"request-binding".to_vec()).unwrap());
     let a: Arc<[Scalar]> = (0..32)
         .map(|x| Scalar::new(x * x + 1))
         .collect::<Vec<_>>()

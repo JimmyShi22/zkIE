@@ -2,7 +2,7 @@ use zkie_core::{
     pcs::whir::{Backend, Parameters, Scalar},
     OpeningVerifier, Transcript,
 };
-use zkie_engine::{execution::resources::ExecutionResources, pcs::terminal::TerminalSession};
+use zkie_engine::{execution::resources::ExecutionResources, pcs::PcsEngine};
 #[test]
 fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts() {
     let mut b = Backend::new(Parameters {
@@ -21,7 +21,7 @@ fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts
     b.bind_commitment(&root, &mut old).unwrap();
     let (_, old_value) = b.open(data.clone(), &point, &mut old).unwrap();
     let expected = old.challenge(b"dependent-challenge");
-    let session = TerminalSession::new(b"request".to_vec()).unwrap();
+    let session = PcsEngine::new(b"request".to_vec()).unwrap();
     let scope = session.enter();
     let mut c = b.context();
     b.bind_commitment(&root, &mut c).unwrap();
@@ -41,7 +41,7 @@ fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts
     assert_eq!(counts.immediate, 1);
     assert_eq!(counts.batches, 1);
     assert_eq!(counts.claims, 2);
-    let verification = TerminalSession::new(b"request".to_vec()).unwrap();
+    let verification = PcsEngine::new(b"request".to_vec()).unwrap();
     let scope = verification.enter();
     let mut c = b.context();
     b.bind_commitment(&root, &mut c).unwrap();
@@ -61,9 +61,9 @@ fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts
     let verified = verification.finish_verifier(&proof).unwrap();
     assert_eq!(verified.batches, 1);
     assert_eq!(verified.claims, 2);
-    let omitted = TerminalSession::new(b"request".to_vec()).unwrap();
+    let omitted = PcsEngine::new(b"request".to_vec()).unwrap();
     assert!(omitted.finish_verifier(&proof).is_err());
-    let wrong = TerminalSession::new(b"request".to_vec()).unwrap();
+    let wrong = PcsEngine::new(b"request".to_vec()).unwrap();
     let scope = wrong.enter();
     let mut c = b.context();
     b.bind_commitment(&root, &mut c).unwrap();
@@ -89,7 +89,7 @@ fn ready_stacking_heterogeneous_views_and_barrier_opening() {
         .into_iter()
         .map(|n| (0..n).map(|i| Scalar::new(i as u64 + 11)).collect())
         .collect();
-    let session = TerminalSession::new(b"stacked-request".to_vec()).unwrap();
+    let session = PcsEngine::new(b"stacked-request".to_vec()).unwrap();
     let scope = session.enter();
     let ready = b.commit_ready(&tables).unwrap();
     let mut proofs = Vec::new();
@@ -109,7 +109,7 @@ fn ready_stacking_heterogeneous_views_and_barrier_opening() {
     let (batch, counts) = session.finish_prover().unwrap();
     assert_eq!(counts.batches, 1);
     assert_eq!(counts.stacked_polynomials, 2);
-    let verify = TerminalSession::new(b"stacked-request".to_vec()).unwrap();
+    let verify = PcsEngine::new(b"stacked-request".to_vec()).unwrap();
     let scope = verify.enter();
     for ((root, _), (point, early, last, v, challenge)) in ready.iter().zip(&proofs) {
         let child = b.with_num_variables(point.len()).unwrap();
@@ -126,19 +126,97 @@ fn ready_stacking_heterogeneous_views_and_barrier_opening() {
 
 struct Direct;
 impl zkie_core::protocols::opening::OpeningBoundary for Direct {
- fn open(&self,b:&Backend,_:zkie_core::protocols::opening::OpeningRole,_:&zkie_core::pcs::whir::Commitment,d:zkie_core::pcs::whir::ProverData,p:&Vec<Scalar>,c:&mut zkie_core::pcs::whir::Context)->Result<(zkie_core::pcs::whir::Opening,Scalar),&'static str>{b.open(d,p,c).map_err(|_|"open")}
- fn verify(&self,b:&Backend,_:zkie_core::protocols::opening::OpeningRole,r:&zkie_core::pcs::whir::Commitment,p:&Vec<Scalar>,v:&Scalar,o:&zkie_core::pcs::whir::Opening,c:&mut zkie_core::pcs::whir::Context)->Result<(),&'static str>{b.verify_opening(r,p,v,o,c).map_err(|_|"verify")}
+    fn open(
+        &self,
+        b: &Backend,
+        _: zkie_core::protocols::opening::OpeningRole,
+        _: &zkie_core::pcs::whir::Commitment,
+        d: zkie_core::pcs::whir::ProverData,
+        p: &Vec<Scalar>,
+        c: &mut zkie_core::pcs::whir::Context,
+    ) -> Result<(zkie_core::pcs::whir::Opening, Scalar), &'static str> {
+        b.open(d, p, c).map_err(|_| "open")
+    }
+    fn verify(
+        &self,
+        b: &Backend,
+        _: zkie_core::protocols::opening::OpeningRole,
+        r: &zkie_core::pcs::whir::Commitment,
+        p: &Vec<Scalar>,
+        v: &Scalar,
+        o: &zkie_core::pcs::whir::Opening,
+        c: &mut zkie_core::pcs::whir::Context,
+    ) -> Result<(), &'static str> {
+        b.verify_opening(r, p, v, o, c).map_err(|_| "verify")
+    }
 }
 #[test]
-fn range_ready_group_preserves_native_child_domains(){
- use zkie_core::protocols::range;
- let mut b=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
- b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
- let values:Vec<i64>=(0..256).map(|i|i%128-49).collect();
- let p=TerminalSession::new(b"range-request".to_vec()).unwrap();let scope=p.enter();
- let (proof,claim)=range::prove_virtual_bound(&Direct,&b,&values,-49,7,b"range-request").unwrap();
- drop(scope);let (batches,counts)=p.finish_prover().unwrap();assert_eq!(counts.stacked_polynomials,3);
- let v=TerminalSession::new(b"range-request".to_vec()).unwrap();let scope=v.enter();
- let checked=range::verify_virtual_bound(&Direct,&b,-49,7,&proof,b"range-request").unwrap();
- assert_eq!(claim,checked);drop(scope);v.finish_verifier(&batches).unwrap();
+fn range_ready_group_preserves_native_child_domains() {
+    use zkie_core::protocols::range;
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 8,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let values: Vec<i64> = (0..256).map(|i| i % 128 - 49).collect();
+    let p = PcsEngine::new(b"range-request".to_vec()).unwrap();
+    let scope = p.enter();
+    let (proof, claim) =
+        range::prove_virtual_bound(&Direct, &b, &values, -49, 7, b"range-request").unwrap();
+    drop(scope);
+    let (batches, counts) = p.finish_prover().unwrap();
+    assert_eq!(counts.stacked_polynomials, 3);
+    let v = PcsEngine::new(b"range-request".to_vec()).unwrap();
+    let scope = v.enter();
+    let checked =
+        range::verify_virtual_bound(&Direct, &b, -49, 7, &proof, b"range-request").unwrap();
+    assert_eq!(claim, checked);
+    drop(scope);
+    v.finish_verifier(&batches).unwrap();
+}
+
+#[test]
+fn named_commit_reuses_only_the_same_logical_source() {
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 5,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let p = PcsEngine::new(b"cache".to_vec()).unwrap();
+    let scope = p.enter();
+    let t = vec![vec![Scalar::new(7); 32]];
+    let first = b.commit_ready_named(b"node-a/slot", &t).unwrap();
+    let second = b.commit_ready_named(b"node-a/slot", &t).unwrap();
+    assert!(first[0].0 == second[0].0);
+    b.commit_ready_named(b"node-b/slot", &t).unwrap();
+    let mut changed = t;
+    changed[0][0] += Scalar::new(1);
+    assert!(b.commit_ready_named(b"node-a/slot", &changed).is_err());
+    drop(scope);
+    let (_, counts) = p.finish_prover().unwrap();
+    assert_eq!(counts.reused_commitments, 1);
+    assert_eq!(counts.committed_polynomials, 2);
+}
+#[test]
+fn live_context_cannot_finalize_or_cross_request_replay() {
+    let p = PcsEngine::new(b"live".to_vec()).unwrap();
+    let scope = p.enter();
+    let b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 5,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    let c = b.context();
+    assert!(p.finish_prover().is_err());
+    drop(c);
+    drop(scope);
+    assert!(p.finish_prover().is_ok());
 }

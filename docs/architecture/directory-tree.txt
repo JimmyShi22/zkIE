@@ -11,6 +11,8 @@ crates/zkie-core/src/metrics.rs
 crates/zkie-core/src/pcs/mod.rs
 crates/zkie-core/src/pcs/traits.rs
 crates/zkie-core/src/pcs/whir.rs
+crates/zkie-core/src/pcs/whir/batch.rs
+crates/zkie-core/src/pcs/whir/deferred.rs
 crates/zkie-core/src/polynomial/mod.rs
 crates/zkie-core/src/polynomial/multilinear.rs
 crates/zkie-core/src/protocols/arithmetic/affine.rs
@@ -81,6 +83,7 @@ crates/zkie-core/tests/logup_tensor.rs
 crates/zkie-core/tests/metrics_scopes.rs
 crates/zkie-core/tests/multipoint_dimensions.rs
 crates/zkie-core/tests/native_broadcast.rs
+crates/zkie-core/tests/pcs_batch.rs
 crates/zkie-core/tests/pcs_execution.rs
 crates/zkie-core/tests/positive_part.rs
 crates/zkie-core/tests/q14_lookup_link.rs
@@ -108,6 +111,9 @@ crates/zkie-engine/src/metrics/benchmark.rs
 crates/zkie-engine/src/metrics/mod.rs
 crates/zkie-engine/src/metrics/timing.rs
 crates/zkie-engine/src/model.rs
+crates/zkie-engine/src/pcs/mod.rs
+crates/zkie-engine/src/pcs/registry.rs
+crates/zkie-engine/src/pcs/runtime.rs
 crates/zkie-engine/src/scheduler/mod.rs
 crates/zkie-engine/src/scheduler/serial.rs
 crates/zkie-engine/src/scheduler/strategy.rs
@@ -116,6 +122,8 @@ crates/zkie-engine/src/storage/weights.rs
 crates/zkie-engine/src/test_support.rs
 crates/zkie-engine/tests/broadcast_sum_graph.rs
 crates/zkie-engine/tests/composable_real.rs
+crates/zkie-engine/tests/pcs_session.rs
+crates/zkie-engine/tests/pcs_terminal.rs
 crates/zkie-engine/tests/scheduler.rs
 crates/zkie-engine/tests/sub_real.rs
 crates/zkie-engine/tests/support/mod.rs
@@ -1261,6 +1269,8 @@ research/step4216-whir-parameters/collect.py
 research/step4216-whir-parameters/operators.csv
 research/step4216-whir-parameters/pcs.csv
 research/step4216-whir-parameters/results.json
+research/step4217-pcs-engine/DESIGN.md
+research/step4217-pcs-engine/PLAN.md
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

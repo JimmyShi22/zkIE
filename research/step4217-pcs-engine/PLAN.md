@@ -22,5 +22,8 @@ operator parallelism, numerical change or security-parameter change is planned.
 7. Record actual counts, timings, output comparison, directory audit, source and
    evidence hashes; push the new PR, append Gist results and return resources.
 
-Status: baseline and upstream checked; architecture and repository conventions
-read. Implementation and final model validation are not yet complete.
+Status: native heterogeneous/multipoint adapter and Engine registry/runtime
+implemented. Six Engine component tests and an intermediate real T64 Model run
+passed. Intermediate source-binding failure was corrected without content-based
+deduplication. Final frozen-source Workspace tests, four Model runs and independent
+replays are next. Results below will be recorded only after actual completion.

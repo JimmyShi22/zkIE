@@ -96,7 +96,7 @@ pub enum Error {
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Commitment(RawCommitment, Option<batch::View>);
 /// Cloning shares immutable committed data. The consuming backend receives an
-/// owned copy only at an opening boundary; no batched opening claim is made.
+/// owned copy only at a native opening boundary when another owner still exists.
 #[derive(Clone)]
 pub struct ProverData {
     data: Arc<RawData>,
@@ -363,15 +363,14 @@ impl Backend {
         context
             .bound_commitments
             .push(Commitment(commitment.clone(), None));
-        Ok((
-            Commitment(commitment.clone(), None),
-            ProverData {
-                data: Arc::new(data),
-                commitment,
-                variables: self.params.num_variables,
-                view: None,
-            },
-        ))
+        let root = Commitment(commitment.clone(), None);
+        let data = ProverData {
+            data: Arc::new(data),
+            commitment,
+            variables: self.params.num_variables,
+            view: None,
+        };
+        Ok((root, data))
     }
     /// Mirror the prover commit in the verifier-owned context before sampling.
     pub fn bind_commitment(
@@ -382,8 +381,10 @@ impl Backend {
         self.check_context(context)?;
         // A parent transcript may bind a child-domain root. Dimension
         // compatibility is checked when that root is opened, not absorbed.
-        if let Some(view)=&commitment.1 {
-            if view.shapes.get(view.table).is_none(){return Err(Error::InvalidShape);}
+        if let Some(view) = &commitment.1 {
+            if view.shapes.get(view.table).is_none() {
+                return Err(Error::InvalidShape);
+            }
             batch::variables(&view.shapes)?;
         }
         context.append(b"zkie-whir-commitment-v1", b"");
@@ -456,7 +457,7 @@ impl Backend {
             .ok_or(Error::MissingExecutionResources)?
             .install(|| {
                 physical.pcs.open_at(
-                    Arc::try_unwrap(data.data).unwrap_or_else(|shared| (*shared).clone()),
+                    take_prover_data(data.data),
                     &protocol,
                     std::slice::from_ref(&point),
                     &mut context.challenger,
@@ -566,4 +567,11 @@ impl Backend {
         }
         Ok(())
     }
+}
+
+fn take_prover_data(data: Arc<RawData>) -> RawData {
+    Arc::try_unwrap(data).unwrap_or_else(|shared| {
+        let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProverDataClone);
+        (*shared).clone()
+    })
 }

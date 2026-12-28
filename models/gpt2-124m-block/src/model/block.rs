@@ -282,7 +282,7 @@ impl Witness {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
-    pcs_batches: Vec<zkie_engine::pcs::terminal::BatchProof>,
+    pcs_batches: Vec<zkie_engine::pcs::BatchProof>,
     bucket: usize,
     length: usize,
     identity: [u8; 32],
@@ -1088,6 +1088,14 @@ impl Model for Gpt2Block {
     type Proof = Proof;
     type Error = &'static str;
     fn commit(&self) -> Result<Commitments, Self::Error> {
+        let binding = bincode::serialize(&(
+            b"model-static-pcs-v1",
+            super::publication::definition(&self.parameters).0,
+            self.bucket,
+        ))
+        .map_err(|_| "PCS static binding")?;
+        let pcs = zkie_engine::pcs::PcsEngine::new(binding)?;
+        let scope = pcs.enter();
         let t = std::time::Instant::now();
         let table = self.frontend().prepare_exp_table()?;
         let mut graph = self.frontend().commit_reusing_exp_table(&table)?;
@@ -1142,6 +1150,15 @@ impl Model for Gpt2Block {
             dag,
         )?;
         graph.set_publication(id.0);
+        drop(scope);
+        let (pending, counts) = pcs.finish_prover()?;
+        if !pending.is_empty() {
+            return Err("unexpected static opening obligations");
+        }
+        #[cfg(feature = "research-test-hooks")]
+        eprintln!("pcs_engine_static={counts:?}");
+        #[cfg(not(feature = "research-test-hooks"))]
+        let _ = counts;
         Ok(Commitments {
             bucket: self.bucket,
             graph,
@@ -1381,7 +1398,7 @@ impl Model for Gpt2Block {
             return Err("unapproved bucket proof");
         }
         let bind = request_binding(&s.input, &s.output, c);
-        let pcs = zkie_engine::pcs::terminal::TerminalSession::new(bind.clone())?;
+        let pcs = zkie_engine::pcs::PcsEngine::new(bind.clone())?;
         let pcs_scope = pcs.enter();
         let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();

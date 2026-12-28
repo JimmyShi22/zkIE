@@ -135,6 +135,14 @@ fn bind(
     if bits.len() != layout.len() {
         return Err("chunk count");
     }
+    b.validate_ready(
+        bits,
+        &layout
+            .iter()
+            .map(|(_, size)| n + size.trailing_zeros() as usize)
+            .collect::<Vec<_>>(),
+    )
+    .map_err(|_| "bit ready layout")?;
     let mut c = b.context();
     match root {
         Some(_) => c.append(b"zkie-range-tensor-v1", &(n as u64).to_le_bytes()),
@@ -705,7 +713,18 @@ fn prove_parts(
             }
             tables.push(bit);
         }
-        for (root, data) in b.commit_ready(&tables).map_err(|_| "bit tensor commit")? {
+        // Only virtual-input bindings identify the source polynomial here.
+        // A committed-input binding can be shared by different roots; retain
+        // separate ready groups rather than infer an identity from equal bytes.
+        let committed = if let (None, Some(external)) = (expected, external) {
+            let source = bincode::serialize(&(b"range-bit-source-v1", external, min, width, n))
+                .map_err(|_| "bit source")?;
+            b.commit_ready_named(&source, &tables)
+        } else {
+            b.commit_ready(&tables)
+        }
+        .map_err(|_| "bit tensor commit")?;
+        for (root, data) in committed {
             roots.push(root);
             datas.push(data);
         }

@@ -259,3 +259,38 @@ The joint Softmax chunk experiment is isolated in
 Lookup or a complete replacement for the existing authenticated relation.
 
 The clipped rescale protocol, wide adapter, and endpoint guard live together under Core division/clipped_rescale/. Historical Softmax lookup and requantize fixtures are test support; the production path uses the wide lookup. The Graph affine and product adapters select the original 256/512 protocol versions by domain. The model execution configuration defaults to 64 shared PCS workers and remains configurable independently of numerical identity.
+
+## Request-scoped PCS Engine (Step 4.2.17)
+
+Engine `pcs/registry.rs` owns logical polynomial registration, immutable sealing,
+source conflicts and explicit obligations; `pcs/runtime.rs` collects the existing
+relation contexts' terminal requests. Core `pcs/whir/batch.rs` adapts native
+Plonky3 0.7 prescribed-point stacking and `deferred.rs` provides the narrow
+runtime callback. Graph never imports Engine. The existing Node signatures and
+serial graph schedule are unchanged.
+
+A later transcript append or challenge flushes its preceding opening at the
+original barrier. Only terminal requests move to request finalization. The
+verifier reconstructs all groups, source occurrences, points and values before
+accepting the batch list. Separate published roots are never combined afterwards.
+Already-ready Range bit tables use deterministic groups bounded to 2^20 total
+field elements (larger native tables remain single); layout and actual PCS
+parameters are checked at their physical stacked size. This is a versioned
+layout policy, not a change to Tensor numerical shape or model precision.
+
+Virtual-input Range bindings can identify reusable logical bit sources. Existing
+committed-input Range bindings are not assumed to identify a unique source and
+remain separate ready groups. Published static roots and immutable ProverData
+remain in their authenticated model commitment handles; their opening requests
+use the same Engine batch finalization. This implementation does not yet migrate
+every historical Core call site to a graph-defined logical ID. It does not claim
+content-based deduplication or global single-root stacking. Explicit registry
+identities support static namespaces as well as request-scoped dynamic ones.
+
+Backend/ProverData sharing uses Arc, and committed registry source buffers are
+released. Native WHIR consumes data: a remaining shared owner requires an actual
+clone, measured separately. Deferred opening keeps some data live longer; report
+peak memory as well as reduced call counts. Virtual producer merges remain where
+they route upstream obligations. The new proof wrapper and model/DAG version are
+explicit; old proof bytes require the prior verifier. Independent bucket
+publication remains the accepted policy despite inherited cross-bucket wording.

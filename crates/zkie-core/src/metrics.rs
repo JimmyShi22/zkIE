@@ -68,7 +68,7 @@ pub fn scoped_snapshot() -> Vec<(String, &'static str, u64, u64)> {
         .collect()
 }
 
-const N: usize = 37;
+const N: usize = 39;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static COUNT: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
 static NANOS: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
@@ -111,6 +111,8 @@ pub enum Event {
     LookupTableVerifyOpen,
     RelationProve,
     RelationVerify,
+    ProverDataClone,
+    EvaluationCopy,
 }
 const NAMES: [&str; N] = [
     "pcs_commit",
@@ -150,6 +152,8 @@ const NAMES: [&str; N] = [
     "lookup_table_verify_open",
     "relation_prove",
     "relation_verify",
+    "pcs_prover_data_clone",
+    "pcs_evaluation_copy",
 ];
 pub struct Guard {
     event: Event,

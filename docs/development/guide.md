@@ -154,3 +154,15 @@ for historical arithmetic regression dependencies under Graph research; new
 production conversions must use the configurable Core relation.
 
 For the real-model benchmark, ZKIE_PCS_THREADS selects the shared PCS worker count (default 64). Keep scheduling and non-PCS computation serial; do not apply an unintended CPU affinity limit. Research parameter preflight is documented in research/step4216-pcs64-whir/.
+
+
+### PCS requests and identities
+
+Use Engine pcs for request ownership and Core pcs/whir for backend operations.
+Do not add a Node preparation method or move commitment after its dependent
+challenge. Name reusable data by a canonical protocol source, frozen encoding
+and part; equal bytes do not authorize merging different sources. Reuse immutable
+published static handles. Requests at different points remain separate obligations,
+even when one native opening covers them. A later transcript event is a barrier;
+request finalization must complete before Model verify returns success. See the
+Step 4.2.17 report for actual migrated paths and remaining limitations.

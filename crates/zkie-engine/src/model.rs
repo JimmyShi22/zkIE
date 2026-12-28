@@ -12,8 +12,8 @@ impl<'a, O, W> ProvingInput<'a, O, W> {
     pub fn pcs_session(
         &self,
         binding: Vec<u8>,
-    ) -> Result<std::sync::Arc<crate::pcs::terminal::TerminalSession>, &'static str> {
-        crate::pcs::terminal::TerminalSession::new(binding)
+    ) -> Result<std::sync::Arc<crate::pcs::PcsEngine>, &'static str> {
+        crate::pcs::PcsEngine::new(binding)
     }
     pub fn values(&self) -> (&'a O, &'a W) {
         (self.output, self.witness)

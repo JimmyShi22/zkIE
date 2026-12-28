@@ -219,7 +219,7 @@ impl BatchBackend {
         );
         let proof = pool.install(|| {
             self.backend.pcs.open_at(
-                Arc::try_unwrap(data.data).unwrap_or_else(|x| (*x).clone()),
+                take_prover_data(data.data),
                 &protocol,
                 &points,
                 &mut ctx.challenger,
@@ -340,6 +340,10 @@ impl BatchBackend {
     }
 }
 impl Backend {
+    pub fn configuration_key(&self) -> Result<Vec<u8>, Error> {
+        bincode::serialize(&(self.params, &self.binding)).map_err(|_| Error::InvalidParameters)
+    }
+
     pub fn physical_key(&self, root: &Commitment) -> Result<Vec<u8>, Error> {
         let (physical, canonical) = BatchBackend::existing(self, root)?;
         bincode::serialize(&(physical.backend.params, &self.binding, &canonical))
@@ -378,6 +382,61 @@ impl Backend {
         } else {
             Ok((self.clone(), self.protocol.clone()))
         }
+    }
+    /// Reconstruct the ready-set layout from verifier-owned native dimensions.
+    pub fn validate_ready(&self, roots: &[Commitment], variables: &[usize]) -> Result<(), Error> {
+        if roots.len() != variables.len() {
+            return Err(Error::InvalidShape);
+        }
+        let shapes: Vec<_> = variables
+            .iter()
+            .map(|&variables| Shape {
+                variables,
+                columns: 1,
+            })
+            .collect();
+        let Some(runtime) = deferred::active_runtime() else {
+            if roots.iter().any(|r| r.1.is_some()) {
+                return Err(Error::InvalidShape);
+            }
+            return Ok(());
+        };
+        let mut cursor = 0;
+        for count in runtime.group_ready(&shapes)? {
+            if count == 0 || cursor + count > roots.len() {
+                return Err(Error::InvalidShape);
+            }
+            let expected = shapes[cursor..cursor + count].to_vec();
+            for i in 0..count {
+                if roots[cursor + i].1
+                    != Some(View {
+                        shapes: expected.clone(),
+                        table: i,
+                    })
+                    || roots[cursor + i].0 != roots[cursor].0
+                {
+                    return Err(Error::InvalidShape);
+                }
+            }
+            cursor += count;
+        }
+        if cursor != roots.len() {
+            return Err(Error::InvalidShape);
+        }
+        Ok(())
+    }
+    pub fn commit_ready_named(
+        &self,
+        source: &[u8],
+        tables: &[Vec<Scalar>],
+    ) -> Result<Vec<(Commitment, ProverData)>, Error> {
+        if source.is_empty() {
+            return Err(Error::InvalidParameters);
+        }
+        if let Some(runtime) = deferred::active_runtime() {
+            return runtime.named_ready(self, source, tables);
+        }
+        self.commit_ready(tables)
     }
     /// Caller declares a set already ready before its next challenge. The
     /// execution runtime chooses a bounded grouping; no future witnesses wait.
@@ -449,5 +508,33 @@ impl Backend {
 impl ProverData {
     pub fn commitment(&self) -> Commitment {
         Commitment(self.commitment.clone(), self.view.clone())
+    }
+}
+
+impl Data {
+    pub fn views(&self) -> Result<Vec<(Commitment, ProverData)>, Error> {
+        self.root
+            .shapes
+            .iter()
+            .enumerate()
+            .map(|(i, shape)| {
+                if shape.columns != 1 {
+                    return Err(Error::InvalidShape);
+                }
+                let view = View {
+                    shapes: self.root.shapes.clone(),
+                    table: i,
+                };
+                Ok((
+                    Commitment(self.root.commitment.0.clone(), Some(view.clone())),
+                    ProverData {
+                        data: self.data.clone(),
+                        commitment: self.root.commitment.0.clone(),
+                        variables: shape.variables,
+                        view: Some(view),
+                    },
+                ))
+            })
+            .collect()
     }
 }

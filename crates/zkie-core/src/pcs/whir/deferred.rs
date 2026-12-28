@@ -64,6 +64,12 @@ pub trait Runtime: Send + Sync {
         origin: Vec<u8>,
         reference: Vec<u8>,
     ) -> Result<(), Error>;
+    fn named_ready(
+        &self,
+        base: &Backend,
+        source: &[u8],
+        tables: &[Vec<Scalar>],
+    ) -> Result<Vec<(Commitment, ProverData)>, Error>;
     fn group_ready(&self, shapes: &[batch::Shape]) -> Result<Vec<usize>, Error>;
     fn stacked(&self, shapes: &[batch::Shape]);
     fn context_opened(&self);
@@ -82,6 +88,14 @@ pub struct Scope {
     _not_send: std::marker::PhantomData<std::rc::Rc<()>>,
 }
 impl Scope {
+    pub fn suspend() -> Self {
+        let previous = ACTIVE.with(|s| s.replace(None));
+        Self {
+            previous,
+            _not_send: std::marker::PhantomData,
+        }
+    }
+
     pub fn enter(runtime: Arc<dyn Runtime>) -> Self {
         let previous = ACTIVE.with(|s| s.replace(Some(runtime)));
         Self {
@@ -117,12 +131,14 @@ pub(super) enum Pending {
     },
 }
 pub(super) fn evaluate(data: &ProverData, point: &[Scalar]) -> Result<Scalar, Error> {
+    let copy_metric = crate::metrics::Guard::new(crate::metrics::Event::EvaluationCopy);
     let mut values = data
         .data
         .table(data.view.as_ref().map_or(0, |v| v.table))
         .poly(0)
         .as_slice()
         .to_vec();
+    drop(copy_metric);
     if values.len() != (1usize << point.len()) {
         return Err(Error::InvalidShape);
     }
@@ -164,9 +180,13 @@ impl Context {
                     ..
                 } => match backend.open_immediate(data, &point, self) {
                     Ok((resolved, got)) if got == value => {
-                        let payload = resolved.payload.lock().unwrap().take();
-                        *opening.payload.lock().unwrap() = payload;
-                        Ok(())
+                        match (resolved.payload.lock(), opening.payload.lock()) {
+                            (Ok(mut source), Ok(mut destination)) => {
+                                *destination = source.take();
+                                Ok(())
+                            }
+                            _ => Err(Error::OpeningRejected),
+                        }
                     }
                     _ => Err(Error::OpeningRejected),
                 },
@@ -205,10 +225,13 @@ impl Drop for Context {
                         origin,
                         opening,
                     } => match runtime.prover_terminal(backend, data, point, value, origin) {
-                        Ok(reference) => {
-                            *opening.payload.lock().unwrap() = Some(Payload::Deferred(reference));
-                            Ok(())
-                        }
+                        Ok(reference) => match opening.payload.lock() {
+                            Ok(mut destination) => {
+                                *destination = Some(Payload::Deferred(reference));
+                                Ok(())
+                            }
+                            Err(_) => Err(Error::OpeningRejected),
+                        },
                         Err(e) => Err(e),
                     },
                     Pending::Verifier {

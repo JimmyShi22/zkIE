@@ -28,6 +28,11 @@ pub struct Counts {
     pub groups: Vec<(usize, usize)>,
     pub stacked_groups: usize,
     pub stacked_polynomials: usize,
+    pub committed_polynomials: usize,
+    pub reused_commitments: usize,
+    pub registered_source_copy_bytes: usize,
+    /// Physical variable count, native (variables, columns) per table, requests.
+    pub layouts: Vec<(usize, Vec<(usize, usize)>, usize)>,
 }
 struct Group {
     backend: Backend,
@@ -35,7 +40,7 @@ struct Group {
     data: Option<ProverData>,
     claims: Vec<(usize, Vec<u8>, Vec<Scalar>, Scalar)>,
 }
-pub struct TerminalSession {
+pub struct PcsEngine {
     binding: Vec<u8>,
     groups: Mutex<BTreeMap<Vec<u8>, Group>>,
     failed: AtomicBool,
@@ -44,13 +49,16 @@ pub struct TerminalSession {
     active: AtomicUsize,
     stacked_groups: AtomicUsize,
     stacked_polynomials: AtomicUsize,
+    registry: super::PolynomialRegistry,
+    reused: AtomicUsize,
 }
-impl TerminalSession {
+impl PcsEngine {
     pub fn new(binding: Vec<u8>) -> Result<Arc<Self>, &'static str> {
         if binding.is_empty() {
             return Err("empty PCS request binding");
         }
         Ok(Arc::new(Self {
+            registry: super::PolynomialRegistry::new(binding.clone())?,
             binding,
             groups: Mutex::new(BTreeMap::new()),
             failed: AtomicBool::new(false),
@@ -59,6 +67,7 @@ impl TerminalSession {
             active: AtomicUsize::new(0),
             stacked_groups: AtomicUsize::new(0),
             stacked_polynomials: AtomicUsize::new(0),
+            reused: AtomicUsize::new(0),
         }))
     }
     pub fn enter(self: &Arc<Self>) -> Scope {
@@ -105,6 +114,7 @@ impl TerminalSession {
         if self.failed.load(Ordering::Acquire) || self.closed.swap(true, Ordering::AcqRel) {
             return Err("PCS session failed or finalized");
         }
+        self.registry.release()?;
         Ok(std::mem::take(
             &mut *self.groups.lock().map_err(|_| "PCS session lock")?,
         ))
@@ -122,9 +132,21 @@ impl TerminalSession {
         ),
         &'static str,
     > {
-        group
+        let mut ordered = group
             .claims
-            .sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+            .drain(..)
+            .map(|claim| {
+                let point = bincode::serialize(&claim.2).map_err(|_| "PCS point encoding")?;
+                Ok((point, claim))
+            })
+            .collect::<Result<Vec<_>, &'static str>>()?;
+        ordered.sort_by(|a, b| {
+            a.1 .0
+                .cmp(&b.1 .0)
+                .then(a.1 .1.cmp(&b.1 .1))
+                .then(a.0.cmp(&b.0))
+        });
+        group.claims = ordered.into_iter().map(|(_, claim)| claim).collect();
         let mut requests: Vec<Request> = Vec::new();
         for (table, _, point, value) in &group.claims {
             if let Some(r) = requests
@@ -163,6 +185,9 @@ impl TerminalSession {
             immediate: self.immediate.load(Ordering::Relaxed),
             stacked_groups: self.stacked_groups.load(Ordering::Relaxed),
             stacked_polynomials: self.stacked_polynomials.load(Ordering::Relaxed),
+            committed_polynomials: self.registry.metrics()?.logical_polynomials,
+            reused_commitments: self.reused.load(Ordering::Relaxed),
+            registered_source_copy_bytes: self.registry.metrics()?.copied_bytes,
             ..Counts::default()
         };
         let mut result = Vec::new();
@@ -170,6 +195,15 @@ impl TerminalSession {
             counts.claims += group.claims.len();
             let (backend, _, requests, mut ctx) = self.plan(&key, &mut group)?;
             counts.physical_requests += requests.len();
+            counts.layouts.push((
+                backend.num_variables(),
+                backend
+                    .shapes()
+                    .iter()
+                    .map(|s| (s.variables, s.columns))
+                    .collect(),
+                requests.len(),
+            ));
             counts
                 .groups
                 .push((backend.num_variables(), requests.len()));
@@ -193,6 +227,9 @@ impl TerminalSession {
             immediate: self.immediate.load(Ordering::Relaxed),
             stacked_groups: self.stacked_groups.load(Ordering::Relaxed),
             stacked_polynomials: self.stacked_polynomials.load(Ordering::Relaxed),
+            committed_polynomials: self.registry.metrics()?.logical_polynomials,
+            reused_commitments: self.reused.load(Ordering::Relaxed),
+            registered_source_copy_bytes: self.registry.metrics()?.copied_bytes,
             ..Counts::default()
         };
         for ((key, mut group), proof) in groups.into_iter().zip(proofs) {
@@ -202,6 +239,15 @@ impl TerminalSession {
             counts.claims += group.claims.len();
             let (backend, root, requests, mut ctx) = self.plan(&key, &mut group)?;
             counts.physical_requests += requests.len();
+            counts.layouts.push((
+                backend.num_variables(),
+                backend
+                    .shapes()
+                    .iter()
+                    .map(|s| (s.variables, s.columns))
+                    .collect(),
+                requests.len(),
+            ));
             counts
                 .groups
                 .push((backend.num_variables(), requests.len()));
@@ -213,7 +259,7 @@ impl TerminalSession {
         Ok(counts)
     }
 }
-impl Runtime for TerminalSession {
+impl Runtime for PcsEngine {
     fn prover_terminal(
         &self,
         b: Backend,
@@ -239,7 +285,102 @@ impl Runtime for TerminalSession {
         }
         self.add(b, r, None, p, v, o)
     }
+    fn named_ready(
+        &self,
+        base: &Backend,
+        source: &[u8],
+        tables: &[Vec<Scalar>],
+    ) -> Result<Vec<(Commitment, ProverData)>, Error> {
+        use sha2::{Digest, Sha256};
+        let shapes = tables
+            .iter()
+            .map(|table| {
+                if !table.len().is_power_of_two() {
+                    return Err(Error::InvalidShape);
+                }
+                Ok(batch::Shape {
+                    variables: table.len().trailing_zeros() as usize,
+                    columns: 1,
+                })
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        let groups = self.group_ready(&shapes)?;
+        // The opaque source is the caller's protocol binding, never its data.
+        let owner: String = Sha256::digest(source)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let mut result = Vec::new();
+        let mut cursor = 0usize;
+        let before = self
+            .registry
+            .metrics()
+            .map_err(|_| Error::OpeningRejected)?
+            .physical_roots;
+        for count in groups {
+            let mut ids = Vec::new();
+            for part in cursor..cursor + count {
+                let id = super::PolynomialId {
+                    namespace: self.binding.clone(),
+                    owner: owner.clone(),
+                    slot: "bound-protocol-witness".into(),
+                    part: u32::try_from(part).map_err(|_| Error::InvalidShape)?,
+                };
+                let frozen =
+                    bincode::serialize(&(source, base.configuration_key()?, &shapes[part]))
+                        .map_err(|_| Error::InvalidShape)?;
+                self.registry
+                    .register(
+                        id.clone(),
+                        super::Representation {
+                            variables: shapes[part].variables,
+                            frozen,
+                        },
+                        tables[part].clone().into(),
+                    )
+                    .map_err(|error| {
+                        eprintln!("pcs_registration_error source={owner} part={part}: {error}");
+                        Error::ContextMismatch
+                    })?;
+                ids.push(id);
+            }
+            let event = format!("{owner}/{cursor}");
+            {
+                let _scope = Scope::suspend();
+                self.registry
+                    .ensure_committed(&event, &ids, base)
+                    .map_err(|error| {
+                        eprintln!("pcs_seal_error source={owner}: {error}");
+                        Error::OpeningRejected
+                    })?;
+            }
+            result.extend(
+                self.registry
+                    .views(&event)
+                    .map_err(|_| Error::OpeningRejected)?,
+            );
+            cursor += count;
+        }
+        let after = self
+            .registry
+            .metrics()
+            .map_err(|_| Error::OpeningRejected)?
+            .physical_roots;
+        if after == before {
+            self.reused.fetch_add(tables.len(), Ordering::Relaxed);
+        }
+        self.stacked_groups
+            .fetch_add(after - before, Ordering::Relaxed);
+        if after > before {
+            self.stacked_polynomials
+                .fetch_add(tables.len(), Ordering::Relaxed);
+        }
+        Ok(result)
+    }
     fn group_ready(&self, shapes: &[batch::Shape]) -> Result<Vec<usize>, Error> {
+        if self.closed.load(Ordering::Acquire) || self.failed.load(Ordering::Acquire) {
+            return Err(Error::OpeningRejected);
+        }
         // Bound each ready group to at most the existing 2^20-element working
         // domain. A larger native tensor stays alone; never shrink its domain.
         let mut groups = Vec::new();
@@ -266,6 +407,9 @@ impl Runtime for TerminalSession {
             .fetch_add(shapes.len(), Ordering::Relaxed);
     }
     fn context_opened(&self) {
+        if self.closed.load(Ordering::Acquire) {
+            self.failed.store(true, Ordering::Release);
+        }
         self.active.fetch_add(1, Ordering::AcqRel);
     }
     fn context_closed(&self) {
