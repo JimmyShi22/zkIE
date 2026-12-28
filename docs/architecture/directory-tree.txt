@@ -1240,6 +1240,17 @@ research/step4216-single-block/reference.py
 research/step4216-single-block/results.json
 research/step4216-single-block/static-fixture-pins.json
 research/step4216-single-block/static_ranges.py
+research/step4216-softmax-joint-chunks/MATHEMATICS.md
+research/step4216-softmax-joint-chunks/PLAN.md
+research/step4216-softmax-joint-chunks/REFERENCES.md
+research/step4216-softmax-joint-chunks/REPORT.md
+research/step4216-softmax-joint-chunks/artifact-hashes.json
+research/step4216-softmax-joint-chunks/boundary_cases.py
+research/step4216-softmax-joint-chunks/collect.py
+research/step4216-softmax-joint-chunks/components.csv
+research/step4216-softmax-joint-chunks/input-hashes.json
+research/step4216-softmax-joint-chunks/joint_lookup.rs
+research/step4216-softmax-joint-chunks/make_real_inputs.py
 research/step4216-whir-parameters/PLAN.md
 research/step4216-whir-parameters/REFERENCES.md
 research/step4216-whir-parameters/REPLAY.md

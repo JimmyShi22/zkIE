@@ -60,3 +60,8 @@ required-features = ["research-test-hooks"]
 name = "step4216_wide_clip_compare"
 path = "../../research/step4216-natural-score/component_compare.rs"
 required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step4216_joint_chunk_lookup"
+path = "../../research/step4216-softmax-joint-chunks/joint_lookup.rs"
+required-features = ["research-test-hooks"]

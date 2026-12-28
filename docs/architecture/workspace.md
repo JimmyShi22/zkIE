@@ -253,3 +253,7 @@ remainder range bit plane. Other callers of the original untagged Lookup must
 continue to constrain indices and padding themselves. See
 research/step4216-natural-score/MATHEMATICS.md for the exact premises and
 remaining validation status.
+
+The joint Softmax chunk experiment is isolated in
+`research/step4216-softmax-joint-chunks/`; its cost probe is not a production
+Lookup or a complete replacement for the existing authenticated relation.
