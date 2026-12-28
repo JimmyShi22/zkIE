@@ -312,3 +312,26 @@ protocol sources and frozen representations; equal bytes do not identify sources
 Synchronous legacy commit deadlines still limit cross-call commitment stacking.
 Static authenticated model handles remain reusable and separate from dynamic
 request witnesses. Virtual producer claims retain their existing reductions.
+
+
+## Step 4.2.17.2 global ready catalogue
+
+The production Block now registers challenge-independent dynamic witnesses from
+its existing forward trace before reverse claims. Engine `pcs/collection.rs`
+seals cross-operator groups under the frozen physical policy. Core
+`pcs/witness.rs` supplies generic integer-column/range preparation; Graph owns
+role identities and relation composition. Static weights, biases and lookup
+parameters have a separate publication-scoped catalogue with shared native views.
+Independent bucket publication remains unchanged.
+
+Core `protocols/lookup/fraction_tree.rs` and `lookup/logup_indexed/gkr.rs` implement
+native-domain virtual fraction trees; no inverse or intermediate GKR polynomial
+is independently committed. The existing receipt ledger authenticates all final
+native batch openings. Manifest and relation roots are bound before dependent
+challenges. Later challenge-independent sources are diagnostic failures of the
+intended full Block collection, not a claim of one universal global root.
+
+This supersedes the earlier 4.2.17/4.2.17.1 production-path collection limitation,
+while retaining their historical reports. Standalone historical adapters may
+still use local commitment contexts. Details and measured scope are recorded in
+`research/step42172-logup-global/GLOBAL-COLLECTION.md` and its report.

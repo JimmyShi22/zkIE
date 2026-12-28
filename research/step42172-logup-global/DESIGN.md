@@ -1,6 +1,6 @@
 # Step 4.2.17.2 candidate design and verification obligations
 
-Base: e671ce95ce75f1036677f674417c5ec413c0e19f. This document describes a candidate under development, not completed Model acceptance. The prior inverse implementation remains reproducible at that commit. Model arithmetic, integer precision, masks, padding, WHIR parameters and operator scheduling are unchanged.
+Base: e671ce95ce75f1036677f674417c5ec413c0e19f. This document describes the implemented research candidate; final Model acceptance and measured tradeoffs are recorded in REPORT.md. The prior inverse implementation remains reproducible at that commit. Model arithmetic, integer precision, masks, padding, WHIR parameters and operator scheduling are unchanged.
 
 ## Fraction tree
 
@@ -16,13 +16,9 @@ Tagged lookup keeps the existing compressed valid-prefix and endpoint columns. V
 
 The serialized heterogeneous relation and its transcript change. The candidate Model uses proof wire v32, model-definition v19 and a new DAG salt. Old proofs require their archived verifier. No compatibility with the previous wire is asserted.
 
-## Global collection work remaining
+## Global collection integration
 
-Current forward traces retain integer tensors but not every protocol bit tensor or multiplicity. Existing synchronous commit calls return physical roots immediately; merely raising the stacking cap cannot combine calls across operators. The required next integration is a request-owned witness catalogue populated from existing Compute traces, with canonical instance/role/part identities and immutable data or deterministic generation recipes. Registration must not trigger physical commitment. The Engine must seal compatible ready groups before their earliest dependent challenge, and Prove must resolve the already registered slots rather than repeat computation or commit again.
-
-Core owns generic witness/PCS capabilities; Graph supplies protocol roles and relation-owned witness generation; Engine owns collection, sealing, request isolation and resources. Models only compose their instances. The existing Node compute/prove/verify interface remains unchanged. A second full speculative proof traversal is not an acceptable substitute for forward witness collection. Different sources must never be merged based only on equal bytes. Static publication reuse and dynamic request namespaces remain separate.
-
-The catalogue integration, full logical-ID coverage, static global stacking, globally tuned caps and final four Model runs are not completed by the fraction-tree component work. These require separate tests and evidence before any completion claim.
+The forward-trace catalogue, dynamic global seal, static publication registry and canonical source reuse are implemented. See [GLOBAL-COLLECTION.md](GLOBAL-COLLECTION.md) for the ordering, ownership, isolation and verifier rules. The component cap sweep uses actual Model traces, not synthetic duplicate tensors. Final four-case acceptance and any remaining limitations are recorded in REPORT.md; intermediate component results are not final acceptance.
 
 ## Reference provenance
 

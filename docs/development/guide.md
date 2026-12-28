@@ -34,7 +34,7 @@ The tensor operator is `zkie_graph::node::op_node::causal_softmax::CausalSoftmax
 
 ## Execution resources and tensor relations
 
-Use `config::execution::ExecutionConfig` to select the PCS worker count; the default is 16 and one selects serial PCS execution. Create `ExecutionResources` once, supply them through `ModelParameters.resources` to the Block and verifier, and do not place the worker count in a numeric contract or ProofDAGId. The pool is used by PCS internals only. Add reusable tensor relations under `zkie-core::protocols::tensor`; operator-specific bound and table selection logic belongs in its Graph node.
+Use `config::execution::ExecutionConfig` to select the PCS worker count; the default is 64 and one selects serial PCS execution. Create `ExecutionResources` once, supply them through `ModelParameters.resources` to the Block and verifier, and do not place the worker count in a numeric contract or ProofDAGId. The pool is used by PCS internals only. Add reusable tensor relations under `zkie-core::protocols::tensor`; operator-specific bound and table selection logic belongs in its Graph node.
 
 ### Softmax execution and evidence (Step 4.2.4.2)
 
@@ -173,3 +173,21 @@ flush. Finalization rejects unclosed contexts, missing/extra batches and conflic
 values. Changing this transcript requires matching Prover/Verifier and wire/model
 versions. Use ZKIE_MAX_STACKED_VARIABLES in research Model runs to choose the frozen
 physical policy; it is not a numeric precision setting. Default remains 20.
+
+
+## Forward PCS collection and fraction-tree lookup
+
+Keep Node compute/prove/verify unchanged. Graph Compute traces may retain generic
+integer protocol columns and deterministic bit recipes; Engine registers them by
+logical instance/role/part and seals compatible groups before relation challenges.
+Registration does not commit. Never identify different logical tensors by their
+bytes. A publication registry owns static roots separately from request witnesses.
+Use the existing contexts for terminal receipts and require final batch closure.
+Do not introduce speculative proof traversals to discover commitments.
+
+Core `protocols/lookup/fraction_tree` reduces virtual fraction layers to original
+lookup leaves. A caller must bind and authenticate those leaves, enforce nonzero
+root denominators and the cross-multiplied root equality, and preserve tagged
+prefix/endpoint rules. The standalone tree is not an authenticated lookup proof.
+Historical inverse wires require their recorded verifier. Tests and measurements
+for this migration are in `research/step42172-logup-global/`.

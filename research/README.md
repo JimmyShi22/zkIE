@@ -7,6 +7,7 @@ models, while `models/gpt2-124m-block` is the real-input implementation.
 
 | Area | Records and status |
 | --- | --- |
+| Step 4.2.17.2 | `step42172-logup-global`: native LogUp GKR, global static/request witness collection, cap/component studies and four-case Model acceptance; performance/memory tradeoffs remain subject to Review. |
 | Early Softmax, EXP, interval and calibration | `softmax-*`, `interval-*`, `gpt2-*`: historical numerical studies. |
 | Step 4.1 and framework engineering | `step41-*`, `step411-*` through `step414-*`: archived POCs and refactoring evidence. |
 | Real LN1, QKV and attention score | `step421-*`, `step422-*`, `step423-*`: historical real-model milestones and reports. |

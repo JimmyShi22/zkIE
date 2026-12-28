@@ -1,0 +1,112 @@
+{
+  "source": "c03a185a28977e0286a2b063f3543db6723be1ae",
+  "workspace": {
+    "passed": 357,
+    "failed": 0,
+    "ignored": 53
+  },
+  "targets": 116,
+  "gates": {
+    "workspace-final": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--release",
+        "--locked",
+        "--offline",
+        "--",
+        "--test-threads=1"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 156.01192817697302,
+      "user_seconds": 401.399746,
+      "system_seconds": 11.762715,
+      "cpu_percent": 264.8274819931248,
+      "maxrss_kib": 809392
+    },
+    "fmt-acceptance": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 0.8737236862070858,
+      "user_seconds": 0.846602,
+      "system_seconds": 0.024009,
+      "cpu_percent": 99.6437447838231,
+      "maxrss_kib": 104932
+    },
+    "release-acceptance": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "cargo",
+        "test",
+        "--workspace",
+        "--release",
+        "--no-run",
+        "--locked",
+        "--offline"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 20.79197844490409,
+      "user_seconds": 237.096757,
+      "system_seconds": 9.527407,
+      "cpu_percent": 1186.1505371098785,
+      "maxrss_kib": 800516
+    },
+    "debug-acceptance": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "cargo",
+        "test",
+        "--workspace",
+        "--all-features",
+        "--no-run",
+        "--locked",
+        "--offline"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 10.543115990702063,
+      "user_seconds": 95.635176,
+      "system_seconds": 39.984186,
+      "cpu_percent": 1286.3309302449318,
+      "maxrss_kib": 858312
+    },
+    "identity-tests": {
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--locked",
+        "--offline",
+        "-p",
+        "zkie-engine",
+        "--test",
+        "pcs_collection",
+        "--",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 12.141619508620352,
+      "user_seconds": 59.137281,
+      "system_seconds": 0.623934,
+      "cpu_percent": 492.2013489021832,
+      "maxrss_kib": 771828
+    }
+  }
+}
