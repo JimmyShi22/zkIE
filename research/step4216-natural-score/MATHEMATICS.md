@@ -110,3 +110,15 @@ small native-domain test checks both endpoints, just-outside values, altered
 source/configuration/request, contradictory high bits, and a self-consistent
 upper-bound violation. This does not establish the remaining k<=j tensor
 binding, lookup padding/endpoint requirements, graph closure or full Model.
+
+## Native row to tensor high-limb prototype
+
+A separate research-gated Core component binds a full-domain nonnegative k
+and gap to the native row bits using k+gap=h0+2*h1. Both tensor columns are
+range constrained to [0,3], and the independently verified row component
+requires h0,h1 to be disjoint bits. Therefore the affine residual lies in
+[-6,2], so field equality lifts to integer equality and establishes k<=j.
+The axis mapping, roots and request binding are included in the relation.
+Its test composes both prototypes and checks a changed row mapping, request
+and a tensor high limb above its row value. The caller must verify the row
+proof and authenticate all roots; this test does not close a Model graph.

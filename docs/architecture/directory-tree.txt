@@ -53,6 +53,7 @@ crates/zkie-core/src/protocols/sumcheck/product_sumcheck.rs
 crates/zkie-core/src/protocols/sumcheck/sumcheck.rs
 crates/zkie-core/src/protocols/tensor/axis_map.rs
 crates/zkie-core/src/protocols/tensor/bit_view.rs
+crates/zkie-core/src/protocols/tensor/bounded_broadcast.rs
 crates/zkie-core/src/protocols/tensor/bounded_signed_limb.rs
 crates/zkie-core/src/protocols/tensor/broadcast.rs
 crates/zkie-core/src/protocols/tensor/limbs.rs
@@ -68,6 +69,7 @@ crates/zkie-core/src/test_support.rs
 crates/zkie-core/src/transcript/mod.rs
 crates/zkie-core/tests/add_mul_fixture.rs
 crates/zkie-core/tests/bounded_max.rs
+crates/zkie-core/tests/bounded_broadcast.rs
 crates/zkie-core/tests/bounded_signed_limb.rs
 crates/zkie-core/tests/clipped_rescale.rs
 crates/zkie-core/tests/constant_divisor.rs
