@@ -843,7 +843,6 @@ impl Gpt2Block {
         bytes: &[u8],
         expected: BucketCommitment,
     ) -> Result<Commitments, &'static str> {
-        let _publication = self.publication_scope()?;
         use bincode::Options;
         let data = bytes
             .strip_prefix(b"zkie-independent-bucket-v10-unified-rescale")
