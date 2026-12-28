@@ -17,3 +17,5 @@ pub mod requantize;
 
 pub mod mask;
 pub mod normalization;
+#[cfg(feature = "research-test-hooks")]
+pub mod wide_lookup;

@@ -183,6 +183,7 @@ crates/zkie-graph/src/node/op_node/causal_softmax/mod.rs
 crates/zkie-graph/src/node/op_node/causal_softmax/normalization.rs
 crates/zkie-graph/src/node/op_node/causal_softmax/proof.rs
 crates/zkie-graph/src/node/op_node/causal_softmax/requantize.rs
+crates/zkie-graph/src/node/op_node/causal_softmax/wide_lookup.rs
 crates/zkie-graph/src/node/op_node/causal_softmax/rows.rs
 crates/zkie-graph/src/node/op_node/constant_divisor/mod.rs
 crates/zkie-graph/src/node/op_node/constant_divisor/node.rs
@@ -269,6 +270,7 @@ crates/zkie-graph/tests/causal_softmax_compute.rs
 crates/zkie-graph/tests/causal_softmax_lookup.rs
 crates/zkie-graph/tests/causal_softmax_rows.rs
 crates/zkie-graph/tests/causal_softmax_tensor.rs
+crates/zkie-graph/tests/causal_softmax_wide_lookup.rs
 crates/zkie-graph/tests/claim_external.rs
 crates/zkie-graph/tests/claim_orientation.rs
 crates/zkie-graph/tests/data_node_real_fixture.rs
@@ -1799,3 +1801,4 @@ vendor/p3-pcs-rayon/Cargo.toml
 vendor/p3-pcs-rayon/Cargo.toml.orig
 vendor/p3-pcs-rayon/src/lib.rs
 vendor/p3-pcs-rayon/src/serial.rs
+research/step4216-natural-score/component_compare.rs

@@ -1,7 +1,7 @@
 # Natural Score and bounded joint rescale: integer obligations
 
-Status: a conditional integer derivation and host-integer reference, not an
-implemented or accepted cryptographic proof. Production remains at the baseline.
+Status: conditional derivation and research-gated component prototypes, not an
+accepted full-model proof. Production remains at the baseline.
 No claimed performance result follows from this note.
 
 ## Score and representation
@@ -156,3 +156,22 @@ including a difference below i64::MIN, and checked request, configuration,
 axis and mutated-remainder bindings. A second test bound the same index root
 to a heterogeneous Lookup and rejected a wrong query value. These are local
 component tests, not independent Model verification or full Claim closure.
+
+## Synthetic Graph lookup adapter and local measurement
+
+A research-gated Graph adapter shares the prototype's bounded index root with
+the existing heterogeneous Lookup and binds its config, request and expected
+table root. The enclosing caller still has to authenticate the table contents,
+C padding, and the returned masked-score claim. A synthetic Q10 table test
+passed source-claim, table, precision and request checks; this is not a real
+GPT-2 or full Softmax proof.
+
+On the permitted 16-core setup, one 2^16-query synthetic component run recorded
+old clipped-rescale alone at 3.202650 s and 720700 B, and the wide prototype
+including row decomposition and source-claim binding at 3.389449 s and
+1622462 B. Their scopes differ, and neither includes the full model or Score
+range removal, so these values do not establish the net speedup or regression.
+Raw component64.log and the two preliminary compilation errors are retained
+with the internal evidence. The component harness initially had an unclosed
+delimiter and then a moved-value compilation error; both were corrected before
+the successful run.

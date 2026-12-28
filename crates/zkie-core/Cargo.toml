@@ -55,3 +55,8 @@ required-features = ["research-test-hooks"]
 name = "step4216_joint_rescale_compare"
 path = "../../research/step4216-score-softmax-range/component_compare.rs"
 required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step4216_wide_clip_compare"
+path = "../../research/step4216-natural-score/component_compare.rs"
+required-features = ["research-test-hooks"]
