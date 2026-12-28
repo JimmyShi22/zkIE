@@ -59,3 +59,5 @@ report.
   exact output compatibility and versioned proof format.
 
 - [Step 4.2.17 PCS Engine candidate](step4217-pcs-engine/REPORT.md): native stacking/multipoint opening, four real cases, compatibility and memory/performance tradeoffs; draft for review.
+
+- [Step4.2.17.1 PCS request aggregation](step42171-global-pcs/REPORT.md): versioned evaluation receipts, configurable stacking, old immediate-opening attribution and four-case comparison. Candidate for review; global legacy logical-ID migration and cross-call commitment readiness remain partial. Prior Step4.2.17 and PR55 evidence are retained.

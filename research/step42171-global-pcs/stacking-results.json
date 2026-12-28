@@ -1,0 +1,1004 @@
+[
+  {
+    "case": "stack-n22-cap22",
+    "cap": 22,
+    "native": 22,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 8,
+    "commit": 1.469419979,
+    "open": 2.762116336,
+    "verify": 0.012547843,
+    "bytes": 327912,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "22",
+        "22",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 4.304623504169285,
+      "user_seconds": 89.637125,
+      "system_seconds": 0.481639,
+      "cpu_percent": 2093.5341711700125,
+      "maxrss_kib": 204720
+    },
+    "preflight": [
+      "preflight cap=22 security=32 budget=10 required_pow=10",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n20-cap20",
+    "cap": 20,
+    "native": 20,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 8,
+    "commit": 0.343405917,
+    "open": 5.010372651,
+    "verify": 0.028228095,
+    "bytes": 759104,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "20",
+        "20",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 5.406043867114931,
+      "user_seconds": 25.771979,
+      "system_seconds": 0.330825,
+      "cpu_percent": 482.8448425804285,
+      "maxrss_kib": 261032
+    },
+    "preflight": [
+      "preflight cap=20 security=90 budget=17 required_pow=17",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=17 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=17 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=17 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=17 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=17 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=17 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=17 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n20-cap26",
+    "cap": 26,
+    "native": 20,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 1,
+    "commit": 0.407673468,
+    "open": 0.734318174,
+    "verify": 0.001761559,
+    "bytes": 43909,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "26",
+        "20",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.2040899619460106,
+      "user_seconds": 22.757514,
+      "system_seconds": 0.189168,
+      "cpu_percent": 1905.7282034736281,
+      "maxrss_kib": 410728
+    },
+    "preflight": [
+      "preflight cap=26 security=32 budget=10 required_pow=10",
+      "group cap=26 native=20 tables=8 physical=23 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n20-cap22",
+    "cap": 22,
+    "native": 20,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 2,
+    "commit": 0.381076253,
+    "open": 0.700049664,
+    "verify": 0.003199353,
+    "bytes": 81162,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "22",
+        "20",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.112926830071956,
+      "user_seconds": 22.970581,
+      "system_seconds": 0.220985,
+      "cpu_percent": 2083.83564609549,
+      "maxrss_kib": 194912
+    },
+    "preflight": [
+      "preflight cap=22 security=32 budget=10 required_pow=10",
+      "group cap=22 native=20 tables=4 physical=22 required_pow=10 verified=true",
+      "group cap=22 native=20 tables=4 physical=22 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n22-cap20",
+    "cap": 20,
+    "native": 22,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 8,
+    "commit": 1.447846569,
+    "open": 6.824189034,
+    "verify": 0.034321373,
+    "bytes": 924904,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "20",
+        "22",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 8.372565294150263,
+      "user_seconds": 92.895945,
+      "system_seconds": 0.6189899999999999,
+      "cpu_percent": 1116.920940172744,
+      "maxrss_kib": 202892
+    },
+    "preflight": [
+      "preflight cap=20 security=90 budget=17 required_pow=17",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n22-cap24",
+    "cap": 24,
+    "native": 22,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 2,
+    "commit": 1.825536403,
+    "open": 5.394213468,
+    "verify": 0.009881076,
+    "bytes": 260522,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "24",
+        "22",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 7.317748348694295,
+      "user_seconds": 92.314256,
+      "system_seconds": 0.419572,
+      "cpu_percent": 1267.245381792153,
+      "maxrss_kib": 786056
+    },
+    "preflight": [
+      "preflight cap=24 security=90 budget=17 required_pow=17",
+      "group cap=24 native=22 tables=4 physical=24 required_pow=17 verified=true",
+      "group cap=24 native=22 tables=4 physical=24 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n20-cap24",
+    "cap": 24,
+    "native": 20,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 1,
+    "commit": 0.400735243,
+    "open": 1.107700435,
+    "verify": 0.004719578,
+    "bytes": 122861,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "24",
+        "20",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.5510061788372695,
+      "user_seconds": 23.071869,
+      "system_seconds": 0.191318,
+      "cpu_percent": 1499.8771324972752,
+      "maxrss_kib": 386064
+    },
+    "preflight": [
+      "preflight cap=24 security=90 budget=17 required_pow=17",
+      "group cap=24 native=20 tables=8 physical=23 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n22-cap25",
+    "cap": 25,
+    "native": 22,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 1,
+    "commit": 2.020896366,
+    "open": 3.452743344,
+    "verify": 0.001901223,
+    "bytes": 47877,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "25",
+        "22",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 5.57585514895618,
+      "user_seconds": 90.97938,
+      "system_seconds": 0.3981,
+      "cpu_percent": 1638.8065607677454,
+      "maxrss_kib": 1531328
+    },
+    "preflight": [
+      "preflight cap=25 security=32 budget=10 required_pow=10",
+      "group cap=25 native=22 tables=8 physical=25 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n22-cap26",
+    "cap": 26,
+    "native": 22,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 1,
+    "commit": 1.968691977,
+    "open": 5.299026194,
+    "verify": 0.005240292,
+    "bytes": 137749,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "26",
+        "22",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 7.390154141001403,
+      "user_seconds": 92.21635,
+      "system_seconds": 0.422419,
+      "cpu_percent": 1253.5431228156629,
+      "maxrss_kib": 1541092
+    },
+    "preflight": [
+      "preflight cap=26 security=90 budget=17 required_pow=17",
+      "group cap=26 native=22 tables=8 physical=25 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack-padding",
+    "cap": 23,
+    "native": 20,
+    "security": 32,
+    "pow": 10,
+    "tables": 5,
+    "groups": 1,
+    "commit": 0.402215066,
+    "open": 0.695889246,
+    "verify": 0.001705662,
+    "bytes": 42981,
+    "padding": 3145728,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "23",
+        "20",
+        "32",
+        "10",
+        "5"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.131115925963968,
+      "user_seconds": 22.550175,
+      "system_seconds": 0.109579,
+      "cpu_percent": 2003.3096060148507,
+      "maxrss_kib": 383828
+    },
+    "preflight": [
+      "preflight cap=23 security=32 budget=10 required_pow=10",
+      "group cap=23 native=20 tables=5 physical=23 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n20-cap26",
+    "cap": 26,
+    "native": 20,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 1,
+    "commit": 0.407150091,
+    "open": 1.11739003,
+    "verify": 0.004727959,
+    "bytes": 122861,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "26",
+        "20",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.5936534591019154,
+      "user_seconds": 23.109933,
+      "system_seconds": 0.148746,
+      "cpu_percent": 1459.4565002298025,
+      "maxrss_kib": 411240
+    },
+    "preflight": [
+      "preflight cap=26 security=90 budget=17 required_pow=17",
+      "group cap=26 native=20 tables=8 physical=23 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n22-cap24",
+    "cap": 24,
+    "native": 22,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 2,
+    "commit": 1.873029264,
+    "open": 3.204528909,
+    "verify": 0.003599354,
+    "bytes": 92106,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "24",
+        "22",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 5.16665357304737,
+      "user_seconds": 90.562309,
+      "system_seconds": 0.485654,
+      "cpu_percent": 1762.2231046216352,
+      "maxrss_kib": 785420
+    },
+    "preflight": [
+      "preflight cap=24 security=32 budget=10 required_pow=10",
+      "group cap=24 native=22 tables=4 physical=24 required_pow=10 verified=true",
+      "group cap=24 native=22 tables=4 physical=24 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack-physical26",
+    "cap": 26,
+    "native": 22,
+    "security": 32,
+    "pow": 10,
+    "tables": 16,
+    "groups": 1,
+    "commit": 3.965030228,
+    "open": 7.000619768,
+    "verify": 0.002083766,
+    "bytes": 50661,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "26",
+        "22",
+        "32",
+        "10",
+        "16"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 11.158865022938699,
+      "user_seconds": 180.944243,
+      "system_seconds": 0.700202,
+      "cpu_percent": 1627.803944456743,
+      "maxrss_kib": 3055264
+    },
+    "preflight": [
+      "preflight cap=26 security=32 budget=10 required_pow=10",
+      "group cap=26 native=22 tables=16 physical=26 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n20-cap25",
+    "cap": 25,
+    "native": 20,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 1,
+    "commit": 0.408476613,
+    "open": 0.736275815,
+    "verify": 0.001748611,
+    "bytes": 43909,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "25",
+        "20",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.1891772849485278,
+      "user_seconds": 22.722086,
+      "system_seconds": 0.12429899999999999,
+      "cpu_percent": 1921.1925159661018,
+      "maxrss_kib": 394224
+    },
+    "preflight": [
+      "preflight cap=25 security=32 budget=10 required_pow=10",
+      "group cap=25 native=20 tables=8 physical=23 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n20-cap20",
+    "cap": 20,
+    "native": 20,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 8,
+    "commit": 0.349044791,
+    "open": 0.650988663,
+    "verify": 0.010542001,
+    "bytes": 273536,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "20",
+        "20",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.0347912362776697,
+      "user_seconds": 21.684691,
+      "system_seconds": 0.267523,
+      "cpu_percent": 2121.414757914463,
+      "maxrss_kib": 278096
+    },
+    "preflight": [
+      "preflight cap=20 security=32 budget=10 required_pow=10",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=10 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=10 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=10 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=10 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=10 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=10 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=10 verified=true",
+      "group cap=20 native=20 tables=1 physical=20 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n22-cap22",
+    "cap": 22,
+    "native": 22,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 8,
+    "commit": 1.448950873,
+    "open": 6.843173171,
+    "verify": 0.034318093,
+    "bytes": 924904,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "22",
+        "22",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 8.394025579094887,
+      "user_seconds": 92.98199,
+      "system_seconds": 0.524929,
+      "cpu_percent": 1113.9699077505395,
+      "maxrss_kib": 231880
+    },
+    "preflight": [
+      "preflight cap=22 security=90 budget=17 required_pow=17",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=17 verified=true",
+      "group cap=22 native=22 tables=1 physical=22 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n22-cap23",
+    "cap": 23,
+    "native": 22,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 4,
+    "commit": 1.578590733,
+    "open": 5.278469219,
+    "verify": 0.018509439,
+    "bytes": 490932,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "23",
+        "22",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 6.950727071147412,
+      "user_seconds": 91.631952,
+      "system_seconds": 0.5051709999999999,
+      "cpu_percent": 1325.5753255290774,
+      "maxrss_kib": 397352
+    },
+    "preflight": [
+      "preflight cap=23 security=90 budget=17 required_pow=17",
+      "group cap=23 native=22 tables=2 physical=23 required_pow=17 verified=true",
+      "group cap=23 native=22 tables=2 physical=23 required_pow=17 verified=true",
+      "group cap=23 native=22 tables=2 physical=23 required_pow=17 verified=true",
+      "group cap=23 native=22 tables=2 physical=23 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n22-cap26",
+    "cap": 26,
+    "native": 22,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 1,
+    "commit": 1.989904267,
+    "open": 3.4287373,
+    "verify": 0.001889363,
+    "bytes": 47877,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "26",
+        "22",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 5.538078627549112,
+      "user_seconds": 90.950826,
+      "system_seconds": 0.277736,
+      "cpu_percent": 1647.29625805933,
+      "maxrss_kib": 1533012
+    },
+    "preflight": [
+      "preflight cap=26 security=32 budget=10 required_pow=10",
+      "group cap=26 native=22 tables=8 physical=25 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n22-cap23",
+    "cap": 23,
+    "native": 22,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 4,
+    "commit": 1.604307905,
+    "open": 2.924177732,
+    "verify": 0.006738222,
+    "bytes": 173012,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "23",
+        "22",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 4.610548257827759,
+      "user_seconds": 90.214834,
+      "system_seconds": 0.502517,
+      "cpu_percent": 1967.6044133358905,
+      "maxrss_kib": 396776
+    },
+    "preflight": [
+      "preflight cap=23 security=32 budget=10 required_pow=10",
+      "group cap=23 native=22 tables=2 physical=23 required_pow=10 verified=true",
+      "group cap=23 native=22 tables=2 physical=23 required_pow=10 verified=true",
+      "group cap=23 native=22 tables=2 physical=23 required_pow=10 verified=true",
+      "group cap=23 native=22 tables=2 physical=23 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n20-cap23",
+    "cap": 23,
+    "native": 20,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 1,
+    "commit": 0.399764648,
+    "open": 1.108581551,
+    "verify": 0.004709171,
+    "bytes": 122861,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "23",
+        "20",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.547080888878554,
+      "user_seconds": 23.146446,
+      "system_seconds": 0.16736299999999998,
+      "cpu_percent": 1506.9547537943981,
+      "maxrss_kib": 385768
+    },
+    "preflight": [
+      "preflight cap=23 security=90 budget=17 required_pow=17",
+      "group cap=23 native=20 tables=8 physical=23 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n22-cap25",
+    "cap": 25,
+    "native": 22,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 1,
+    "commit": 1.96964565,
+    "open": 5.320729751,
+    "verify": 0.00526085,
+    "bytes": 137749,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "25",
+        "22",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 7.398537250701338,
+      "user_seconds": 91.737849,
+      "system_seconds": 0.511497,
+      "cpu_percent": 1246.8592489854032,
+      "maxrss_kib": 1532520
+    },
+    "preflight": [
+      "preflight cap=25 security=90 budget=17 required_pow=17",
+      "group cap=25 native=22 tables=8 physical=25 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n20-cap24",
+    "cap": 24,
+    "native": 20,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 1,
+    "commit": 0.41255679,
+    "open": 0.726079855,
+    "verify": 0.001751867,
+    "bytes": 43909,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "24",
+        "20",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.1774586238898337,
+      "user_seconds": 22.763799,
+      "system_seconds": 0.11919099999999999,
+      "cpu_percent": 1943.4220053019033,
+      "maxrss_kib": 385900
+    },
+    "preflight": [
+      "preflight cap=24 security=32 budget=10 required_pow=10",
+      "group cap=24 native=20 tables=8 physical=23 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n20-cap22",
+    "cap": 22,
+    "native": 20,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 2,
+    "commit": 0.374038527,
+    "open": 1.709518299,
+    "verify": 0.008755399,
+    "bytes": 230618,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "22",
+        "20",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 2.1214510230347514,
+      "user_seconds": 23.963538,
+      "system_seconds": 0.133121,
+      "cpu_percent": 1135.8574267498077,
+      "maxrss_kib": 195332
+    },
+    "preflight": [
+      "preflight cap=22 security=90 budget=17 required_pow=17",
+      "group cap=22 native=20 tables=4 physical=22 required_pow=17 verified=true",
+      "group cap=22 native=20 tables=4 physical=22 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack90-n20-cap25",
+    "cap": 25,
+    "native": 20,
+    "security": 90,
+    "pow": 17,
+    "tables": 8,
+    "groups": 1,
+    "commit": 0.403923911,
+    "open": 1.123048318,
+    "verify": 0.004702361,
+    "bytes": 122861,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "25",
+        "20",
+        "90",
+        "17"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.5743047907017171,
+      "user_seconds": 23.147571,
+      "system_seconds": 0.12036799999999999,
+      "cpu_percent": 1477.9818455375942,
+      "maxrss_kib": 394656
+    },
+    "preflight": [
+      "preflight cap=25 security=90 budget=17 required_pow=17",
+      "group cap=25 native=20 tables=8 physical=23 required_pow=17 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n22-cap20",
+    "cap": 20,
+    "native": 22,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 8,
+    "commit": 1.454036343,
+    "open": 2.785040788,
+    "verify": 0.012508247,
+    "bytes": 327912,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "20",
+        "22",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 4.317065577022731,
+      "user_seconds": 89.474534,
+      "system_seconds": 0.6306999999999999,
+      "cpu_percent": 2087.187057791723,
+      "maxrss_kib": 231336
+    },
+    "preflight": [
+      "preflight cap=20 security=32 budget=10 required_pow=10",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=10 verified=true",
+      "group cap=20 native=22 tables=1 physical=22 required_pow=10 verified=true"
+    ]
+  },
+  {
+    "case": "stack-n20-cap23",
+    "cap": 23,
+    "native": 20,
+    "security": 32,
+    "pow": 10,
+    "tables": 8,
+    "groups": 1,
+    "commit": 0.405542801,
+    "open": 0.73007063,
+    "verify": 0.001761839,
+    "bytes": 43909,
+    "padding": 0,
+    "process": {
+      "command": [
+        "taskset",
+        "-c",
+        "0-63",
+        "target/release/examples/pcs_stacking",
+        "23",
+        "20",
+        "32",
+        "10",
+        "8"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 1.1696880771778524,
+      "user_seconds": 22.703481,
+      "system_seconds": 0.130216,
+      "cpu_percent": 1952.1184703439626,
+      "maxrss_kib": 385484
+    },
+    "preflight": [
+      "preflight cap=23 security=32 budget=10 required_pow=10",
+      "group cap=23 native=20 tables=8 physical=23 required_pow=10 verified=true"
+    ]
+  }
+]

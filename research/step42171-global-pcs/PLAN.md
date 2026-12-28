@@ -7,4 +7,4 @@ Base: 6b807b682a28adfe4e433b44c19a12ad831a93ca. Same PR56 branch; no merge.
 5. Register ready LogUp witnesses by protocol source, reuse Range registration, reduce registry/evaluation copies.
 6. Run targeted tests, then freeze source and run four real Model cases/replays plus Workspace.
 7. Publish measured scope and limitations, directory audit, evidence manifest, update Gist and release resources.
-Current: targeted tests passed; final acceptance pending. Research32 uses cap20; Comparison90 uses cap23 based on local fixed-workload results. No security-budget changes.
+Current: four final Model cases and independent replays passed; Workspace351/0/53, fmt and default Release passed. Report documents incomplete global logical-ID coverage/cross-call commitment readiness and retained committed merges; no claim that those remaining items are solved. Research32 uses cap20; Comparison90 uses cap23 based on local fixed-workload results. No security-budget changes.

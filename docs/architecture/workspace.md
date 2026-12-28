@@ -264,19 +264,20 @@ The clipped rescale protocol, wide adapter, and endpoint guard live together und
 
 Engine `pcs/registry.rs` owns logical polynomial registration, immutable sealing,
 source conflicts and explicit obligations; `pcs/runtime.rs` collects the existing
-relation contexts' terminal requests. Core `pcs/whir/batch.rs` adapts native
+relation contexts' transcript-bound evaluation requests. Core `pcs/whir/batch.rs` adapts native
 Plonky3 0.7 prescribed-point stacking and `deferred.rs` provides the narrow
 runtime callback. Graph never imports Engine. The existing Node signatures and
 serial graph schedule are unchanged.
 
-A later transcript append or challenge flushes its preceding opening at the
-original barrier. Only terminal requests move to request finalization. The
-verifier reconstructs all groups, source occurrences, points and values before
-accepting the batch list. Separate published roots are never combined afterwards.
-Already-ready Range bit tables use deterministic groups bounded to 2^20 total
-field elements (larger native tables remain single); layout and actual PCS
-parameters are checked at their physical stacked size. This is a versioned
-layout policy, not a change to Tensor numerical shape or model precision.
+The original Step4.2.17 path materialized openings at append/challenge and
+serialization barriers. Step4.2.17.1 replaces those opaque messages with complete,
+versioned evaluation receipts before the same dependent challenges. Native
+opening authentication completes at request finalization. The verifier rebuilds
+every expected obligation before accepting the batch list. Separate published
+roots are never combined afterwards. Already-ready tables use deterministic
+groups bounded by the explicit PcsConfig, default2^20 field elements; larger native
+tables remain single. Physical PCS parameters are validated for each group.
+This is a versioned layout policy, not a Tensor numerical-shape change.
 
 Virtual-input Range bindings can identify reusable logical bit sources. Existing
 committed-input Range bindings are not assumed to identify a unique source and
