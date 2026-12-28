@@ -137,3 +137,22 @@ has not been benchmarked. It is not the requested Lookup marker optimization,
 is not wired into Softmax, and does not by itself prove the remainder range.
 The component test covers both sides of the half endpoint, changed root,
 configuration and request, including a committed invalid remainder.
+
+## Wide clipped-rescale prototype
+
+The research-feature-only composition now joins the bounded native row
+decomposition, row-to-tensor high-limb comparison, low-tail and remainder
+ranges, explicit endpoint guard, tail reconstruction and complementarity,
+and a virtual affine reduction to a masked-score claim. The caller must bind
+that returned claim to the authenticated masked Score producer. Its index
+root can be shared with the existing heterogeneous Lookup, whose actual table
+root remains the caller's responsibility. The current endpoint guard keeps
+index and distance ranges and introduces additional commitments: no savings
+or performance result is asserted. It does not yet integrate the published
+Model, Score static contract, public mask or real EXP table configuration.
+
+A small component test compared the returned MLE claim to the integer source,
+including a difference below i64::MIN, and checked request, configuration,
+axis and mutated-remainder bindings. A second test bound the same index root
+to a heterogeneous Lookup and rejected a wrong query value. These are local
+component tests, not independent Model verification or full Claim closure.

@@ -36,6 +36,7 @@ crates/zkie-core/src/protocols/division/floor_division.rs
 crates/zkie-core/src/protocols/division/integer_sqrt.rs
 crates/zkie-core/src/protocols/division/mod.rs
 crates/zkie-core/src/protocols/division/rounded_division.rs
+crates/zkie-core/src/protocols/division/wide_clipped_rescale.rs
 crates/zkie-core/src/protocols/division/wide_floor.rs
 crates/zkie-core/src/protocols/lookup/logup_indexed.rs
 crates/zkie-core/src/protocols/lookup/logup_tensor.rs
@@ -91,6 +92,7 @@ crates/zkie-core/tests/tensor_projection.rs
 crates/zkie-core/tests/tensor_range_fixture.rs
 crates/zkie-core/tests/tensor_views.rs
 crates/zkie-core/tests/two_mul_chain_fixture.rs
+crates/zkie-core/tests/wide_clipped_rescale.rs
 crates/zkie-core/tests/wide_floor.rs
 crates/zkie-engine/Cargo.toml
 crates/zkie-engine/src/execution/buckets.rs

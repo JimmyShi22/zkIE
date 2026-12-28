@@ -1,0 +1,473 @@
+//! Research-only wide signed clipped rescale composition.
+//! Source Score and returned masked-score claim must be authenticated by the caller.
+//! The Lookup must bind the returned index root and authenticated table.
+use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
+use crate::protocols::{
+    arithmetic::{affine, affine_broadcast, pointwise_product as product},
+    division::endpoint_guard as endpoint,
+    multipoint::Evaluation,
+    opening::{OpeningBoundary, OpeningRole},
+    range,
+    tensor::{axis_map::AxisMap, bounded_broadcast as bound, bounded_signed_limb as limb},
+};
+use crate::Transcript;
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct Config {
+    pub bound_bits: u8,
+    pub extra: i64,
+    pub shift: u8,
+    pub cutoff: i64,
+}
+impl Config {
+    fn validate(self) -> Result<(i128, i128, i64, u8), &'static str> {
+        if !(2..=62).contains(&self.bound_bits)
+            || self.shift == 0
+            || self.shift >= self.bound_bits
+            || self.cutoff <= 0
+            || self.extra < 0
+        {
+            return Err("wide clipped configuration");
+        }
+        let b = 1i128 << self.bound_bits;
+        let a = 1i128 << self.shift;
+        let l = b / a;
+        let center = ((1i128 << 64) - (1i128 << 32)) / 2;
+        let p = (1i128 << 64) - (1i128 << 32) + 1;
+        if i128::from(self.extra) >= b
+            || b + i128::from(self.extra) > center
+            || self.cutoff > (1 << 29)
+            || b * 3 + a * i128::from(self.cutoff) + a >= p
+            || i128::from(self.cutoff) * (3 * l - 1) >= p
+        {
+            return Err("wide clipped capacity");
+        }
+        Ok((b, a, l as i64, self.bound_bits - self.shift))
+    }
+}
+#[derive(Clone)]
+pub struct Witness {
+    pub index: Vec<i64>,
+    pub k: Vec<i64>,
+    pub gap: Vec<i64>,
+    pub low: Vec<i64>,
+    pub remainder: Vec<i64>,
+    pub tail: Vec<i64>,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Roots {
+    pub index: Commitment,
+    pub k: Commitment,
+    pub gap: Commitment,
+    pub low: Commitment,
+    pub remainder: Commitment,
+    pub tail: Commitment,
+}
+pub struct Data {
+    pub index: ProverData,
+    pub k: ProverData,
+    pub gap: ProverData,
+    pub low: ProverData,
+    pub remainder: ProverData,
+    pub tail: ProverData,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Proof {
+    row: limb::Proof,
+    k_bound: bound::Proof,
+    low: range::Proof,
+    remainder: range::Proof,
+    endpoint_roots: endpoint::Roots,
+    endpoint: endpoint::Proof,
+    tail: affine::Proof,
+    zero: product::VirtualProof,
+    source: affine_broadcast::Proof,
+}
+pub fn compute(
+    c: Config,
+    scores: &[i64],
+    rows: &[i64],
+    row_index: impl Fn(usize) -> usize,
+) -> Result<Witness, &'static str> {
+    let (b, a, l, _) = c.validate()?;
+    let mut w = Witness {
+        index: vec![],
+        k: vec![],
+        gap: vec![],
+        low: vec![],
+        remainder: vec![],
+        tail: vec![],
+    };
+    for (n, &score) in scores.iter().enumerate() {
+        let row = i128::from(*rows.get(row_index(n)).ok_or("wide clipped row")?);
+        let x = i128::from(score);
+        if x < -b || x > b || row < -b || row > b + i128::from(c.extra) || x > row {
+            return Err("wide clipped input");
+        }
+        let j = (row + b) / b;
+        let d = x - row;
+        let q = (d + a / 2).div_euclid(a) + i128::from(c.cutoff);
+        let i = q.max(0);
+        let tail = (-q).max(0);
+        let k = tail / i128::from(l);
+        let t = tail % i128::from(l);
+        let rem = (d + a / 2).rem_euclid(a);
+        if i > i128::from(c.cutoff) || k > j {
+            return Err("wide clipped derived bound");
+        }
+        w.index.push(i as i64);
+        w.k.push(k as i64);
+        w.gap.push((j - k) as i64);
+        w.low.push(t as i64);
+        w.remainder.push(rem as i64);
+        w.tail.push(tail as i64);
+    }
+    Ok(w)
+}
+pub fn commit(b: &Backend, w: &Witness) -> Result<(Roots, Data), &'static str> {
+    let n = 1usize
+        .checked_shl(b.num_variables() as u32)
+        .ok_or("wide clipped shape")?;
+    let commit = |v: &[i64]| {
+        if v.len() != n {
+            return Err("wide clipped shape");
+        }
+        b.commit(
+            &v.iter().copied().map(range::signed).collect::<Vec<_>>(),
+            &mut b.context(),
+        )
+        .map_err(|_| "wide clipped commit")
+    };
+    let (index, id) = commit(&w.index)?;
+    let (k, kd) = commit(&w.k)?;
+    let (gap, gd) = commit(&w.gap)?;
+    let (low, ld) = commit(&w.low)?;
+    let (remainder, rd) = commit(&w.remainder)?;
+    let (tail, td) = commit(&w.tail)?;
+    Ok((
+        Roots {
+            index,
+            k,
+            gap,
+            low,
+            remainder,
+            tail,
+        },
+        Data {
+            index: id,
+            k: kd,
+            gap: gd,
+            low: ld,
+            remainder: rd,
+            tail: td,
+        },
+    ))
+}
+fn scope(c: Config, binding: &[u8]) -> Result<Vec<u8>, &'static str> {
+    c.validate()?;
+    if binding.is_empty() {
+        return Err("wide clipped binding");
+    }
+    let mut out = binding.to_vec();
+    out.extend_from_slice(b"zkie-wide-clipped-rescale-research-v1");
+    out.extend_from_slice(&bincode::serialize(&c).map_err(|_| "wide clipped config")?);
+    Ok(out)
+}
+fn tail_statement(c: Config, r: &Roots) -> Result<affine::Statement, &'static str> {
+    let (_, _, l, _) = c.validate()?;
+    Ok(affine::Statement {
+        roots: vec![r.tail.clone(), r.k.clone(), r.low.clone()],
+        coefficients: vec![Scalar::new(1), -range::signed(l), -Scalar::new(1)],
+        constant: Scalar::new(0),
+    })
+}
+fn source_statement<'a>(
+    c: Config,
+    rows: &'a Backend,
+    tensor: &'a Backend,
+    map: &AxisMap,
+    row: &'a Commitment,
+    r: &'a Roots,
+) -> Result<affine_broadcast::Statement<'a>, &'static str> {
+    let (b, a, _, _) = c.validate()?;
+    let full = AxisMap::new(
+        tensor.num_variables(),
+        (0..tensor.num_variables()).collect(),
+    )?;
+    let col = |backend, root, coefficient, map| affine_broadcast::Column {
+        backend,
+        root,
+        coefficient,
+        role: OpeningRole::Dynamic,
+        map,
+        zero_axes: Vec::new(),
+    };
+    Ok(affine_broadcast::Statement {
+        columns: vec![
+            col(rows, row, -Scalar::new(1), map.clone()),
+            col(tensor, &r.k, Scalar::new(b as u64), full.clone()),
+            col(tensor, &r.index, -Scalar::new(a as u64), full.clone()),
+            col(tensor, &r.low, Scalar::new(a as u64), full.clone()),
+            col(tensor, &r.remainder, -Scalar::new(1), full),
+        ],
+        constant: Scalar::new((a / 2) as u64) + Scalar::new(a as u64) * range::signed(c.cutoff),
+    })
+}
+fn zero(
+    b: &Backend,
+    c: Config,
+    row: &Commitment,
+    r: &Roots,
+    binding: &[u8],
+) -> Result<Evaluation, &'static str> {
+    let mut ctx = b.context();
+    ctx.append(b"wide-clipped-zero", binding);
+    ctx.append(
+        b"wide-clipped-config",
+        &bincode::serialize(&c).map_err(|_| "wide clipped config")?,
+    );
+    for root in [row, &r.index, &r.k, &r.gap, &r.low, &r.remainder, &r.tail] {
+        b.bind_commitment(root, &mut ctx)
+            .map_err(|_| "wide clipped root")?;
+    }
+    Ok(Evaluation {
+        point: (0..b.num_variables())
+            .map(|_| ctx.challenge(b"wide-clipped-point"))
+            .collect(),
+        value: Scalar::new(0),
+    })
+}
+#[allow(clippy::too_many_arguments)]
+pub fn prove(
+    boundary: &impl OpeningBoundary,
+    rows: &Backend,
+    tensor: &Backend,
+    map: &AxisMap,
+    c: Config,
+    row: &Commitment,
+    row_data: &ProverData,
+    row_w: &limb::Witness,
+    row_roots: &limb::Roots,
+    row_internal: &limb::Data,
+    r: &Roots,
+    d: &Data,
+    w: &Witness,
+    binding: &[u8],
+) -> Result<(Proof, Evaluation), &'static str> {
+    let (_, _, _, lowbits) = c.validate()?;
+    let bind = scope(c, binding)?;
+    let row_cfg = limb::Config {
+        limb_bits: c.bound_bits,
+        extra: c.extra,
+    };
+    let rp = limb::prove(
+        boundary,
+        rows,
+        row_cfg,
+        row,
+        row_data,
+        row_roots,
+        row_internal,
+        row_w,
+        &bind,
+    )?;
+    let kr = bound::Roots {
+        value: r.k.clone(),
+        gap: r.gap.clone(),
+    };
+    let kd = bound::Data {
+        value: d.k.clone(),
+        gap: d.gap.clone(),
+    };
+    let kp = bound::prove(
+        boundary,
+        rows,
+        tensor,
+        map,
+        &row_roots.high0,
+        &row_roots.high1,
+        &row_internal.high0,
+        &row_internal.high1,
+        &kr,
+        &kd,
+        &w.k,
+        &w.gap,
+        &bind,
+    )?;
+    let low = range::prove_bound(
+        boundary,
+        tensor,
+        &r.low,
+        d.low.clone(),
+        &w.low,
+        0,
+        lowbits,
+        &bind,
+    )?;
+    let remainder = range::prove_bound(
+        boundary,
+        tensor,
+        &r.remainder,
+        d.remainder.clone(),
+        &w.remainder,
+        0,
+        c.shift,
+        &bind,
+    )?;
+    let ec = endpoint::Config {
+        endpoint: c.cutoff,
+        shift: c.shift,
+    };
+    let ew = endpoint::compute(ec, &w.index, &w.remainder)?;
+    let (er, ed) = endpoint::commit(tensor, &ew)?;
+    let ep = endpoint::prove(
+        boundary,
+        tensor,
+        ec,
+        &r.index,
+        &d.index,
+        &w.index,
+        &r.remainder,
+        &d.remainder,
+        &er,
+        &ed,
+        &ew,
+        &bind,
+    )?;
+    let tail = affine::prove(
+        boundary,
+        affine::Version::Variables(tensor.num_variables()),
+        tensor,
+        &tail_statement(c, r)?,
+        &[d.tail.clone(), d.k.clone(), d.low.clone()],
+    )?;
+    let scalars = |v: &[i64]| v.iter().copied().map(range::signed).collect::<Vec<_>>();
+    let z = product::prove_virtual(
+        boundary,
+        tensor,
+        &r.index,
+        &r.tail,
+        &d.index,
+        &d.tail,
+        &scalars(&w.index),
+        &scalars(&w.tail),
+        &zero(tensor, c, row, r, &bind)?,
+        &bind,
+    )?;
+    let (source, claim) = affine_broadcast::prove_virtual_column(
+        boundary,
+        tensor,
+        &source_statement(c, rows, tensor, map, row, r)?,
+        &[
+            row_data.clone(),
+            d.k.clone(),
+            d.index.clone(),
+            d.low.clone(),
+            d.remainder.clone(),
+        ],
+        &bind,
+        Scalar::new(1),
+    )?;
+    Ok((
+        Proof {
+            row: rp,
+            k_bound: kp,
+            low,
+            remainder,
+            endpoint_roots: er,
+            endpoint: ep,
+            tail,
+            zero: z,
+            source,
+        },
+        claim,
+    ))
+}
+#[allow(clippy::too_many_arguments)]
+pub fn verify(
+    boundary: &impl OpeningBoundary,
+    rows: &Backend,
+    tensor: &Backend,
+    map: &AxisMap,
+    c: Config,
+    row: &Commitment,
+    row_roots: &limb::Roots,
+    r: &Roots,
+    p: &Proof,
+    binding: &[u8],
+) -> Result<Evaluation, &'static str> {
+    let (_, _, _, lowbits) = c.validate()?;
+    let bind = scope(c, binding)?;
+    limb::verify(
+        boundary,
+        rows,
+        limb::Config {
+            limb_bits: c.bound_bits,
+            extra: c.extra,
+        },
+        row,
+        row_roots,
+        &p.row,
+        &bind,
+    )?;
+    bound::verify(
+        boundary,
+        rows,
+        tensor,
+        map,
+        &row_roots.high0,
+        &row_roots.high1,
+        &bound::Roots {
+            value: r.k.clone(),
+            gap: r.gap.clone(),
+        },
+        &p.k_bound,
+        &bind,
+    )?;
+    range::verify_bound(boundary, tensor, &r.low, 0, lowbits, &p.low, &bind)?;
+    range::verify_bound(
+        boundary,
+        tensor,
+        &r.remainder,
+        0,
+        c.shift,
+        &p.remainder,
+        &bind,
+    )?;
+    endpoint::verify(
+        boundary,
+        tensor,
+        endpoint::Config {
+            endpoint: c.cutoff,
+            shift: c.shift,
+        },
+        &r.index,
+        &r.remainder,
+        &p.endpoint_roots,
+        &p.endpoint,
+        &bind,
+    )?;
+    affine::verify(
+        boundary,
+        affine::Version::Variables(tensor.num_variables()),
+        tensor,
+        &tail_statement(c, r)?,
+        &p.tail,
+    )?;
+    product::verify_virtual(
+        boundary,
+        tensor,
+        &r.index,
+        &r.tail,
+        &zero(tensor, c, row, r, &bind)?,
+        &bind,
+        &p.zero,
+    )?;
+    affine_broadcast::verify_virtual_column(
+        boundary,
+        tensor,
+        &source_statement(c, rows, tensor, map, row, r)?,
+        &p.source,
+        &bind,
+        Scalar::new(1),
+    )
+}
