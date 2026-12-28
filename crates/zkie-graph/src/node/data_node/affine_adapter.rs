@@ -70,3 +70,53 @@ mod tests {
         assert!(prove(&b, &bad, &data).is_err());
     }
 }
+
+#[cfg(test)]
+mod tests512 {
+    use super::*;
+    use zkie_core::pcs::whir::Parameters;
+    #[test]
+    fn rounding_decomposition_affine_relation() {
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 9,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let k: Vec<_> = (0..512).map(|i| Scalar::new(i as u64)).collect();
+        let r: Vec<_> = (0..512).map(|i| Scalar::new((i % 17) as u64)).collect();
+        let z: Vec<_> = k
+            .iter()
+            .zip(&r)
+            .map(|(k, r)| *k * Scalar::new(512) + *r)
+            .collect();
+        let mut roots = Vec::new();
+        let mut data = Vec::new();
+        for col in [&z, &k, &r] {
+            let (x, d) = b.commit(col, &mut b.context()).unwrap();
+            roots.push(x);
+            data.push(d);
+        }
+        let s = Statement {
+            roots,
+            coefficients: vec![
+                Scalar::new(1),
+                Scalar::new(0) - Scalar::new(512),
+                Scalar::new(0) - Scalar::new(1),
+            ],
+            constant: Scalar::new(0),
+        };
+        let mut p = prove(&b, &s, &data).unwrap();
+        assert!(verify(&b, &s, &p).is_ok());
+        p.research_shift_value(0, Scalar::new(1));
+        assert!(verify(&b, &s, &p).is_err());
+        let mut bad = Statement {
+            roots: s.roots.clone(),
+            coefficients: s.coefficients.clone(),
+            constant: s.constant,
+        };
+        bad.coefficients[1] += Scalar::new(1);
+        assert!(prove(&b, &bad, &data).is_err());
+    }
+}

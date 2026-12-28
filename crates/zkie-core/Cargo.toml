@@ -65,3 +65,8 @@ required-features = ["research-test-hooks"]
 name = "step4216_joint_chunk_lookup"
 path = "../../research/step4216-softmax-joint-chunks/joint_lookup.rs"
 required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step4216_whir_preflight"
+path = "../../research/step4216-pcs64-whir/preflight.rs"
+required-features = ["research-test-hooks"]

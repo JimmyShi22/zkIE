@@ -1,6 +1,6 @@
 //! Lookup component tests; not a complete Softmax model proof.
+use support::legacy_softmax_lookup::{prove_lookup, verify_lookup};
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
-use zkie_graph::node::op_node::causal_softmax::lookup::{prove_lookup, verify_lookup};
 fn backend(n: usize) -> Backend {
     support::backend(Parameters {
         version: 1,
@@ -117,8 +117,8 @@ mod support;
 
 #[test]
 fn joint_relation_precisions_and_valid_table_rows() {
+    use support::legacy_softmax_lookup::prove_lookup_reusing_table_precision;
     use zkie_core::protocols::division::constant_floor::Rounding;
-    use zkie_graph::node::op_node::causal_softmax::lookup::prove_lookup_reusing_table_precision;
     let small = backend(5);
     for f in [10u8, 12, 14] {
         let k = 12i64 << f;

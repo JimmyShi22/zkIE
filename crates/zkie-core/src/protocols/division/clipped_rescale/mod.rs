@@ -1,6 +1,9 @@
 //! Composition of existing range, affine and product relations for
 //! I = max(floor((X + offset)/2^shift) + cutoff, 0), X <= 0.
 //! No quotient column is committed. The caller closes source/output claims.
+pub mod endpoint;
+pub mod wide;
+
 use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use crate::protocols::{
     arithmetic::{affine, pointwise_product},

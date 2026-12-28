@@ -32,7 +32,7 @@ impl OpeningBoundary for Direct {
 
 mod support;
 use zkie_core::protocols::{
-    division::wide_clipped_rescale as wide,
+    division::clipped_rescale::wide,
     range,
     tensor::{axis_map::AxisMap, bounded_signed_limb as limb, public},
 };

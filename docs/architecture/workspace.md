@@ -257,3 +257,5 @@ remaining validation status.
 The joint Softmax chunk experiment is isolated in
 `research/step4216-softmax-joint-chunks/`; its cost probe is not a production
 Lookup or a complete replacement for the existing authenticated relation.
+
+The clipped rescale protocol, wide adapter, and endpoint guard live together under Core division/clipped_rescale/. Historical Softmax lookup and requantize fixtures are test support; the production path uses the wide lookup. The Graph affine and product adapters select the original 256/512 protocol versions by domain. The model execution configuration defaults to 64 shared PCS workers and remains configurable independently of numerical identity.

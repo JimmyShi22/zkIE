@@ -31,7 +31,7 @@ impl OpeningBoundary for Direct {
 }
 
 mod support;
-use zkie_core::protocols::{division::endpoint_guard as guard, range};
+use zkie_core::protocols::{division::clipped_rescale::endpoint as guard, range};
 #[test]
 fn endpoint_reuses_remainder_bit_and_rejects_bad_half() {
     let b = support::backend(Parameters {

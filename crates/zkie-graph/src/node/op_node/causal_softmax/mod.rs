@@ -9,11 +9,8 @@ pub use compute::{
     SCORE_FRACTION_BITS,
 };
 
-pub mod lookup;
 pub mod proof;
 pub mod rows;
-
-pub mod requantize;
 
 pub mod mask;
 pub mod normalization;

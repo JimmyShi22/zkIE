@@ -6,7 +6,7 @@ use crate::node::data_node::GraphBoundary;
 use zkie_core::{
     pcs::whir::{Backend, Commitment, ProverData, Scalar},
     protocols::{
-        division::wide_clipped_rescale as wide,
+        division::clipped_rescale::wide,
         lookup::logup_indexed as lookup,
         multipoint::Evaluation,
         range,

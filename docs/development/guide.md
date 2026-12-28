@@ -152,3 +152,5 @@ Pure module moves retain protocol identifiers and encoding. Current Graph
 rescale/relation is the common binding adapter. Legacy nearest-even exists only
 for historical arithmetic regression dependencies under Graph research; new
 production conversions must use the configurable Core relation.
+
+For the real-model benchmark, ZKIE_PCS_THREADS selects the shared PCS worker count (default 64). Keep scheduling and non-PCS computation serial; do not apply an unintended CPU affinity limit. Research parameter preflight is documented in research/step4216-pcs64-whir/.

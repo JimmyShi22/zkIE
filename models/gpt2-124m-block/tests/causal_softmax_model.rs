@@ -761,9 +761,15 @@ fn published_fixture() -> (
         pow: std::env::var("ZKIE_PCS_POW")
             .map(|s| s.parse().expect("ZKIE_PCS_POW integer"))
             .unwrap_or(10),
-        resources: zkie_gpt2_124m_block::config::execution::ExecutionConfig { pcs_threads: 16 }
-            .resources()
-            .unwrap(),
+        resources: zkie_gpt2_124m_block::config::execution::ExecutionConfig {
+            pcs_threads: std::env::var("ZKIE_PCS_THREADS")
+                .map(|s| s.parse().expect("ZKIE_PCS_THREADS integer"))
+                .unwrap_or_else(|_| {
+                    zkie_gpt2_124m_block::config::execution::ExecutionConfig::default().pcs_threads
+                }),
+        }
+        .resources()
+        .unwrap(),
     };
     (p, input)
 }
@@ -793,8 +799,10 @@ fn real_60_independent_bucket_model() {
     use zkie_gpt2_124m_block::model::block::{Gpt2Block, Statement};
     let (p, input) = published_fixture();
     eprintln!(
-        "pcs_instance_parameters security={} pow={}",
-        p.security, p.pow
+        "pcs_instance_parameters security={} pow={} threads={}",
+        p.security,
+        p.pow,
+        p.resources.threads()
     );
     let length = input.0.len();
     let bucket = [16usize, 64, 512]

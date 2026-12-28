@@ -6,7 +6,7 @@ pub struct ExecutionConfig {
 }
 impl Default for ExecutionConfig {
     fn default() -> Self {
-        Self { pcs_threads: 16 }
+        Self { pcs_threads: 64 }
     }
 }
 impl ExecutionConfig {

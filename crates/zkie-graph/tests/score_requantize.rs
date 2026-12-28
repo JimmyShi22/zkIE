@@ -1,8 +1,8 @@
+use support::legacy_score_requantize as rescale;
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
 use zkie_core::protocols::division::constant_floor::Rounding;
 use zkie_core::protocols::opening::{OpeningBoundary, OpeningRole};
 use zkie_core::{OpeningProver, OpeningVerifier};
-use zkie_graph::node::op_node::causal_softmax::requantize as rescale;
 struct Direct;
 impl OpeningBoundary for Direct {
     fn open(

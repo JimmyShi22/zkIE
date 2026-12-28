@@ -5,7 +5,7 @@
 use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use crate::protocols::{
     arithmetic::{affine, affine_broadcast, pointwise_product as product},
-    division::endpoint_guard as endpoint,
+    division::clipped_rescale::endpoint,
     multipoint::Evaluation,
     opening::{OpeningBoundary, OpeningRole},
     range,

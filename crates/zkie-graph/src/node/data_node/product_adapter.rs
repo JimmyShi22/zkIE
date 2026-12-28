@@ -150,3 +150,39 @@ mod square_tests {
         assert!(verify_square(&b, &wrong, &p).is_err());
     }
 }
+
+#[cfg(test)]
+mod tests512 {
+    use super::*;
+    use zkie_core::pcs::whir::Parameters;
+    #[test]
+    fn authenticates_pointwise_product() {
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 9,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let a: Vec<_> = (0..512).map(|x| Scalar::new(x as u64)).collect();
+        let c: Vec<_> = (0..512).map(|x| Scalar::new((x % 3) as u64)).collect();
+        let z: Vec<_> = a.iter().zip(&c).map(|(x, y)| *x * *y).collect();
+        let (ar, ad) = b.commit(&a, &mut b.context()).unwrap();
+        let (cr, cd) = b.commit(&c, &mut b.context()).unwrap();
+        let (zr, zd) = b.commit(&z, &mut b.context()).unwrap();
+        let roots = Roots {
+            left: ar,
+            right: cr,
+            output: zr,
+        };
+        let data = Data {
+            left: ad,
+            right: cd,
+            output: zd,
+        };
+        let mut p = prove(&b, &roots, &data, &a, &c).unwrap();
+        assert!(verify(&b, &roots, &p).is_ok());
+        p.research_shift_left_value(Scalar::new(1));
+        assert!(verify(&b, &roots, &p).is_err());
+    }
+}

@@ -9,5 +9,3 @@ pub mod rounded_division;
 pub mod wide_floor;
 
 pub mod clipped_rescale;
-pub mod endpoint_guard;
-pub mod wide_clipped_rescale;
