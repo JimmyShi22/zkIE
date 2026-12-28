@@ -37,7 +37,7 @@ impl OpeningBoundary for Direct {
 
 fn main() {
     use zkie_core::protocols::{
-        division::{clipped_rescale as old, wide_clipped_rescale as wide},
+        division::{clipped_rescale as old, clipped_rescale::wide},
         tensor::{axis_map::AxisMap, bounded_signed_limb as limb},
     };
     let nv: usize = std::env::var("COMPARE_VARIABLES")
