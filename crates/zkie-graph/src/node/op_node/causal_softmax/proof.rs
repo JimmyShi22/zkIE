@@ -60,7 +60,7 @@ fn scoped(binding: &[u8], c: Config, valid_length: usize) -> Result<Vec<u8>, &'s
         return Err("softmax binding");
     }
     let mut out = binding.to_vec();
-    out.extend_from_slice(b"zkie-causal-softmax-proof-v4-heterogeneous-prefix");
+    out.extend_from_slice(b"zkie-causal-softmax-proof-v5-joint-clipped-rescale");
     out.extend_from_slice(&(valid_length as u64).to_le_bytes());
     out.extend_from_slice(&(c.heads as u64).to_le_bytes());
     out.extend_from_slice(&(c.tokens as u64).to_le_bytes());

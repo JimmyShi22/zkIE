@@ -220,7 +220,7 @@ pub(super) fn build(
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {
         instance: op.0 as u64,
-        relation: "tensor-causal-softmax-normalized-c-prefix-v6-positive-part".into(),
+        relation: "tensor-causal-softmax-normalized-c-prefix-v7-clipped-rescale".into(),
         parameters: params,
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "softmax node config")?;
@@ -228,7 +228,7 @@ pub(super) fn build(
     spec.model
         .extend(b";causal-softmax-prefix-v4-heterogeneous-lookup");
     spec.relation_versions
-        .extend(b";rescale-half-offset-v2;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1;bounded-positive-part-v1;instance-exp-clip-v1;virtual-range-input-v1");
+        .extend(b";rescale-half-offset-v2;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1;clipped-rescale-v1;instance-exp-clip-v1;virtual-range-input-v1");
     spec.rules
         .extend(b";shared-c-with-normalization;canonical-inactive-c;causal-prefix-mask-from-length;table-tail-zero;score-q51");
     spec.static_commitments

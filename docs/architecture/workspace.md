@@ -237,3 +237,14 @@ semantics. Research comparisons remain under research/step4216-single-block.
 ### Explicit WHIR experiment parameters
 
 The real model already owns explicit ModelParameters.security/pow fields, bound to definition/DAG/publication identities. Derived Core PCS domains inherit them and the shared execution resources. Research-only constructor diagnostics and the real-model test fixture support fixed-parameter execution/replay comparisons; they do not select a different backend, change operator relations, or certify end-to-end security. See research/step4216-whir-parameters for actual acceptance and performance results.
+
+
+### Joint clipped rescale composition
+
+Core protocols/division/clipped_rescale.rs composes the existing range, affine
+and product relations without a separately committed quotient. The causal
+Softmax Graph adapter binds Delta to Score/C and the returned index to the
+authenticated EXP table. The explicit nonpositive Delta and nonnegative index
+checks remain; their integer implications exclude padded table rows. See
+research/step4216-score-softmax-range/RELATIONS.md for exact premises and
+retained obligations. The existing inclusive Score contract is unchanged.
