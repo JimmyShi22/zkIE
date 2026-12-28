@@ -1113,3 +1113,9 @@ impl<'a> View<'a> {
             .collect_range_witnesses(&self.backend, &w.q, &w.k, binding, self.operand_bits)
     }
 }
+
+impl State {
+    pub(crate) fn approve_identity(&mut self, dag: ProofDagId) {
+        self.approved = Some(dag);
+    }
+}

@@ -130,3 +130,52 @@ fn unsealed_sources_and_cross_request_manifest_are_rejected() {
     drop(scope);
     v.install_manifest(&manifest).unwrap();
 }
+
+#[test]
+fn concurrent_registration_is_deterministic_and_publication_reuses_views() {
+    let mut base = Backend::new(Parameters {
+        version: 1,
+        num_variables: 6,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    base.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let cfg = PcsConfig {
+        max_stacked_variables: 10,
+    };
+    let a = PcsEngine::with_config(b"published-model".to_vec(), cfg).unwrap();
+    std::thread::scope(|scope| {
+        for i in 0..8u8 {
+            let a = a.clone();
+            let b = base.clone();
+            scope.spawn(move || {
+                a.register_polynomials(&b, &[b'p', i], &[vec![Scalar::new(i as u64); 64]])
+                    .unwrap();
+            });
+        }
+    });
+    a.seal_registered().unwrap();
+    let b = PcsEngine::with_config(b"published-model".to_vec(), cfg).unwrap();
+    for i in (0..8u8).rev() {
+        b.register_polynomials(&base, &[b'p', i], &[vec![Scalar::new(i as u64); 64]])
+            .unwrap();
+    }
+    b.seal_registered().unwrap();
+    assert_eq!(
+        bincode::serialize(&a.manifest().unwrap()).unwrap(),
+        bincode::serialize(&b.manifest().unwrap()).unwrap()
+    );
+    let first = a.registered_views(&[b'p', 3], 1).unwrap().remove(0).0;
+    let scope = zkie_core::pcs::whir::deferred::PublicationScope::enter(a.clone());
+    let root = base
+        .commit_published_named(&[b'p', 3], &[vec![Scalar::new(3); 64]])
+        .unwrap()
+        .remove(0)
+        .0;
+    assert!(root == first);
+    assert!(base
+        .commit_published_named(&[b'p', 3], &[vec![Scalar::new(4); 64]])
+        .is_err());
+    drop(scope);
+}

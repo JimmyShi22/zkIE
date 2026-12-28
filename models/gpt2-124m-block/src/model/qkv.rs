@@ -478,12 +478,20 @@ impl<'a> View<'a> {
     pub(crate) fn prepare_weights(&self) -> Result<PreparedWeights, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("static-weights");
         Ok(PreparedWeights {
-            data: std::sync::Arc::new(self.linear.commit_weights(&self.backend, &self.weights)?),
+            data: std::sync::Arc::new(self.linear.commit_weights_named(
+                &self.backend,
+                &self.weights,
+                b"qkv/weights",
+            )?),
             digest: self.weight_digest,
             variables: self.backend.num_variables(),
             security: self.security_bits,
             pow: self.pow_bits,
         })
+    }
+    pub(crate) fn collect_static(&self) -> Result<(), &'static str> {
+        self.linear
+            .collect_static(&self.backend, &self.weights, &self.bias, b"qkv")
     }
     pub(crate) fn commit_reusing_weights(
         &self,
@@ -502,7 +510,9 @@ impl<'a> View<'a> {
         self.record("ln_commit", t);
         let t = std::time::Instant::now();
         let weights = w.data.roots.clone();
-        let bias_data = self.linear.commit_bias(&self.backend, &self.bias)?;
+        let bias_data = self
+            .linear
+            .commit_bias_named(&self.backend, &self.bias, b"qkv/bias")?;
         let bias = bias_data.roots.clone();
         self.record("linear_commit", t);
         let dag = self.dag(&ln, &weights, &bias)?;
@@ -1206,5 +1216,11 @@ impl DirectProof {
     }
     pub fn omit_ln(&mut self) -> Result<(), &'static str> {
         self.ln.omit_graph()
+    }
+}
+
+impl State {
+    pub(crate) fn approve_identity(&mut self, dag: ProofDagId) {
+        self.approved = Some(dag);
     }
 }

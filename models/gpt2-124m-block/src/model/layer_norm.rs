@@ -213,6 +213,7 @@ where
     }
 }
 pub struct LayerNormComponent {
+    pub(crate) static_role: &'static str,
     backend: Backend,
     params: Parameters,
     gamma: Vec<i64>,
@@ -247,6 +248,7 @@ impl LayerNormComponent {
         (&self.gamma, &self.beta)
     }
     pub(crate) fn inherit_execution_resources(&mut self, other: &Self) {
+        self.static_role = other.static_role;
         self.backend.inherit_execution_pool(&other.backend);
         self.virtual_inputs = other.virtual_inputs;
         if self.gamma == other.gamma
@@ -297,6 +299,7 @@ impl LayerNormComponent {
             virtual_inputs: false,
             approved: None,
             timings: Mutex::new(Vec::new()),
+            static_role: "ln1",
             static_roots: std::sync::Arc::new(Mutex::new(None)),
         })
     }
@@ -509,8 +512,12 @@ impl LayerNormComponent {
                 }
                 let b = self.terminal_backend(name)?;
                 let (r, _) = b
-                    .commit(&vals(&self.padded_terminal(name, v)?), &mut b.context())
-                    .map_err(|_| "static root")?;
+                    .commit_published_named(
+                        &self.static_source(name),
+                        &[vals(&self.padded_terminal(name, v)?)],
+                    )
+                    .map_err(|_| "static root")?
+                    .remove(0);
                 roots.insert(name.clone(), r);
             }
             *self.static_roots.lock().map_err(|_| "static cache")? = Some(roots.clone());
@@ -582,6 +589,23 @@ impl LayerNormComponent {
 type OutputClaims = Vec<Vec<zkie_graph::Claim<Vec<Scalar>, Scalar>>>;
 mod proof;
 impl LayerNormComponent {
+    fn static_source(&self, name: &str) -> Vec<u8> {
+        format!("{}/{}", self.static_role, name).into_bytes()
+    }
+    pub(crate) fn collect_static(&self) -> Result<(), &'static str> {
+        for (name, v) in self.static_values() {
+            if zkie_graph::node::op_node::layer_norm::is_public_constant(&name) {
+                continue;
+            }
+            self.terminal_backend(&name)?
+                .register_ready(
+                    &self.static_source(&name),
+                    &[vals(&self.padded_terminal(&name, &v)?)],
+                )
+                .map_err(|_| "LN static registration")?;
+        }
+        Ok(())
+    }
     pub fn commit_static(&self) -> Result<Commitments, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("static-layer-norm");
         let mut roots = BTreeMap::new();
@@ -595,7 +619,8 @@ impl LayerNormComponent {
             let values = self.padded_terminal(name, v)?;
             let (result, timing) =
                 zkie_engine::metrics::timing::measure_node("commit", roots.len() as u64, || {
-                    b.commit(&vals(&values), &mut b.context())
+                    b.commit_published_named(&self.static_source(name), &[vals(&values)])
+                        .map(|mut v| v.remove(0))
                 });
             let (r, d) = result.map_err(|_| "static commit")?;
             self.record("model", timing);
@@ -860,5 +885,11 @@ impl LayerNormComponent {
             )?;
         }
         Ok(())
+    }
+}
+
+impl LayerNormComponent {
+    pub(crate) fn approve_identity(&mut self, dag: ProofDagId) {
+        self.approved = Some(dag);
     }
 }

@@ -916,6 +916,15 @@ fn real_60_independent_bucket_model() {
     zkie_core::metrics::reset();
     let t = Instant::now();
     zkie_engine::execution::claims::diagnostics::start();
+    #[cfg(feature = "research-test-hooks")]
+    if let Ok(cap) = std::env::var("ZKIE_GLOBAL_STACKING_ONLY") {
+        let (output, witness) = ctx
+            .for_request(&m.request_key(&input, &c).unwrap())
+            .unwrap();
+        m.research_global_stacking(&input, output, witness, &c, cap.parse().unwrap())
+            .unwrap();
+        return;
+    }
     let (out, proof) = m.prove(&input, &c, Some(&ctx)).unwrap();
     eprintln!(
         "engine_claims_prove={:?}",

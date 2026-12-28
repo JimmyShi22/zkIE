@@ -315,3 +315,40 @@ impl Drop for Context {
         }
     }
 }
+
+// Publication-level resources are separate from request receipts and challenges.
+thread_local! { static PUBLICATION: RefCell<Option<Arc<dyn Runtime>>> = RefCell::new(None); }
+pub struct PublicationScope {
+    previous: Option<Arc<dyn Runtime>>,
+    _not_send: std::marker::PhantomData<std::rc::Rc<()>>,
+}
+impl PublicationScope {
+    pub fn enter(runtime: Arc<dyn Runtime>) -> Self {
+        Self {
+            previous: PUBLICATION.with(|s| s.replace(Some(runtime))),
+            _not_send: std::marker::PhantomData,
+        }
+    }
+}
+impl Drop for PublicationScope {
+    fn drop(&mut self) {
+        PUBLICATION.with(|s| s.replace(self.previous.take()));
+    }
+}
+impl Backend {
+    /// A logical static role, independent of request-local protocol contexts.
+    pub fn commit_published_named(
+        &self,
+        source: &[u8],
+        tables: &[Vec<Scalar>],
+    ) -> Result<Vec<(Commitment, ProverData)>, Error> {
+        if let Some(runtime) = PUBLICATION.with(|s| s.borrow().clone()) {
+            return runtime.named_ready(self, source, tables);
+        }
+        let _scope = Scope::suspend();
+        tables
+            .iter()
+            .map(|t| self.commit(t, &mut self.context()))
+            .collect()
+    }
+}

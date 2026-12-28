@@ -118,6 +118,7 @@ impl IoContract {
     }
 }
 pub struct Gpt2Block {
+    publication_pcs: std::sync::Mutex<Option<std::sync::Arc<zkie_engine::pcs::PcsEngine>>>,
     bucket: usize,
     timings: std::sync::Mutex<Vec<(&'static str, u128)>>,
     ln1: super::layer_norm::LayerNormComponent,
@@ -544,6 +545,52 @@ impl Gpt2Block {
     }
 
     /// Creates exactly one graph and backend, selected by request length.
+    /// Build publication-scoped static groups once; requests only borrow views.
+    fn publication_scope(
+        &self,
+    ) -> Result<zkie_core::pcs::whir::deferred::PublicationScope, &'static str> {
+        let mut cache = self
+            .publication_pcs
+            .lock()
+            .map_err(|_| "publication resources")?;
+        if cache.is_none() {
+            let binding = bincode::serialize(&(
+                b"model-static-pcs-v2",
+                super::publication::definition(&self.parameters).0,
+                self.bucket,
+            ))
+            .map_err(|_| "PCS static binding")?;
+            let pcs = zkie_engine::pcs::PcsEngine::with_config(
+                binding,
+                self.parameters.resources.pcs_config(),
+            )?;
+            {
+                let _scope = pcs.enter();
+                self.ln1.collect_static()?;
+                self.ln2.inner.collect_static()?;
+                self.frontend().score.qkv.collect_static()?;
+                self.frontend().collect_static()?;
+                self.projection.collect_static()?;
+                self.mlp.collect_static()?;
+                self.mlp_output.collect_static()?;
+                self.gelu.collect_static()?;
+                pcs.seal_registered()?;
+            }
+            #[cfg(feature = "research-test-hooks")]
+            for group in pcs.manifest()? {
+                eprintln!(
+                    "pcs_static_global_group={} members={} shapes={:?}",
+                    group.group.event,
+                    group.group.members.len(),
+                    group.group.root.shapes()
+                );
+            }
+            *cache = Some(pcs);
+        }
+        Ok(zkie_core::pcs::whir::deferred::PublicationScope::enter(
+            cache.as_ref().ok_or("publication resources")?.clone(),
+        ))
+    }
     pub fn new(p: &ModelParameters, length: usize) -> Result<Self, &'static str> {
         let bucket = bucket_set()?.select(length)?;
         let softmax = p.build_component(bucket)?;
@@ -624,6 +671,7 @@ impl Gpt2Block {
             ln: ln1,
         } = qkv;
         Ok(Self {
+            publication_pcs: std::sync::Mutex::new(None),
             bucket,
             timings: std::sync::Mutex::new(Vec::new()),
             ln1,
@@ -641,6 +689,96 @@ impl Gpt2Block {
             parameters: p.clone(),
             approved: None,
         })
+    }
+    fn collect_dynamic(&self, input: &Input, w: &Witness, bind: &[u8]) -> Result<(), &'static str> {
+        self.attention.collect_witnesses(
+            self.frontend().score.value_backend(),
+            &w.values,
+            &bind,
+        )?;
+        self.ln1.collect_witnesses(w.inner.score.ln1_witness()?)?;
+        self.block_output
+            .collect_witnesses(&w.block_output, &bind)?;
+        self.ln2.collect_witnesses(&w.ln2, &bind)?;
+        self.gelu.collect_witnesses(&w.gelu, input.0.len(), &bind)?;
+        self.frontend()
+            .collect_witnesses(&w.inner, input.0.len(), &bind)?;
+        Ok(())
+    }
+    /// Research-only grouping benchmark of the actual saved forward trace.
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_global_stacking(
+        &self,
+        input: &Input,
+        output: &Output,
+        w: &Witness,
+        c: &Commitments,
+        cap: usize,
+    ) -> Result<(), &'static str> {
+        use zkie_core::{pcs::whir::Scalar, OpeningVerifier};
+        let bind = request_binding(input, output, c);
+        let cfg = zkie_engine::pcs::PcsConfig {
+            max_stacked_variables: cap,
+        };
+        let pcs = zkie_engine::pcs::PcsEngine::with_config(bind.clone(), cfg)?;
+        let scope = pcs.enter();
+        let start = std::time::Instant::now();
+        self.collect_dynamic(input, w, &bind)?;
+        let prepared = start.elapsed().as_secs_f64();
+        let start = std::time::Instant::now();
+        pcs.seal_registered()?;
+        let commit = start.elapsed().as_secs_f64();
+        let manifest = pcs.manifest()?;
+        let mut statements = Vec::new();
+        let start = std::time::Instant::now();
+        for group in &manifest {
+            for (id, rep) in &group.group.members {
+                let b = self
+                    .frontend()
+                    .score
+                    .value_backend()
+                    .with_num_variables(rep.variables)
+                    .map_err(|_| "benchmark domain")?;
+                let (root, data) = pcs.registered_view(id)?;
+                let point = vec![Scalar::new(3); rep.variables];
+                let mut ctx = b.context();
+                b.bind_commitment(&root, &mut ctx)
+                    .map_err(|_| "benchmark root")?;
+                let (proof, value) = b
+                    .open(data, &point, &mut ctx)
+                    .map_err(|_| "benchmark open")?;
+                statements.push((b, root, point, value, proof));
+            }
+        }
+        drop(scope);
+        let (proofs, counts) = pcs.finish_prover()?;
+        let opening = start.elapsed().as_secs_f64();
+        let verifier = zkie_engine::pcs::PcsEngine::with_config(bind, cfg)?;
+        verifier.install_manifest(&manifest)?;
+        let scope = verifier.enter();
+        for (b, root, point, value, proof) in statements {
+            let mut ctx = b.context();
+            b.bind_commitment(&root, &mut ctx)
+                .map_err(|_| "benchmark bind")?;
+            b.verify_opening(&root, &point, &value, &proof, &mut ctx)
+                .map_err(|_| "benchmark verify")?;
+        }
+        drop(scope);
+        verifier.finish_verifier(&proofs)?;
+        eprintln!("global_component cap={cap} bucket={} prepared={prepared:.9} commit={commit:.9} opening={opening:.9} proof_bytes={} counts={counts:?}",self.bucket,bincode::serialized_size(&proofs).map_err(|_|"benchmark bytes")?);
+        for g in manifest {
+            eprintln!(
+                "global_component_group={} members={:?} shapes={:?}",
+                g.group.event,
+                g.group
+                    .members
+                    .iter()
+                    .map(|(id, r)| (&id.owner, id.part, r.variables))
+                    .collect::<Vec<_>>(),
+                g.group.root.shapes()
+            );
+        }
+        Ok(())
     }
     pub fn bucket(&self) -> usize {
         self.bucket
@@ -705,6 +843,7 @@ impl Gpt2Block {
         bytes: &[u8],
         expected: BucketCommitment,
     ) -> Result<Commitments, &'static str> {
+        let _publication = self.publication_scope()?;
         use bincode::Options;
         let data = bytes
             .strip_prefix(b"zkie-independent-bucket-v10-unified-rescale")
@@ -859,144 +998,30 @@ impl Gpt2Block {
         {
             return Err("unapproved bucket publication");
         }
-        let softmax = p.verifier_component(c.bucket, &c.graph)?;
-        softmax.view().check(&c.graph)?;
-        let projection = projection::Component::new(
-            c.bucket,
-            u64::from(p.config(c.bucket)?.normalization_tolerance),
-            p.attention_value_config(c.bucket)?,
-            p.output_precision,
-            p.output_weights.clone(),
-            p.output_bias.clone(),
-            softmax.score.value_backend(),
-        )?;
-        projection.check_static(&c.projection)?;
-        let mlp = super::mlp::Component::new(
-            c.bucket,
-            p.ln2_precision,
-            p.mlp_precision,
-            p.mlp_weights.clone(),
-            p.mlp_bias.clone(),
-            &p.ln2_beta,
-            softmax.score.value_backend(),
-        )?;
-        if p.gelu_precision.source_fraction_bits != p.mlp_precision.output_fraction_bits
-            || i128::from(p.gelu_precision.input_abs_bound) < mlp.op.bounds().output_abs as i128
-        {
-            return Err("GELU upstream capacity");
-        }
-        let gelu = super::gelu::Component::new(
-            c.bucket,
-            p.mlp_bias.len(),
-            1024,
-            p.gelu_precision,
-            p.gelu_table.clone(),
-            mlp.padding_row(),
-            softmax.score.value_backend(),
-        )?;
-        if p.mlp_output_precision.input_fraction_bits != p.gelu_precision.output_fraction_bits {
-            return Err("MLP output input precision");
-        }
-        let mlp_output = super::mlp::Component::from_contract(
-            c.bucket,
-            p.mlp_output_precision,
-            p.mlp_output_weights.clone(),
-            p.mlp_output_bias.clone(),
-            gelu.padding_row(),
-            p.gelu_precision.output_abs_bound()?,
-            10,
-            "mlp-output-projection",
-            softmax.score.value_backend(),
-        )?;
-        mlp.check_static(&c.mlp)?;
-        gelu.check_static(&c.gelu)?;
-        mlp_output.check_static(&c.mlp_output)?;
-        if p.bind_ln2_dag(
-            c.bucket,
-            softmax.output_projection_dag(
+        let mut model = Self::new(p, c.bucket)?;
+        let rebuilt = model.commit()?;
+        if rebuilt.identity != expected
+            || identity(
+                p,
+                c.bucket,
                 &c.graph,
-                p.attention_value_config(c.bucket)?,
-                &projection.op,
-                projection.precision,
-                &c.projection.weights,
-                &c.projection.bias,
-                p.ln2_precision,
-                p.shared_rescale_rounding,
+                &c.projection,
                 &c.ln2,
-                crate::graph::linear::Instance {
-                    output_rounding: p.output_rescale_rounding,
-                    op: &mlp.op,
-                    weights: &c.mlp.weights,
-                    bias: &c.mlp.bias,
-                    activation: (p.gelu_precision, &c.gelu.root),
-                    projection: Some((&mlp_output.op, &c.mlp_output.weights, &c.mlp_output.bias)),
-                },
-            )?,
-        )? != (
-            c.dag,
-            c.residual_node,
-            c.gelu_node,
-            c.shared_node,
-            c.rounded_node,
-        ) {
-            return Err("projection dag mismatch");
+                &c.mlp,
+                &c.gelu,
+                &c.mlp_output,
+                c.dag,
+            )? != expected
+            || c.graph.publication() != Some(expected.0)
+        {
+            return Err("unapproved bucket publication");
         }
-        let residual = super::residual::Residual::new(c.bucket, &projection.op, p.ln1_precision)?;
-        let mut ln2 = super::ln2::Component::new(
-            p.ln2_gamma.clone(),
-            p.ln2_beta.clone(),
-            c.bucket,
-            residual.output_fraction,
-            p.ln2_precision,
-            p.shared_rescale_rounding,
-            p.security,
-            p.pow,
-            &p.resources,
-        )?;
-        ln2.approve(
-            p.ln2_gamma.clone(),
-            p.ln2_beta.clone(),
-            p.security,
-            p.pow,
-            &p.resources,
-            c.ln2.dag_id(),
-        )?;
-        let block_output = super::block_output::Component::new(
-            c.bucket,
-            &mlp_output,
-            p.ln2_precision.fx as u8,
-            p.output_rescale_rounding,
-            crate::config::input_min(p.ln2_precision),
-            -crate::config::input_min(p.ln2_precision) - 1,
-            softmax.score.value_backend(),
-        )?;
-        let soft::CausalSoftmaxComponent {
-            state: softmax,
-            score,
-        } = softmax;
-        let super::attention_score::AttentionScoreComponent { state: score, qkv } = score;
-        let super::qkv::ProjectionComponent {
-            state: qkv,
-            ln: ln1,
-        } = qkv;
-        Ok(Self {
-            bucket: c.bucket,
-            timings: std::sync::Mutex::new(Vec::new()),
-            ln1,
-            qkv,
-            score,
-            softmax,
-            attention: AttentionValue::new(p.attention_value_config(c.bucket)?)?,
-            projection,
-            residual,
-            ln2,
-            mlp,
-            gelu,
-            mlp_output,
-            block_output,
-            parameters: p.clone(),
-            approved: Some(expected),
-        })
+        model.qkv.approve_identity(c.graph.qkv_dag_id());
+        model.score.approve_identity(c.graph.score_dag_id());
+        model.softmax.approve_identity(c.graph.dag_id());
+        model.ln2.inner.approve_identity(c.ln2.dag_id());
+        model.approved = Some(expected);
+        Ok(model)
     }
     /// Resolve the expected commitment from verifier-owned registration.
     pub fn verifier_for_request(
@@ -1091,17 +1116,7 @@ impl Model for Gpt2Block {
     type Proof = Proof;
     type Error = &'static str;
     fn commit(&self) -> Result<Commitments, Self::Error> {
-        let binding = bincode::serialize(&(
-            b"model-static-pcs-v1",
-            super::publication::definition(&self.parameters).0,
-            self.bucket,
-        ))
-        .map_err(|_| "PCS static binding")?;
-        let pcs = zkie_engine::pcs::PcsEngine::with_config(
-            binding,
-            self.parameters.resources.pcs_config(),
-        )?;
-        let scope = pcs.enter();
+        let _publication = self.publication_scope()?;
         let t = std::time::Instant::now();
         let table = self.frontend().prepare_exp_table()?;
         let mut graph = self.frontend().commit_reusing_exp_table(&table)?;
@@ -1156,15 +1171,6 @@ impl Model for Gpt2Block {
             dag,
         )?;
         graph.set_publication(id.0);
-        drop(scope);
-        let (pending, counts) = pcs.finish_prover()?;
-        if !pending.is_empty() {
-            return Err("unexpected static opening obligations");
-        }
-        #[cfg(feature = "research-test-hooks")]
-        eprintln!("pcs_engine_static={counts:?}");
-        #[cfg(not(feature = "research-test-hooks"))]
-        let _ = counts;
         Ok(Commitments {
             bucket: self.bucket,
             graph,
@@ -1182,6 +1188,7 @@ impl Model for Gpt2Block {
         })
     }
     fn request_key(&self, input: &Input, c: &Commitments) -> Result<RequestKey, Self::Error> {
+        let _publication = self.publication_scope()?;
         self.check_request(input, c)?;
         self.frontend().check(&c.graph)?;
         let padded = soft::pad_input(input, self.frontend().node.config().tokens)?;
@@ -1204,6 +1211,7 @@ impl Model for Gpt2Block {
         Some("mismatched request context")
     }
     fn compute(&self, input: &Input, c: &Commitments) -> Result<(Output, Witness), Self::Error> {
+        let _publication = self.publication_scope()?;
         self.check_request(input, c)?;
         self.frontend().check(&c.graph)?;
         let start = std::time::Instant::now();
@@ -1287,6 +1295,7 @@ impl Model for Gpt2Block {
         c: &Commitments,
         execution: ProvingInput<'_, Output, Witness>,
     ) -> Result<Proof, Self::Error> {
+        let _publication = self.publication_scope()?;
         self.check_request(input, c)?;
         let (expected, w) = execution.values();
         let bind = request_binding(input, expected, c);
@@ -1294,18 +1303,7 @@ impl Model for Gpt2Block {
             .pcs_session_with_config(bind.clone(), self.parameters.resources.pcs_config())?;
         let pcs_scope = pcs.enter();
         let started = std::time::Instant::now();
-        self.attention.collect_witnesses(
-            self.frontend().score.value_backend(),
-            &w.values,
-            &bind,
-        )?;
-        self.ln1.collect_witnesses(w.inner.score.ln1_witness()?)?;
-        self.block_output
-            .collect_witnesses(&w.block_output, &bind)?;
-        self.ln2.collect_witnesses(&w.ln2, &bind)?;
-        self.gelu.collect_witnesses(&w.gelu, input.0.len(), &bind)?;
-        self.frontend()
-            .collect_witnesses(&w.inner, input.0.len(), &bind)?;
+        self.collect_dynamic(input, w, &bind)?;
         pcs.seal_registered()?;
         let pcs_manifest = pcs.manifest()?;
         self.record("global_witness_commit", started);
@@ -1413,6 +1411,7 @@ impl Model for Gpt2Block {
         })
     }
     fn verify(&self, s: &Statement, c: &Commitments, p: &Proof) -> Result<(), Self::Error> {
+        let _publication = self.publication_scope()?;
         self.check_request(&s.input, c)?;
         if self.approved != Some(c.identity)
             || p.identity != c.identity.0

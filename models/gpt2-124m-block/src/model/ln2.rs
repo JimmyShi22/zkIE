@@ -51,6 +51,7 @@ impl Component {
         };
         let mut inner =
             layer_norm::LayerNormComponent::new(gamma, beta.clone(), params, config, tokens)?;
+        inner.static_role = "ln2";
         inner.set_execution_resources(resources);
         inner.enable_virtual_inputs()?;
         Ok(Self {
@@ -85,6 +86,7 @@ impl Component {
             self.tokens,
             dag,
         )?;
+        self.inner.static_role = "ln2";
         self.inner.set_execution_resources(resources);
         self.inner.enable_virtual_inputs()?;
         Ok(())

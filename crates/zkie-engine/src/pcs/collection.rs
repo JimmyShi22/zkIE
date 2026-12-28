@@ -48,6 +48,13 @@ impl PcsEngine {
         source: &[u8],
         tables: &[Vec<Scalar>],
     ) -> Result<(), &'static str> {
+        let gate = self
+            .collection_gate
+            .read()
+            .map_err(|_| "PCS collection gate")?;
+        if *gate {
+            return Err("PCS collection sealing");
+        }
         if self.closed.load(Ordering::Acquire) || self.failed.load(Ordering::Acquire) {
             return Err("PCS collection closed");
         }
@@ -96,60 +103,79 @@ impl PcsEngine {
     /// Seal compatible sources together. Expensive backend work runs outside the
     /// catalogue metadata lock. No global round is imposed on later witnesses.
     pub fn seal_registered(&self) -> Result<usize, &'static str> {
-        if self.active.load(Ordering::Acquire) != 0 {
-            return Err("PCS contexts active during seal");
+        let mut gate = self
+            .collection_gate
+            .write()
+            .map_err(|_| "PCS collection gate")?;
+        if *gate || self.active.load(Ordering::Acquire) != 0 || self.failed.load(Ordering::Acquire)
+        {
+            return Err("PCS collection deadline");
         }
-        let pending =
-            std::mem::take(&mut *self.prepared.lock().map_err(|_| "PCS collection lock")?);
-        let mut by_backend = std::collections::BTreeMap::<Vec<u8>, Vec<_>>::new();
-        for (id, (key, backend, shape)) in pending {
-            by_backend
-                .entry(key)
-                .or_default()
-                .push((id, backend, shape));
-        }
-        let mut roots = 0;
-        for (key, mut entries) in by_backend {
-            entries.sort_by(|a, b| b.2.variables.cmp(&a.2.variables).then(a.0.cmp(&b.0)));
-            let sizes: Vec<_> = entries.iter().map(|e| e.2.clone()).collect();
-            let groups = self.group_ready(&sizes).map_err(|_| "PCS grouping")?;
-            let mut cursor = 0;
-            for count in groups {
-                let set = &entries[cursor..cursor + count];
-                let mut ids: Vec<_> = set.iter().map(|e| e.0.clone()).collect();
-                ids.sort();
-                let event = format!(
-                    "global-ready/{:x}",
-                    Sha256::digest(
-                        bincode::serialize(&(&key, &ids)).map_err(|_| "PCS plan encoding")?
-                    )
-                );
-                {
-                    let _scope = Scope::suspend();
-                    let group = self.registry.ensure_committed(&event, &ids, &set[0].1)?;
-                    self.manifest
-                        .lock()
-                        .map_err(|_| "PCS manifest lock")?
-                        .push(ManifestGroup {
-                            backend_key: key.clone(),
-                            group,
-                        });
-                }
-                self.stacked_groups.fetch_add(1, Ordering::Relaxed);
-                self.stacked_polynomials.fetch_add(count, Ordering::Relaxed);
-                roots += 1;
-                cursor += count;
+        *gate = true;
+        drop(gate);
+        let result = (|| {
+            let pending =
+                std::mem::take(&mut *self.prepared.lock().map_err(|_| "PCS collection lock")?);
+            let mut by_backend = std::collections::BTreeMap::<Vec<u8>, Vec<_>>::new();
+            for (id, (key, backend, shape)) in pending {
+                by_backend
+                    .entry(key)
+                    .or_default()
+                    .push((id, backend, shape));
             }
+            let mut roots = 0;
+            for (key, mut entries) in by_backend {
+                entries.sort_by(|a, b| b.2.variables.cmp(&a.2.variables).then(a.0.cmp(&b.0)));
+                let sizes: Vec<_> = entries.iter().map(|e| e.2.clone()).collect();
+                let groups = self.group_ready(&sizes).map_err(|_| "PCS grouping")?;
+                let mut cursor = 0;
+                for count in groups {
+                    let set = &entries[cursor..cursor + count];
+                    let mut ids: Vec<_> = set.iter().map(|e| e.0.clone()).collect();
+                    ids.sort();
+                    let event = format!(
+                        "global-ready/{:x}",
+                        Sha256::digest(
+                            bincode::serialize(&(&key, &ids)).map_err(|_| "PCS plan encoding")?
+                        )
+                    );
+                    {
+                        let _scope = Scope::suspend();
+                        let group = self.registry.ensure_committed(&event, &ids, &set[0].1)?;
+                        self.manifest.lock().map_err(|_| "PCS manifest lock")?.push(
+                            ManifestGroup {
+                                backend_key: key.clone(),
+                                group,
+                            },
+                        );
+                    }
+                    self.stacked_groups.fetch_add(1, Ordering::Relaxed);
+                    self.stacked_polynomials.fetch_add(count, Ordering::Relaxed);
+                    roots += 1;
+                    cursor += count;
+                }
+            }
+            self.manifest
+                .lock()
+                .map_err(|_| "PCS manifest lock")?
+                .sort_by(|a, b| {
+                    a.backend_key
+                        .cmp(&b.backend_key)
+                        .then(a.group.event.cmp(&b.group.event))
+                });
+            if roots > 0 {
+                self.seal_rounds.fetch_add(1, Ordering::Relaxed);
+            }
+            Ok(roots)
+        })();
+        *self
+            .collection_gate
+            .write()
+            .map_err(|_| "PCS collection gate")? = false;
+        if result.is_err() {
+            self.failed.store(true, Ordering::Release);
         }
-        self.manifest
-            .lock()
-            .map_err(|_| "PCS manifest lock")?
-            .sort_by(|a, b| {
-                a.backend_key
-                    .cmp(&b.backend_key)
-                    .then(a.group.event.cmp(&b.group.event))
-            });
-        Ok(roots)
+        result
     }
     pub fn manifest(&self) -> Result<Vec<ManifestGroup>, &'static str> {
         Ok(self
@@ -269,6 +295,12 @@ impl PcsEngine {
             return Err("mixed global/local ready set");
         }
         Ok(true)
+    }
+    pub fn registered_view(
+        &self,
+        id: &PolynomialId,
+    ) -> Result<(Commitment, ProverData), &'static str> {
+        self.registry.view(id)?.ok_or("PCS witness not sealed")
     }
     pub fn registered_views(
         &self,

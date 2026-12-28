@@ -186,6 +186,24 @@ pub struct StaticTable {
     pub data: ProverData,
 }
 pub fn commit_table(b: &Backend, c: Config, t: &[i64]) -> Result<StaticTable, &'static str> {
+    commit_table_named(b, c, t, b"standalone-gelu-table")
+}
+pub fn collect_table(b: &Backend, c: Config, t: &[i64], source: &[u8]) -> Result<(), &'static str> {
+    c.validate_table(t)?;
+    if b.num_variables() != c.table_variables() {
+        return Err("GELU table backend");
+    }
+    let mut table: Vec<_> = t.iter().copied().map(range::signed).collect();
+    table.resize(1usize << b.num_variables(), Scalar::new(0));
+    b.register_ready(source, &[table])
+        .map_err(|_| "GELU table registration")
+}
+pub fn commit_table_named(
+    b: &Backend,
+    c: Config,
+    t: &[i64],
+    source: &[u8],
+) -> Result<StaticTable, &'static str> {
     c.validate_table(t)?;
     if b.num_variables() != c.table_variables() {
         return Err("GELU table backend");
@@ -193,8 +211,9 @@ pub fn commit_table(b: &Backend, c: Config, t: &[i64]) -> Result<StaticTable, &'
     let mut table: Vec<_> = t.iter().copied().map(range::signed).collect();
     table.resize(1 << b.num_variables(), Scalar::new(0));
     let (root, data) = b
-        .commit(&table, &mut b.context())
-        .map_err(|_| "GELU table commitment")?;
+        .commit_published_named(source, &[table])
+        .map_err(|_| "GELU table commitment")?
+        .remove(0);
     Ok(StaticTable { root, data })
 }
 #[derive(serde::Serialize, serde::Deserialize)]

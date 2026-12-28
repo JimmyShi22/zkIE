@@ -21,6 +21,8 @@ pub struct BatchProof {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Counts {
+    pub global_seal_rounds: usize,
+    pub late_sources: Vec<(String, usize)>,
     pub claims: usize,
     pub physical_requests: usize,
     pub batches: usize,
@@ -43,6 +45,9 @@ struct Group {
     claims: Vec<(usize, Vec<u8>, Vec<Scalar>, Scalar)>,
 }
 pub struct PcsEngine {
+    pub(super) collection_gate: std::sync::RwLock<bool>,
+    pub(super) seal_rounds: AtomicUsize,
+    late_sources: Mutex<Vec<(String, usize)>>,
     pub(super) binding: Vec<u8>,
     pub(super) config: super::PcsConfig,
     groups: Mutex<BTreeMap<Vec<u8>, Group>>,
@@ -72,6 +77,9 @@ impl PcsEngine {
             return Err("empty PCS request binding");
         }
         Ok(Arc::new(Self {
+            collection_gate: std::sync::RwLock::new(false),
+            seal_rounds: AtomicUsize::new(0),
+            late_sources: Mutex::new(Vec::new()),
             registry: super::PolynomialRegistry::new(binding.clone())?,
             binding,
             config,
@@ -209,6 +217,8 @@ impl PcsEngine {
             return Err("unsealed PCS witnesses");
         }
         let mut counts = Counts {
+            global_seal_rounds: self.seal_rounds.load(Ordering::Relaxed),
+            late_sources: self.late_sources.lock().map_err(|_| "PCS metrics")?.clone(),
             immediate: self.immediate.load(Ordering::Relaxed),
             receipt_events: self
                 .receipt_events
@@ -384,6 +394,17 @@ impl Runtime for PcsEngine {
                 .registered_views(source, tables.len())
                 .map_err(|_| Error::OpeningRejected);
         }
+        if !self
+            .manifest
+            .lock()
+            .map_err(|_| Error::OpeningRejected)?
+            .is_empty()
+        {
+            self.late_sources
+                .lock()
+                .map_err(|_| Error::OpeningRejected)?
+                .push((zkie_core::metrics::scope_path(), tables.len()));
+        }
         let shapes = tables
             .iter()
             .map(|table| {
@@ -505,7 +526,8 @@ impl Runtime for PcsEngine {
         self.closed.load(Ordering::Acquire)
     }
     fn context_opened(&self) {
-        if self.closed.load(Ordering::Acquire) {
+        let gate = self.collection_gate.read();
+        if self.closed.load(Ordering::Acquire) || gate.as_ref().map_or(true, |g| **g) {
             self.failed.store(true, Ordering::Release);
         }
         self.active.fetch_add(1, Ordering::AcqRel);

@@ -446,15 +446,24 @@ impl<'a> View<'a> {
         Ok(c)
     }
 
+    pub(crate) fn collect_static(&self) -> Result<(), &'static str> {
+        self.output_wide
+            .register_ready(
+                b"softmax/exp-table",
+                &[padded_table(&self.output_wide, &self.output_table)?],
+            )
+            .map_err(|_| "EXP static registration")
+    }
     pub(crate) fn prepare_exp_table(&self) -> Result<PreparedExpTable, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("static-exp-table");
         let (root, data) = self
             .output_wide
-            .commit(
-                &padded_table(&self.output_wide, &self.output_table)?,
-                &mut self.output_wide.context(),
+            .commit_published_named(
+                b"softmax/exp-table",
+                &[padded_table(&self.output_wide, &self.output_table)?],
             )
-            .map_err(|_| "output table commit")?;
+            .map_err(|_| "output table commit")?
+            .remove(0);
         Ok(PreparedExpTable {
             root,
             data,
@@ -1173,5 +1182,11 @@ impl Proof {
         if let Some(p) = self.score.as_mut() {
             p.swap_openings();
         }
+    }
+}
+
+impl State {
+    pub(crate) fn approve_identity(&mut self, dag: ProofDagId) {
+        self.approved = Some(dag);
     }
 }

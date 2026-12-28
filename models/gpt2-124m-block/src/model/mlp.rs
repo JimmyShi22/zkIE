@@ -163,10 +163,26 @@ impl Component {
             scope,
         })
     }
+    pub fn collect_static(&self) -> Result<(), &'static str> {
+        self.op.collect_static(
+            &self.backend,
+            &self.weights,
+            &self.bias,
+            self.scope.as_bytes(),
+        )
+    }
     pub fn commit(&self) -> Result<Commitments, &'static str> {
         let _scope = zkie_core::metrics::Scope::new(self.scope);
-        let w = Arc::new(self.op.commit_weights(&self.backend, &self.weights)?);
-        let b = self.op.commit_bias(&self.backend, &self.bias)?;
+        let w = Arc::new(self.op.commit_weights_named(
+            &self.backend,
+            &self.weights,
+            &[self.scope.as_bytes(), b"/weights"].concat(),
+        )?);
+        let b = self.op.commit_bias_named(
+            &self.backend,
+            &self.bias,
+            &[self.scope.as_bytes(), b"/bias"].concat(),
+        )?;
         Ok(Commitments {
             weights: w.roots.clone(),
             bias: b.roots.clone(),
@@ -176,8 +192,16 @@ impl Component {
     }
     pub fn check_static(&self, c: &Commitments) -> Result<(), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("verify-mlp-static");
-        let w = self.op.commit_weights(&self.backend, &self.weights)?;
-        let b = self.op.commit_bias(&self.backend, &self.bias)?;
+        let w = self.op.commit_weights_named(
+            &self.backend,
+            &self.weights,
+            &[self.scope.as_bytes(), b"/weights"].concat(),
+        )?;
+        let b = self.op.commit_bias_named(
+            &self.backend,
+            &self.bias,
+            &[self.scope.as_bytes(), b"/bias"].concat(),
+        )?;
         if w.roots != c.weights || b.roots != c.bias {
             return Err("MLP static commitment");
         }

@@ -191,14 +191,57 @@ impl Linear {
         b: &Backend,
         weights: &[i64],
     ) -> Result<CommittedWeights, &'static str> {
+        self.commit_weights_named(b, weights, b"standalone-linear-weights")
+    }
+    pub fn collect_static(
+        &self,
+        b: &Backend,
+        weights: &[i64],
+        bias: &[i64],
+        instance: &[u8],
+    ) -> Result<(), &'static str> {
+        self.check_static_weights(weights)?;
+        self.check_static_bias(bias)?;
+        let layout = self.layout(b)?;
+        let wt = (0..layout.chunks)
+            .map(|i| weight_table(self, &layout, weights, i))
+            .collect::<Result<Vec<_>, _>>()?;
+        b.register_ready(&[instance, b"/weights"].concat(), &wt)
+            .map_err(|_| "static weights registration")?;
+        let vars = (layout.columns.trailing_zeros() as usize).max(Backend::minimum_num_variables());
+        let bb = b.with_num_variables(vars).map_err(|_| "bias backend")?;
+        let bt = (0..layout.chunks)
+            .map(|i| {
+                let mut t = vec![Scalar::new(0); 1usize << vars];
+                let start = i * layout.columns;
+                for (j, &v) in bias[start..bias.len().min(start + layout.columns)]
+                    .iter()
+                    .enumerate()
+                {
+                    t[j] = signed(v);
+                }
+                t
+            })
+            .collect::<Vec<_>>();
+        bb.register_ready(&[instance, b"/bias"].concat(), &bt)
+            .map_err(|_| "static bias registration")
+    }
+    pub fn commit_weights_named(
+        &self,
+        b: &Backend,
+        weights: &[i64],
+        source: &[u8],
+    ) -> Result<CommittedWeights, &'static str> {
         self.check_static_weights(weights)?;
         let layout = self.layout(b)?;
         let (mut roots, mut tables, mut data) = (Vec::new(), Vec::new(), Vec::new());
-        for i in 0..layout.chunks {
-            let table = weight_table(self, &layout, weights, i)?;
-            let (root, opening) = b
-                .commit(&table, &mut b.context())
-                .map_err(|_| "linear weight commit")?;
+        let all = (0..layout.chunks)
+            .map(|i| weight_table(self, &layout, weights, i))
+            .collect::<Result<Vec<_>, _>>()?;
+        let ready = b
+            .commit_published_named(source, &all)
+            .map_err(|_| "linear static weights")?;
+        for (table, (root, opening)) in all.into_iter().zip(ready) {
             roots.push(root);
             tables.push(table);
             data.push(opening);
@@ -350,6 +393,14 @@ impl CommittedBias {
 impl Linear {
     /// Commit each output-feature bias chunk at its native dimension.
     pub fn commit_bias(&self, b: &Backend, bias: &[i64]) -> Result<CommittedBias, &'static str> {
+        self.commit_bias_named(b, bias, b"standalone-linear-bias")
+    }
+    pub fn commit_bias_named(
+        &self,
+        b: &Backend,
+        bias: &[i64],
+        source: &[u8],
+    ) -> Result<CommittedBias, &'static str> {
         self.check_static_bias(bias)?;
         let c = self.config();
         let layout = self.layout(b)?;
@@ -357,6 +408,7 @@ impl Linear {
             return Err("linear bias");
         }
         let (mut roots, mut data) = (Vec::new(), Vec::new());
+        let mut all = Vec::new();
         for chunk in 0..layout.chunks {
             let start = chunk * layout.columns;
             let count = (c.output_features - start).min(layout.columns);
@@ -366,12 +418,16 @@ impl Linear {
             for j in 0..count {
                 table[j] = signed(bias[start + j]);
             }
-            let bias_backend = b
-                .with_num_variables(vars)
-                .map_err(|_| "linear bias backend")?;
-            let (root, opening) = bias_backend
-                .commit(&table, &mut bias_backend.context())
-                .map_err(|_| "linear bias commit")?;
+            all.push(table);
+        }
+        let vars = (layout.columns.trailing_zeros() as usize).max(Backend::minimum_num_variables());
+        let bb = b
+            .with_num_variables(vars)
+            .map_err(|_| "linear bias backend")?;
+        for (root, opening) in bb
+            .commit_published_named(source, &all)
+            .map_err(|_| "linear bias commit")?
+        {
             roots.push(root);
             data.push(opening);
         }

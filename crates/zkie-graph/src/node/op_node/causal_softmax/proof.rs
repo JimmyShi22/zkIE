@@ -688,7 +688,14 @@ pub fn collect_witnesses(
     for (i, &index) in trace.output_index.iter().enumerate() {
         if rule.value_at(i) == Scalar::new(1) {
             probabilities[i] = *output_table
-                .get(usize::try_from(index).map_err(|_| "softmax index")?)
+                .get(
+                    usize::try_from(
+                        (i128::from(index)
+                            + (i128::from(cfg.exp_clip_magnitude) << cfg.exp_fraction_bits))
+                            .max(0),
+                    )
+                    .map_err(|_| "softmax index")?,
+                )
                 .ok_or("softmax index")?;
         }
     }
