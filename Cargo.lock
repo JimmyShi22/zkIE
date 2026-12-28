@@ -787,6 +787,7 @@ dependencies = [
 name = "zkie-engine"
 version = "0.1.0"
 dependencies = [
+ "bincode",
  "memmap2",
  "rayon",
  "serde",

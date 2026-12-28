@@ -1,0 +1,144 @@
+use zkie_core::{
+    pcs::whir::{Backend, Parameters, Scalar},
+    OpeningVerifier, Transcript,
+};
+use zkie_engine::{execution::resources::ExecutionResources, pcs::terminal::TerminalSession};
+#[test]
+fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts() {
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 7,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let table: Vec<_> = (0..128).map(|i| Scalar::new(i * i + 7)).collect();
+    let (root, data) = b.commit(&table, &mut b.context()).unwrap();
+    let point = vec![Scalar::new(3); 7];
+    // The legacy immediate event feeds the following challenge.
+    let mut old = b.context();
+    b.bind_commitment(&root, &mut old).unwrap();
+    let (_, old_value) = b.open(data.clone(), &point, &mut old).unwrap();
+    let expected = old.challenge(b"dependent-challenge");
+    let session = TerminalSession::new(b"request".to_vec()).unwrap();
+    let scope = session.enter();
+    let mut c = b.context();
+    b.bind_commitment(&root, &mut c).unwrap();
+    let (early, value) = b.open(data.clone(), &point, &mut c).unwrap();
+    assert_eq!(value, old_value);
+    assert_eq!(expected, c.challenge(b"dependent-challenge"));
+    let other = vec![Scalar::new(5); 7];
+    let (last, last_value) = b.open(data.clone(), &other, &mut c).unwrap();
+    drop(c);
+    let mut branch = b.context();
+    branch.append(b"other-branch", b"1");
+    b.bind_commitment(&root, &mut branch).unwrap();
+    let (again, again_value) = b.open(data, &point, &mut branch).unwrap();
+    drop(branch);
+    drop(scope);
+    let (proof, counts) = session.finish_prover().unwrap();
+    assert_eq!(counts.immediate, 1);
+    assert_eq!(counts.batches, 1);
+    assert_eq!(counts.claims, 2);
+    let verification = TerminalSession::new(b"request".to_vec()).unwrap();
+    let scope = verification.enter();
+    let mut c = b.context();
+    b.bind_commitment(&root, &mut c).unwrap();
+    b.verify_opening(&root, &point, &value, &early, &mut c)
+        .unwrap();
+    assert_eq!(expected, c.challenge(b"dependent-challenge"));
+    b.verify_opening(&root, &other, &last_value, &last, &mut c)
+        .unwrap();
+    drop(c);
+    let mut branch = b.context();
+    branch.append(b"other-branch", b"1");
+    b.bind_commitment(&root, &mut branch).unwrap();
+    b.verify_opening(&root, &point, &again_value, &again, &mut branch)
+        .unwrap();
+    drop(branch);
+    drop(scope);
+    let verified = verification.finish_verifier(&proof).unwrap();
+    assert_eq!(verified.batches, 1);
+    assert_eq!(verified.claims, 2);
+    let omitted = TerminalSession::new(b"request".to_vec()).unwrap();
+    assert!(omitted.finish_verifier(&proof).is_err());
+    let wrong = TerminalSession::new(b"request".to_vec()).unwrap();
+    let scope = wrong.enter();
+    let mut c = b.context();
+    b.bind_commitment(&root, &mut c).unwrap();
+    b.verify_opening(&root, &point, &value, &last, &mut c)
+        .unwrap();
+    let _ = c.challenge(b"dependent-challenge");
+    drop(c);
+    drop(scope);
+    assert!(wrong.finish_verifier(&proof).is_err());
+}
+
+#[test]
+fn ready_stacking_heterogeneous_views_and_barrier_opening() {
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 7,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let tables: Vec<Vec<_>> = [32, 128]
+        .into_iter()
+        .map(|n| (0..n).map(|i| Scalar::new(i as u64 + 11)).collect())
+        .collect();
+    let session = TerminalSession::new(b"stacked-request".to_vec()).unwrap();
+    let scope = session.enter();
+    let ready = b.commit_ready(&tables).unwrap();
+    let mut proofs = Vec::new();
+    for (i, (root, data)) in ready.iter().enumerate() {
+        let child = b.with_num_variables(if i == 0 { 5 } else { 7 }).unwrap();
+        let point = vec![Scalar::new(3); child.num_variables()];
+        let mut c = child.context();
+        child.bind_commitment(root, &mut c).unwrap();
+        let (early, v) = child.open(data.clone(), &point, &mut c).unwrap();
+        let challenge = c.challenge(b"barrier");
+        let (last, v2) = child.open(data.clone(), &point, &mut c).unwrap();
+        assert_eq!(v, v2);
+        drop(c);
+        proofs.push((point, early, last, v, challenge));
+    }
+    drop(scope);
+    let (batch, counts) = session.finish_prover().unwrap();
+    assert_eq!(counts.batches, 1);
+    assert_eq!(counts.stacked_polynomials, 2);
+    let verify = TerminalSession::new(b"stacked-request".to_vec()).unwrap();
+    let scope = verify.enter();
+    for ((root, _), (point, early, last, v, challenge)) in ready.iter().zip(&proofs) {
+        let child = b.with_num_variables(point.len()).unwrap();
+        let mut c = child.context();
+        child.bind_commitment(root, &mut c).unwrap();
+        child.verify_opening(root, point, v, early, &mut c).unwrap();
+        assert_eq!(c.challenge(b"barrier"), *challenge);
+        child.verify_opening(root, point, v, last, &mut c).unwrap();
+        drop(c);
+    }
+    drop(scope);
+    assert_eq!(verify.finish_verifier(&batch).unwrap().batches, 1);
+}
+
+struct Direct;
+impl zkie_core::protocols::opening::OpeningBoundary for Direct {
+ fn open(&self,b:&Backend,_:zkie_core::protocols::opening::OpeningRole,_:&zkie_core::pcs::whir::Commitment,d:zkie_core::pcs::whir::ProverData,p:&Vec<Scalar>,c:&mut zkie_core::pcs::whir::Context)->Result<(zkie_core::pcs::whir::Opening,Scalar),&'static str>{b.open(d,p,c).map_err(|_|"open")}
+ fn verify(&self,b:&Backend,_:zkie_core::protocols::opening::OpeningRole,r:&zkie_core::pcs::whir::Commitment,p:&Vec<Scalar>,v:&Scalar,o:&zkie_core::pcs::whir::Opening,c:&mut zkie_core::pcs::whir::Context)->Result<(),&'static str>{b.verify_opening(r,p,v,o,c).map_err(|_|"verify")}
+}
+#[test]
+fn range_ready_group_preserves_native_child_domains(){
+ use zkie_core::protocols::range;
+ let mut b=Backend::new(Parameters{version:1,num_variables:8,security_bits:32,pow_bits:10}).unwrap();
+ b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+ let values:Vec<i64>=(0..256).map(|i|i%128-49).collect();
+ let p=TerminalSession::new(b"range-request".to_vec()).unwrap();let scope=p.enter();
+ let (proof,claim)=range::prove_virtual_bound(&Direct,&b,&values,-49,7,b"range-request").unwrap();
+ drop(scope);let (batches,counts)=p.finish_prover().unwrap();assert_eq!(counts.stacked_polynomials,3);
+ let v=TerminalSession::new(b"range-request".to_vec()).unwrap();let scope=v.enter();
+ let checked=range::verify_virtual_bound(&Direct,&b,-49,7,&proof,b"range-request").unwrap();
+ assert_eq!(claim,checked);drop(scope);v.finish_verifier(&batches).unwrap();
+}

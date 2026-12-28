@@ -14,3 +14,5 @@ memmap2 = "=0.9.11"
 serde = { version = "=1.0.229", features = ["derive"] }
 rayon = "=1.12.0"
 sha2 = "=0.10.9"
+
+bincode = "=1.3.3"

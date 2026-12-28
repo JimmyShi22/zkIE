@@ -392,23 +392,24 @@ pub fn prepare_shared_bits(
             return Err("out of range");
         }
     }
-    let mut out = Vec::new();
-    for (start, size) in chunks(width, b.num_variables())? {
-        let table = tensor(values, min, start, size);
-        let cb = b
-            .with_num_variables(b.num_variables() + size.trailing_zeros() as usize)
-            .map_err(|_| "tensor backend")?;
-        let (root, data) = cb
-            .commit(&table, &mut cb.context())
-            .map_err(|_| "bit tensor commit")?;
-        out.push(SharedBitChunk {
+    let layout = chunks(width, b.num_variables())?;
+    let tables: Vec<_> = layout
+        .iter()
+        .map(|&(start, size)| tensor(values, min, start, size))
+        .collect();
+    let committed = b.commit_ready(&tables).map_err(|_| "bit tensor commit")?;
+    let out = layout
+        .into_iter()
+        .zip(tables)
+        .zip(committed)
+        .map(|(((start, size), table), (root, data))| SharedBitChunk {
             start,
             width: size,
             root,
             table,
             data,
-        });
-    }
+        })
+        .collect();
     Ok(SharedBitWitness { chunks: out })
 }
 /// Include caller-supplied pending bit claims in the same per-chunk merge and
@@ -702,13 +703,9 @@ fn prove_parts(
             if bit.len() != values.len() * size {
                 return Err("override shape");
             }
-            let cb = b
-                .with_num_variables(n + size.trailing_zeros() as usize)
-                .map_err(|_| "tensor backend")?;
-            let (root, data) = cb
-                .commit(&bit, &mut cb.context())
-                .map_err(|_| "bit tensor commit")?;
             tables.push(bit);
+        }
+        for (root, data) in b.commit_ready(&tables).map_err(|_| "bit tensor commit")? {
             roots.push(root);
             datas.push(data);
         }

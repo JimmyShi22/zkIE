@@ -41,7 +41,12 @@ impl ModelParameters {
         ),
         &'static str,
     > {
-        Ok(original)
+        let mut bound = original;
+        let mut digest = Sha256::new();
+        digest.update(b"zkie-pcs-engine-native-batches-v1");
+        digest.update(bound.0 .0);
+        bound.0 .0 = digest.finalize().into();
+        Ok(bound)
     }
     pub(crate) fn build_component(
         &self,
@@ -277,6 +282,7 @@ impl Witness {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
+    pcs_batches: Vec<zkie_engine::pcs::terminal::BatchProof>,
     bucket: usize,
     length: usize,
     identity: [u8; 32],
@@ -498,14 +504,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v28-wide-clipped-rescale".to_vec();
+        let mut bytes = b"zkie-independent-proof-v29-pcs-terminal-batches".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v28-wide-clipped-rescale")
+            .strip_prefix(b"zkie-independent-proof-v29-pcs-terminal-batches")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -1261,6 +1267,8 @@ impl Model for Gpt2Block {
         self.check_request(input, c)?;
         let (expected, w) = execution.values();
         let bind = request_binding(input, expected, c);
+        let pcs = execution.pcs_session(bind.clone())?;
+        let pcs_scope = pcs.enter();
         let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();
         let (block_output, projection_claims, skip_claims) = self.block_output.prove(
@@ -1340,7 +1348,16 @@ impl Model for Gpt2Block {
             &bind,
             &claims.probability,
         )?;
+        drop(pcs_scope);
+        let pcs_started = std::time::Instant::now();
+        let (pcs_batches, pcs_counts) = pcs.finish_prover()?;
+        self.record("pcs_batch_prove", pcs_started);
+        #[cfg(feature = "research-test-hooks")]
+        eprintln!("pcs_engine_prove={pcs_counts:?}");
+        #[cfg(not(feature = "research-test-hooks"))]
+        let _ = pcs_counts;
         Ok(Proof {
+            pcs_batches,
             bucket: self.bucket,
             length: input.0.len(),
             identity: c.identity.0,
@@ -1364,6 +1381,8 @@ impl Model for Gpt2Block {
             return Err("unapproved bucket proof");
         }
         let bind = request_binding(&s.input, &s.output, c);
+        let pcs = zkie_engine::pcs::terminal::TerminalSession::new(bind.clone())?;
+        let pcs_scope = pcs.enter();
         let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();
         let (projection_claims, skip_claims) = self.block_output.verify(
@@ -1447,6 +1466,15 @@ impl Model for Gpt2Block {
             &v_claims,
             &bind,
             &claims.probability,
-        )
+        )?;
+        drop(pcs_scope);
+        let started = std::time::Instant::now();
+        let counts = pcs.finish_verifier(&p.pcs_batches)?;
+        self.record("pcs_batch_verify", started);
+        #[cfg(feature = "research-test-hooks")]
+        eprintln!("pcs_engine_verify={counts:?}");
+        #[cfg(not(feature = "research-test-hooks"))]
+        let _ = counts;
+        Ok(())
     }
 }
