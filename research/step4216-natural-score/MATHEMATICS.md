@@ -204,4 +204,5 @@ not an acceptable substitute for the complete Model proof.
 
 All source/intermediate configurations, model and DAG identities change.
 The frozen input/weight/table digests, exact output comparisons, old proof
-rejection and final test logs must be checked on the completed source.
+rejection and final test logs were checked on the executable source identified
+in REPORT.md; the raw evidence is retained separately.

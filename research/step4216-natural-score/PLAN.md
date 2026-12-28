@@ -1,7 +1,7 @@
 # Natural Score contract and joint Softmax range work
 
 Baseline: 4bc5b3f3a8f2979a64ca3a9727b9baaf36af2bb7.
-Status: candidate implementation and local tests; final-source acceptance pending.
+Status: final executable source passed real T64/T512 Model, saved-proof replay and Workspace regression; report-only delivery follows.
 
 1. Establish integer bounds for signed29 Q/K, the native row C representation,
    bounded tail decomposition and the joint rounded/clipped relation.
@@ -21,4 +21,4 @@ Status: candidate implementation and local tests; final-source acceptance pendin
 Architecture precheck: existing workspace and directory inventory reviewed.
 Core owns reusable relations; Graph owns operator/data binding; Models own
 instance contracts; Engine remains generic. Existing research and proofs stay
-unchanged. The candidate removes the redundant Score/Delta/Index checks only after binding the replacement relations; acceptance remains pending.
+unchanged. The candidate removes the redundant Score/Delta/Index checks only after binding the replacement relations; final acceptance is documented in REPORT.md.
