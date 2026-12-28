@@ -1193,6 +1193,7 @@ research/step4216-natural-score/REPORT.md
 research/step4216-natural-score/check_integer_contract.py
 research/step4216-natural-score/component_compare.rs
 research/step4216-natural-score/integer-contract.json
+research/step4216-pcs64-whir/EVIDENCE.sha256
 research/step4216-pcs64-whir/REPORT.md
 research/step4216-pcs64-whir/preflight.rs
 research/step4216-score-softmax-range/DEVELOPMENT-NOTES.md
