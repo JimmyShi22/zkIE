@@ -10,7 +10,7 @@ use std::{
 };
 use zkie_core::pcs::whir::{
     batch::{self, BatchBackend, Request},
-    deferred::{Runtime, Scope},
+    deferred::{Runtime, Scope, TerminalTicket},
     Backend, Commitment, Error, ProverData, Scalar,
 };
 
@@ -39,6 +39,7 @@ struct Group {
     root: Commitment,
     data: Option<ProverData>,
     claims: Vec<(usize, Vec<u8>, Vec<Scalar>, Scalar)>,
+    tickets: Vec<Option<TerminalTicket>>,
 }
 pub struct PcsEngine {
     binding: Vec<u8>,
@@ -81,6 +82,7 @@ impl PcsEngine {
         point: Vec<Scalar>,
         value: Scalar,
         origin: Vec<u8>,
+        ticket: Option<TerminalTicket>,
     ) -> Result<(), Error> {
         if self.closed.load(Ordering::Acquire) || self.failed.load(Ordering::Acquire) {
             return Err(Error::OpeningRejected);
@@ -93,6 +95,7 @@ impl PcsEngine {
             root,
             data: None,
             claims: Vec::new(),
+            tickets: Vec::new(),
         });
         if group.data.is_none() {
             group.data = data;
@@ -105,6 +108,7 @@ impl PcsEngine {
             return Err(Error::ValueMismatch);
         }
         group.claims.push((table, origin, point, value));
+        group.tickets.push(ticket);
         Ok(())
     }
     fn take(&self) -> Result<BTreeMap<Vec<u8>, Group>, &'static str> {
@@ -115,9 +119,22 @@ impl PcsEngine {
             return Err("PCS session failed or finalized");
         }
         self.registry.release()?;
-        Ok(std::mem::take(
-            &mut *self.groups.lock().map_err(|_| "PCS session lock")?,
-        ))
+        let mut groups = std::mem::take(&mut *self.groups.lock().map_err(|_| "PCS session lock")?);
+        for group in groups.values_mut() {
+            let mut retained = Vec::new();
+            for (claim, ticket) in group.claims.drain(..).zip(group.tickets.drain(..)) {
+                if let Some(ticket) = ticket {
+                    if !ticket.active() {
+                        continue;
+                    }
+                    ticket.seal().map_err(|_| "PCS serialization barrier")?;
+                }
+                retained.push(claim);
+            }
+            group.claims = retained;
+        }
+        groups.retain(|_, group| !group.claims.is_empty());
+        Ok(groups)
     }
     fn plan(
         &self,
@@ -267,8 +284,9 @@ impl Runtime for PcsEngine {
         p: Vec<Scalar>,
         v: Scalar,
         o: Vec<u8>,
+        ticket: TerminalTicket,
     ) -> Result<Vec<u8>, Error> {
-        self.add(b, d.commitment(), Some(d), p, v, o.clone())?;
+        self.add(b, d.commitment(), Some(d), p, v, o.clone(), Some(ticket))?;
         Ok(o)
     }
     fn verifier_terminal(
@@ -283,7 +301,7 @@ impl Runtime for PcsEngine {
         if o != reference {
             return Err(Error::ContextMismatch);
         }
-        self.add(b, r, None, p, v, o)
+        self.add(b, r, None, p, v, o, None)
     }
     fn named_ready(
         &self,
@@ -405,6 +423,9 @@ impl Runtime for PcsEngine {
         self.stacked_groups.fetch_add(1, Ordering::Relaxed);
         self.stacked_polynomials
             .fetch_add(shapes.len(), Ordering::Relaxed);
+    }
+    fn finalized(&self) -> bool {
+        self.closed.load(Ordering::Acquire)
     }
     fn context_opened(&self) {
         if self.closed.load(Ordering::Acquire) {

@@ -34,7 +34,7 @@ claimed. Existing PCS work reuses the configured pool.
 
 ## Compatibility
 
-Model definition v16 and Block proof v29 bind this encoding/physical-layout change.
+Model definition v17 and Block proof v30 bind this encoding/physical-layout change.
 Numerical formulas, tables, rounding, masks and accepted bucket rules are unchanged.
 Prior serialized commitments/proofs require their archived verifier. No compatibility
 claim is made for old wire bytes under this new verifier. Virtual Claim Merge
@@ -49,3 +49,11 @@ these batch times are reported separately and never added to inclusive totals.
 Arc cloning is not a Tensor copy. Instrument actual ProverData clone calls and
 local evaluation buffer copies; the backend's stacking-buffer allocation remains
 an additional cost. Request-lifetime memory can rise even when proof size falls.
+
+
+A proof message serialized before Engine finalization is also a binding barrier,
+including a message passed into another relation context. Its original opening
+is materialized in the saved local transcript, removed from terminal batching,
+and the verifier replays that inline event. The regression compares its bytes
+and the next relation's challenge with the immediate path. This closes the gap
+between local Context termination and actual last use of its proof message.

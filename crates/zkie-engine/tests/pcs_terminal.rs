@@ -220,3 +220,56 @@ fn live_context_cannot_finalize_or_cross_request_replay() {
     drop(scope);
     assert!(p.finish_prover().is_ok());
 }
+
+#[test]
+fn serialized_opening_preserves_cross_context_message_dependency() {
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 7,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let values: Vec<_> = (0..128).map(|i| Scalar::new(i * 9 + 1)).collect();
+    let (root, data) = b.commit(&values, &mut b.context()).unwrap();
+    let point = vec![Scalar::new(3); 7];
+    let mut old = b.context();
+    b.bind_commitment(&root, &mut old).unwrap();
+    let (old_opening, value) = b.open(data.clone(), &point, &mut old).unwrap();
+    let old_bytes = bincode::serialize(&old_opening).unwrap();
+    let mut downstream = b.context();
+    downstream.append(b"previous-proof", &old_bytes);
+    let expected = downstream.challenge(b"next-relation");
+
+    let session = PcsEngine::new(b"request".to_vec()).unwrap();
+    let scope = session.enter();
+    let mut ctx = b.context();
+    b.bind_commitment(&root, &mut ctx).unwrap();
+    let (opening, got) = b.open(data, &point, &mut ctx).unwrap();
+    assert_eq!(got, value);
+    drop(ctx);
+    let bytes = bincode::serialize(&opening).unwrap();
+    assert_eq!(bytes, old_bytes);
+    let mut next = b.context();
+    next.append(b"previous-proof", &bytes);
+    assert_eq!(next.challenge(b"next-relation"), expected);
+    drop(next);
+    drop(scope);
+    let (proof, counts) = session.finish_prover().unwrap();
+    assert!(proof.is_empty());
+    assert_eq!(counts.immediate, 1);
+    assert_eq!(counts.claims, 0);
+
+    let verification = PcsEngine::new(b"request".to_vec()).unwrap();
+    let scope = verification.enter();
+    let decoded = bincode::deserialize(&bytes).unwrap();
+    let mut ctx = b.context();
+    b.bind_commitment(&root, &mut ctx).unwrap();
+    b.verify_opening(&root, &point, &value, &decoded, &mut ctx)
+        .unwrap();
+    drop(ctx);
+    drop(scope);
+    let counts = verification.finish_verifier(&proof).unwrap();
+    assert_eq!(counts.immediate, 1);
+}
