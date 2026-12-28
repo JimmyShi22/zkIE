@@ -22,8 +22,10 @@ operator parallelism, numerical change or security-parameter change is planned.
 7. Record actual counts, timings, output comparison, directory audit, source and
    evidence hashes; push the new PR, append Gist results and return resources.
 
-Status: native heterogeneous/multipoint adapter and Engine registry/runtime
-implemented. Six Engine component tests and an intermediate real T64 Model run
-passed. Intermediate source-binding failure was corrected without content-based
-deduplication. Final frozen-source Workspace tests, four Model runs and independent
-replays are next. Results below will be recorded only after actual completion.
+Status: candidate implemented and measured on execution commit
+0c874ffce6cba862b264dde3cd7ad3ae9965b2e9. Four real Model/replay cases pass;
+Workspace 350 passed / 0 failed / 53 existing ignored, fmt and default-feature
+Release check pass. Numerical references match. Native batching is functional,
+but T64 32/10 Prove regresses and request memory increases. Legacy logical-ID
+migration limitations remain explicit in REPORT.md; keep the PR draft for review.
+No merge, automatic graph scheduling or operator parallelism.

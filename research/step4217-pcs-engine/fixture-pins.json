@@ -1,0 +1,130 @@
+{
+  "final64-32-10": {
+    "ZKIE_GELU_REFERENCE": {
+      "sha256": "86b0bedbfd32582833c98771a82d01743f498c3455201a07b8029d7b9bb6fce2",
+      "bytes": 1572864
+    },
+    "ZKIE_GELU_TABLE": {
+      "sha256": "d439f46e70a994088efe4d7e1a1d54f8f1ae3772bd7f86420f24f5d624df6076",
+      "bytes": 163848
+    },
+    "ZKIE_PUBLISHED_COMMITMENT": {
+      "sha256": "4559e9eaeece98cbb3f6c30aaf266e8017b9b35aa1a44d0acf7ba2b3d4031f4c",
+      "bytes": 2936
+    },
+    "ZKIE_PUBLISHED_ID": {
+      "sha256": "3da4977447d713120139e98e3a0c1298b2e5164b34a9e9e8cf351258911e62df",
+      "bytes": 32
+    },
+    "ZKIE_PUBLISHED_PROOF": {
+      "sha256": "38d19309e74f709719e1b23c8e943cc5e9e71fb391ce10ea695c8002c7be00c3",
+      "bytes": 9345995
+    },
+    "ZKIE_REFERENCE60": {
+      "sha256": "3bf637c2390039872f64f7492e915e558ce640d97d47a5107fd77e6bf3f007da",
+      "bytes": 393216
+    },
+    "ZKIE_SOFTMAX_TABLE": {
+      "sha256": "682bc9163c9ab37ee03b8d1f0790471897044bdc69424af16546622968e5eff0",
+      "bytes": 1572872
+    }
+  },
+  "final512-32-10": {
+    "ZKIE_BLOCK_INPUT": {
+      "sha256": "eecbe88913bebd3719e0753bf6bdf59914a8e1d4b03c40a5dd17973b4da8ff55",
+      "bytes": 3145728
+    },
+    "ZKIE_GELU_REFERENCE": {
+      "sha256": "f4f8844e1150d9dbf15ef48753d0554014ce01f0f9a5f749cefcd8b3dd4c262f",
+      "bytes": 12582912
+    },
+    "ZKIE_GELU_TABLE": {
+      "sha256": "d439f46e70a994088efe4d7e1a1d54f8f1ae3772bd7f86420f24f5d624df6076",
+      "bytes": 163848
+    },
+    "ZKIE_PUBLISHED_COMMITMENT": {
+      "sha256": "71f02e60c1a73bce5e70fc78397373e4f4ff1826262fcf262abcfd038ee44890",
+      "bytes": 2790
+    },
+    "ZKIE_PUBLISHED_ID": {
+      "sha256": "524e892cc19527756145e84ea09d58533597ec7dfbf601ce6ad3a8320fae4d6e",
+      "bytes": 32
+    },
+    "ZKIE_PUBLISHED_PROOF": {
+      "sha256": "93b22a1790ca010a1fd769b14d100428240a691049ad3e5014a34f1dbc345167",
+      "bytes": 22054180
+    },
+    "ZKIE_REFERENCE60": {
+      "sha256": "8a65e5c701e46b1f4c9b28cd57ae96e801fdbf2c7cc37c6c5e6bdcd370c0ba03",
+      "bytes": 3145728
+    },
+    "ZKIE_SOFTMAX_TABLE": {
+      "sha256": "682bc9163c9ab37ee03b8d1f0790471897044bdc69424af16546622968e5eff0",
+      "bytes": 1572872
+    }
+  },
+  "final64-90-17": {
+    "ZKIE_GELU_REFERENCE": {
+      "sha256": "86b0bedbfd32582833c98771a82d01743f498c3455201a07b8029d7b9bb6fce2",
+      "bytes": 1572864
+    },
+    "ZKIE_GELU_TABLE": {
+      "sha256": "d439f46e70a994088efe4d7e1a1d54f8f1ae3772bd7f86420f24f5d624df6076",
+      "bytes": 163848
+    },
+    "ZKIE_PUBLISHED_COMMITMENT": {
+      "sha256": "dfe9a47a4f43ef2aed3f01b024739445187a0b2f4d2fc40b0a9c328fcdb63398",
+      "bytes": 2936
+    },
+    "ZKIE_PUBLISHED_ID": {
+      "sha256": "cc5da785c0d3cb07b5c88164b1f2478f6191135569455fc5a5c4f46bf9ec2c53",
+      "bytes": 32
+    },
+    "ZKIE_PUBLISHED_PROOF": {
+      "sha256": "4f659298b9d7fcc16f45bc9e95f864dccaceda7db3dc6adda1914a9db884b278",
+      "bytes": 23660611
+    },
+    "ZKIE_REFERENCE60": {
+      "sha256": "3bf637c2390039872f64f7492e915e558ce640d97d47a5107fd77e6bf3f007da",
+      "bytes": 393216
+    },
+    "ZKIE_SOFTMAX_TABLE": {
+      "sha256": "682bc9163c9ab37ee03b8d1f0790471897044bdc69424af16546622968e5eff0",
+      "bytes": 1572872
+    }
+  },
+  "final512-90-17": {
+    "ZKIE_BLOCK_INPUT": {
+      "sha256": "eecbe88913bebd3719e0753bf6bdf59914a8e1d4b03c40a5dd17973b4da8ff55",
+      "bytes": 3145728
+    },
+    "ZKIE_GELU_REFERENCE": {
+      "sha256": "f4f8844e1150d9dbf15ef48753d0554014ce01f0f9a5f749cefcd8b3dd4c262f",
+      "bytes": 12582912
+    },
+    "ZKIE_GELU_TABLE": {
+      "sha256": "d439f46e70a994088efe4d7e1a1d54f8f1ae3772bd7f86420f24f5d624df6076",
+      "bytes": 163848
+    },
+    "ZKIE_PUBLISHED_COMMITMENT": {
+      "sha256": "8d24ed470365591dcd5ca8458f4f9d840d3fba09e64441fef3b075961189c06d",
+      "bytes": 2790
+    },
+    "ZKIE_PUBLISHED_ID": {
+      "sha256": "15cbda56d7426e71eca9cb4b18c2c539bf96cc30ddc348cbce43c621881ffb18",
+      "bytes": 32
+    },
+    "ZKIE_PUBLISHED_PROOF": {
+      "sha256": "4eabd3c53f979cec754e79338fbf105fba3053327c14c2886b5cc0d8f9d29237",
+      "bytes": 57546388
+    },
+    "ZKIE_REFERENCE60": {
+      "sha256": "8a65e5c701e46b1f4c9b28cd57ae96e801fdbf2c7cc37c6c5e6bdcd370c0ba03",
+      "bytes": 3145728
+    },
+    "ZKIE_SOFTMAX_TABLE": {
+      "sha256": "682bc9163c9ab37ee03b8d1f0790471897044bdc69424af16546622968e5eff0",
+      "bytes": 1572872
+    }
+  }
+}

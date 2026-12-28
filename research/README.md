@@ -57,3 +57,5 @@ report.
 - [Step 4.2.16: Score and Softmax range composition](step4216-score-softmax-range/REPORT.md):
   retained Score contract; joint clipped rescale, real T64/T512 acceptance,
   exact output compatibility and versioned proof format.
+
+- [Step 4.2.17 PCS Engine candidate](step4217-pcs-engine/REPORT.md): native stacking/multipoint opening, four real cases, compatibility and memory/performance tradeoffs; draft for review.

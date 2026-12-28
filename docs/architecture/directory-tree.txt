@@ -1270,7 +1270,14 @@ research/step4216-whir-parameters/operators.csv
 research/step4216-whir-parameters/pcs.csv
 research/step4216-whir-parameters/results.json
 research/step4217-pcs-engine/DESIGN.md
+research/step4217-pcs-engine/EVIDENCE.sha256
 research/step4217-pcs-engine/PLAN.md
+research/step4217-pcs-engine/REPLAY.md
+research/step4217-pcs-engine/REPORT.md
+research/step4217-pcs-engine/fixture-pins.json
+research/step4217-pcs-engine/measurements.json
+research/step4217-pcs-engine/pcs-domains.csv
+research/step4217-pcs-engine/terminal-layouts.csv
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md
