@@ -92,3 +92,21 @@ Claim routing, safe host arithmetic, frozen identity updates and per-range
 metrics. No Score/Delta/Index checks have been removed. No final source
 candidate, T64/T512 execution, independent proof replay, Workspace regression,
 or performance comparison has yet been produced for this new contract.
+
+## Native row bounded decomposition prototype
+
+A Core component now composes existing range, affine and product relations on
+the source's native domain. It writes j as h0+2h1, separately proves each
+high bit Boolean and h0*h1=0, and proves the low limb in [0,B). For the top
+limb it binds an auxiliary s in [0,2^ceil(log2(E+1))) and u=c+s, then proves
+h1*(u-E)=0. When h1=1, c+s=E; since c+s<2B<p, this is an integer equality
+and enforces c<=E. When h1=0, that condition does not restrict c. The source
+field element is bound by C=c+B*h0+2B*h1-B. The declared signed interval has
+width 2B+E<p, hence has a unique field representation. The source must still
+be authenticated and its graph claim closed by the caller.
+
+The component is an isolated prototype and is not called by the Model. Its
+small native-domain test checks both endpoints, just-outside values, altered
+source/configuration/request, contradictory high bits, and a self-consistent
+upper-bound violation. This does not establish the remaining k<=j tensor
+binding, lookup padding/endpoint requirements, graph closure or full Model.

@@ -11,4 +11,5 @@ pub mod limbs;
 
 pub mod weighted_bits;
 
+pub mod bounded_signed_limb;
 pub mod row_product;
