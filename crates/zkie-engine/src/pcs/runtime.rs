@@ -62,6 +62,7 @@ pub struct PcsEngine {
     pub(super) registry: super::PolynomialRegistry,
     reused: AtomicUsize,
     pub(super) manifest: Mutex<Vec<super::collection::ManifestGroup>>,
+    pub(super) manifest_digest: Mutex<Option<Vec<u8>>>,
     pub(super) prepared: Mutex<BTreeMap<super::PolynomialId, (Vec<u8>, Backend, batch::Shape)>>,
 }
 impl PcsEngine {
@@ -94,6 +95,7 @@ impl PcsEngine {
             stacked_polynomials: AtomicUsize::new(0),
             reused: AtomicUsize::new(0),
             manifest: Mutex::new(Vec::new()),
+            manifest_digest: Mutex::new(None),
             prepared: Mutex::new(BTreeMap::new()),
         }))
     }
@@ -329,18 +331,6 @@ impl Runtime for PcsEngine {
     ) -> Result<(), Error> {
         self.register_polynomials(base, source, tables)
             .map_err(|_| Error::ContextMismatch)
-    }
-    fn source_identity(&self, root: &Commitment) -> Result<Option<(Vec<u8>, u32)>, Error> {
-        let groups = self.manifest.lock().map_err(|_| Error::ContextMismatch)?;
-        for entry in groups.iter() {
-            if let Ok(view) = entry.group.root.view(root.table_index()) {
-                if &view == root {
-                    let id = &entry.group.members[root.table_index()].0;
-                    return Ok(Some((id.owner.as_bytes().to_vec(), id.part)));
-                }
-            }
-        }
-        Ok(None)
     }
     fn global_binding(&self) -> Result<Vec<u8>, Error> {
         self.manifest_binding().map_err(|_| Error::ContextMismatch)

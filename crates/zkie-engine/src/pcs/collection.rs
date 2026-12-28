@@ -164,6 +164,10 @@ impl PcsEngine {
                         .then(a.group.event.cmp(&b.group.event))
                 });
             if roots > 0 {
+                *self
+                    .manifest_digest
+                    .lock()
+                    .map_err(|_| "PCS manifest digest lock")? = None;
                 self.seal_rounds.fetch_add(1, Ordering::Relaxed);
             }
             Ok(roots)
@@ -236,6 +240,10 @@ impl PcsEngine {
             return Err("PCS manifest already installed");
         }
         *target = groups.to_vec();
+        *self
+            .manifest_digest
+            .lock()
+            .map_err(|_| "PCS manifest digest lock")? = None;
         Ok(())
     }
     pub(super) fn manifest_binding(&self) -> Result<Vec<u8>, &'static str> {
@@ -243,11 +251,22 @@ impl PcsEngine {
         if groups.is_empty() {
             return Ok(Vec::new());
         }
-        Ok(Sha256::digest(
+        // The catalogue is immutable between seals. Reuse its exact digest,
+        // rather than serializing every polynomial descriptor per Context.
+        let mut cache = self
+            .manifest_digest
+            .lock()
+            .map_err(|_| "PCS manifest digest lock")?;
+        if let Some(digest) = &*cache {
+            return Ok(digest.clone());
+        }
+        let digest = Sha256::digest(
             bincode::serialize(&(b"pcs-global-manifest-v1", &self.binding, &*groups))
                 .map_err(|_| "PCS encoding")?,
         )
-        .to_vec())
+        .to_vec();
+        *cache = Some(digest.clone());
+        Ok(digest)
     }
     pub(super) fn validate_global_ready(
         &self,

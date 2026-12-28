@@ -179,3 +179,84 @@ fn concurrent_registration_is_deterministic_and_publication_reuses_views() {
         .is_err());
     drop(scope);
 }
+
+#[test]
+fn byte_identical_separate_roots_keep_distinct_logical_owners() {
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 8,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let e = PcsEngine::with_config(
+        b"identity-test".to_vec(),
+        PcsConfig {
+            max_stacked_variables: 8,
+        },
+    )
+    .unwrap();
+    let zero = vec![Scalar::new(0); 256];
+    e.register_polynomials(&b, b"first-source", &[zero.clone()])
+        .unwrap();
+    e.register_polynomials(&b, b"second-source", &[zero])
+        .unwrap();
+    assert_eq!(e.seal_registered().unwrap(), 2);
+    let (ar, ad) = e
+        .registered_views(b"first-source", 1)
+        .unwrap()
+        .pop()
+        .unwrap();
+    let (br, bd) = e
+        .registered_views(b"second-source", 1)
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert!(ar == br); // equal encoded values can have identical physical roots
+    assert_ne!(ad.source_identity(), bd.source_identity());
+    assert!(ad.source_identity().is_some());
+    assert_eq!(ad.source_identity(), ad.clone().source_identity());
+}
+
+#[test]
+fn manifest_digest_cache_matches_encoding_and_invalidates_after_seal() {
+    use sha2::{Digest, Sha256};
+    use zkie_core::pcs::whir::deferred::Runtime;
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 8,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let binding = b"digest-cache-test".to_vec();
+    let e = PcsEngine::with_config(
+        binding.clone(),
+        PcsConfig {
+            max_stacked_variables: 9,
+        },
+    )
+    .unwrap();
+    let zero = vec![Scalar::new(0); 256];
+    e.register_polynomials(&b, b"source-a", &[zero.clone()])
+        .unwrap();
+    e.seal_registered().unwrap();
+    let expected = |e: &PcsEngine| {
+        Sha256::digest(
+            bincode::serialize(&(b"pcs-global-manifest-v1", &binding, &e.manifest().unwrap()))
+                .unwrap(),
+        )
+        .to_vec()
+    };
+    let first = e.global_binding().unwrap();
+    assert_eq!(first, expected(&e));
+    assert_eq!(first, e.global_binding().unwrap());
+    e.register_polynomials(&b, b"source-b", &[zero]).unwrap();
+    e.seal_registered().unwrap();
+    let second = e.global_binding().unwrap();
+    assert_ne!(first, second);
+    assert_eq!(second, expected(&e));
+    assert_eq!(second, e.global_binding().unwrap());
+}

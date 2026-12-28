@@ -439,12 +439,6 @@ impl Backend {
             .ok_or(Error::InvalidParameters)?
             .register_ready(self, source, tables)
     }
-    pub fn source_identity(&self, root: &Commitment) -> Result<Option<(Vec<u8>, u32)>, Error> {
-        match deferred::active_runtime() {
-            Some(r) => r.source_identity(root),
-            None => Ok(None),
-        }
-    }
     pub fn commit_ready_named(
         &self,
         source: &[u8],
@@ -513,6 +507,7 @@ impl Backend {
                         commitment: root.commitment.0.clone(),
                         variables: shape.variables,
                         view: Some(view),
+                        logical_source: None,
                     },
                 ));
             }
@@ -526,6 +521,15 @@ impl Backend {
     }
 }
 impl ProverData {
+    /// Prover-side catalogue metadata; authenticated roots and range relations
+    /// still bind the values. Never infer a logical owner from equal root bytes.
+    pub fn with_source_identity(mut self, owner: Vec<u8>, part: u32) -> Self {
+        self.logical_source = Some((owner, part));
+        self
+    }
+    pub fn source_identity(&self) -> Option<(Vec<u8>, u32)> {
+        self.logical_source.clone()
+    }
     pub fn commitment(&self) -> Commitment {
         Commitment(self.commitment.clone(), self.view.clone())
     }
@@ -549,6 +553,7 @@ impl Data {
                 commitment: self.root.commitment.0.clone(),
                 variables: shape.variables,
                 view: Some(view),
+                logical_source: None,
             },
         ))
     }

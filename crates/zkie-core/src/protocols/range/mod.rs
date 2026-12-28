@@ -716,11 +716,12 @@ fn prove_parts(
         // Only virtual-input bindings identify the source polynomial here.
         // A committed-input binding can be shared by different roots; retain
         // separate ready groups rather than infer an identity from equal bytes.
-        let identity = expected
-            .map(|r| b.source_identity(r))
-            .transpose()
-            .map_err(|_| "bit source")?
-            .flatten();
+        if let (Some(root), Some(data)) = (expected, data.as_ref()) {
+            if &data.commitment() != root {
+                return Err("range source data mismatch");
+            }
+        }
+        let identity = data.as_ref().and_then(ProverData::source_identity);
         let committed = if let Some((owner, part)) = identity {
             let source = prepared_source(&owner, part, min, width, n)?;
             b.commit_ready_named(&source, &tables)

@@ -93,9 +93,6 @@ pub trait Runtime: Send + Sync {
     ) -> Result<(), Error> {
         Err(Error::InvalidParameters)
     }
-    fn source_identity(&self, _root: &Commitment) -> Result<Option<(Vec<u8>, u32)>, Error> {
-        Ok(None)
-    }
     fn global_binding(&self) -> Result<Vec<u8>, Error> {
         Ok(Vec::new())
     }

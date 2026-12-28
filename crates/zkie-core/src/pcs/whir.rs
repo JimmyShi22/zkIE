@@ -103,6 +103,7 @@ pub struct ProverData {
     commitment: RawCommitment,
     variables: usize,
     view: Option<batch::View>,
+    logical_source: Option<(Vec<u8>, u32)>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl ProverData {
@@ -113,6 +114,7 @@ impl ProverData {
             commitment: self.commitment.clone(),
             variables: self.variables,
             view: self.view.clone(),
+            logical_source: self.logical_source.clone(),
         }
     }
 }
@@ -382,6 +384,7 @@ impl Backend {
             commitment,
             variables: self.params.num_variables,
             view: None,
+            logical_source: None,
         };
         Ok((root, data))
     }

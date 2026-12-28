@@ -126,9 +126,11 @@ impl PolynomialRegistry {
             .iter()
             .position(|m| &m.0 == id)
             .ok_or("PCS member missing")?;
-        Ok(Some(
-            group.data.view(index).map_err(|_| "PCS view missing")?,
-        ))
+        let (root, data) = group.data.view(index).map_err(|_| "PCS view missing")?;
+        Ok(Some((
+            root,
+            data.with_source_identity(id.owner.as_bytes().to_vec(), id.part),
+        )))
     }
 
     pub fn views(
@@ -141,15 +143,24 @@ impl PolynomialRegistry {
         )>,
         &'static str,
     > {
-        self.state
-            .lock()
-            .map_err(|_| "PCS registry lock")?
-            .groups
-            .get(event)
-            .ok_or("unknown PCS group")?
+        let state = self.state.lock().map_err(|_| "PCS registry lock")?;
+        let group = state.groups.get(event).ok_or("unknown PCS group")?;
+        group
             .data
             .views()
             .map_err(|_| "PCS registry views")
+            .map(|views| {
+                views
+                    .into_iter()
+                    .zip(&group.public.members)
+                    .map(|((root, data), (id, _))| {
+                        (
+                            root,
+                            data.with_source_identity(id.owner.as_bytes().to_vec(), id.part),
+                        )
+                    })
+                    .collect()
+            })
     }
     pub fn release(&self) -> Result<Metrics, &'static str> {
         let mut state = self.state.lock().map_err(|_| "PCS registry lock")?;
