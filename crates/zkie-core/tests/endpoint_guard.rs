@@ -33,7 +33,7 @@ impl OpeningBoundary for Direct {
 mod support;
 use zkie_core::protocols::{division::endpoint_guard as guard, range};
 #[test]
-fn endpoint_and_remainder_are_bound() {
+fn endpoint_reuses_remainder_bit_and_rejects_bad_half() {
     let b = support::backend(Parameters {
         version: 1,
         num_variables: 5,
@@ -45,50 +45,13 @@ fn endpoint_and_remainder_are_bound() {
         endpoint: 12,
         shift: 4,
     };
-    let i = [0, 11, 12, 12].repeat(8);
-    let r = [15, 15, 8, 0].repeat(8);
-    let w = guard::compute(c, &i, &r).unwrap();
-    assert!(guard::compute(c, &[12], &[9]).is_err());
-    assert!(guard::compute(c, &[13], &[0]).is_err());
-    assert!(guard::compute(c, &[-1], &[0]).is_err());
-    assert!(guard::compute(c, &[0], &[16]).is_err());
-    let (ir, id) = b
-        .commit(
-            &i.iter().copied().map(range::signed).collect::<Vec<_>>(),
-            &mut b.context(),
-        )
-        .unwrap();
+    let flags = vec![1i64; 32];
+    let mut remainder = vec![8i64; 32];
+    let flag_table = flags.iter().copied().map(range::signed).collect::<Vec<_>>();
+    let (fr, fd) = b.commit(&flag_table, &mut b.context()).unwrap();
     let (rr, rd) = b
         .commit(
-            &r.iter().copied().map(range::signed).collect::<Vec<_>>(),
-            &mut b.context(),
-        )
-        .unwrap();
-    let rp = range::prove_bound(&Direct, &b, &rr, rd.clone(), &r, 0, 4, b"request").unwrap();
-    range::verify_bound(&Direct, &b, &rr, 0, 4, &rp, b"request").unwrap();
-    let (roots, data) = guard::commit(&b, &w).unwrap();
-    let p = guard::prove(
-        &Direct, &b, c, &ir, &id, &i, &rr, &rd, &roots, &data, &w, b"request",
-    )
-    .unwrap();
-    guard::verify(&Direct, &b, c, &ir, &rr, &roots, &p, b"request").unwrap();
-    assert!(guard::verify(&Direct, &b, c, &ir, &rr, &roots, &p, b"other").is_err());
-    assert!(guard::verify(
-        &Direct,
-        &b,
-        guard::Config { endpoint: 11, ..c },
-        &ir,
-        &rr,
-        &roots,
-        &p,
-        b"request"
-    )
-    .is_err());
-    let mut wrong_r = r.clone();
-    wrong_r[2] = 9;
-    let (wr, wd) = b
-        .commit(
-            &wrong_r
+            &remainder
                 .iter()
                 .copied()
                 .map(range::signed)
@@ -96,12 +59,38 @@ fn endpoint_and_remainder_are_bound() {
             &mut b.context(),
         )
         .unwrap();
-    assert!(guard::verify(&Direct, &b, c, &ir, &wr, &roots, &p, b"request").is_err());
-    let mut bad = guard::compute(c, &i, &r).unwrap();
-    bad.adjusted[2] = -1;
-    bad.slack[2] = 0;
-    let (br, bd) = guard::commit(&b, &bad).unwrap();
-    assert!(
-        guard::prove(&Direct, &b, c, &ir, &id, &i, &wr, &wd, &br, &bd, &bad, b"request").is_err()
-    );
+    let (rp, bits) =
+        range::prove_shared_bound(&Direct, &b, &rr, rd.clone(), &remainder, 0, 4, b"request")
+            .unwrap();
+    range::verify_bound(&Direct, &b, &rr, 0, 4, &rp, b"request").unwrap();
+    let w = guard::compute_bits(c, &flags, &remainder).unwrap();
+    let (roots, data) = guard::commit_bits(&b, &w).unwrap();
+    let p = guard::prove_bits(
+        &Direct, &b, c, &fr, &fd, &flags, &rr, &rd, &bits, &roots, &data, &w, b"request",
+    )
+    .unwrap();
+    guard::verify_bits(&Direct, &b, c, &fr, &rr, &rp, &roots, &p, b"request").unwrap();
+    assert!(guard::verify_bits(&Direct, &b, c, &fr, &rr, &rp, &roots, &p, b"other").is_err());
+    remainder[0] = 9;
+    assert!(guard::compute_bits(c, &flags, &remainder).is_err());
+    let (br, bd) = b
+        .commit(
+            &remainder
+                .iter()
+                .copied()
+                .map(range::signed)
+                .collect::<Vec<_>>(),
+            &mut b.context(),
+        )
+        .unwrap();
+    let (_, bad_bits) =
+        range::prove_shared_bound(&Direct, &b, &br, bd.clone(), &remainder, 0, 4, b"request")
+            .unwrap();
+    let mut bad = guard::compute_bits(c, &flags, &vec![8; 32]).unwrap();
+    bad.low[0] = 1;
+    let (broots, bdata) = guard::commit_bits(&b, &bad).unwrap();
+    assert!(guard::prove_bits(
+        &Direct, &b, c, &fr, &fd, &flags, &br, &bd, &bad_bits, &broots, &bdata, &bad, b"request"
+    )
+    .is_err());
 }

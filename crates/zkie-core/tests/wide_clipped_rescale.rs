@@ -108,7 +108,7 @@ fn wide_integer_relation_closes_to_source_and_rejects_changes() {
         &Direct, &rows, &tensor, &map, c, &rc, &rd, &rw, &rr, &rdata, &roots, &data, &w, b"request",
     )
     .unwrap();
-    let verified = wide::verify(
+    let verified = wide::verify_unchecked_for_research(
         &Direct, &rows, &tensor, &map, c, &rc, &rr, &roots, &p, b"request",
     )
     .unwrap();
@@ -117,10 +117,11 @@ fn wide_integer_relation_closes_to_source_and_rejects_changes() {
         claim.value,
         public::evaluate(&claim.point, |i| range::signed(xs[i])).unwrap()
     );
-    assert!(
-        wide::verify(&Direct, &rows, &tensor, &map, c, &rc, &rr, &roots, &p, b"wrong").is_err()
-    );
-    assert!(wide::verify(
+    assert!(wide::verify_unchecked_for_research(
+        &Direct, &rows, &tensor, &map, c, &rc, &rr, &roots, &p, b"wrong"
+    )
+    .is_err());
+    assert!(wide::verify_unchecked_for_research(
         &Direct,
         &rows,
         &tensor,
@@ -137,9 +138,10 @@ fn wide_integer_relation_closes_to_source_and_rejects_changes() {
     )
     .is_err());
     let wrong = AxisMap::new(6, vec![0, 2, 3, 4, 5]).unwrap();
-    assert!(
-        wide::verify(&Direct, &rows, &tensor, &wrong, c, &rc, &rr, &roots, &p, b"request").is_err()
-    );
+    assert!(wide::verify_unchecked_for_research(
+        &Direct, &rows, &tensor, &wrong, c, &rc, &rr, &roots, &p, b"request"
+    )
+    .is_err());
     let mut invalid = w.clone();
     invalid.remainder[0] = (a - 1) as i64;
     let (br, bd) = wide::commit(&tensor, &invalid).unwrap();
@@ -148,7 +150,10 @@ fn wide_integer_relation_closes_to_source_and_rejects_changes() {
         b"request",
     ) {
         Ok((bp, bc)) => assert!(
-            wide::verify(&Direct, &rows, &tensor, &map, c, &rc, &rr, &br, &bp, b"request").is_err()
+            wide::verify_unchecked_for_research(
+                &Direct, &rows, &tensor, &map, c, &rc, &rr, &br, &bp, b"request"
+            )
+            .is_err()
                 || bc.value != public::evaluate(&bc.point, |i| range::signed(xs[i])).unwrap()
         ),
         Err(_) => {}
@@ -230,7 +235,7 @@ fn wide_index_is_bound_to_heterogeneous_lookup() {
     .unwrap();
     assert_eq!(
         claim,
-        wide::verify(
+        wide::verify_unchecked_for_research(
             &Direct,
             &rows,
             &tensor,
@@ -267,7 +272,22 @@ fn wide_index_is_bound_to_heterogeneous_lookup() {
         value: vd,
         table: td,
     };
-    let lp = lookup::prove_heterogeneous(
+    let flags = w
+        .flag
+        .iter()
+        .copied()
+        .map(range::signed)
+        .collect::<Vec<_>>();
+    let tag = lookup::TaggedWitness {
+        statement: lookup::TaggedStatement {
+            flag: &roots.flag,
+            valid_length: 13,
+            endpoint: 12,
+        },
+        flag_data: &data.flag,
+        flag_values: &flags,
+    };
+    let lp = lookup::prove_tagged_heterogeneous(
         &Direct,
         &tensor,
         &table_backend,
@@ -277,17 +297,51 @@ fn wide_index_is_bound_to_heterogeneous_lookup() {
         &values,
         &table,
         b"lookup-request",
+        &tag,
     )
     .unwrap();
-    lookup::verify_heterogeneous(
+    let receipt = lookup::verify_tagged_heterogeneous(
         &Direct,
         &tensor,
         &table_backend,
         &lookup_roots,
         &lp,
         b"lookup-request",
+        &tag.statement,
     )
     .unwrap();
+    assert_eq!(
+        claim,
+        wide::verify(
+            &Direct,
+            &rows,
+            &tensor,
+            &map,
+            config,
+            &row_root,
+            &lr,
+            &roots,
+            &proof,
+            b"lookup-request",
+            &receipt
+        )
+        .unwrap()
+    );
+    let wrong_tensor = mk(7);
+    assert!(wide::verify(
+        &Direct,
+        &rows,
+        &wrong_tensor,
+        &map,
+        config,
+        &row_root,
+        &lr,
+        &roots,
+        &proof,
+        b"lookup-request",
+        &receipt
+    )
+    .is_err());
     let mut wrong = values.clone();
     wrong[0] += Scalar::new(1);
     let (wr, wd) = tensor.commit(&wrong, &mut tensor.context()).unwrap();
@@ -301,7 +355,7 @@ fn wide_index_is_bound_to_heterogeneous_lookup() {
         value: wd,
         table: lookup_data.table.clone(),
     };
-    assert!(lookup::prove_heterogeneous(
+    assert!(lookup::prove_tagged_heterogeneous(
         &Direct,
         &tensor,
         &table_backend,
@@ -310,7 +364,8 @@ fn wide_index_is_bound_to_heterogeneous_lookup() {
         &indices,
         &wrong,
         &table,
-        b"lookup-request"
+        b"lookup-request",
+        &tag
     )
     .is_err());
 }

@@ -117,26 +117,32 @@ pub fn prove(
     binding: &[u8],
 ) -> Result<Proof, &'static str> {
     let scope = scoped(binding)?;
-    let vr = range::prove_bound(
-        boundary,
-        tensor,
-        &roots.value,
-        data.value.clone(),
-        values,
-        0,
-        2,
-        &scope,
-    )?;
-    let gr = range::prove_bound(
-        boundary,
-        tensor,
-        &roots.gap,
-        data.gap.clone(),
-        gaps,
-        0,
-        2,
-        &scope,
-    )?;
+    let vr = {
+        let _scope = crate::metrics::Scope::new("tail-high");
+        range::prove_bound(
+            boundary,
+            tensor,
+            &roots.value,
+            data.value.clone(),
+            values,
+            0,
+            2,
+            &scope,
+        )?
+    };
+    let gr = {
+        let _scope = crate::metrics::Scope::new("tail-gap");
+        range::prove_bound(
+            boundary,
+            tensor,
+            &roots.gap,
+            data.gap.clone(),
+            gaps,
+            0,
+            2,
+            &scope,
+        )?
+    };
     let equation = affine::prove(
         boundary,
         tensor,
@@ -168,8 +174,14 @@ pub fn verify(
     binding: &[u8],
 ) -> Result<(), &'static str> {
     let scope = scoped(binding)?;
-    range::verify_bound(boundary, tensor, &roots.value, 0, 2, &p.value_range, &scope)?;
-    range::verify_bound(boundary, tensor, &roots.gap, 0, 2, &p.gap_range, &scope)?;
+    {
+        let _scope = crate::metrics::Scope::new("tail-high");
+        range::verify_bound(boundary, tensor, &roots.value, 0, 2, &p.value_range, &scope)?;
+    }
+    {
+        let _scope = crate::metrics::Scope::new("tail-gap");
+        range::verify_bound(boundary, tensor, &roots.gap, 0, 2, &p.gap_range, &scope)?;
+    }
     affine::verify(
         boundary,
         tensor,

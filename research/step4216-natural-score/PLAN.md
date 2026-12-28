@@ -1,7 +1,7 @@
 # Natural Score contract and joint Softmax range work
 
 Baseline: 4bc5b3f3a8f2979a64ca3a9727b9baaf36af2bb7.
-Status: mathematical/interface investigation; production code unchanged.
+Status: candidate implementation and local tests; final-source acceptance pending.
 
 1. Establish integer bounds for signed29 Q/K, the native row C representation,
    bounded tail decomposition and the joint rounded/clipped relation.
@@ -21,4 +21,4 @@ Status: mathematical/interface investigation; production code unchanged.
 Architecture precheck: existing workspace and directory inventory reviewed.
 Core owns reusable relations; Graph owns operator/data binding; Models own
 instance contracts; Engine remains generic. Existing research and proofs stay
-unchanged. No production Score bounds or constraints have yet been removed.
+unchanged. The candidate removes the redundant Score/Delta/Index checks only after binding the replacement relations; acceptance remains pending.

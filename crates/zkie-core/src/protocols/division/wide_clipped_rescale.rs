@@ -1,6 +1,7 @@
-//! Research-only wide signed clipped rescale composition.
+//! Bounded wide signed clipped rescale with native row witnesses.
 //! Source Score and returned masked-score claim must be authenticated by the caller.
-//! The Lookup must bind the returned index root and authenticated table.
+//! The caller MUST verify a tagged Lookup binding the index and endpoint flag
+//! roots to the authenticated table before using the returned source claim.
 use crate::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use crate::protocols::{
     arithmetic::{affine, affine_broadcast, pointwise_product as product},
@@ -47,6 +48,7 @@ impl Config {
 #[derive(Clone)]
 pub struct Witness {
     pub index: Vec<i64>,
+    pub flag: Vec<i64>,
     pub k: Vec<i64>,
     pub gap: Vec<i64>,
     pub low: Vec<i64>,
@@ -56,6 +58,7 @@ pub struct Witness {
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Roots {
     pub index: Commitment,
+    pub flag: Commitment,
     pub k: Commitment,
     pub gap: Commitment,
     pub low: Commitment,
@@ -64,6 +67,7 @@ pub struct Roots {
 }
 pub struct Data {
     pub index: ProverData,
+    pub flag: ProverData,
     pub k: ProverData,
     pub gap: ProverData,
     pub low: ProverData,
@@ -76,8 +80,8 @@ pub struct Proof {
     k_bound: bound::Proof,
     low: range::Proof,
     remainder: range::Proof,
-    endpoint_roots: endpoint::Roots,
-    endpoint: endpoint::Proof,
+    endpoint_roots: endpoint::BitRoots,
+    endpoint: endpoint::BitGuard,
     tail: affine::Proof,
     zero: product::VirtualProof,
     source: affine_broadcast::Proof,
@@ -91,6 +95,7 @@ pub fn compute(
     let (b, a, l, _) = c.validate()?;
     let mut w = Witness {
         index: vec![],
+        flag: vec![],
         k: vec![],
         gap: vec![],
         low: vec![],
@@ -115,6 +120,7 @@ pub fn compute(
             return Err("wide clipped derived bound");
         }
         w.index.push(i as i64);
+        w.flag.push(i64::from(i == i128::from(c.cutoff)));
         w.k.push(k as i64);
         w.gap.push((j - k) as i64);
         w.low.push(t as i64);
@@ -138,6 +144,7 @@ pub fn commit(b: &Backend, w: &Witness) -> Result<(Roots, Data), &'static str> {
         .map_err(|_| "wide clipped commit")
     };
     let (index, id) = commit(&w.index)?;
+    let (flag, fd) = commit(&w.flag)?;
     let (k, kd) = commit(&w.k)?;
     let (gap, gd) = commit(&w.gap)?;
     let (low, ld) = commit(&w.low)?;
@@ -146,6 +153,7 @@ pub fn commit(b: &Backend, w: &Witness) -> Result<(Roots, Data), &'static str> {
     Ok((
         Roots {
             index,
+            flag,
             k,
             gap,
             low,
@@ -154,6 +162,7 @@ pub fn commit(b: &Backend, w: &Witness) -> Result<(Roots, Data), &'static str> {
         },
         Data {
             index: id,
+            flag: fd,
             k: kd,
             gap: gd,
             low: ld,
@@ -168,7 +177,7 @@ fn scope(c: Config, binding: &[u8]) -> Result<Vec<u8>, &'static str> {
         return Err("wide clipped binding");
     }
     let mut out = binding.to_vec();
-    out.extend_from_slice(b"zkie-wide-clipped-rescale-research-v1");
+    out.extend_from_slice(b"zkie-wide-clipped-rescale-v1");
     out.extend_from_slice(&bincode::serialize(&c).map_err(|_| "wide clipped config")?);
     Ok(out)
 }
@@ -225,7 +234,16 @@ fn zero(
         b"wide-clipped-config",
         &bincode::serialize(&c).map_err(|_| "wide clipped config")?,
     );
-    for root in [row, &r.index, &r.k, &r.gap, &r.low, &r.remainder, &r.tail] {
+    for root in [
+        row,
+        &r.index,
+        &r.flag,
+        &r.k,
+        &r.gap,
+        &r.low,
+        &r.remainder,
+        &r.tail,
+    ] {
         b.bind_commitment(root, &mut ctx)
             .map_err(|_| "wide clipped root")?;
     }
@@ -253,6 +271,7 @@ pub fn prove(
     w: &Witness,
     binding: &[u8],
 ) -> Result<(Proof, Evaluation), &'static str> {
+    let _scope = crate::metrics::Scope::new("wide-clipped-rescale");
     let (_, _, _, lowbits) = c.validate()?;
     let bind = scope(c, binding)?;
     let row_cfg = limb::Config {
@@ -293,41 +312,48 @@ pub fn prove(
         &w.gap,
         &bind,
     )?;
-    let low = range::prove_bound(
-        boundary,
-        tensor,
-        &r.low,
-        d.low.clone(),
-        &w.low,
-        0,
-        lowbits,
-        &bind,
-    )?;
-    let remainder = range::prove_bound(
-        boundary,
-        tensor,
-        &r.remainder,
-        d.remainder.clone(),
-        &w.remainder,
-        0,
-        c.shift,
-        &bind,
-    )?;
+    let low = {
+        let _scope = crate::metrics::Scope::new("tail-low");
+        range::prove_bound(
+            boundary,
+            tensor,
+            &r.low,
+            d.low.clone(),
+            &w.low,
+            0,
+            lowbits,
+            &bind,
+        )?
+    };
+    let (remainder, remainder_bits) = {
+        let _scope = crate::metrics::Scope::new("remainder");
+        range::prove_shared_bound(
+            boundary,
+            tensor,
+            &r.remainder,
+            d.remainder.clone(),
+            &w.remainder,
+            0,
+            c.shift,
+            &bind,
+        )?
+    };
     let ec = endpoint::Config {
         endpoint: c.cutoff,
         shift: c.shift,
     };
-    let ew = endpoint::compute(ec, &w.index, &w.remainder)?;
-    let (er, ed) = endpoint::commit(tensor, &ew)?;
-    let ep = endpoint::prove(
+    let ew = endpoint::compute_bits(ec, &w.flag, &w.remainder)?;
+    let (er, ed) = endpoint::commit_bits(tensor, &ew)?;
+    let ep = endpoint::prove_bits(
         boundary,
         tensor,
         ec,
-        &r.index,
-        &d.index,
-        &w.index,
+        &r.flag,
+        &d.flag,
+        &w.flag,
         &r.remainder,
         &d.remainder,
+        &remainder_bits,
         &er,
         &ed,
         &ew,
@@ -394,7 +420,48 @@ pub fn verify(
     r: &Roots,
     p: &Proof,
     binding: &[u8],
+    receipt: &crate::protocols::lookup::logup_indexed::TaggedReceipt<'_>,
 ) -> Result<Evaluation, &'static str> {
+    let endpoint = usize::try_from(c.cutoff).map_err(|_| "wide clipped cutoff")?;
+    if !receipt.matches(tensor, &r.index, &r.flag, endpoint, binding) {
+        return Err("wide clipped lookup receipt");
+    }
+    verify_inner(
+        boundary, rows, tensor, map, c, row, row_roots, r, p, binding,
+    )
+}
+#[cfg(feature = "research-test-hooks")]
+#[allow(clippy::too_many_arguments)]
+pub fn verify_unchecked_for_research(
+    boundary: &impl OpeningBoundary,
+    rows: &Backend,
+    tensor: &Backend,
+    map: &AxisMap,
+    c: Config,
+    row: &Commitment,
+    row_roots: &limb::Roots,
+    r: &Roots,
+    p: &Proof,
+    binding: &[u8],
+) -> Result<Evaluation, &'static str> {
+    verify_inner(
+        boundary, rows, tensor, map, c, row, row_roots, r, p, binding,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+fn verify_inner(
+    boundary: &impl OpeningBoundary,
+    rows: &Backend,
+    tensor: &Backend,
+    map: &AxisMap,
+    c: Config,
+    row: &Commitment,
+    row_roots: &limb::Roots,
+    r: &Roots,
+    p: &Proof,
+    binding: &[u8],
+) -> Result<Evaluation, &'static str> {
+    let _scope = crate::metrics::Scope::new("wide-clipped-rescale");
     let (_, _, _, lowbits) = c.validate()?;
     let bind = scope(c, binding)?;
     limb::verify(
@@ -423,25 +490,32 @@ pub fn verify(
         &p.k_bound,
         &bind,
     )?;
-    range::verify_bound(boundary, tensor, &r.low, 0, lowbits, &p.low, &bind)?;
-    range::verify_bound(
-        boundary,
-        tensor,
-        &r.remainder,
-        0,
-        c.shift,
-        &p.remainder,
-        &bind,
-    )?;
-    endpoint::verify(
+    {
+        let _scope = crate::metrics::Scope::new("tail-low");
+        range::verify_bound(boundary, tensor, &r.low, 0, lowbits, &p.low, &bind)?;
+    }
+    {
+        let _scope = crate::metrics::Scope::new("remainder");
+        range::verify_bound(
+            boundary,
+            tensor,
+            &r.remainder,
+            0,
+            c.shift,
+            &p.remainder,
+            &bind,
+        )?;
+    }
+    endpoint::verify_bits(
         boundary,
         tensor,
         endpoint::Config {
             endpoint: c.cutoff,
             shift: c.shift,
         },
-        &r.index,
+        &r.flag,
         &r.remainder,
+        &p.remainder,
         &p.endpoint_roots,
         &p.endpoint,
         &bind,

@@ -1,7 +1,7 @@
 # Natural Score and bounded joint rescale: integer obligations
 
-Status: conditional derivation and research-gated component prototypes, not an
-accepted full-model proof. Production remains at the baseline.
+Status: candidate integrated into the Model; the final frozen-source Model
+proofs, full regression, independent replays and performance are pending.
 No claimed performance result follows from this note.
 
 ## Score and representation
@@ -72,26 +72,26 @@ half-offset rounding and the tails. It does not implement their proof.
 ## Table and endpoint obligations
 
 The currently implemented heterogeneous indexed Lookup explicitly requires
-its caller to constrain legal indices and padding. Removing Index Range
-without replacing that obligation is not part of this checkpoint. A future
-actual-row/endpoint extension must bind the actual prefix length, reject
-padded rows, and bind any endpoint flag to I=K. Existing remainder bits may
-then support R<=h; an unconstrained endpoint flag is insufficient.
+its caller to constrain legal indices and padding. The new tagged heterogeneous path binds the valid prefix, the endpoint, the
+query flag root and the table root before challenges. It checks query tuples
+(index, value, 1, flag) against table tuples (index, value, valid, endpoint).
+The verifier owns both public table tags. The original untagged API retains
+its original caller obligation to constrain indices and padding.
 
 ## Compatibility and remaining work
 
 For old legal active Score inputs and the same C, deterministic integer
 indices and EXP values are unchanged. Masked sentinel changes are intentional
 intermediate differences, not automatically output differences: the graph
-must still prove Mask and active-row normalization. This statement has not
-been checked on the real model in this checkpoint.
+must still prove Mask and active-row normalization. The 60-token integer inference comparison passed on an intermediate source;
+final-source full-model tests are still pending.
 
-Remaining implementation includes row decomposition constraints, the tensor
-borrow/high-part binding, endpoint and actual-row Lookup obligations, Virtual
-Claim routing, safe host arithmetic, frozen identity updates and per-range
-metrics. No Score/Delta/Index checks have been removed. No final source
-candidate, T64/T512 execution, independent proof replay, Workspace regression,
-or performance comparison has yet been produced for this new contract.
+The candidate implements row decomposition, tensor high-part binding, tagged
+Lookup endpoint and valid-prefix constraints, bit reuse, and Virtual Claim
+routing. The Q/K ranges remain; the separate Score, Delta and Index ranges are
+removed from the candidate path. No final-source T64/T512 proof, independent
+replay, Workspace regression, or end-to-end performance comparison has yet
+been produced for this new contract.
 
 ## Native row bounded decomposition prototype
 
@@ -105,7 +105,7 @@ field element is bound by C=c+B*h0+2B*h1-B. The declared signed interval has
 width 2B+E<p, hence has a unique field representation. The source must still
 be authenticated and its graph claim closed by the caller.
 
-The component is an isolated prototype and is not called by the Model. Its
+At the earlier checkpoint the component was isolated from the Model. Its
 small native-domain test checks both endpoints, just-outside values, altered
 source/configuration/request, contradictory high bits, and a self-consistent
 upper-bound violation. This does not establish the remaining k<=j tensor
@@ -119,13 +119,13 @@ range constrained to [0,3], and the independently verified row component
 requires h0,h1 to be disjoint bits. Therefore the affine residual lies in
 [-6,2], so field equality lifts to integer equality and establishes k<=j.
 The axis mapping, roots and request binding are included in the relation.
-Its test composes both prototypes and checks a changed row mapping, request
+The earlier test composed both prototypes and checked a changed row mapping, request
 and a tensor high limb above its row value. The caller must verify the row
 proof and authenticate all roots; this test does not close a Model graph.
 
 ## Endpoint guard prototype
 
-A research-gated generic component supplies a conservative alternative before
+The earlier research-gated generic component supplied a conservative alternative before
 Lookup endpoint-marker support exists. It proves index and K-index in
 nonnegative bounded intervals, binds their sum to K, and binds a Boolean flag
 to whether K-index is zero using a field inverse relation. With an independently
@@ -133,23 +133,21 @@ verified remainder range, it proves flag*(h-R)=s for nonnegative bounded s.
 When the flag is one, the authenticated remainder lies in [0,2h), so both
 h-R and s lie strictly inside (-p,p), enforcing R<=h. This retains explicit
 index and distance ranges, adds witness commitments and product proofs, and
-has not been benchmarked. It is not the requested Lookup marker optimization,
-is not wired into Softmax, and does not by itself prove the remainder range.
-The component test covers both sides of the half endpoint, changed root,
+has not been benchmarked. That initial alternative did not implement the Lookup marker optimization or
+prove the remainder range; it is preserved in local checkpoint f20317e.
+The earlier component test covered both sides of the half endpoint, changed root,
 configuration and request, including a committed invalid remainder.
 
 ## Wide clipped-rescale prototype
 
-The research-feature-only composition now joins the bounded native row
+The initial research-feature-only composition joined the bounded native row
 decomposition, row-to-tensor high-limb comparison, low-tail and remainder
 ranges, explicit endpoint guard, tail reconstruction and complementarity,
 and a virtual affine reduction to a masked-score claim. The caller must bind
 that returned claim to the authenticated masked Score producer. Its index
 root can be shared with the existing heterogeneous Lookup, whose actual table
-root remains the caller's responsibility. The current endpoint guard keeps
-index and distance ranges and introduces additional commitments: no savings
-or performance result is asserted. It does not yet integrate the published
-Model, Score static contract, public mask or real EXP table configuration.
+root remains the caller's responsibility. That initial endpoint guard kept index and distance ranges and introduced
+additional commitments; it did not establish a net performance result.
 
 A small component test compared the returned MLE claim to the integer source,
 including a difference below i64::MIN, and checked request, configuration,
@@ -159,7 +157,7 @@ component tests, not independent Model verification or full Claim closure.
 
 ## Synthetic Graph lookup adapter and local measurement
 
-A research-gated Graph adapter shares the prototype's bounded index root with
+The earlier research-gated Graph adapter shared the prototype's bounded index root with
 the existing heterogeneous Lookup and binds its config, request and expected
 table root. The enclosing caller still has to authenticate the table contents,
 C padding, and the returned masked-score claim. A synthetic Q10 table test
@@ -171,7 +169,39 @@ old clipped-rescale alone at 3.202650 s and 720700 B, and the wide prototype
 including row decomposition and source-claim binding at 3.389449 s and
 1622462 B. Their scopes differ, and neither includes the full model or Score
 range removal, so these values do not establish the net speedup or regression.
-Raw component64.log and the two preliminary compilation errors are retained
-with the internal evidence. The component harness initially had an unclosed
+Raw component64.log is retained with the internal evidence; the preliminary
+compiler errors were recorded in the session output. The component harness initially had an unclosed
 delimiter and then a moved-value compilation error; both were corrected before
 the successful run.
+
+## Integrated tagged Lookup and endpoint bit reuse
+
+The tagged Lookup binds index, value, endpoint-flag, table and multiplicity
+commitments before deriving independent random compression challenges for
+the value, valid-row tag and endpoint tag. On the Boolean table domain the
+valid tag is 1 exactly for indices below the frozen table length; the endpoint
+tag is 1 exactly at K. The query valid tag is 1. A verified lookup therefore
+authenticates the index prefix and the flag relation under the existing LogUp
+argument's random-challenge assumptions. For any fixed unequal tuple, if one
+coefficient differs, an independent uniform compression challenge gives a
+per-pair collision probability of 1/p. This is a conditional statement about
+the composition; it is not a claim of an end-to-end security level.
+
+The verifier returns an opaque receipt tied to the query backend parameters,
+index root, flag root, prefix, endpoint and request binding. The wide relation
+requires that receipt before returning the masked-score claim. The enclosing
+Graph must still close that claim against its public-mask and Score producers.
+
+The remainder range proof supplies its actual high bit via the existing bit
+slice relation. Write R=h*r_high+r_low, with the authenticated bit and
+0<=r_low<h implied by the same decomposition. The component binds that split
+and proves both=flag*r_high and both*r_low=0. Since flag and r_high are bits
+and 0<=r_low<h<p, the latter field equation is the integer condition required
+for flag=1 => R<=h. It does not add an index or endpoint-slack range proof.
+The query table tag is authenticated by the same tagged Lookup; it is not a
+free witness. Missing tag, row, mask, table, remainder or source binding is
+not an acceptable substitute for the complete Model proof.
+
+All source/intermediate configurations, model and DAG identities change.
+The frozen input/weight/table digests, exact output comparisons, old proof
+rejection and final test logs must be checked on the completed source.

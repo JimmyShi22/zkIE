@@ -293,3 +293,178 @@ fn heterogeneous_query_and_table_domains() {
         .is_err());
     }
 }
+
+#[test]
+fn tagged_prefix_lookup_binds_endpoint_and_rejects_padding() {
+    use zkie_core::protocols::lookup::logup_indexed as lookup;
+    let mk = |n| {
+        support::backend(Parameters {
+            version: 1,
+            num_variables: n,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap()
+    };
+    let query = mk(6);
+    let table_backend = mk(5);
+    let valid_length = 21usize;
+    let endpoint = 20usize;
+    let table = (0..32)
+        .map(|i| Scalar::new((i * 3) as u64))
+        .collect::<Vec<_>>();
+    let indices = (0..64).map(|i| i % valid_length).collect::<Vec<_>>();
+    let values = indices.iter().map(|&i| table[i]).collect::<Vec<_>>();
+    let flags = indices
+        .iter()
+        .map(|&i| Scalar::new(u64::from(i == endpoint)))
+        .collect::<Vec<_>>();
+    let idx = indices
+        .iter()
+        .map(|&i| Scalar::new(i as u64))
+        .collect::<Vec<_>>();
+    let (ir, id) = query.commit(&idx, &mut query.context()).unwrap();
+    let (vr, vd) = query.commit(&values, &mut query.context()).unwrap();
+    let (fr, fd) = query.commit(&flags, &mut query.context()).unwrap();
+    let (tr, td) = table_backend
+        .commit(&table, &mut table_backend.context())
+        .unwrap();
+    let roots = lookup::Roots {
+        index: ir,
+        value: vr,
+        table: tr,
+    };
+    let data = lookup::Data {
+        index: id,
+        value: vd,
+        table: td,
+    };
+    let tag = lookup::TaggedStatement {
+        flag: &fr,
+        valid_length,
+        endpoint,
+    };
+    let witness = lookup::TaggedWitness {
+        statement: tag,
+        flag_data: &fd,
+        flag_values: &flags,
+    };
+    let mut p = lookup::prove_tagged_heterogeneous(
+        &Direct,
+        &query,
+        &table_backend,
+        &roots,
+        &data,
+        &indices,
+        &values,
+        &table,
+        b"tagged",
+        &witness,
+    )
+    .unwrap();
+    lookup::verify_tagged_heterogeneous(
+        &Direct,
+        &query,
+        &table_backend,
+        &roots,
+        &p,
+        b"tagged",
+        &witness.statement,
+    )
+    .unwrap();
+    assert!(lookup::verify_tagged_heterogeneous(
+        &Direct,
+        &query,
+        &table_backend,
+        &roots,
+        &p,
+        b"wrong",
+        &witness.statement
+    )
+    .is_err());
+    p.research_shift_flag_value(Scalar::new(1));
+    assert!(lookup::verify_tagged_heterogeneous(
+        &Direct,
+        &query,
+        &table_backend,
+        &roots,
+        &p,
+        b"tagged",
+        &witness.statement
+    )
+    .is_err());
+    p.research_shift_flag_value(-Scalar::new(1));
+    let changed = lookup::TaggedStatement {
+        flag: &fr,
+        valid_length: 20,
+        endpoint: 19,
+    };
+    assert!(lookup::verify_tagged_heterogeneous(
+        &Direct,
+        &query,
+        &table_backend,
+        &roots,
+        &p,
+        b"tagged",
+        &changed
+    )
+    .is_err());
+    let (wrong_flag, _) = query
+        .commit(&vec![Scalar::new(0); 64], &mut query.context())
+        .unwrap();
+    let changed = lookup::TaggedStatement {
+        flag: &wrong_flag,
+        valid_length,
+        endpoint,
+    };
+    assert!(lookup::verify_tagged_heterogeneous(
+        &Direct,
+        &query,
+        &table_backend,
+        &roots,
+        &p,
+        b"tagged",
+        &changed
+    )
+    .is_err());
+    let mut invalid = indices.clone();
+    invalid[0] = valid_length;
+    assert!(lookup::prove_tagged_heterogeneous(
+        &Direct,
+        &query,
+        &table_backend,
+        &roots,
+        &data,
+        &invalid,
+        &values,
+        &table,
+        b"tagged",
+        &witness
+    )
+    .is_err());
+    let mut wrong_flags = flags.clone();
+    wrong_flags[0] = Scalar::new(1);
+    let (wf, wfd) = query.commit(&wrong_flags, &mut query.context()).unwrap();
+    let bad = lookup::TaggedWitness {
+        statement: lookup::TaggedStatement {
+            flag: &wf,
+            valid_length,
+            endpoint,
+        },
+        flag_data: &wfd,
+        flag_values: &wrong_flags,
+    };
+    assert!(lookup::prove_tagged_heterogeneous(
+        &Direct,
+        &query,
+        &table_backend,
+        &roots,
+        &data,
+        &indices,
+        &values,
+        &table,
+        b"tagged",
+        &bad
+    )
+    .is_err());
+}

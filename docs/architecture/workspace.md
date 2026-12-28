@@ -222,7 +222,7 @@ GELU range layout derives from authenticated instance input bounds and encodes e
 
 ### Configured attention operand contracts
 
-Q/K signed range width is an explicit model instance parameter, independent of Q24/Q51 scale. The Score contract remains the Softmax input contract. If the configured operand envelope is wider, Graph `node/data_node/bounded_claim` composes existing Core range and merge relations to enforce the exact inclusive output interval, returning a pending claim for producer reduction. Core range chunks preserve native input domains above20 variables using individual bit planes; this is a capacity rule, not a security setting. Configuration and relation versions bind the changed proof path.
+Q/K signed range width is an explicit model instance parameter, independent of Q24/Q51 scale. The Score contract is derived from the configured Q/K ranges and checked MatMul inner dimension; the same frozen bound is used by Softmax. Authenticated Q/K ranges and the exact MatMul relation establish that contract without a separate Score range proof. Core range chunks preserve native input domains above20 variables using individual bit planes; this is a capacity rule, not a security setting. Configuration and relation versions bind the changed proof path.
 
 ## LayerNorm native-row relations
 
@@ -239,12 +239,17 @@ semantics. Research comparisons remain under research/step4216-single-block.
 The real model already owns explicit ModelParameters.security/pow fields, bound to definition/DAG/publication identities. Derived Core PCS domains inherit them and the shared execution resources. Research-only constructor diagnostics and the real-model test fixture support fixed-parameter execution/replay comparisons; they do not select a different backend, change operator relations, or certify end-to-end security. See research/step4216-whir-parameters for actual acceptance and performance results.
 
 
-### Joint clipped rescale composition
+### Wide Score and tagged clipped rescale
 
-Core protocols/division/clipped_rescale.rs composes the existing range, affine
-and product relations without a separately committed quotient. The causal
-Softmax Graph adapter binds Delta to Score/C and the returned index to the
-authenticated EXP table. The explicit nonpositive Delta and nonnegative index
-checks remain; their integer implications exclude padded table rows. See
-research/step4216-score-softmax-range/RELATIONS.md for exact premises and
-retained obligations. The existing inclusive Score contract is unchanged.
+The Score interval is derived from the frozen Q/K operand bounds and checked
+MatMul dimensions. The Softmax instance separately freezes the C upper margin.
+Core composes a native row bounded-limb relation, row-to-tensor high-limb
+binding and a wide clipped-rescale relation. Its masked-score claim remains
+pending until Graph routes it through the public mask to the Score producer.
+A tagged heterogeneous Lookup authenticates the valid table prefix and the
+endpoint flag; a backend- and request-bound receipt is required before the
+wide relation returns its claim. The endpoint check reuses the existing
+remainder range bit plane. Other callers of the original untagged Lookup must
+continue to constrain indices and padding themselves. See
+research/step4216-natural-score/MATHEMATICS.md for the exact premises and
+remaining validation status.

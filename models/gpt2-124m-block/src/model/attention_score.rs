@@ -10,9 +10,8 @@ use zkie_graph::node::op_node::{
 use zkie_graph::numeric::contract::ProofDagId;
 const WIDTH: u8 = 28;
 const B: i64 = 1 << (WIDTH - 1);
-const SCORE_LIMIT: i64 = zkie_graph::node::op_node::causal_softmax::SCORE_BOUND;
 const HEADS: usize = 12;
-const FEATURES: usize = 64;
+const FEATURES: usize = crate::config::parameters::GPT2_HEAD_DIMENSION;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output(pub Vec<i64>);
 pub struct Statement {
@@ -59,7 +58,6 @@ pub struct Proof {
     score: Option<matproof::TensorProof>,
     virtual_score: Option<matproof::VirtualTensorProof>,
     ranges: Option<matproof::TensorRangeProof>,
-    output_bounds: Option<zkie_graph::node::data_node::bounded_claim::Proof>,
     views: Vec<zkie_graph::node::data_node::tensor_view::Proof>,
     merges: Vec<zkie_engine::execution::claims::Reduction>,
 }
@@ -310,11 +308,8 @@ impl AttentionScoreComponent {
         };
         cfg.right_range = cfg.left_range;
         let mat = BatchedMatMul::new(cfg)?;
-        if mat.accumulator_abs() + i128::from(SCORE_LIMIT)
-            > zkie_graph::numeric::contract::CENTERED_MAX
-        {
-            return Err("score equality capacity");
-        }
+        // The virtual Score is derived directly from the authenticated input
+        // intervals. BatchedMatMul::new already checks its integer capacity.
         self.mat = mat;
         self.operand_bits = bits;
         Ok(())
@@ -437,7 +432,7 @@ impl<'a> View<'a> {
         if output
             .0
             .iter()
-            .any(|&v| i128::from(v).abs() > i128::from(SCORE_LIMIT))
+            .any(|&v| i128::from(v).abs() > self.mat.accumulator_abs())
         {
             return Err("score output contract");
         }
@@ -501,7 +496,6 @@ impl<'a> View<'a> {
             score: Some(score),
             virtual_score: None,
             ranges: Some(ranges),
-            output_bounds: None,
             views,
             merges,
         })
@@ -711,7 +705,6 @@ impl<'a> View<'a> {
                 score: Some(score),
                 virtual_score: None,
                 ranges: Some(ranges),
-                output_bounds: None,
                 views,
                 merges,
             },
@@ -734,34 +727,12 @@ impl<'a> View<'a> {
             return Err("score consumer binding");
         }
         let t = std::time::Instant::now();
-        let (output_bounds, bound_claim) = if self.mat.accumulator_abs() > i128::from(SCORE_LIMIT) {
-            let _scope = zkie_core::metrics::Scope::new("score-output-contract");
-            let mut values = scores.to_vec();
-            if values.len() != HEADS * self.tokens * self.tokens {
-                return Err("score bound shape");
-            }
-            values.resize(1usize << self.output_backend.num_variables(), 0);
-            let (p, c) = zkie_graph::node::data_node::bounded_claim::prove(
-                &self.output_backend,
-                &values,
-                -SCORE_LIMIT,
-                SCORE_LIMIT,
-                binding,
-                &zkie_core::protocols::multipoint::Evaluation {
-                    point: score_claim.point.clone(),
-                    value: score_claim.value,
-                },
-            )?;
-            (
-                Some(p),
-                matproof::TensorClaim {
-                    point: c.point,
-                    value: c.value,
-                },
-            )
-        } else {
-            (None, score_claim.clone())
-        };
+        if scores.len() != HEADS * self.tokens * self.tokens {
+            return Err("score shape");
+        }
+        // The authenticated Q/K ranges and checked MatMul accumulator bound
+        // establish the natural Score range; no extra output range is needed.
+        let bound_claim = score_claim.clone();
         let (score, q, k) = self.mat.prove_tensor_virtual(
             &self.output_backend,
             &w.q,
@@ -800,7 +771,6 @@ impl<'a> View<'a> {
             score: None,
             virtual_score: Some(score),
             ranges: Some(ranges),
-            output_bounds,
             views,
             merges,
         })
@@ -872,28 +842,7 @@ impl<'a> View<'a> {
         if proof.score.is_some() {
             return Err("unexpected committed score proof");
         }
-        let bound_claim = if self.mat.accumulator_abs() > i128::from(SCORE_LIMIT) {
-            let c = zkie_graph::node::data_node::bounded_claim::verify(
-                &self.output_backend,
-                -SCORE_LIMIT,
-                SCORE_LIMIT,
-                binding,
-                &zkie_core::protocols::multipoint::Evaluation {
-                    point: score_claim.point.clone(),
-                    value: score_claim.value,
-                },
-                proof.output_bounds.as_ref().ok_or("missing score bound")?,
-            )?;
-            matproof::TensorClaim {
-                point: c.point,
-                value: c.value,
-            }
-        } else {
-            if proof.output_bounds.is_some() {
-                return Err("unexpected score bound");
-            }
-            score_claim.clone()
-        };
+        let bound_claim = score_claim.clone();
         let (q, k) = self.mat.verify_tensor_virtual(
             &self.output_backend,
             &bound_claim,

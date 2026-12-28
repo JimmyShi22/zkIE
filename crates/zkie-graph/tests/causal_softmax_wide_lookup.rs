@@ -61,7 +61,7 @@ fn wide_lookup_binds_source_table_shape_and_precision() {
         .commit(&padded, &mut table_backend.context())
         .unwrap();
     let map = AxisMap::new(6, (1..6).collect()).unwrap();
-    let (out, p, _w, claim) = wide::prove(
+    let (out, mut p, _w, claim) = wide::prove(
         &rows,
         &tensor,
         &table_backend,
@@ -115,6 +115,32 @@ fn wide_lookup_binds_source_table_shape_and_precision() {
         b"request"
     )
     .is_err());
+    p.research_swap_flag_tail();
+    assert!(wide::verify(
+        &rows,
+        &tensor,
+        &table_backend,
+        &map,
+        c,
+        &root,
+        &p,
+        b"request"
+    )
+    .is_err());
+    p.research_swap_flag_tail();
+    p.research_swap_remainder_tail();
+    assert!(wide::verify(
+        &rows,
+        &tensor,
+        &table_backend,
+        &map,
+        c,
+        &root,
+        &p,
+        b"request"
+    )
+    .is_err());
+    p.research_swap_remainder_tail();
     let (wrong_root, _) = table_backend
         .commit(&vec![Scalar::new(0); 1 << 14], &mut table_backend.context())
         .unwrap();

@@ -194,12 +194,17 @@ pub fn prove(
     let bind = binding(config, request)?;
     let version = affine::Version::Variables(b.num_variables());
     let mut ranges = Vec::new();
-    for (root, data, values, width) in [
+    for (i, (root, data, values, width)) in [
         (&r.low, &d.low, &w.low, config.limb_bits),
         (&r.high0, &d.high0, &w.high0, 1),
         (&r.high1, &d.high1, &w.high1, 1),
         (&r.slack, &d.slack, &w.slack, sb),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let _scope =
+            crate::metrics::Scope::new(["row-low", "row-high0", "row-high1", "row-slack"][i]);
         ranges.push(range::prove_bound(
             boundary,
             b,
@@ -278,7 +283,7 @@ pub fn verify(
     if p.ranges.len() != 4 {
         return Err("bounded limb range count");
     }
-    for ((root, width), proof) in [
+    for (i, ((root, width), proof)) in [
         (&r.low, config.limb_bits),
         (&r.high0, 1),
         (&r.high1, 1),
@@ -286,7 +291,10 @@ pub fn verify(
     ]
     .into_iter()
     .zip(&p.ranges)
+    .enumerate()
     {
+        let _scope =
+            crate::metrics::Scope::new(["row-low", "row-high0", "row-high1", "row-slack"][i]);
         range::verify_bound(boundary, b, root, 0, width, proof, &bind)?;
     }
     affine::verify(

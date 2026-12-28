@@ -70,13 +70,13 @@ crates/zkie-core/src/protocols/vector_projection.rs
 crates/zkie-core/src/test_support.rs
 crates/zkie-core/src/transcript/mod.rs
 crates/zkie-core/tests/add_mul_fixture.rs
-crates/zkie-core/tests/bounded_max.rs
 crates/zkie-core/tests/bounded_broadcast.rs
+crates/zkie-core/tests/bounded_max.rs
 crates/zkie-core/tests/bounded_signed_limb.rs
 crates/zkie-core/tests/clipped_rescale.rs
-crates/zkie-core/tests/endpoint_guard.rs
 crates/zkie-core/tests/constant_divisor.rs
 crates/zkie-core/tests/constant_floor.rs
+crates/zkie-core/tests/endpoint_guard.rs
 crates/zkie-core/tests/logup_tensor.rs
 crates/zkie-core/tests/metrics_scopes.rs
 crates/zkie-core/tests/multipoint_dimensions.rs
@@ -183,8 +183,8 @@ crates/zkie-graph/src/node/op_node/causal_softmax/mod.rs
 crates/zkie-graph/src/node/op_node/causal_softmax/normalization.rs
 crates/zkie-graph/src/node/op_node/causal_softmax/proof.rs
 crates/zkie-graph/src/node/op_node/causal_softmax/requantize.rs
-crates/zkie-graph/src/node/op_node/causal_softmax/wide_lookup.rs
 crates/zkie-graph/src/node/op_node/causal_softmax/rows.rs
+crates/zkie-graph/src/node/op_node/causal_softmax/wide_lookup.rs
 crates/zkie-graph/src/node/op_node/constant_divisor/mod.rs
 crates/zkie-graph/src/node/op_node/constant_divisor/node.rs
 crates/zkie-graph/src/node/op_node/constant_floor/mod.rs
@@ -1189,6 +1189,12 @@ research/step4215-round2/resumed-local-measurements.json
 research/step4215-round2/verifier_node_timings.csv
 research/step4215-round2/verify_metrics.csv
 research/step4215-round2/verify_scopes.csv
+research/step4216-natural-score/MATHEMATICS.md
+research/step4216-natural-score/PLAN.md
+research/step4216-natural-score/REPORT.md
+research/step4216-natural-score/check_integer_contract.py
+research/step4216-natural-score/component_compare.rs
+research/step4216-natural-score/integer-contract.json
 research/step4216-score-softmax-range/DEVELOPMENT-NOTES.md
 research/step4216-score-softmax-range/PLAN.md
 research/step4216-score-softmax-range/RELATIONS.md
@@ -1801,4 +1807,3 @@ vendor/p3-pcs-rayon/Cargo.toml
 vendor/p3-pcs-rayon/Cargo.toml.orig
 vendor/p3-pcs-rayon/src/lib.rs
 vendor/p3-pcs-rayon/src/serial.rs
-research/step4216-natural-score/component_compare.rs

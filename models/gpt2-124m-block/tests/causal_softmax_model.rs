@@ -60,6 +60,8 @@ fn fixture_for_bucket(
         heads: 12,
         tokens,
         score_fraction_bits: 51,
+        score_bound_bits: 60,
+        c_extra: 1i64 << 55,
         exp_fraction_bits: f,
         probability_fraction_bits: 20,
         rounding:
@@ -152,6 +154,8 @@ fn verifier_for_bucket(
         heads: 12,
         tokens,
         score_fraction_bits: 51,
+        score_bound_bits: 60,
+        c_extra: 1i64 << 55,
         exp_fraction_bits: f,
         probability_fraction_bits: 20,
         rounding:
@@ -680,6 +684,7 @@ fn published_fixture() -> (
     };
     let p = ModelParameters {
         layer_index: 0,
+        softmax_c_extra: 1i64 << 55,
         score_operand_bits: std::env::var("ZKIE_SCORE_OPERAND_BITS")
             .ok()
             .map(|s| s.parse().unwrap())
@@ -1485,6 +1490,12 @@ fn score_range_instance_binding_and_reference() {
     let c2 = other.commit().unwrap();
     assert_ne!(c.dag_id(), c2.dag_id());
     assert!(Gpt2Block::verifier(&changed, &c.public(), c.identity()).is_err());
+    let mut margin_changed = p.clone();
+    margin_changed.softmax_c_extra -= 1;
+    let margin_model = Gpt2Block::new(&margin_changed, input.0.len()).unwrap();
+    let margin_commitment = margin_model.commit().unwrap();
+    assert_ne!(c.dag_id(), margin_commitment.dag_id());
+    assert!(Gpt2Block::verifier(&margin_changed, &c.public(), c.identity()).is_err());
     changed.score_operand_bits = 30;
     assert!(Gpt2Block::new(&changed, input.0.len()).is_err());
     eprintln!(

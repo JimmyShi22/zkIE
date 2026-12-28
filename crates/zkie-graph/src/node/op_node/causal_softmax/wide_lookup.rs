@@ -1,4 +1,4 @@
-//! Research-only wide-difference Lookup adapter; this is not a complete Softmax.
+//! Wide-difference Lookup adapter; this is not a complete Softmax.
 //! The caller authenticates the score source, table and C padding and must
 //! route the returned masked-score claim to its producer.
 use super::SCORE_FRACTION_BITS;
@@ -52,8 +52,32 @@ pub struct Proof {
     roots: wide::Roots,
     wide: wide::Proof,
     lookup_roots: lookup::Roots,
-    lookup: lookup::HeterogeneousProof,
+    lookup: lookup::TaggedProof,
     pub output: Commitment,
+}
+impl Proof {
+    pub fn output_root(&self) -> &Commitment {
+        &self.output
+    }
+    pub fn c_root(&self) -> &Commitment {
+        &self.row
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_lookup_value(&mut self) {
+        self.lookup.research_shift_query_value(Scalar::new(1));
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_swap_flag_tail(&mut self) {
+        std::mem::swap(&mut self.roots.flag, &mut self.roots.tail);
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_swap_remainder_tail(&mut self) {
+        std::mem::swap(&mut self.roots.remainder, &mut self.roots.tail);
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_tail_binding(&mut self) {
+        std::mem::swap(&mut self.roots.index, &mut self.roots.tail);
+    }
 }
 pub struct Witness {
     pub row: ProverData,
@@ -64,7 +88,7 @@ fn scope(c: Config, request: &[u8]) -> Result<Vec<u8>, &'static str> {
         return Err("wide lookup request");
     }
     let mut out = request.to_vec();
-    out.extend_from_slice(b"zkie-wide-exp-lookup-research-v1");
+    out.extend_from_slice(b"zkie-wide-exp-lookup-v1");
     out.extend_from_slice(&bincode::serialize(&c).map_err(|_| "wide lookup encoding")?);
     Ok(out)
 }
@@ -82,6 +106,7 @@ pub fn prove(
     table_data: &ProverData,
     binding: &[u8],
 ) -> Result<(Vec<i64>, Proof, Witness, Evaluation), &'static str> {
+    let _scope = zkie_core::metrics::Scope::new("exp-lookup");
     let (wc, len) = c.validate(table_backend)?;
     let binding = scope(c, binding)?;
     if table.len() != len
@@ -170,7 +195,17 @@ pub fn prove(
         value: od.clone(),
         table: table_data.clone(),
     };
-    let lp = lookup::prove_heterogeneous(
+    let flags: Vec<_> = ww.flag.iter().copied().map(range::signed).collect();
+    let tag = lookup::TaggedWitness {
+        statement: lookup::TaggedStatement {
+            flag: &roots.flag,
+            valid_length: len,
+            endpoint: len - 1,
+        },
+        flag_data: &data.flag,
+        flag_values: &flags,
+    };
+    let lp = lookup::prove_tagged_heterogeneous(
         &GraphBoundary,
         tensor,
         table_backend,
@@ -180,6 +215,7 @@ pub fn prove(
         &values,
         &padded,
         &binding,
+        &tag,
     )?;
     Ok((
         out,
@@ -209,7 +245,8 @@ pub fn verify(
     p: &Proof,
     binding: &[u8],
 ) -> Result<Evaluation, &'static str> {
-    let (wc, _) = c.validate(table_backend)?;
+    let _scope = zkie_core::metrics::Scope::new("exp-lookup");
+    let (wc, len) = c.validate(table_backend)?;
     let binding = scope(c, binding)?;
     if &p.lookup_roots.table != expected_table
         || p.lookup_roots.index != p.roots.index
@@ -217,6 +254,19 @@ pub fn verify(
     {
         return Err("wide lookup binding");
     }
+    let receipt = lookup::verify_tagged_heterogeneous(
+        &GraphBoundary,
+        tensor,
+        table_backend,
+        &p.lookup_roots,
+        &p.lookup,
+        &binding,
+        &lookup::TaggedStatement {
+            flag: &p.roots.flag,
+            valid_length: len,
+            endpoint: len - 1,
+        },
+    )?;
     let claim = wide::verify(
         &GraphBoundary,
         rows,
@@ -228,14 +278,7 @@ pub fn verify(
         &p.roots,
         &p.wide,
         &binding,
-    )?;
-    lookup::verify_heterogeneous(
-        &GraphBoundary,
-        tensor,
-        table_backend,
-        &p.lookup_roots,
-        &p.lookup,
-        &binding,
+        &receipt,
     )?;
     Ok(claim)
 }

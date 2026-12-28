@@ -86,12 +86,12 @@ fn tensor_node_all_precisions() {
         ),
     ] {
         let output = read(&dir, f);
-        let outwide = b(f as usize + 5 + usize::from(f == 10));
+        let outwide = b(output.len().next_power_of_two().trailing_zeros() as usize);
         let (ot, odata) = table_root(&outwide, &output);
         let cfg = Config {
             heads: 4,
             tokens: 8,
-            score_fraction_bits: 51,
+            score_fraction_bits: 51, score_bound_bits: 60, c_extra: 1i64 << 55,
             exp_fraction_bits: f,
             probability_fraction_bits: 20,
             rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,
@@ -316,6 +316,8 @@ fn tensor_nonvirtual_q12_roundtrip() {
         heads: 4,
         tokens: 8,
         score_fraction_bits: 51,
+        score_bound_bits: 60,
+        c_extra: 1i64 << 55,
         exp_fraction_bits: 14,
         probability_fraction_bits: 12,
         rounding:

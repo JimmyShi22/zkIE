@@ -165,7 +165,7 @@ fn main() {
             let v = Instant::now();
             assert_eq!(
                 claim,
-                wide::verify(
+                wide::verify_unchecked_for_research(
                     &Direct,
                     &rows,
                     &tensor,
