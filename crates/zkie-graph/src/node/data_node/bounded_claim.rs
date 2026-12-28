@@ -54,6 +54,8 @@ pub fn prove(
     let mut claims = vec![consumer.clone()];
     let mut ranges = Vec::new();
     for (i, (lo, bits)) in bounds.into_iter().enumerate() {
+        let _scope =
+            zkie_core::metrics::Scope::new(if i == 0 { "bound-lower" } else { "bound-upper" });
         let mut tag = bind.clone();
         tag.extend((i as u64).to_le_bytes());
         let (p, c) = range::prove_virtual_bound(&GraphBoundary, b, values, lo, bits, &tag)?;
@@ -81,6 +83,8 @@ pub fn verify(
     }
     let mut claims = vec![consumer.clone()];
     for (i, ((lo, bits), p)) in bounds.into_iter().zip(&p.ranges).enumerate() {
+        let _scope =
+            zkie_core::metrics::Scope::new(if i == 0 { "bound-lower" } else { "bound-upper" });
         let mut tag = bind.clone();
         tag.extend((i as u64).to_le_bytes());
         claims.push(range::verify_virtual_bound(
