@@ -19,3 +19,8 @@ The measured packed-query probe is incomplete and slower in the conservative
 class-bound experiment. Retain the existing production relation. The final
 T64/T512 full-model regression is run on the frozen research-source checkpoint;
 the report-only completion commit records its results and evidence hashes.
+
+Final frozen-source Workspace, T64/T512 Model and saved-proof independent
+replays passed; see REPORT.md. The measured probe remains research-only and
+does not close all claims. Further alternatives require a separately
+justified, fully bound implementation and comparable measurement.
