@@ -227,6 +227,7 @@ mod transcript_handoff_tests {
 
     fn state<'a>(backend: &'a Backend, roots: &'a HashMap<Slot, Commitment>) -> State<'a> {
         State {
+            pcs_identity: None,
             backend,
             ctx: Some(backend.context()),
             handoff: None,
