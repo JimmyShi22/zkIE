@@ -1,3 +1,5 @@
+#![cfg(feature = "research-test-hooks")]
+
 use zkie_core::pcs::whir::{Backend, Commitment, Context, Opening, Parameters, ProverData, Scalar};
 use zkie_core::protocols::opening::{OpeningBoundary, OpeningRole};
 use zkie_core::{OpeningProver, OpeningVerifier};

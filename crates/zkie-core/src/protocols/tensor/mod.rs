@@ -11,5 +11,6 @@ pub mod limbs;
 
 pub mod weighted_bits;
 
+#[cfg(feature = "research-test-hooks")]
 pub mod bounded_signed_limb;
 pub mod row_product;
