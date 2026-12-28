@@ -24,7 +24,24 @@ pub(crate) fn spec(
     let built = graph::build_with_input_mode(layout, kind, config, None, virtual_inputs)?;
     let mut bounds = HashMap::<Slot, Bound>::new();
     for (name, slot) in &built.slots {
-        let bound = if name.starts_with('x') || name == "a" {
+        let bound = if name.starts_with('x') && kind.is_row_domain() {
+            let lo = i128::from(input_min(config));
+            let hi = -lo - 1;
+            let f = layout.features_per_chunk as i128;
+            if kind == Kind::MeanRows {
+                Bound {
+                    lo: lo * f,
+                    hi: hi * f,
+                    frac: config.fx as u8,
+                }
+            } else {
+                Bound {
+                    lo: 0,
+                    hi: (hi - lo) * (hi - lo) * f,
+                    frac: (2 * config.fx) as u8,
+                }
+            }
+        } else if name.starts_with('x') || name == "a" {
             Bound {
                 lo: input_min(config) as i128,
                 hi: (-input_min(config) - 1) as i128,
@@ -126,6 +143,7 @@ pub(crate) fn spec(
             Some(n) if n.starts_with("gamma") || n.starts_with("beta") => {
                 vec![layout.features_per_chunk as u64]
             }
+            _ if kind.is_row_domain() => vec![layout.tokens as u64],
             _ => vec![layout.tokens as u64, layout.features_per_chunk as u64],
         };
         ports.push(NumericPort {
@@ -218,13 +236,10 @@ pub fn op(
         .ok_or("feature shape")?;
     crate::config::validate_layer_norm(config, features)?;
     let floor = crate::config::floor_config(config)?;
-    let mean = zkie_core::protocols::division::constant_divisor::Config {
-        divisor: u32::try_from(features).map_err(|_| "mean divisor")?,
-        numerator_min: -(1i64 << 43),
-        numerator_bits: 44,
-        quotient_min: -(1i64 << 23),
-        quotient_bits: 24,
-    };
+    let mean = zkie_core::protocols::division::constant_divisor::Config::for_signed_mean(
+        crate::config::input_width(config),
+        u32::try_from(features).map_err(|_| "mean divisor")?,
+    )?;
     zkie_graph::node::op_node::layer_norm::LayerNorm::new(
         layout,
         zkie_graph::node::op_node::layer_norm::Config {

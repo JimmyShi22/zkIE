@@ -3,8 +3,6 @@ use sha2::{Digest, Sha256};
 pub const SCORE_FRACTION_BITS: u8 = 51;
 pub const PROBABILITY_FRACTION_BITS: u8 = 20;
 pub const EXP_CLIP_MAGNITUDE: u8 = 16;
-pub const SCORE_BOUND: i64 = 1_i64 << 60;
-const MAX_SCORE: i128 = SCORE_BOUND as i128;
 
 /// Numerical contract for one tensor node; unsupported scales are rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,6 +11,8 @@ pub struct Config {
     pub heads: usize,
     pub tokens: usize,
     pub score_fraction_bits: u8,
+    pub score_bound_bits: u8,
+    pub c_extra: i64,
     pub exp_fraction_bits: u8,
     pub probability_fraction_bits: u8,
     pub exp_clip_magnitude: u8,
@@ -148,8 +148,23 @@ impl CausalSoftmax {
         {
             return Err("softmax error budget");
         }
+        if !(56..=62).contains(&config.score_bound_bits)
+            || config.score_fraction_bits != SCORE_FRACTION_BITS
+        {
+            return Err("softmax score bound or precision");
+        }
+        let bound = 1i128 << config.score_bound_bits;
+        let extra = i128::from(config.c_extra);
+        let min_extra = i128::from(config.exp_clip_magnitude) << config.score_fraction_bits;
+        if extra < min_extra
+            || extra >= bound
+            || bound + extra > crate::numeric::contract::CENTERED_MAX
+        {
+            return Err("softmax C bound");
+        }
         if config.heads == 0
             || !(1..=1024).contains(&config.tokens)
+            || !(56..=62).contains(&config.score_bound_bits)
             || config.score_fraction_bits != SCORE_FRACTION_BITS
             || !(10..=20).contains(&config.probability_fraction_bits)
             || !(1..=EXP_CLIP_MAGNITUDE).contains(&config.exp_clip_magnitude)
@@ -209,7 +224,12 @@ impl CausalSoftmax {
             return Err("softmax valid length");
         }
         let length = cfg.heads * cfg.tokens * cfg.tokens;
-        if scores.len() != length || scores.iter().any(|&v| i128::from(v).abs() > MAX_SCORE) {
+        let score_bound = 1i64 << cfg.score_bound_bits;
+        if scores.len() != length
+            || scores
+                .iter()
+                .any(|&v| i128::from(v).abs() > i128::from(score_bound))
+        {
             return Err("softmax score shape or bound");
         }
         self.validate_tables(Tables {
@@ -225,7 +245,7 @@ impl CausalSoftmax {
             for row in 0..cfg.tokens {
                 let start = (head * cfg.tokens + row) * cfg.tokens;
                 if row >= valid_length {
-                    cs.push(-SCORE_BOUND);
+                    cs.push(-score_bound);
                     continue;
                 }
                 let input = &scores[start..start + row + 1];
@@ -282,6 +302,8 @@ mod tests {
             heads: 1,
             tokens: 2,
             score_fraction_bits: 51,
+            score_bound_bits: 60,
+            c_extra: 1i64 << 55,
             exp_fraction_bits: 10,
             probability_fraction_bits: 20,
             rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,
@@ -297,6 +319,21 @@ mod tests {
         .is_err());
         assert!(CausalSoftmax::new(Config {
             score_fraction_bits: 50,
+            ..cfg
+        })
+        .is_err());
+        assert!(CausalSoftmax::new(Config {
+            c_extra: (1i64 << 55) - 1,
+            ..cfg
+        })
+        .is_err());
+        assert!(CausalSoftmax::new(Config {
+            score_bound_bits: 55,
+            ..cfg
+        })
+        .is_err());
+        assert!(CausalSoftmax::new(Config {
+            score_fraction_bits: 255,
             ..cfg
         })
         .is_err());
@@ -331,6 +368,8 @@ mod tests {
                     heads: 1,
                     tokens,
                     score_fraction_bits: 51,
+                    score_bound_bits: 60,
+                    c_extra: 1i64 << 55,
                     exp_fraction_bits: 14,
                     probability_fraction_bits: out,
                     rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,                    exp_clip_magnitude: 16,
@@ -375,6 +414,8 @@ mod tests {
             heads,
             tokens: t,
             score_fraction_bits: 51,
+            score_bound_bits: 60,
+            c_extra: 1i64 << 55,
             exp_fraction_bits: bits,
             probability_fraction_bits: 20,
             rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,
@@ -407,7 +448,7 @@ mod tests {
         for head in 0..heads {
             assert!(w.c[head * t + 3..head * t + t]
                 .iter()
-                .all(|&c| c == -SCORE_BOUND));
+                .all(|&c| c == -(1i64 << cfg.score_bound_bits)));
         }
         assert!(op
             .compute_with_length(&input, Tables { output: &table }, 0)

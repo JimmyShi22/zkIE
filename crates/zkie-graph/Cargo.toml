@@ -26,3 +26,8 @@ rayon = "=1.12.0"
 name = "step4215_exp_compare"
 path = "../../research/step4215-round2/exp_compare.rs"
 required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step4216_native_row_compare"
+path = "../../research/step4216-single-block/native_row_compare.rs"
+required-features = ["research-test-hooks"]

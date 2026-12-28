@@ -3,9 +3,7 @@
 pub mod affine_adapter;
 pub mod dot_adapter;
 pub mod dot_product_direct;
-pub mod linear512;
 pub mod lookup_adapter;
-pub mod product512;
 pub mod product_adapter;
 pub mod projection_adapter;
 pub mod range_adapter;
@@ -264,3 +262,5 @@ pub mod public_tensor;
 pub mod claim_bridge;
 
 pub mod chunk_claim;
+
+pub mod bounded_claim;

@@ -5,7 +5,8 @@ use zkie_core::protocols::{
     arithmetic::{affine, pointwise_product as product},
     range,
 };
-const B: i64 = super::SCORE_BOUND;
+#[cfg(test)]
+const B: i64 = 1i64 << 62;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
     shifted: Commitment,
@@ -16,6 +17,10 @@ pub struct Proof {
     unshift: affine::Proof,
 }
 impl Proof {
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_wrong_mask(&mut self) {
+        std::mem::swap(&mut self.shifted, &mut self.product);
+    }
     pub fn masked_root(&self) -> &Commitment {
         &self.masked
     }
@@ -26,18 +31,18 @@ pub struct Witness {
 fn signed(v: i64) -> Scalar {
     range::signed(v)
 }
-fn shift_statement(score: &Commitment, shifted: &Commitment) -> affine::Statement {
+fn shift_statement(score: &Commitment, shifted: &Commitment, base: i64) -> affine::Statement {
     affine::Statement {
         roots: vec![shifted.clone(), score.clone()],
         coefficients: vec![signed(1), signed(-1)],
-        constant: signed(-B),
+        constant: signed(-base),
     }
 }
-fn unshift_statement(masked: &Commitment, product: &Commitment) -> affine::Statement {
+fn unshift_statement(masked: &Commitment, product: &Commitment, base: i64) -> affine::Statement {
     affine::Statement {
         roots: vec![masked.clone(), product.clone()],
         coefficients: vec![signed(1), signed(-1)],
-        constant: signed(B),
+        constant: signed(base),
     }
 }
 pub fn prove(
@@ -46,8 +51,9 @@ pub fn prove(
     score_root: &Commitment,
     score_data: &ProverData,
     mask: &[i64],
+    base: i64,
 ) -> Result<(Commitment, Proof, Witness), &'static str> {
-    prove_bounded(tensor, scores, score_root, score_data, mask, B)
+    prove_bounded(tensor, scores, score_root, score_data, mask, base, base)
 }
 /// The caller must separately prove this bound for C before composing claims.
 pub(crate) fn prove_bounded(
@@ -57,24 +63,27 @@ pub(crate) fn prove_bounded(
     score_data: &ProverData,
     mask: &[i64],
     upper: i64,
+    base: i64,
 ) -> Result<(Commitment, Proof, Witness), &'static str> {
     let n = 1usize
         .checked_shl(tensor.num_variables() as u32)
         .ok_or("mask shape")?;
     if scores.len() != n
         || mask.len() != n
-        || scores.iter().any(|&x| !(-B..=upper).contains(&x))
+        || scores.iter().any(|&x| !(-base..=upper).contains(&x))
         || mask.iter().any(|&x| x != 0 && x != 1)
     {
         return Err("mask input");
     }
-    let shifted: Vec<_> = scores.iter().map(|&x| x + B).collect();
-    let prod: Vec<_> = shifted.iter().zip(mask).map(|(&x, &m)| x * m).collect();
-    let masked: Vec<_> = prod.iter().map(|&x| x - B).collect();
-    let vs: Vec<_> = shifted.iter().copied().map(signed).collect();
+    // x+base may be 2^63, so perform the shifted addition in the field.
+    let vs: Vec<_> = scores.iter().map(|&x| signed(x) + signed(base)).collect();
     let ms: Vec<_> = mask.iter().copied().map(signed).collect();
-    let ps: Vec<_> = prod.iter().copied().map(signed).collect();
-    let ss: Vec<_> = masked.iter().copied().map(signed).collect();
+    let ps: Vec<_> = vs.iter().zip(&ms).map(|(&x, &m)| x * m).collect();
+    let ss: Vec<_> = scores
+        .iter()
+        .zip(mask)
+        .map(|(&x, &m)| signed(if m == 1 { x } else { -base }))
+        .collect();
     let (sr, sd) = tensor
         .commit(&vs, &mut tensor.context())
         .map_err(|_| "mask shifted")?;
@@ -91,7 +100,7 @@ pub(crate) fn prove_bounded(
         &GraphBoundary,
         affine::Version::Variables(tensor.num_variables()),
         tensor,
-        &shift_statement(score_root, &sr),
+        &shift_statement(score_root, &sr, base),
         &[sd.clone(), score_data.clone()],
     )?;
     let roots = product::Roots {
@@ -117,7 +126,7 @@ pub(crate) fn prove_bounded(
         &GraphBoundary,
         affine::Version::Variables(tensor.num_variables()),
         tensor,
-        &unshift_statement(&out, &pr),
+        &unshift_statement(&out, &pr, base),
         &[od.clone(), pd],
     )?;
     Ok((
@@ -138,12 +147,13 @@ pub fn verify(
     score: &Commitment,
     mask: &Commitment,
     p: &Proof,
+    base: i64,
 ) -> Result<(), &'static str> {
     affine::verify(
         &GraphBoundary,
         affine::Version::Variables(tensor.num_variables()),
         tensor,
-        &shift_statement(score, &p.shifted),
+        &shift_statement(score, &p.shifted, base),
         &p.shift,
     )?;
     product::verify(
@@ -161,7 +171,7 @@ pub fn verify(
         &GraphBoundary,
         affine::Version::Variables(tensor.num_variables()),
         tensor,
-        &unshift_statement(&p.masked, &p.product),
+        &unshift_statement(&p.masked, &p.product, base),
         &p.unshift,
     )
 }
@@ -178,21 +188,22 @@ pub fn prove_virtual(
     rule: crate::node::data_node::public_tensor::CausalMask,
     masked: &zkie_core::protocols::multipoint::Evaluation,
     binding: &[u8],
+    base: i64,
 ) -> Result<(VirtualProof, zkie_core::protocols::multipoint::Evaluation), &'static str> {
     let _scope = zkie_core::metrics::Scope::new("causal-mask");
     if scores.len() != (1usize << tensor.num_variables())
-        || scores.iter().any(|&x| !(-B..=B).contains(&x))
+        || scores.iter().any(|&x| !(-base..=base).contains(&x))
     {
         return Err("virtual mask score shape or range");
     }
-    let shifted: Vec<_> = scores.iter().map(|&x| signed(x + B)).collect();
+    let shifted: Vec<_> = scores.iter().map(|&x| signed(x) + signed(base)).collect();
     let target = zkie_core::protocols::multipoint::Evaluation {
         point: masked.point.clone(),
-        value: masked.value + signed(B),
+        value: masked.value + signed(base),
     };
     let (product, mut score) =
         product::prove_public_right(tensor, &shifted, |i| rule.value_at(i), &target, binding)?;
-    score.value -= signed(B);
+    score.value -= signed(base);
     Ok((
         VirtualProof {
             product: Some(product),
@@ -206,11 +217,12 @@ pub fn verify_virtual(
     masked: &zkie_core::protocols::multipoint::Evaluation,
     binding: &[u8],
     proof: &VirtualProof,
+    base: i64,
 ) -> Result<zkie_core::protocols::multipoint::Evaluation, &'static str> {
     let _scope = zkie_core::metrics::Scope::new("causal-mask");
     let target = zkie_core::protocols::multipoint::Evaluation {
         point: masked.point.clone(),
-        value: masked.value + signed(B),
+        value: masked.value + signed(base),
     };
     let mut score = product::verify_public_right(
         tensor,
@@ -219,7 +231,7 @@ pub fn verify_virtual(
         binding,
         proof.product.as_ref().ok_or("missing mask reduction")?,
     )?;
-    score.value -= signed(B);
+    score.value -= signed(base);
     Ok(score)
 }
 #[cfg(feature = "research-test-hooks")]
@@ -257,7 +269,14 @@ mod virtual_tests {
         })
         .unwrap();
         let rule = crate::node::data_node::public_tensor::CausalMask::new(3, 8, 6).unwrap();
-        let scores: Vec<i64> = (0..256).map(|i| i as i64 - 100).collect();
+        let scores: Vec<i64> = (0..256)
+            .map(|i| match i % 4 {
+                0 => -B,
+                1 => B,
+                2 => 0,
+                _ => i as i64 - 100,
+            })
+            .collect();
         let masked: Vec<_> = scores
             .iter()
             .enumerate()
@@ -274,11 +293,27 @@ mod virtual_tests {
             value: eval(&masked, &point),
             point,
         };
+        let score_scalars: Vec<_> = scores.iter().copied().map(signed).collect();
+        let mask_values: Vec<_> = (0..256)
+            .map(|i| {
+                if rule.value_at(i) == Scalar::new(1) {
+                    1
+                } else {
+                    0
+                }
+            })
+            .collect();
+        let (score_root, score_data) = backend
+            .commit(&score_scalars, &mut backend.context())
+            .unwrap();
+        let (mask_root, committed_proof, _) =
+            prove(&backend, &scores, &score_root, &score_data, &mask_values, B).unwrap();
+        verify(&backend, &score_root, &mask_root, &committed_proof, B).unwrap();
         let (proof, score_claim) =
-            prove_virtual(&backend, &scores, rule, &claim, b"mask-request").unwrap();
+            prove_virtual(&backend, &scores, rule, &claim, b"mask-request", B).unwrap();
         assert_eq!(
             score_claim,
-            verify_virtual(&backend, rule, &claim, b"mask-request", &proof).unwrap()
+            verify_virtual(&backend, rule, &claim, b"mask-request", &proof, B).unwrap()
         );
         assert_eq!(
             score_claim.value,
@@ -288,10 +323,10 @@ mod virtual_tests {
             )
         );
         let wrong = crate::node::data_node::public_tensor::CausalMask::new(3, 8, 5).unwrap();
-        assert!(verify_virtual(&backend, wrong, &claim, b"mask-request", &proof).is_err());
+        assert!(verify_virtual(&backend, wrong, &claim, b"mask-request", &proof, B).is_err());
         let mut bad = claim;
         bad.value += Scalar::new(1);
-        assert!(verify_virtual(&backend, rule, &bad, b"mask-request", &proof).is_err());
+        assert!(verify_virtual(&backend, rule, &bad, b"mask-request", &proof, B).is_err());
     }
     #[test]
     fn public_active_padding_binds_inactive_rows() {
@@ -314,13 +349,13 @@ mod virtual_tests {
             .collect();
         let table: Vec<_> = values.iter().map(|&v| signed(v)).collect();
         let (root, data) = b.commit(&table, &mut b.context()).unwrap();
-        let proof = prove_active_padding(&b, &values, &root, &data, active, b"padding").unwrap();
-        verify_active_padding(&b, &root, active, b"padding", &proof).unwrap();
+        let proof = prove_active_padding(&b, &values, &root, &data, active, b"padding", B).unwrap();
+        verify_active_padding(&b, &root, active, b"padding", &proof, B).unwrap();
         let wrong = crate::node::data_node::public_tensor::ActiveRows::new(3, 8, 5).unwrap();
-        assert!(verify_active_padding(&b, &root, wrong, b"padding", &proof).is_err());
+        assert!(verify_active_padding(&b, &root, wrong, b"padding", &proof, B).is_err());
         let mut bad = values;
         bad[6] += 1;
-        assert!(prove_active_padding(&b, &bad, &root, &data, active, b"padding").is_err());
+        assert!(prove_active_padding(&b, &bad, &root, &data, active, b"padding", B).is_err());
     }
 }
 
@@ -358,17 +393,18 @@ pub fn prove_active_padding(
     data: &ProverData,
     active: crate::node::data_node::public_tensor::ActiveRows,
     binding: &[u8],
+    base: i64,
 ) -> Result<ActivePaddingProof, &'static str> {
     let _scope = zkie_core::metrics::Scope::new("active-padding");
     if values.len() != (1usize << rows.num_variables())
         || values
             .iter()
             .enumerate()
-            .any(|(i, &v)| active.value_at(i) == Scalar::new(0) && v != -B)
+            .any(|(i, &v)| active.value_at(i) == Scalar::new(0) && v != -base)
     {
         return Err("active padding values");
     }
-    let shifted: Vec<_> = values.iter().map(|&v| signed(v) + signed(B)).collect();
+    let shifted: Vec<_> = values.iter().map(|&v| signed(v) + signed(base)).collect();
     let claim = active_claim(rows, root, binding)?;
     let (product, terminal) = product::prove_public_right(
         rows,
@@ -391,7 +427,7 @@ pub fn prove_active_padding(
         &terminal.point,
         binding,
     )?;
-    if value + signed(B) != terminal.value {
+    if value + signed(base) != terminal.value {
         return Err("active padding claim");
     }
     Ok(ActivePaddingProof { product, opening })
@@ -402,6 +438,7 @@ pub fn verify_active_padding(
     active: crate::node::data_node::public_tensor::ActiveRows,
     binding: &[u8],
     proof: &ActivePaddingProof,
+    base: i64,
 ) -> Result<(), &'static str> {
     let _scope = zkie_core::metrics::Scope::new("active-padding");
     let claim = active_claim(rows, root, binding)?;
@@ -423,7 +460,7 @@ pub fn verify_active_padding(
         root,
         &map,
         &terminal.point,
-        terminal.value - signed(B),
+        terminal.value - signed(base),
         binding,
         &proof.opening,
     )

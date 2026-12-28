@@ -1,7 +1,6 @@
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
 use zkie_graph::{
-    node::data_node::affine_adapter as linear, node::data_node::linear512,
-    node::data_node::product512, node::data_node::product_adapter as product,
+    node::data_node::affine_adapter as linear, node::data_node::product_adapter as product,
 };
 
 #[test]
@@ -33,7 +32,7 @@ fn legacy_256_proofs_are_not_accepted_as_512_versions() {
     };
     let affine = linear::prove(&b8, &statement, &[ld.clone(), dd]).unwrap();
     assert!(linear::verify(&b8, &statement, &affine).is_ok());
-    assert!(linear512::verify(&b9, &statement, &affine).is_err());
+    assert!(linear::verify(&b9, &statement, &affine).is_err());
     let roots = product::Roots {
         left: lr,
         right: rr,
@@ -46,7 +45,7 @@ fn legacy_256_proofs_are_not_accepted_as_512_versions() {
     };
     let proof = product::prove(&b8, &roots, &data, &left, &right).unwrap();
     assert!(product::verify(&b8, &roots, &proof).is_ok());
-    assert!(product512::verify(&b9, &roots, &proof).is_err());
+    assert!(product::verify(&b9, &roots, &proof).is_err());
 }
 
 mod support;

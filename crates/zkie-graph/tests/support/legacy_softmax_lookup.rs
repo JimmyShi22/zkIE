@@ -1,17 +1,15 @@
 //! EXP-table building block for causal Softmax; this is not a complete node.
 //! The caller must bind the input/output roots, authenticated table, tensor
 //! layout, causal mask, C selection, and all outstanding graph claims.
-use super::{requantize as rescale, PROBABILITY_FRACTION_BITS, SCORE_FRACTION_BITS};
-use crate::node::data_node::GraphBoundary;
+use super::GraphBoundary;
 use zkie_core::pcs::whir::{Backend, Commitment, ProverData, Scalar};
 use zkie_core::protocols::{
-    arithmetic::positive_part as clip, lookup::logup_indexed as lookup, range,
+    division::clipped_rescale as clip, lookup::logup_indexed as lookup, range,
 };
+use zkie_graph::node::op_node::causal_softmax::{PROBABILITY_FRACTION_BITS, SCORE_FRACTION_BITS};
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct LookupProof {
-    rounded: rescale::Roots,
-    rounded_proof: rescale::Proof,
     clamped: clip::Roots,
     clamped_proof: clip::Proof,
     lookup_roots: lookup::Roots,
@@ -20,7 +18,7 @@ pub struct LookupProof {
 }
 impl LookupProof {
     pub fn input_root(&self) -> Option<&Commitment> {
-        Some(&self.rounded.numerator)
+        Some(&self.clamped.input)
     }
     pub fn output_root(&self) -> &Commitment {
         &self.value_root
@@ -58,21 +56,23 @@ fn checked(
     }
     Ok((n, wide_len, cutoff as i64))
 }
-// The upstream quotient interval is authenticated by the rescale relation.
-// I-D=Q+K, I,D>=0, I*D=0 proves the same positive part without a Q+K column.
+// Score/C authenticate Delta >= -2^61-2^55, preserving the old narrower
+// numerator/quotient contracts. The joint relation authenticates Delta <= 0.
+// It implies 0<=I<=K, so padded table rows cannot be selected.
 fn clip_config(
     bits: u8,
     clip_magnitude: u8,
     rounding: zkie_core::protocols::division::constant_floor::Rounding,
 ) -> Result<clip::Config, &'static str> {
-    let (input_min, input_max) = rescale::quotient_bounds(SCORE_FRACTION_BITS - bits, rounding)?;
-    if input_max != 0 {
-        return Err("softmax quotient contract");
+    if !matches!(bits, 10 | 12 | 14) || !(1..=16).contains(&clip_magnitude) {
+        return Err("softmax joint rescale configuration");
     }
+    let shift = SCORE_FRACTION_BITS - bits;
     let config = clip::Config {
-        input_min,
-        input_max,
-        offset: i64::from(clip_magnitude) << bits,
+        shift,
+        offset: rounding.offset(shift)?,
+        cutoff: i64::from(clip_magnitude) << bits,
+        input_bits: 62,
     };
     config.widths()?;
     Ok(config)
@@ -167,32 +167,11 @@ pub fn prove_lookup_reusing_table_precision(
     {
         return Err("softmax lookup input");
     }
-    let rw = rescale::compute(delta, SCORE_FRACTION_BITS - bits, rounding)?;
-    let (rr, rd) = rescale::commit_witness(small, &rw)?;
-    let rp = rescale::prove(
-        &GraphBoundary,
-        small,
-        &rr,
-        &rd,
-        &rw,
-        SCORE_FRACTION_BITS - bits,
-        rounding,
-    )?;
     let config = clip_config(bits, clip_magnitude, rounding)?;
-    let mw = clip::compute(config, &rw.quotient)?;
+    let mw = clip::compute(config, delta)?;
     let (mr, md) = clip::commit(small, &mw)?;
-    let mp = clip::prove(
-        &GraphBoundary,
-        small,
-        config,
-        &rr.quotient,
-        &rd.quotient,
-        &mr,
-        &md,
-        &mw,
-        binding,
-    )?;
-    let index_i64 = &mw.positive;
+    let mp = clip::prove(&GraphBoundary, small, config, &mr, &md, &mw, binding)?;
+    let index_i64 = &mw.index;
     let indices: Vec<usize> = index_i64.iter().map(|&v| v as usize).collect();
     if indices.iter().any(|&v| v >= table.len()) {
         return Err("softmax lookup index");
@@ -205,12 +184,12 @@ pub fn prove_lookup_reusing_table_precision(
     let mut padded_table: Vec<Scalar> = table.iter().map(|&v| Scalar::new(v as u64)).collect();
     padded_table.resize(wide_len, Scalar::new(0));
     let roots = lookup::Roots {
-        index: mr.positive.clone(),
+        index: mr.index.clone(),
         value: value_root.clone(),
         table: table_root.clone(),
     };
     let data = lookup::Data {
-        index: md.positive.clone(),
+        index: md.index.clone(),
         value: value_data.clone(),
         table: table_data.clone(),
     };
@@ -226,14 +205,12 @@ pub fn prove_lookup_reusing_table_precision(
         binding,
     )?;
     let witness = LookupWitness {
-        input: rd.numerator.clone(),
+        input: md.input.clone(),
         output: value_data,
     };
     Ok((
         output,
         LookupProof {
-            rounded: rr,
-            rounded_proof: rp,
             clamped: mr,
             clamped_proof: mp,
             lookup_roots: roots,
@@ -259,24 +236,15 @@ pub fn verify_lookup(
     if binding.is_empty() || &p.lookup_roots.table != expected_table {
         return Err("softmax table binding");
     }
-    rescale::verify(
-        &GraphBoundary,
-        small,
-        &p.rounded,
-        SCORE_FRACTION_BITS - bits,
-        rounding,
-        &p.rounded_proof,
-    )?;
     clip::verify(
         &GraphBoundary,
         small,
         clip_config(bits, clip_magnitude, rounding)?,
-        &p.rounded.quotient,
         &p.clamped,
         &p.clamped_proof,
         binding,
     )?;
-    if &p.lookup_roots.index != &p.clamped.positive || p.lookup_roots.value != p.value_root {
+    if &p.lookup_roots.index != &p.clamped.index || p.lookup_roots.value != p.value_root {
         return Err("softmax lookup query binding");
     }
     lookup::verify_heterogeneous(
@@ -297,6 +265,6 @@ impl LookupProof {
 #[cfg(feature = "research-test-hooks")]
 impl LookupProof {
     pub fn research_wrong_tail_binding(&mut self) {
-        std::mem::swap(&mut self.clamped.positive, &mut self.clamped.negative);
+        std::mem::swap(&mut self.clamped.index, &mut self.clamped.tail);
     }
 }

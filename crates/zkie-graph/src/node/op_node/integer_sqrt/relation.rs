@@ -86,6 +86,9 @@ pub fn prove_with_bits(
     w: &Witness,
     input_bits: u8,
 ) -> Result<Proof, &'static str> {
+    // S is proven in [0,2^(input_bits/2)); the existing square relation
+    // then places S2 in [0,2^input_bits) as an integer because input_bits<=60.
+    // Both values are below the centered field bound; no modular lift is used.
     let ranges_config = ranges(input_bits)?;
     let count = lanes(b)?;
     if roots.columns.len() != COUNT
@@ -106,7 +109,7 @@ pub fn prove_with_bits(
         }
     }
     let mut ranges = Vec::new();
-    for &(i, min, width) in &ranges_config {
+    for &(i, min, width) in ranges_config.iter().filter(|(i, _, _)| *i != S2) {
         ranges.push(range::prove(
             b,
             &roots.columns[i],
@@ -139,14 +142,21 @@ pub fn verify_with_bits(
     proof: &Proof,
     input_bits: u8,
 ) -> Result<(), &'static str> {
+    // S is proven in [0,2^(input_bits/2)); the existing square relation
+    // then places S2 in [0,2^input_bits) as an integer because input_bits<=60.
+    // Both values are below the centered field bound; no modular lift is used.
     let ranges_config = ranges(input_bits)?;
     if roots.columns.len() != COUNT
-        || proof.ranges.len() != ranges_config.len()
+        || proof.ranges.len() != ranges_config.len() - 1
         || proof.linears.len() != forms().len()
     {
         return Err("shape");
     }
-    for ((i, min, width), p) in ranges_config.into_iter().zip(&proof.ranges) {
+    for ((i, min, width), p) in ranges_config
+        .into_iter()
+        .filter(|(i, _, _)| *i != S2)
+        .zip(&proof.ranges)
+    {
         range::verify(b, &roots.columns[i], min, width, p)?;
     }
     for (form, p) in forms().into_iter().zip(&proof.linears) {
@@ -237,5 +247,32 @@ mod tests {
         input[0] = 1 << 48;
         assert!(compute_with_bits(&input, 48).is_err());
         assert!(compute_with_bits(&input, 47).is_err());
+    }
+    #[test]
+    fn derived_square_range_keeps_product_binding_at_max_width() {
+        let b = crate::test_support::backend(Parameters {
+            version: 1,
+            num_variables: 5,
+            security_bits: 32,
+            pow_bits: 10,
+        })
+        .unwrap();
+        let mut input = vec![0i64; 32];
+        input[0] = (1i64 << 60) - 1;
+        input[1] = 9;
+        let mut w = compute_with_bits(&input, 60).unwrap();
+        let (r, d) = commit_witness(&b, &w).unwrap();
+        let p = prove_with_bits(&b, &r, &d, &w, 60).unwrap();
+        verify_with_bits(&b, &r, &p, 60).unwrap();
+        assert_eq!(p.ranges.len(), 4);
+        // Preserve the two linear equalities while changing the square column.
+        // The retained product relation must still reject the wrong witness.
+        w.columns[S2][1] -= 1;
+        w.columns[LOW][1] += 1;
+        w.columns[HIGH][1] -= 1;
+        let (r, d) = commit_witness(&b, &w).unwrap();
+        if let Ok(p) = prove_with_bits(&b, &r, &d, &w, 60) {
+            assert!(verify_with_bits(&b, &r, &p, 60).is_err());
+        }
     }
 }

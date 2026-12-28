@@ -31,6 +31,12 @@ pub struct Witness {
     ln: Option<LnWitness>,
     accumulators: Vec<i64>,
 }
+#[cfg(feature = "research-test-hooks")]
+impl Witness {
+    pub(super) fn research_ln1(&self) -> Vec<i64> {
+        self.ln_output.0.iter().flatten().copied().collect()
+    }
+}
 pub(crate) struct PreparedWeights {
     data: std::sync::Arc<CommittedWeights>,
     digest: [u8; 32],

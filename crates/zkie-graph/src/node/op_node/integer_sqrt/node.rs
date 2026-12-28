@@ -27,16 +27,16 @@ impl Relation for ISqrt {
     }
     fn numeric_version(&self) -> Option<&'static [u8]> {
         Some(if self.input_bits == 40 {
-            b"isqrt-bounded-research-v1"
+            b"isqrt-root-implied-square-v3"
         } else {
-            b"isqrt-bounded-configured-v2"
+            b"isqrt-configured-root-implied-square-v3"
         })
     }
     fn bind(&self, c: &mut Context) {
         if self.input_bits == 40 {
-            c.append(b"node-type", b"isqrt-bounded-research-v1");
+            c.append(b"node-type", b"isqrt-root-implied-square-v3");
         } else {
-            c.append(b"node-type", b"isqrt-bounded-configured-v2");
+            c.append(b"node-type", b"isqrt-configured-root-implied-square-v3");
             c.append(b"sqrt-bits", &[self.input_bits]);
         }
     }

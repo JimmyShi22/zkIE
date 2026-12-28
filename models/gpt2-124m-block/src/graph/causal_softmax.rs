@@ -2,7 +2,7 @@
 use super::builder::{dataspec, link, numerics};
 use zkie_core::pcs::whir::Commitment;
 use zkie_graph::node::config::{FrozenNodeConfigs, NodeConfig, Parameter};
-use zkie_graph::node::op_node::causal_softmax::{Config, SCORE_BOUND};
+use zkie_graph::node::op_node::causal_softmax::Config;
 use zkie_graph::numeric::contract::{CompiledSpec, DataSource, ProofDagId};
 use zkie_graph::port::ComputeRole;
 use zkie_graph::{Direction, Edge, EdgeKind, Graph, NodeId, NodeKind, Port};
@@ -49,16 +49,15 @@ pub(super) fn build(
     )?;
     let shape = vec![cfg.heads as u64, cfg.tokens as u64, cfg.tokens as u64];
     let cnode = graph.add_node(NodeKind::Data);
+    let score_bound = 1i64 << cfg.score_bound_bits;
     let cp = numerics(
         template.clone(),
         vec![cfg.heads as u64, cfg.tokens as u64, 1],
         "causal-logsumexp-approx-q51-v1",
-        62,
+        cfg.score_bound_bits + 2,
         cfg.score_fraction_bits,
-        -SCORE_BOUND,
-        SCORE_BOUND
-            + ((zkie_graph::node::op_node::causal_softmax::EXP_CLIP_MAGNITUDE as i64)
-                << cfg.score_fraction_bits),
+        -score_bound,
+        score_bound + cfg.c_extra,
     );
     link(
         &mut graph,
@@ -182,6 +181,11 @@ pub(super) fn build(
             Parameter::Unsigned(cfg.score_fraction_bits as u64),
         ),
         (
+            "score_bound_bits".into(),
+            Parameter::Unsigned(cfg.score_bound_bits as u64),
+        ),
+        ("c_extra".into(), Parameter::Signed(cfg.c_extra)),
+        (
             "exp_fraction".into(),
             Parameter::Unsigned(cfg.exp_fraction_bits as u64),
         ),
@@ -220,7 +224,7 @@ pub(super) fn build(
     let mut nodes = spec.node_configs.nodes().to_vec();
     nodes.push(NodeConfig {
         instance: op.0 as u64,
-        relation: "tensor-causal-softmax-normalized-c-prefix-v6-positive-part".into(),
+        relation: "tensor-causal-softmax-normalized-c-prefix-v8-wide-clipped-rescale".into(),
         parameters: params,
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "softmax node config")?;
@@ -228,7 +232,7 @@ pub(super) fn build(
     spec.model
         .extend(b";causal-softmax-prefix-v4-heterogeneous-lookup");
     spec.relation_versions
-        .extend(b";rescale-half-offset-v2;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1;bounded-positive-part-v1;instance-exp-clip-v1;virtual-range-input-v1");
+        .extend(b";rescale-half-offset-v2;indexed-tensor-v1;bounded-normalization-v2;masked-row-sum-v1;wide-clipped-rescale-v1;instance-exp-clip-v1;virtual-range-input-v1");
     spec.rules
         .extend(b";shared-c-with-normalization;canonical-inactive-c;causal-prefix-mask-from-length;table-tail-zero;score-q51");
     spec.static_commitments

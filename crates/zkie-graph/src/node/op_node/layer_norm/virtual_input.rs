@@ -73,10 +73,17 @@ fn claims_for(
     output: &[Vec<C>],
 ) -> Result<Vec<(Slot, C)>, &'static str> {
     match kind {
-        Kind::Mean | Kind::Scale => {
+        Kind::Mean | Kind::Scale | Kind::MeanRows | Kind::ScaleRows => {
             let mut ctx = b.context();
             ctx.append(b"layer-norm-zero-relation-v1", global);
-            ctx.append(b"kind", &[if matches!(kind, Kind::Mean) { 0 } else { 1 }]);
+            ctx.append(
+                b"kind",
+                &[if matches!(kind, Kind::Mean | Kind::MeanRows) {
+                    0
+                } else {
+                    1
+                }],
+            );
             let point = (0..b.num_variables())
                 .map(|_| ctx.challenge(b"point"))
                 .collect();
@@ -88,7 +95,7 @@ fn claims_for(
                 },
             )])
         }
-        Kind::Output(i) => {
+        Kind::Output(i) | Kind::Squares(i) => {
             let group = output
                 .get(i)
                 .filter(|v| !v.is_empty())
@@ -143,6 +150,49 @@ fn collect_pending(
     Ok(())
 }
 impl LayerNorm {
+    fn collect_native_pending(
+        &self,
+        kind: Kind,
+        backend: &Backend,
+        row_backend: &Backend,
+        slots: &BTreeMap<String, Slot>,
+        deferred: HashMap<Slot, Vec<C>>,
+        pending: &mut [Vec<C>],
+        squares: &mut [Vec<C>],
+    ) -> Result<(), &'static str> {
+        let mut groups = vec![Vec::new(); self.layout.chunks];
+        collect_pending(slots, deferred, &mut groups)?;
+        for (i, group) in groups.into_iter().enumerate() {
+            for claim in group {
+                if kind == Kind::MeanRows {
+                    let c = zkie_core::protocols::tensor::row_sum::route_virtual_row_claim(
+                        row_backend,
+                        backend,
+                        &zkie_core::protocols::multipoint::Evaluation {
+                            point: claim.point,
+                            value: claim.value,
+                        },
+                    )?;
+                    pending[i].push(C {
+                        point: c.point,
+                        value: c.value,
+                    });
+                } else if kind == Kind::ScaleRows {
+                    // Squares produces the exact feature sum broadcast across
+                    // its eliminated axes. Select its zero feature coordinate.
+                    let mut point = vec![Scalar::new(0); self.layout.feature_bits as usize];
+                    point.extend(claim.point);
+                    squares[i].push(C {
+                        point,
+                        value: claim.value,
+                    });
+                } else {
+                    pending[i].push(claim);
+                }
+            }
+        }
+        Ok(())
+    }
     /// Prove all relations; the returned input claims remain obligations.
     pub fn prove_virtual_inputs<F>(
         &self,
@@ -176,6 +226,13 @@ impl LayerNorm {
         let global = scope(binding, specs, dynamic_roots, static_roots, output)?;
         let mut graphs = Vec::new();
         let mut pending = vec![Vec::new(); self.layout.chunks];
+        let mut squares = vec![Vec::new(); self.layout.chunks];
+        let row_backend = backend
+            .with_num_variables(
+                (self.layout.tokens.trailing_zeros() as usize)
+                    .max(Backend::minimum_num_variables()),
+            )
+            .map_err(|_| "row backend")?;
         let mut completed = Vec::new();
         for (i, kind) in kinds.into_iter().enumerate() {
             let built = self.plan(kind, Some(&specs[i]))?;
@@ -202,15 +259,38 @@ impl LayerNorm {
                     .collect(),
                 openings,
             };
-            let claims = claims_for(backend, &global, kind, built.root, output)?;
+            let selected = if kind.is_row_domain() {
+                &row_backend
+            } else {
+                backend
+            };
+            let claims = claims_for(
+                selected,
+                &global,
+                kind,
+                built.root,
+                if matches!(kind, Kind::Squares(_)) {
+                    &squares
+                } else {
+                    output
+                },
+            )?;
             let (proof, deferred) = built.plan.prove_multi_claims_deferred(
-                backend,
+                selected,
                 &roots,
                 witness,
                 &claims,
                 |p, s, phase| drive(kind, p, s, phase),
             )?;
-            collect_pending(&built.slots, deferred, &mut pending)?;
+            self.collect_native_pending(
+                kind,
+                backend,
+                &row_backend,
+                &built.slots,
+                deferred,
+                &mut pending,
+                &mut squares,
+            )?;
             graphs.push(proof.to_bytes()?);
             completed.push(kind);
         }
@@ -251,20 +331,50 @@ impl LayerNorm {
         }
         let global = scope(binding, specs, dynamic_roots, static_roots, output)?;
         let mut pending = vec![Vec::new(); self.layout.chunks];
+        let mut squares = vec![Vec::new(); self.layout.chunks];
+        let row_backend = backend
+            .with_num_variables(
+                (self.layout.tokens.trailing_zeros() as usize)
+                    .max(Backend::minimum_num_variables()),
+            )
+            .map_err(|_| "row backend")?;
         let mut completed = Vec::new();
         for (i, kind) in kinds.into_iter().enumerate() {
             let built = self.plan(kind, Some(&specs[i]))?;
             let roots = roots_for(&built.slots, dynamic_roots, static_roots)?;
-            let claims = claims_for(backend, &global, kind, built.root, output)?;
+            let selected = if kind.is_row_domain() {
+                &row_backend
+            } else {
+                backend
+            };
+            let claims = claims_for(
+                selected,
+                &global,
+                kind,
+                built.root,
+                if matches!(kind, Kind::Squares(_)) {
+                    &squares
+                } else {
+                    output
+                },
+            )?;
             let proof = Proof::from_bytes(&proof.graphs[i])?;
             let deferred = built.plan.verify_multi_claims_deferred(
-                backend,
+                selected,
                 &roots,
                 &claims,
                 &proof,
                 |p, s, phase| drive(kind, p, s, phase),
             )?;
-            collect_pending(&built.slots, deferred, &mut pending)?;
+            self.collect_native_pending(
+                kind,
+                backend,
+                &row_backend,
+                &built.slots,
+                deferred,
+                &mut pending,
+                &mut squares,
+            )?;
             completed.push(kind);
         }
         Ok((pending, self.coverage(specs, &completed)?))

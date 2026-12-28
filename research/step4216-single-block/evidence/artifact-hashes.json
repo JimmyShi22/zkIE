@@ -1,0 +1,34 @@
+{
+  "capture500/manifest.json": {
+    "bytes": 5889,
+    "sha256": "fe3dc6e625e85ade1594501d17301cc2e68fff3025880bcbc21d7ad78677f8e5"
+  },
+  "capture500/native.npz": {
+    "bytes": 46084398,
+    "sha256": "dbde167ebe1fcc3e680fe3eb5f3605a50e0542fedc6f0a471590c8c12cd24956"
+  },
+  "capture500/input-q12.i64le": {
+    "bytes": 3145728,
+    "sha256": "eecbe88913bebd3719e0753bf6bdf59914a8e1d4b03c40a5dd17973b4da8ff55"
+  },
+  "reference500/comparison.json": {
+    "bytes": 4434,
+    "sha256": "4a471b3993ee13ed556ef73504be6ce6069c0f5b76c4bc3f20fd72d26ca03469"
+  },
+  "baseline512/source.txt": {
+    "bytes": 142,
+    "sha256": "eedc724d0474be36502765c382fcd7fd63b4a2fad6ebd31e783daba25f0bfa72"
+  },
+  "baseline512/model-tests": {
+    "bytes": 5951904,
+    "sha256": "686852711bec751791d6af056c9356cb28b24aa8da2259091d57581601428cce"
+  },
+  "baseline512-model.log": {
+    "bytes": 2694,
+    "sha256": "ecc01ebef0ac674ff20b534ff24fb823f3af2fccf6756bb20830052651514b3f"
+  },
+  "baseline512-model.json": {
+    "bytes": 390,
+    "sha256": "7b1ae70d2971a886105b61949f9d8dff9b3ca3f67e05d164347f222575c3f71a"
+  }
+}

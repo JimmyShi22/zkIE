@@ -153,7 +153,7 @@ fn boolean_product(
     left_data: &ProverData,
     left_kind: OpeningRole,
     right_data: Option<(&Commitment, &ProverData)>,
-) -> Result<(MulProof, Open, Open, Option<Open>), &'static str> {
+) -> Result<(MulProof, Open, Open, Option<Open>, Vec<Scalar>), &'static str> {
     let r = point(ctx, b"inverse-check-point", backend.num_variables());
     let (value, reduction, end) =
         mul_reduction::prove::<F, Context>(inv, denom, &r, ctx).map_err(|_| "inverse reduction")?;
@@ -193,7 +193,7 @@ fn boolean_product(
     if inverse.value != end.left {
         return Err("inverse opening");
     }
-    Ok((reduction, inverse, left, right))
+    Ok((reduction, inverse, left, right, end.claim.point))
 }
 
 /// Query and table tensors each have the backend domain length. The caller
@@ -247,7 +247,7 @@ pub(crate) fn prove_inner(
     let (table_inverse_root, table_inverse_data) = backend
         .commit(&tinv, &mut ctx)
         .map_err(|_| "table inverse")?;
-    let (reduction, inverse, index_open, value_open) = boolean_product(
+    let (reduction, inverse, index_open, value_open, _) = boolean_product(
         boundary,
         backend,
         &mut ctx,
@@ -267,7 +267,7 @@ pub(crate) fn prove_inner(
         index: index_open,
         value: value_open,
     };
-    let (reduction, inverse, table_open, _) = boolean_product(
+    let (reduction, inverse, table_open, _, _) = boolean_product(
         boundary,
         backend,
         &mut ctx,
@@ -541,6 +541,60 @@ impl HeterogeneousProof {
     }
 }
 
+/// Prefix and endpoint metadata are verifier-owned and request-bound.
+pub struct TaggedStatement<'a> {
+    pub flag: &'a Commitment,
+    pub valid_length: usize,
+    pub endpoint: usize,
+}
+pub struct TaggedWitness<'a> {
+    pub statement: TaggedStatement<'a>,
+    pub flag_data: &'a ProverData,
+    pub flag_values: &'a [Scalar],
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct TaggedProof {
+    base: HeterogeneousProof,
+    flag: Open,
+}
+/// Receipt produced only after verification of the exact tagged statement.
+pub struct TaggedReceipt<'a> {
+    backend: &'a Backend,
+    index: Commitment,
+    flag: Commitment,
+    valid_length: usize,
+    endpoint: usize,
+    binding: Vec<u8>,
+}
+impl TaggedReceipt<'_> {
+    pub(crate) fn matches(
+        &self,
+        backend: &Backend,
+        index: &Commitment,
+        flag: &Commitment,
+        endpoint: usize,
+        binding: &[u8],
+    ) -> bool {
+        self.backend.compatible_except_shape(backend)
+            && self.backend.num_variables() == backend.num_variables()
+            && self.index == *index
+            && self.flag == *flag
+            && self.valid_length == endpoint + 1
+            && self.endpoint == endpoint
+            && self.binding == binding
+    }
+}
+impl TaggedProof {
+    #[doc(hidden)]
+    pub fn research_shift_flag_value(&mut self, delta: Scalar) {
+        self.flag.value += delta;
+    }
+    #[doc(hidden)]
+    pub fn research_shift_query_value(&mut self, delta: Scalar) {
+        self.base.research_shift_query_value(delta);
+    }
+}
+
 struct MeasuredBoundary<'a, B> {
     inner: &'a B,
     query: bool,
@@ -590,6 +644,7 @@ fn hetero_context(
     roots: &Roots,
     count: &Commitment,
     binding: &[u8],
+    tag: Option<&TaggedStatement<'_>>,
 ) -> Result<Context, &'static str> {
     if binding.is_empty() {
         return Err("missing lookup binding");
@@ -600,6 +655,25 @@ fn hetero_context(
     ctx.append(b"table-variables", &(table_variables as u64).to_le_bytes());
     for r in [&roots.index, &roots.value, &roots.table, count] {
         backend.bind_commitment(r, &mut ctx).map_err(|_| "bind")?;
+    }
+    if let Some(tag) = tag {
+        let table_size = 1usize
+            .checked_shl(table_variables as u32)
+            .ok_or("tagged table shape")?;
+        if tag.valid_length == 0
+            || tag.valid_length > table_size
+            || tag.endpoint >= tag.valid_length
+        {
+            return Err("tagged lookup prefix");
+        }
+        ctx.append(
+            b"zkie-tagged-prefix-v1",
+            &(tag.valid_length as u64).to_le_bytes(),
+        );
+        ctx.append(b"tagged-endpoint", &(tag.endpoint as u64).to_le_bytes());
+        backend
+            .bind_commitment(tag.flag, &mut ctx)
+            .map_err(|_| "tagged flag root")?;
     }
     Ok(ctx)
 }
@@ -633,6 +707,63 @@ pub fn prove_heterogeneous(
     table: &[Scalar],
     binding: &[u8],
 ) -> Result<HeterogeneousProof, &'static str> {
+    prove_heterogeneous_inner(
+        boundary,
+        query_backend,
+        table_backend,
+        roots,
+        data,
+        indices,
+        values,
+        table,
+        binding,
+        None,
+    )
+    .map(|v| v.0)
+}
+#[allow(clippy::too_many_arguments)]
+pub fn prove_tagged_heterogeneous(
+    boundary: &impl OpeningBoundary,
+    query_backend: &Backend,
+    table_backend: &Backend,
+    roots: &Roots,
+    data: &Data,
+    indices: &[usize],
+    values: &[Scalar],
+    table: &[Scalar],
+    binding: &[u8],
+    tag: &TaggedWitness<'_>,
+) -> Result<TaggedProof, &'static str> {
+    let (base, flag) = prove_heterogeneous_inner(
+        boundary,
+        query_backend,
+        table_backend,
+        roots,
+        data,
+        indices,
+        values,
+        table,
+        binding,
+        Some(tag),
+    )?;
+    Ok(TaggedProof {
+        base,
+        flag: flag.ok_or("missing lookup flag")?,
+    })
+}
+#[allow(clippy::too_many_arguments)]
+fn prove_heterogeneous_inner(
+    boundary: &impl OpeningBoundary,
+    query_backend: &Backend,
+    table_backend: &Backend,
+    roots: &Roots,
+    data: &Data,
+    indices: &[usize],
+    values: &[Scalar],
+    table: &[Scalar],
+    binding: &[u8],
+    tag: Option<&TaggedWitness<'_>>,
+) -> Result<(HeterogeneousProof, Option<Open>), &'static str> {
     let _scope = crate::metrics::Scope::new("indexed-lookup");
     if !query_backend.compatible_except_shape(table_backend) {
         return Err("incompatible lookup backends");
@@ -653,6 +784,9 @@ pub fn prove_heterogeneous(
         || values.len() != qlen
         || table.len() != tlen
         || indices.iter().any(|&i| i >= tlen)
+        || tag.is_some_and(|t| {
+            t.flag_values.len() != qlen || indices.iter().any(|&i| i >= t.statement.valid_length)
+        })
     {
         return Err("shape");
     }
@@ -667,18 +801,50 @@ pub fn prove_heterogeneous(
             .commit(&counts, &mut table_backend.context())
             .map_err(|_| "count commitment")?
     };
-    let mut qc = hetero_context(query_backend, qn, tn, roots, &count_root, binding)?;
+    let mut qc = hetero_context(
+        query_backend,
+        qn,
+        tn,
+        roots,
+        &count_root,
+        binding,
+        tag.map(|t| &t.statement),
+    )?;
     let beta = qc.challenge(b"pair-compression");
+    let (valid_challenge, endpoint_challenge) = if tag.is_some() {
+        (
+            qc.challenge(b"valid-tag-compression"),
+            qc.challenge(b"endpoint-tag-compression"),
+        )
+    } else {
+        (Scalar::new(0), Scalar::new(0))
+    };
     let gamma = qc.challenge(b"inverse-shift");
     let qden: Vec<_> = index
         .iter()
         .zip(values)
-        .map(|(i, v)| gamma + *i + beta * *v)
+        .enumerate()
+        .map(|(n, (i, v))| {
+            gamma
+                + *i
+                + beta * *v
+                + tag.map_or(Scalar::new(0), |t| {
+                    valid_challenge + endpoint_challenge * t.flag_values[n]
+                })
+        })
         .collect();
     let tden: Vec<_> = table
         .iter()
         .enumerate()
-        .map(|(i, v)| gamma + Scalar::new(i as u64) + beta * *v)
+        .map(|(i, v)| {
+            gamma
+                + Scalar::new(i as u64)
+                + beta * *v
+                + tag.map_or(Scalar::new(0), |t| {
+                    valid_challenge * Scalar::new(u64::from(i < t.statement.valid_length))
+                        + endpoint_challenge * Scalar::new(u64::from(i == t.statement.endpoint))
+                })
+        })
         .collect();
     let qinv = invert(&qden)?;
     let tinv = invert(&tden)?;
@@ -700,7 +866,7 @@ pub fn prove_heterogeneous(
         &query_inverse_root,
         &table_inverse_root,
     )?;
-    let (reduction, inverse, index_open, value_open) = boolean_product(
+    let (reduction, inverse, index_open, value_open, flag_point) = boolean_product(
         &query_boundary,
         query_backend,
         &mut qc,
@@ -713,6 +879,19 @@ pub fn prove_heterogeneous(
         OpeningRole::Dynamic,
         Some((&roots.value, &data.value)),
     )?;
+    let flag_open = if let Some(t) = tag {
+        Some(open(
+            &query_boundary,
+            query_backend,
+            OpeningRole::Dynamic,
+            t.statement.flag,
+            t.flag_data,
+            &flag_point,
+            &mut qc,
+        )?)
+    } else {
+        None
+    };
     let query = QueryInverse {
         reduction,
         inverse,
@@ -733,15 +912,22 @@ pub fn prove_heterogeneous(
         return Err("sum opening");
     }
 
-    let mut tc = hetero_context(table_backend, qn, tn, roots, &count_root, binding)?;
-    tc.append(
-        b"query-challenges",
-        &[
-            beta.as_canonical_u64().to_le_bytes(),
-            gamma.as_canonical_u64().to_le_bytes(),
-        ]
-        .concat(),
-    );
+    let mut tc = hetero_context(
+        table_backend,
+        qn,
+        tn,
+        roots,
+        &count_root,
+        binding,
+        tag.map(|t| &t.statement),
+    )?;
+    let mut challenge_bytes = beta.as_canonical_u64().to_le_bytes().to_vec();
+    if tag.is_some() {
+        challenge_bytes.extend(valid_challenge.as_canonical_u64().to_le_bytes());
+        challenge_bytes.extend(endpoint_challenge.as_canonical_u64().to_le_bytes());
+    }
+    challenge_bytes.extend(gamma.as_canonical_u64().to_le_bytes());
+    tc.append(b"query-challenges", &challenge_bytes);
     bind_hetero_inverses(
         table_backend,
         &mut tc,
@@ -749,7 +935,7 @@ pub fn prove_heterogeneous(
         &table_inverse_root,
     )?;
     tc.append(b"query-total", &total.as_canonical_u64().to_le_bytes());
-    let (reduction, inverse, table_open, _) = boolean_product(
+    let (reduction, inverse, table_open, _, _) = boolean_product(
         &table_boundary,
         table_backend,
         &mut tc,
@@ -794,21 +980,24 @@ pub fn prove_heterogeneous(
     if count.value != end.left || inverse.value != end.right {
         return Err("product opening");
     }
-    Ok(HeterogeneousProof {
-        count_root,
-        query_inverse_root,
-        table_inverse_root,
-        query,
-        table: table_proof,
-        total,
-        sum,
-        query_sum_open,
-        product: ProductSum {
-            reduction,
-            count,
-            inverse,
+    Ok((
+        HeterogeneousProof {
+            count_root,
+            query_inverse_root,
+            table_inverse_root,
+            query,
+            table: table_proof,
+            total,
+            sum,
+            query_sum_open,
+            product: ProductSum {
+                reduction,
+                count,
+                inverse,
+            },
         },
-    })
+        flag_open,
+    ))
 }
 
 pub fn verify_heterogeneous(
@@ -818,6 +1007,53 @@ pub fn verify_heterogeneous(
     roots: &Roots,
     proof: &HeterogeneousProof,
     binding: &[u8],
+) -> Result<(), &'static str> {
+    verify_heterogeneous_inner(
+        boundary,
+        query_backend,
+        table_backend,
+        roots,
+        proof,
+        binding,
+        None,
+    )
+}
+pub fn verify_tagged_heterogeneous<'a>(
+    boundary: &impl OpeningBoundary,
+    query_backend: &'a Backend,
+    table_backend: &Backend,
+    roots: &Roots,
+    proof: &TaggedProof,
+    binding: &[u8],
+    tag: &TaggedStatement<'_>,
+) -> Result<TaggedReceipt<'a>, &'static str> {
+    verify_heterogeneous_inner(
+        boundary,
+        query_backend,
+        table_backend,
+        roots,
+        &proof.base,
+        binding,
+        Some((tag, &proof.flag)),
+    )?;
+    Ok(TaggedReceipt {
+        backend: query_backend,
+        index: roots.index.clone(),
+        flag: tag.flag.clone(),
+        valid_length: tag.valid_length,
+        endpoint: tag.endpoint,
+        binding: binding.to_vec(),
+    })
+}
+#[allow(clippy::too_many_arguments)]
+fn verify_heterogeneous_inner(
+    boundary: &impl OpeningBoundary,
+    query_backend: &Backend,
+    table_backend: &Backend,
+    roots: &Roots,
+    proof: &HeterogeneousProof,
+    binding: &[u8],
+    tag: Option<(&TaggedStatement<'_>, &Open)>,
 ) -> Result<(), &'static str> {
     let _scope = crate::metrics::Scope::new("indexed-lookup");
     if !query_backend.compatible_except_shape(table_backend) {
@@ -833,8 +1069,24 @@ pub fn verify_heterogeneous(
     };
     let qn = query_backend.num_variables();
     let tn = table_backend.num_variables();
-    let mut qc = hetero_context(query_backend, qn, tn, roots, &proof.count_root, binding)?;
+    let mut qc = hetero_context(
+        query_backend,
+        qn,
+        tn,
+        roots,
+        &proof.count_root,
+        binding,
+        tag.map(|t| t.0),
+    )?;
     let beta = qc.challenge(b"pair-compression");
+    let (valid_challenge, endpoint_challenge) = if tag.is_some() {
+        (
+            qc.challenge(b"valid-tag-compression"),
+            qc.challenge(b"endpoint-tag-compression"),
+        )
+    } else {
+        (Scalar::new(0), Scalar::new(0))
+    };
     let gamma = qc.challenge(b"inverse-shift");
     bind_hetero_inverses(
         query_backend,
@@ -873,10 +1125,24 @@ pub fn verify_heterogeneous(
         &proof.query.value,
         &mut qc,
     )?;
+    let flag_value = if let Some((t, flag)) = tag {
+        check(
+            &query_boundary,
+            query_backend,
+            OpeningRole::Dynamic,
+            t.flag,
+            &end.point,
+            flag,
+            &mut qc,
+        )?;
+        valid_challenge + endpoint_challenge * flag.value
+    } else {
+        Scalar::new(0)
+    };
     if end.claim
         != end.weight
             * proof.query.inverse.value
-            * (gamma + proof.query.index.value + beta * proof.query.value.value)
+            * (gamma + proof.query.index.value + beta * proof.query.value.value + flag_value)
     {
         return Err("query relation");
     }
@@ -895,15 +1161,22 @@ pub fn verify_heterogeneous(
         return Err("sum terminal");
     }
 
-    let mut tc = hetero_context(table_backend, qn, tn, roots, &proof.count_root, binding)?;
-    tc.append(
-        b"query-challenges",
-        &[
-            beta.as_canonical_u64().to_le_bytes(),
-            gamma.as_canonical_u64().to_le_bytes(),
-        ]
-        .concat(),
-    );
+    let mut tc = hetero_context(
+        table_backend,
+        qn,
+        tn,
+        roots,
+        &proof.count_root,
+        binding,
+        tag.map(|t| t.0),
+    )?;
+    let mut challenge_bytes = beta.as_canonical_u64().to_le_bytes().to_vec();
+    if tag.is_some() {
+        challenge_bytes.extend(valid_challenge.as_canonical_u64().to_le_bytes());
+        challenge_bytes.extend(endpoint_challenge.as_canonical_u64().to_le_bytes());
+    }
+    challenge_bytes.extend(gamma.as_canonical_u64().to_le_bytes());
+    tc.append(b"query-challenges", &challenge_bytes);
     bind_hetero_inverses(
         table_backend,
         &mut tc,
@@ -936,10 +1209,21 @@ pub fn verify_heterogeneous(
         &proof.table.table,
         &mut tc,
     )?;
+    let table_tag = if let Some((t, _)) = tag {
+        let prefix = crate::protocols::tensor::public::evaluate(&end.point, |i| {
+            Scalar::new(u64::from(i < t.valid_length))
+        })?;
+        let marker = crate::protocols::tensor::public::evaluate(&end.point, |i| {
+            Scalar::new(u64::from(i == t.endpoint))
+        })?;
+        valid_challenge * prefix + endpoint_challenge * marker
+    } else {
+        Scalar::new(0)
+    };
     if end.claim
         != end.weight
             * proof.table.inverse.value
-            * (gamma + index_eval(&end.point) + beta * proof.table.table.value)
+            * (gamma + index_eval(&end.point) + beta * proof.table.table.value + table_tag)
     {
         return Err("table relation");
     }

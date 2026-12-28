@@ -43,3 +43,17 @@ report.
   I/O contract versus sampled values. Prior three-strategy evidence is retained.
 
 - [Step 4.2.15 round one](step4215-round1/REPORT.md): authenticated range reuse, static LN branch, square openings and explicit legacy isolation; exact mixed-policy output preserved. Round-two comparisons are a separate decision-gated stage.
+
+- [Step 4.2.16](step4216-single-block/REPORT.md): separately recorded T512
+  functional range adaptation, independent two-bucket baselines, static-range
+  reuse and native-row LayerNorm; conservative chunk-lookup experiments retained,
+  with explicit implementation limits and saved-proof reproduction.
+
+## Fixed WHIR configuration comparison
+
+[Step 4.2.16 WHIR parameters](step4216-whir-parameters/REPORT.md): retained32/10 baseline, measured90/17 and recorded128/20 backend rejection. Same real L60/T64 model; no change to operator mathematics or default configuration.
+
+
+- [Step 4.2.16: Score and Softmax range composition](step4216-score-softmax-range/REPORT.md):
+  retained Score contract; joint clipped rescale, real T64/T512 acceptance,
+  exact output compatibility and versioned proof format.

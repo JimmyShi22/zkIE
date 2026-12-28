@@ -732,6 +732,7 @@ impl<'a> View<'a> {
             bind,
             v_claims,
             &score_claim,
+            &w.score_output.0,
         )?;
         self.record("score_prove", t);
         self.record_pcs_delta(

@@ -1,0 +1,46 @@
+{
+  "status": "integer-reference-only",
+  "exhaustive_small_accepted_witnesses": 5804,
+  "exhaustive_small_completeness_cases": 5804,
+  "configurations": [
+    {
+      "exp_fraction_bits": 10,
+      "score_bound": 4611686018427387904,
+      "c_upper": 4647714815446351872,
+      "delta_lower": -9259400833873739776,
+      "delta_fits_i64": false,
+      "tail_low_bits": 21,
+      "remainder_bits": 41,
+      "affine_residual_min": -13835059154793791486,
+      "affine_residual_max": 13862078553534758912,
+      "field_modulus": 18446744069414584321,
+      "checked_boundary_pairs": 65
+    },
+    {
+      "exp_fraction_bits": 12,
+      "score_bound": 4611686018427387904,
+      "c_upper": 4647714815446351872,
+      "delta_lower": -9259400833873739776,
+      "delta_fits_i64": false,
+      "tail_low_bits": 23,
+      "remainder_bits": 39,
+      "affine_residual_min": -13835058330160070654,
+      "affine_residual_max": 13862079378168479744,
+      "field_modulus": 18446744069414584321,
+      "checked_boundary_pairs": 65
+    },
+    {
+      "exp_fraction_bits": 14,
+      "score_bound": 4611686018427387904,
+      "c_upper": 4647714815446351872,
+      "delta_lower": -9259400833873739776,
+      "delta_fits_i64": false,
+      "tail_low_bits": 25,
+      "remainder_bits": 37,
+      "affine_residual_min": -13835058124001640446,
+      "affine_residual_max": 13862079584326909952,
+      "field_modulus": 18446744069414584321,
+      "checked_boundary_pairs": 65
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "final512_proof_sha256": "68a320c7ca7cc49f44eb72d4d49e2afacd8e06bf7a445a2e6765c3beb8be218c",
+  "final64_proof_sha256": "8f321c0a4f81a022242f986c315a30a8c5bfbd251bad372a943e73186ed0742c",
+  "manifest_sha256": "9423ded7544bd07324593d845927735c3ab7cc63bba735777c0a334b8dca3ac4",
+  "tested_source": "ae0a8e038e40ec5cf8e8d5dc5070822be88730c3",
+  "tested_tree": "ee13266ab25376711f27babffa1ff1165e08d131",
+  "workspace_log_sha256": "aaea9416ffc8efdb4c2a49c72986f3a25685b6537a23a6377680c3b0ff5072f9"
+}

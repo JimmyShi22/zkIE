@@ -1,6 +1,6 @@
 //! Lookup component tests; not a complete Softmax model proof.
+use support::legacy_softmax_lookup::{prove_lookup, verify_lookup};
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
-use zkie_graph::node::op_node::causal_softmax::lookup::{prove_lookup, verify_lookup};
 fn backend(n: usize) -> Backend {
     support::backend(Parameters {
         version: 1,
@@ -114,3 +114,108 @@ fn three_precision_real_tables_and_boundaries() {
 }
 
 mod support;
+
+#[test]
+fn joint_relation_precisions_and_valid_table_rows() {
+    use support::legacy_softmax_lookup::prove_lookup_reusing_table_precision;
+    use zkie_core::protocols::division::constant_floor::Rounding;
+    let small = backend(5);
+    for f in [10u8, 12, 14] {
+        let k = 12i64 << f;
+        let a = 1i64 << (51 - f);
+        let table: Vec<i64> = (0..=k)
+            .map(|i| {
+                ((1u64 << 15) as f64 * ((i - k) as f64 / (1u64 << f) as f64).exp())
+                    .round_ties_even() as i64
+            })
+            .collect();
+        assert_eq!(table[0], 0);
+        let wide = backend(table.len().next_power_of_two().trailing_zeros() as usize);
+        let mut values: Vec<_> = table
+            .iter()
+            .copied()
+            .map(zkie_core::protocols::range::signed)
+            .collect();
+        values.resize(1 << wide.num_variables(), Scalar::new(0));
+        let (tr, td) = wide.commit(&values, &mut wide.context()).unwrap();
+        let cases = [
+            0,
+            -1,
+            -a / 2,
+            -a / 2 - 1,
+            -a * k - a / 2,
+            -a * k - a / 2 - 1,
+            -((1i64 << 61) + (1i64 << 55)),
+            -a * k + 1,
+        ];
+        let delta: Vec<_> = (0..32).map(|i| cases[i % cases.len()]).collect();
+        let (output, p, _) = prove_lookup_reusing_table_precision(
+            &small,
+            &wide,
+            f,
+            12,
+            Rounding::NearestTiesPositiveInfinity,
+            15,
+            &delta,
+            &table,
+            &tr,
+            &td,
+            b"valid-prefix",
+        )
+        .unwrap();
+        verify_lookup(
+            &small,
+            &wide,
+            f,
+            12,
+            Rounding::NearestTiesPositiveInfinity,
+            &tr,
+            b"valid-prefix",
+            &p,
+        )
+        .unwrap();
+        for (&x, &y) in delta.iter().zip(&output) {
+            let i = (round(x, 51 - f) + k).max(0) as usize;
+            assert!(i < table.len());
+            assert_eq!(y, table[i]);
+        }
+        assert!(verify_lookup(
+            &small,
+            &wide,
+            f,
+            12,
+            Rounding::Floor,
+            &tr,
+            b"valid-prefix",
+            &p
+        )
+        .is_err());
+        assert!(verify_lookup(
+            &small,
+            &wide,
+            f,
+            12,
+            Rounding::NearestTiesPositiveInfinity,
+            &tr,
+            b"other",
+            &p
+        )
+        .is_err());
+        #[cfg(feature = "research-test-hooks")]
+        {
+            let mut wrong = p;
+            wrong.research_wrong_tail_binding();
+            assert!(verify_lookup(
+                &small,
+                &wide,
+                f,
+                12,
+                Rounding::NearestTiesPositiveInfinity,
+                &tr,
+                b"valid-prefix",
+                &wrong
+            )
+            .is_err());
+        }
+    }
+}

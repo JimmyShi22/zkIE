@@ -4,7 +4,9 @@ use zkie_core::{
     pcs::whir::{Backend, Parameters, Scalar},
     protocols::division::constant_floor::Rounding,
 };
-use zkie_graph::node::op_node::causal_softmax::lookup;
+#[path = "../../crates/zkie-graph/tests/support/mod.rs"]
+mod support;
+use support::legacy_softmax_lookup as lookup;
 fn main() {
     let pool = Arc::new(
         rayon::ThreadPoolBuilder::new()

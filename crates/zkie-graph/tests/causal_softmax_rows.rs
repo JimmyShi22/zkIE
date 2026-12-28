@@ -1,9 +1,7 @@
 //! Masked row component integration, not complete Softmax verification.
+use support::legacy_softmax_lookup::{prove_lookup, verify_lookup};
 use zkie_core::pcs::whir::{Backend, Parameters, Scalar};
-use zkie_graph::node::op_node::causal_softmax::{
-    lookup::{prove_lookup, verify_lookup},
-    rows::{prove_rows, verify_rows},
-};
+use zkie_graph::node::op_node::causal_softmax::rows::{prove_rows, verify_rows};
 fn backend(n: usize) -> Backend {
     support::backend(Parameters {
         version: 1,

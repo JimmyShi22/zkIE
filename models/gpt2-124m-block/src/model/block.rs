@@ -60,6 +60,7 @@ impl ModelParameters {
             &self.resources,
         )?;
         component.score.set_ln1_precision(self.ln1_precision)?;
+        component.score.set_operand_bits(self.score_operand_bits)?;
         component.score.enable_virtual_ln_inputs()?;
         Ok(component)
     }
@@ -84,6 +85,7 @@ impl ModelParameters {
             &self.resources,
         )?;
         component.score.set_ln1_precision(self.ln1_precision)?;
+        component.score.set_operand_bits(self.score_operand_bits)?;
         component.score.enable_virtual_ln_inputs()?;
         Ok(component)
     }
@@ -225,7 +227,30 @@ impl Witness {
                     .copy_from_slice(&trace.research_input()[row * 1024..(row + 1) * 1024]);
             }
         }
+        let (ln1, qkv) = self.inner.score.research_upstream();
+        let tokens = self.ln2.input.0.len();
+        let head_mask = |mut v: Vec<i64>, width: usize| {
+            for head in 0..12 {
+                v[(head * tokens + valid) * width..(head + 1) * tokens * width].fill(0);
+            }
+            v
+        };
         vec![
+            ("ln1", mask(ln1, 768)),
+            ("qkv", mask(qkv, 2304)),
+            ("score", {
+                let mut score = head_mask(self.inner.score_output.0.clone(), tokens);
+                for h in 0..12 {
+                    for row in 0..valid {
+                        score[(h * tokens + row) * tokens + valid..(h * tokens + row + 1) * tokens]
+                            .fill(0);
+                    }
+                }
+                score
+            }),
+            ("probability", self.probabilities.clone()),
+            ("context", head_mask(self.context.clone(), 64)),
+            ("residual", mask(self.residual_output.clone(), 768)),
             (
                 "shared-q12",
                 mask(self.ln2.input.0.iter().flatten().copied().collect(), 768),
@@ -473,14 +498,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v24-prover-round2".to_vec();
+        let mut bytes = b"zkie-independent-proof-v28-wide-clipped-rescale".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v24-prover-round2")
+            .strip_prefix(b"zkie-independent-proof-v28-wide-clipped-rescale")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()

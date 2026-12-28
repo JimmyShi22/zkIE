@@ -219,3 +219,43 @@ decoded. General signed field conversions live in Graph node support, not GELU.
 Core arithmetic positive_part proves the positive/negative parts of an authenticated bounded source plus a public offset, retaining both ranges and the zero-product relation. Pointwise product supports a statement-bound constant offset on one full-domain input without a shifted-copy commitment. Graph adapters supply and discharge source bounds and claim bindings. Immutable PCS prover data is shared between callers; each consuming backend opening still receives owned data. This does not introduce batched PCS or change execution parallelism.
 
 GELU range layout derives from authenticated instance input bounds and encodes every aligned bit, including the sign. EXP support is an explicit model instance parameter. Shortening a published table requires an exact zero prefix including the new endpoint and identical retained entries; other precisions retain a supported range. Table contents, support and relation versions remain identity-bound. Optional Engine claim diagnostics are test-feature-only. Research comparison programs remain under research, not production exports.
+
+### Configured attention operand contracts
+
+Q/K signed range width is an explicit model instance parameter, independent of Q24/Q51 scale. The Score contract is derived from the configured Q/K ranges and checked MatMul inner dimension; the same frozen bound is used by Softmax. Authenticated Q/K ranges and the exact MatMul relation establish that contract without a separate Score range proof. Core range chunks preserve native input domains above20 variables using individual bit planes; this is a capacity rule, not a security setting. Configuration and relation versions bind the changed proof path.
+
+## LayerNorm native-row relations
+
+The Tensor LayerNorm organizes feature reductions and row arithmetic internally.
+For supported row PCS sizes, mean/division/sqrt relations use the native token
+domain. Row-sum and broadcast claim mappings connect them to original feature
+producers without committing expanded statistics. Returned claims remain
+obligations of the parent model. T16 uses the validated feature-domain fallback
+because PCS requires at least 32 lanes. Shape selection does not change numeric
+semantics. Research comparisons remain under research/step4216-single-block.
+
+### Explicit WHIR experiment parameters
+
+The real model already owns explicit ModelParameters.security/pow fields, bound to definition/DAG/publication identities. Derived Core PCS domains inherit them and the shared execution resources. Research-only constructor diagnostics and the real-model test fixture support fixed-parameter execution/replay comparisons; they do not select a different backend, change operator relations, or certify end-to-end security. See research/step4216-whir-parameters for actual acceptance and performance results.
+
+
+### Wide Score and tagged clipped rescale
+
+The Score interval is derived from the frozen Q/K operand bounds and checked
+MatMul dimensions. The Softmax instance separately freezes the C upper margin.
+Core composes a native row bounded-limb relation, row-to-tensor high-limb
+binding and a wide clipped-rescale relation. Its masked-score claim remains
+pending until Graph routes it through the public mask to the Score producer.
+A tagged heterogeneous Lookup authenticates the valid table prefix and the
+endpoint flag; a backend- and request-bound receipt is required before the
+wide relation returns its claim. The endpoint check reuses the existing
+remainder range bit plane. Other callers of the original untagged Lookup must
+continue to constrain indices and padding themselves. See
+research/step4216-natural-score/MATHEMATICS.md for the exact premises and
+remaining validation status.
+
+The joint Softmax chunk experiment is isolated in
+`research/step4216-softmax-joint-chunks/`; its cost probe is not a production
+Lookup or a complete replacement for the existing authenticated relation.
+
+The clipped rescale protocol, wide adapter, and endpoint guard live together under Core division/clipped_rescale/. Historical Softmax lookup and requantize fixtures are test support; the production path uses the wide lookup. The Graph affine and product adapters select the original 256/512 protocol versions by domain. The model execution configuration defaults to 64 shared PCS workers and remains configurable independently of numerical identity.

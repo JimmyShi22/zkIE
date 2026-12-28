@@ -68,7 +68,7 @@ fn real_score_to_softmax_inference() {
         let op = CausalSoftmax::new(Config {
             heads: 12,
             tokens: 64,
-            score_fraction_bits: 51,
+            score_fraction_bits: 51, score_bound_bits: 60, c_extra: 1i64 << 55,
             exp_fraction_bits: bits,
             probability_fraction_bits: 20,
             rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,

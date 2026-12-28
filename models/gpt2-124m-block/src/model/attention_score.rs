@@ -11,7 +11,7 @@ use zkie_graph::numeric::contract::ProofDagId;
 const WIDTH: u8 = 28;
 const B: i64 = 1 << (WIDTH - 1);
 const HEADS: usize = 12;
-const FEATURES: usize = 64;
+const FEATURES: usize = crate::config::parameters::GPT2_HEAD_DIMENSION;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output(pub Vec<i64>);
 pub struct Statement {
@@ -23,6 +23,12 @@ pub struct Witness {
     qkv_output: qkv::Output,
     q: Vec<i64>,
     k: Vec<i64>,
+}
+#[cfg(feature = "research-test-hooks")]
+impl Witness {
+    pub(super) fn research_upstream(&self) -> (Vec<i64>, Vec<i64>) {
+        (self.qkv.research_ln1(), self.qkv_output.0.clone())
+    }
 }
 pub struct Commitments {
     qkv: qkv::Commitments,
@@ -57,14 +63,14 @@ pub struct Proof {
 }
 impl Proof {
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut out = b"zkie-attention-score-tensor-v5-virtual-score".to_vec();
+        let mut out = b"zkie-attention-score-tensor-v6-configured-range".to_vec();
         out.extend(bincode::serialize(self).map_err(|_| "score proof encode")?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let data = bytes
-            .strip_prefix(b"zkie-attention-score-tensor-v5-virtual-score")
+            .strip_prefix(b"zkie-attention-score-tensor-v6-configured-range")
             .ok_or("score proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -78,6 +84,7 @@ impl Proof {
 /// Local operator state. No upstream component is owned here.
 pub struct State {
     mat: BatchedMatMul,
+    operand_bits: u8,
     backend: Backend,
     output_backend: Backend,
     tokens: usize,
@@ -262,6 +269,7 @@ impl AttentionScoreComponent {
             qkv,
             state: State {
                 mat,
+                operand_bits: WIDTH,
                 backend,
                 output_backend,
                 tokens,
@@ -287,6 +295,24 @@ impl AttentionScoreComponent {
     }
     pub(crate) fn enable_virtual_ln_inputs(&mut self) -> Result<(), &'static str> {
         self.qkv.enable_virtual_ln_inputs()
+    }
+    pub(crate) fn set_operand_bits(&mut self, bits: u8) -> Result<(), &'static str> {
+        if !(2..=29).contains(&bits) {
+            return Err("score operand capacity");
+        }
+        let mut cfg = self.mat.config();
+        let bound = 1i64 << (bits - 1);
+        cfg.left_range = Range {
+            min: -bound,
+            max: bound - 1,
+        };
+        cfg.right_range = cfg.left_range;
+        let mat = BatchedMatMul::new(cfg)?;
+        // The virtual Score is derived directly from the authenticated input
+        // intervals. BatchedMatMul::new already checks its integer capacity.
+        self.mat = mat;
+        self.operand_bits = bits;
+        Ok(())
     }
     pub(crate) fn set_ln1_precision(
         &mut self,
@@ -403,6 +429,13 @@ impl<'a> View<'a> {
         let t = std::time::Instant::now();
         let (q, k) = slices(&qkv_output, self.tokens)?;
         let output = Output(self.mat.compute(&q, &k)?);
+        if output
+            .0
+            .iter()
+            .any(|&v| i128::from(v).abs() > self.mat.accumulator_abs())
+        {
+            return Err("score output contract");
+        }
         self.record("score_inference", t);
         Ok((
             output,
@@ -436,7 +469,7 @@ impl<'a> View<'a> {
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
             self.mat
-                .prove_tensor_ranges(&self.backend, &w.q, &w.k, &bind, WIDTH)?;
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, &bind, self.operand_bits)?;
         self.record("operand_tensor_ranges_prove", t);
         let t = std::time::Instant::now();
         let tables = vec![
@@ -499,7 +532,7 @@ impl<'a> View<'a> {
         let (rq, rk) = self.mat.verify_tensor_ranges(
             &self.backend,
             &bind,
-            WIDTH,
+            self.operand_bits,
             proof.ranges.as_ref().ok_or("missing tensor ranges")?,
         )?;
         self.record("operand_tensor_ranges_verify", t);
@@ -567,9 +600,17 @@ impl AttentionScoreComponent {
         binding: &[u8],
         v_claims: &[matproof::TensorClaim],
         score_claim: &matproof::TensorClaim,
+        scores: &[i64],
     ) -> Result<Proof, &'static str> {
-        self.view()
-            .prove_virtual_for_consumer_with_v(input, c, w, binding, v_claims, score_claim)
+        self.view().prove_virtual_for_consumer_with_v(
+            input,
+            c,
+            w,
+            binding,
+            v_claims,
+            score_claim,
+            scores,
+        )
     }
 
     pub(crate) fn verify_for_consumer_with_v(
@@ -636,7 +677,7 @@ impl<'a> View<'a> {
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
             self.mat
-                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, WIDTH)?;
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, self.operand_bits)?;
         self.record("operand_tensor_ranges_prove", t);
         let t = std::time::Instant::now();
         let tables = vec![
@@ -678,6 +719,7 @@ impl<'a> View<'a> {
         binding: &[u8],
         v_claims: &[matproof::TensorClaim],
         score_claim: &matproof::TensorClaim,
+        scores: &[i64],
     ) -> Result<Proof, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("attention-score");
         self.check(c)?;
@@ -685,18 +727,24 @@ impl<'a> View<'a> {
             return Err("score consumer binding");
         }
         let t = std::time::Instant::now();
+        if scores.len() != HEADS * self.tokens * self.tokens {
+            return Err("score shape");
+        }
+        // The authenticated Q/K ranges and checked MatMul accumulator bound
+        // establish the natural Score range; no extra output range is needed.
+        let bound_claim = score_claim.clone();
         let (score, q, k) = self.mat.prove_tensor_virtual(
             &self.output_backend,
             &w.q,
             &w.k,
-            score_claim,
+            &bound_claim,
             binding,
         )?;
         self.record("score_tensor_prove", t);
         let t = std::time::Instant::now();
         let (ranges, rq, rk) =
             self.mat
-                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, WIDTH)?;
+                .prove_tensor_ranges(&self.backend, &w.q, &w.k, binding, self.operand_bits)?;
         self.record("operand_tensor_ranges_prove", t);
         let t = std::time::Instant::now();
         let tables = vec![
@@ -755,7 +803,7 @@ impl<'a> View<'a> {
         let (rq, rk) = self.mat.verify_tensor_ranges(
             &self.backend,
             binding,
-            WIDTH,
+            self.operand_bits,
             proof.ranges.as_ref().ok_or("missing tensor ranges")?,
         )?;
         self.record("operand_tensor_ranges_verify", t);
@@ -794,9 +842,10 @@ impl<'a> View<'a> {
         if proof.score.is_some() {
             return Err("unexpected committed score proof");
         }
+        let bound_claim = score_claim.clone();
         let (q, k) = self.mat.verify_tensor_virtual(
             &self.output_backend,
-            score_claim,
+            &bound_claim,
             binding,
             proof
                 .virtual_score
@@ -808,7 +857,7 @@ impl<'a> View<'a> {
         let (rq, rk) = self.mat.verify_tensor_ranges(
             &self.backend,
             binding,
-            WIDTH,
+            self.operand_bits,
             proof.ranges.as_ref().ok_or("missing tensor ranges")?,
         )?;
         self.record("operand_tensor_ranges_verify", t);

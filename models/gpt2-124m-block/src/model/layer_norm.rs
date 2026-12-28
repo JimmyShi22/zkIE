@@ -357,9 +357,7 @@ impl LayerNormComponent {
         });
     }
     fn kinds(&self) -> Vec<Kind> {
-        let mut v = vec![Kind::Mean, Kind::Scale];
-        v.extend((0..self.layout.chunks).map(Kind::Output));
-        v
+        zkie_graph::node::op_node::layer_norm::relation_kinds(self.layout, self.virtual_inputs)
     }
     fn names(&self) -> Vec<String> {
         let mut v: Vec<_> = (0..self.layout.chunks).map(|i| format!("x{i}")).collect();
@@ -475,8 +473,9 @@ impl LayerNormComponent {
         phase: zkie_graph::plan::execution::Phase,
     ) -> Result<(), &'static str> {
         let label = match kind {
-            Kind::Mean => "mean",
-            Kind::Scale => "scale",
+            Kind::Mean | Kind::MeanRows => "mean",
+            Kind::Scale | Kind::ScaleRows => "scale",
+            Kind::Squares(_) => "square-sum",
             Kind::Output(_) => "output",
         };
         let _scope = zkie_core::metrics::Scope::new(label);
@@ -540,6 +539,8 @@ impl LayerNormComponent {
         let f = self.layout.features_per_chunk;
         Ok(match kind {
             Kind::Mean | Kind::Scale => vec![scalar(0); self.layout.lanes],
+            Kind::MeanRows | Kind::ScaleRows => vec![scalar(0); self.layout.tokens],
+            Kind::Squares(_) => return Err("internal row reduction has no public output"),
             Kind::Output(i) => (0..self.layout.lanes)
                 .map(|j| scalar(out.0[j / f][i * f + j % f]))
                 .collect(),

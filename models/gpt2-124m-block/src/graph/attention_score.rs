@@ -1,8 +1,6 @@
 //! Scaled attention-score graph and frozen specification.
 use zkie_graph::node::op_node::batched_matmul::Config as MatConfig;
 use zkie_graph::numeric::contract::ProofDagId;
-const WIDTH: u8 = 28;
-const B: i64 = 1 << (WIDTH - 1);
 
 pub(crate) fn score_dag(
     spec: zkie_graph::numeric::contract::CompiledSpec,
@@ -64,8 +62,16 @@ pub(crate) fn score_graph(
         .find(|p| p.node == topology.output.0 as u64)
         .ok_or("qkv output port")?
         .clone();
-    let bound = i64::try_from((cfg.inner as i128) * (B as i128) * (B as i128))
-        .map_err(|_| "score bound")?;
+    let accumulator =
+        zkie_graph::node::op_node::batched_matmul::BatchedMatMul::new(cfg)?.accumulator_abs();
+    let bound = i64::try_from(
+        (accumulator as u128)
+            .checked_next_power_of_two()
+            .ok_or("score bound")?,
+    )
+    .map_err(|_| "score bound")?;
+    let score_bits = (bound as u64).ilog2() as u8 + 2;
+    let width = cfg.left_range.min.unsigned_abs().ilog2() as u8 + 1;
     let shape = vec![cfg.batches as u64, cfg.rows as u64, cfg.columns as u64];
     let score_spec = DataSpec {
         node: score.0 as u64,
@@ -75,7 +81,7 @@ pub(crate) fn score_graph(
         shape: shape.clone(),
         valid_shape: shape.clone(),
         encoding: "head-row-column-q51-v1".into(),
-        total_bits: 62,
+        total_bits: score_bits,
         fraction_bits: 51,
         zero_point: 0,
         min: -bound,
@@ -90,7 +96,7 @@ pub(crate) fn score_graph(
         p.shape = shape.clone();
         p.valid_shape = shape.clone();
         p.encoding = "head-row-column-q51-v1".into();
-        p.total_bits = 62;
+        p.total_bits = score_bits;
         p.fraction_bits = 51;
         p.min = -bound;
         p.max = bound;
@@ -196,14 +202,15 @@ pub(crate) fn score_graph(
             ("k_offset".into(), Parameter::Unsigned(768)),
             ("fused_width".into(), Parameter::Unsigned(2304)),
             ("output_chunk_columns".into(), Parameter::Unsigned(1024)),
-            ("range_width".into(), Parameter::Unsigned(WIDTH as u64)),
+            ("range_width".into(), Parameter::Unsigned(width as u64)),
         ],
     });
     spec.node_configs = FrozenNodeConfigs::compile(nodes).map_err(|_| "score config")?;
     spec.approved_graph = graph.canonical_topology();
-    spec.model.extend(b";attention-score-tensor-v2");
+    spec.model
+        .extend(b";attention-score-tensor-v4-natural-range");
     spec.relation_versions.extend(
-        b";tensor-einsum-virtual-score-v2;batch-range-virtual-v2;direct-linear-v1;claim-merge-v1",
+        b";tensor-einsum-virtual-score-v3-natural-range;batch-range-virtual-v2;direct-linear-v1;claim-merge-v1",
     );
     spec.rules
         .extend(b";qk-tensor-view;score-q48-scale-q51;direct-qkv");

@@ -6,14 +6,12 @@
 mod compute;
 pub use compute::{
     CausalSoftmax, Config, Output, Tables, Witness, EXP_CLIP_MAGNITUDE, PROBABILITY_FRACTION_BITS,
-    SCORE_BOUND, SCORE_FRACTION_BITS,
+    SCORE_FRACTION_BITS,
 };
 
-pub mod lookup;
 pub mod proof;
 pub mod rows;
 
-pub mod requantize;
-
 pub mod mask;
 pub mod normalization;
+pub mod wide_lookup;

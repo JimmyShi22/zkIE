@@ -101,12 +101,33 @@ impl Layout {
 pub enum Kind {
     Mean,
     Scale,
+    MeanRows,
+    ScaleRows,
+    Squares(usize),
     Output(usize),
 }
 pub struct Built {
     pub plan: Plan,
     pub slots: BTreeMap<String, Slot>,
     pub root: Slot,
+}
+/// The existing PCS needs at least 32 lanes. Smaller row batches retain the
+/// already validated feature-domain path; this is not an alternate model.
+pub fn relation_kinds(layout: Layout, virtual_inputs: bool) -> Vec<Kind> {
+    let mut v = if virtual_inputs && layout.tokens >= 32 {
+        let mut v = vec![Kind::MeanRows, Kind::ScaleRows];
+        v.extend((0..layout.chunks).map(Kind::Squares));
+        v
+    } else {
+        vec![Kind::Mean, Kind::Scale]
+    };
+    v.extend((0..layout.chunks).map(Kind::Output));
+    v
+}
+impl Kind {
+    pub fn is_row_domain(self) -> bool {
+        matches!(self, Self::MeanRows | Self::ScaleRows)
+    }
 }
 mod relations;
 pub use relations::build;
@@ -255,22 +276,29 @@ impl LayerNorm {
             }
             let mut expected = std::collections::BTreeSet::new();
             match kind {
-                Kind::Mean => {
+                Kind::Mean | Kind::MeanRows => {
                     for c in 0..self.layout.chunks {
                         expected.insert(format!("x{c}"));
                     }
                     expected.insert("a".into());
                 }
-                Kind::Scale => {
+                Kind::Scale | Kind::ScaleRows => {
                     for c in 0..self.layout.chunks {
                         expected.insert(format!("x{c}"));
                     }
                     if !relations::lower_max_is_redundant(self.layout, self.config) {
                         expected.insert("lmin".into());
                     }
-                    for n in ["a", "b", "epsilon", "one", "target"] {
+                    for n in ["b", "epsilon", "one", "target"] {
                         expected.insert(n.into());
                     }
+                    if kind == Kind::Scale {
+                        expected.insert("a".into());
+                    }
+                }
+                Kind::Squares(c) => {
+                    expected.insert(format!("x{c}"));
+                    expected.insert("a".into());
                 }
                 Kind::Output(c) => {
                     for n in [
@@ -324,11 +352,12 @@ impl LayerNorm {
         Ok(Coverage { ports })
     }
     pub fn kinds(&self) -> Vec<Kind> {
-        let mut v = vec![Kind::Mean, Kind::Scale];
-        v.extend((0..self.layout.chunks).map(Kind::Output));
-        v
+        relation_kinds(self.layout, self.virtual_inputs)
     }
     pub fn plan(&self, kind: Kind, spec: Option<&CompiledSpec>) -> Result<Built, &'static str> {
+        if !self.kinds().contains(&kind) {
+            return Err("unselected layer norm relation");
+        }
         relations::build_mode(self.layout, kind, self.config, spec, self.virtual_inputs)
     }
 }

@@ -181,6 +181,33 @@ mod tests {
         assert_eq!(op.accumulator_abs(), 1i128 << 56);
     }
     #[test]
+    fn signed29_accumulator_endpoints_are_checked() {
+        let mut c = config();
+        c.batches = 1;
+        c.rows = 1;
+        c.columns = 1;
+        c.inner = 64;
+        let m = 1i64 << 28;
+        c.left_range = Range {
+            min: -m,
+            max: m - 1,
+        };
+        c.right_range = c.left_range;
+        let op = BatchedMatMul::new(c).unwrap();
+        assert_eq!(op.accumulator_abs(), 1i128 << 62);
+        assert_eq!(
+            op.compute(&vec![-m; 64], &vec![-m; 64]).unwrap(),
+            vec![1i64 << 62]
+        );
+        assert_eq!(
+            op.compute(&vec![-m; 64], &vec![m - 1; 64]).unwrap(),
+            vec![-(1i64 << 62) + 64 * m]
+        );
+        let mut bad = vec![-m; 64];
+        bad[0] -= 1;
+        assert!(op.compute(&bad, &vec![-m; 64]).is_err());
+    }
+    #[test]
     fn rejects_wrap_shape_range() {
         let op = BatchedMatMul::new(config()).unwrap();
         assert!(op.compute(&[9, 0, 0, 0], &[0; 8]).is_err());
