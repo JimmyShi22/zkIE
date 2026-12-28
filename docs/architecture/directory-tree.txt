@@ -31,6 +31,7 @@ crates/zkie-core/src/protocols/division/clipped_rescale.rs
 crates/zkie-core/src/protocols/division/constant_divisor.rs
 crates/zkie-core/src/protocols/division/constant_floor/mod.rs
 crates/zkie-core/src/protocols/division/constant_floor/virtual_output.rs
+crates/zkie-core/src/protocols/division/endpoint_guard.rs
 crates/zkie-core/src/protocols/division/floor_division.rs
 crates/zkie-core/src/protocols/division/integer_sqrt.rs
 crates/zkie-core/src/protocols/division/mod.rs
@@ -72,6 +73,7 @@ crates/zkie-core/tests/bounded_max.rs
 crates/zkie-core/tests/bounded_broadcast.rs
 crates/zkie-core/tests/bounded_signed_limb.rs
 crates/zkie-core/tests/clipped_rescale.rs
+crates/zkie-core/tests/endpoint_guard.rs
 crates/zkie-core/tests/constant_divisor.rs
 crates/zkie-core/tests/constant_floor.rs
 crates/zkie-core/tests/logup_tensor.rs

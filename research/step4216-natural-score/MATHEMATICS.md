@@ -122,3 +122,18 @@ The axis mapping, roots and request binding are included in the relation.
 Its test composes both prototypes and checks a changed row mapping, request
 and a tensor high limb above its row value. The caller must verify the row
 proof and authenticate all roots; this test does not close a Model graph.
+
+## Endpoint guard prototype
+
+A research-gated generic component supplies a conservative alternative before
+Lookup endpoint-marker support exists. It proves index and K-index in
+nonnegative bounded intervals, binds their sum to K, and binds a Boolean flag
+to whether K-index is zero using a field inverse relation. With an independently
+verified remainder range, it proves flag*(h-R)=s for nonnegative bounded s.
+When the flag is one, the authenticated remainder lies in [0,2h), so both
+h-R and s lie strictly inside (-p,p), enforcing R<=h. This retains explicit
+index and distance ranges, adds witness commitments and product proofs, and
+has not been benchmarked. It is not the requested Lookup marker optimization,
+is not wired into Softmax, and does not by itself prove the remainder range.
+The component test covers both sides of the half endpoint, changed root,
+configuration and request, including a committed invalid remainder.

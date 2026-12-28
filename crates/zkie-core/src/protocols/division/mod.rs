@@ -9,3 +9,5 @@ pub mod rounded_division;
 pub mod wide_floor;
 
 pub mod clipped_rescale;
+#[cfg(feature = "research-test-hooks")]
+pub mod endpoint_guard;
