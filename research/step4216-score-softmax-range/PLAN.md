@@ -1,6 +1,6 @@
 # Score and Softmax range reuse
 
-Baseline: b61088202dd63fa849aacec50d7a8aa44a0e8449. Status: research in progress; no final acceptance.
+Baseline: b61088202dd63fa849aacec50d7a8aa44a0e8449. Status: implemented conservative candidate; final Model and regression acceptance passed.
 
 Keep numerical contracts, weights, inputs, rounding, masks and PCS 32/10 unchanged.
 Reuse the existing independent T64/T512 model entry point and evidence.
@@ -35,3 +35,11 @@ tests and three EXP precision lookup tests passed. Three alternating component
 comparisons show a reduction from six to four ranges and 29/38 to 19/25 local
 commitments/openings. Complete Model and Workspace acceptance is pending.
 Score remains explicitly constrained; no contract enlargement was adopted.
+
+## Final acceptance
+
+Both real buckets and independent saved-proof replay passed on e63feec7515d01304871971f5939e5d332a92fa1.
+Workspace: 333/0/53; basic buckets, Release targets and fmt passed.
+See REPORT.md for measured results, preserved Score check and unimplemented
+endpoint-marker alternative. Final report-only changes preserve the tested
+executable source and dependency tree.
