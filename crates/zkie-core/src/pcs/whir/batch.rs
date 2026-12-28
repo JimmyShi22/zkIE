@@ -345,8 +345,26 @@ impl Backend {
     }
 
     pub fn physical_key(&self, root: &Commitment) -> Result<Vec<u8>, Error> {
-        let (physical, canonical) = BatchBackend::existing(self, root)?;
-        bincode::serialize(&(physical.backend.params, &self.binding, &canonical))
+        self.validate_view(root)?;
+        let shapes = root
+            .1
+            .as_ref()
+            .map(|v| v.shapes.clone())
+            .unwrap_or_else(|| {
+                vec![Shape {
+                    variables: self.num_variables(),
+                    columns: 1,
+                }]
+            });
+        let mut params = self.params;
+        params.num_variables = variables(&shapes)?;
+        Backend::parameter_capacity(params)?;
+        let canonical = Root {
+            commitment: Commitment(root.0.clone(), None),
+            shapes,
+        };
+        // Exactly the existing key encoding; no FFT tables are needed to name a root.
+        bincode::serialize(&(params, &self.binding, &canonical))
             .map_err(|_| Error::InvalidParameters)
     }
     pub(super) fn validate_view(&self, root: &Commitment) -> Result<(), Error> {

@@ -7,7 +7,7 @@ use crate::{OpeningVerifier, Transcript};
 use p3_challenger::{CanObserve, CanSample, DuplexChallenger};
 use p3_commit::MultilinearPcs;
 use p3_dft::Radix2DFTSmallBatch;
-use p3_field::{extension::BinomialExtensionField, ExtensionField, Field};
+use p3_field::{extension::BinomialExtensionField, ExtensionField, Field, TwoAdicField};
 use p3_goldilocks::{Goldilocks, Poseidon2Goldilocks};
 use p3_matrix::dense::RowMajorMatrix;
 use p3_merkle_tree::MerkleTreeMmcs;
@@ -176,8 +176,16 @@ pub fn research_parameter_audit() -> Vec<Parameters> {
     PARAMETER_AUDIT.lock().expect("PCS parameter audit").clone()
 }
 
+/// Allocation-free backend domain/PoW diagnostics. Peak process memory is larger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ParameterCapacity {
+    pub variables: usize,
+    pub fft_variables: usize,
+    pub required_pow_bits: usize,
+    pub raw_field_bytes: usize,
+}
 impl Backend {
-    pub fn new(params: Parameters) -> Result<Self, Error> {
+    fn checked_config(params: Parameters) -> Result<WhirConfig<Ext, Scalar, Challenger>, Error> {
         if params.version != 1 {
             return Err(Error::UnsupportedVersion);
         }
@@ -213,6 +221,36 @@ impl Backend {
                 Error::InvalidParameters
             },
         )?;
+        let fft_bits = config.max_fft_size();
+        if fft_bits > Scalar::TWO_ADICITY {
+            return Err(Error::InvalidParameters);
+        }
+        let elements = 1usize
+            .checked_shl(variable_bits)
+            .ok_or(Error::InvalidParameters)?;
+        if elements
+            .checked_mul(std::mem::size_of::<Scalar>())
+            .filter(|n| *n <= isize::MAX as usize)
+            .is_none()
+        {
+            return Err(Error::InvalidParameters);
+        }
+        Ok(config)
+    }
+    /// Validate the real WHIR configuration without allocating FFT tables or witnesses.
+    /// This reports domain capacity, not a machine-memory admission decision.
+    pub fn parameter_capacity(params: Parameters) -> Result<ParameterCapacity, Error> {
+        let config = Self::checked_config(params)?;
+        Ok(ParameterCapacity {
+            variables: params.num_variables,
+            fft_variables: config.max_fft_size(),
+            required_pow_bits: config.max_pow_bits(),
+            raw_field_bytes: (1usize << params.num_variables) * std::mem::size_of::<Scalar>(),
+        })
+    }
+    pub fn new(params: Parameters) -> Result<Self, Error> {
+        let config = Self::checked_config(params)?;
+        let folding = FoldingFactor::Constant(5);
         #[cfg(feature = "research-test-hooks")]
         {
             let mut audit = PARAMETER_AUDIT.lock().expect("PCS parameter audit");

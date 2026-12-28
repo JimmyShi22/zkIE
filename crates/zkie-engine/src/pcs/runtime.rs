@@ -37,6 +37,9 @@ pub struct Counts {
     pub registered_source_copy_bytes: usize,
     /// Physical variable count, native (variables, columns) per table, requests.
     pub layouts: Vec<(usize, Vec<(usize, usize)>, usize)>,
+    /// Per actual opening: current registry manifest membership, domain, requests,
+    /// native open-call nanoseconds. External publication roots remain separate.
+    pub opening_scopes: Vec<(bool, usize, usize, u64)>,
 }
 struct Group {
     backend: Backend,
@@ -239,10 +242,11 @@ impl PcsEngine {
             registered_source_copy_bytes: self.registry.metrics()?.copied_bytes,
             ..Counts::default()
         };
+        let registered_roots: Vec<_> = self.manifest()?.into_iter().map(|g| g.group.root).collect();
         let mut result = Vec::new();
         for (key, mut group) in self.take()? {
             counts.claims += group.claims.len();
-            let (backend, _, requests, mut ctx) = self.plan(&key, &mut group)?;
+            let (backend, root, requests, mut ctx) = self.plan(&key, &mut group)?;
             counts.physical_requests += requests.len();
             counts.layouts.push((
                 backend.num_variables(),
@@ -259,9 +263,16 @@ impl PcsEngine {
             let data = backend
                 .existing_data(group.data.take().ok_or("missing terminal prover data")?)
                 .map_err(|_| "PCS terminal data")?;
+            let started = std::time::Instant::now();
             let proof = backend
                 .open(data, &requests, &mut ctx)
                 .map_err(|_| "PCS terminal open")?;
+            counts.opening_scopes.push((
+                registered_roots.contains(&root),
+                backend.num_variables(),
+                requests.len(),
+                started.elapsed().as_nanos().min(u64::MAX as u128) as u64,
+            ));
             result.push(BatchProof { key, proof });
         }
         counts.batches = result.len();

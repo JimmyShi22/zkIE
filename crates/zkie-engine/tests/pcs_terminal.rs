@@ -319,7 +319,7 @@ fn serialized_receipt_binds_cross_context_message_and_requires_final_batch() {
 fn configurable_stacking_preserves_native_domains_and_rejects_invalid_policy() {
     use zkie_core::pcs::whir::{batch::Shape, deferred::Runtime};
     use zkie_engine::pcs::PcsConfig;
-    for cap in [20, 22, 23, 24, 25, 26] {
+    for cap in [20, 22, 23, 24, 25, 26, 27, 28, 29, 30] {
         let e = PcsEngine::with_config(
             b"config".to_vec(),
             PcsConfig {
