@@ -179,18 +179,27 @@ pub fn prove(
     let binding = scope(c, binding)?;
     let (ib, tb) = c.widths()?;
     let mut ranges = Vec::new();
-    for (root, data, values, min, bits) in [
+    for (name, root, data, values, min, bits) in [
         (
+            "delta",
             &r.input,
             &d.input,
             &w.input,
             -((1i64 << c.input_bits) - 1),
             c.input_bits,
         ),
-        (&r.index, &d.index, &w.index, 0, ib),
-        (&r.tail, &d.tail, &w.tail, 0, tb),
-        (&r.remainder, &d.remainder, &w.remainder, 0, c.shift),
+        ("index", &r.index, &d.index, &w.index, 0, ib),
+        ("tail", &r.tail, &d.tail, &w.tail, 0, tb),
+        (
+            "remainder",
+            &r.remainder,
+            &d.remainder,
+            &w.remainder,
+            0,
+            c.shift,
+        ),
     ] {
+        let _range_scope = crate::metrics::Scope::new(name);
         ranges.push(range::prove_bound(
             boundary,
             b,
@@ -255,15 +264,21 @@ pub fn verify(
     if p.ranges.len() != 4 {
         return Err("clipped rescale range count");
     }
-    for ((root, min, bits), proof) in [
-        (&r.input, -((1i64 << c.input_bits) - 1), c.input_bits),
-        (&r.index, 0, ib),
-        (&r.tail, 0, tb),
-        (&r.remainder, 0, c.shift),
+    for ((name, root, min, bits), proof) in [
+        (
+            "delta",
+            &r.input,
+            -((1i64 << c.input_bits) - 1),
+            c.input_bits,
+        ),
+        ("index", &r.index, 0, ib),
+        ("tail", &r.tail, 0, tb),
+        ("remainder", &r.remainder, 0, c.shift),
     ]
     .into_iter()
     .zip(&p.ranges)
     {
+        let _range_scope = crate::metrics::Scope::new(name);
         range::verify_bound(boundary, b, root, min, bits, proof, &binding)?;
     }
     affine::verify(

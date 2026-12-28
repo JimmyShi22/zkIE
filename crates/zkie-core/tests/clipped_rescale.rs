@@ -104,8 +104,23 @@ fn proof_binds_input_remainder_tail_and_configuration() {
     let values = [0, -1, -7, -8, -9, -191, -192, -193].repeat(4);
     let w = cr::compute(c, &values).unwrap();
     let (roots, data) = cr::commit(&b, &w).unwrap();
+    zkie_core::metrics::reset();
+    zkie_core::metrics::enable(true);
     let p = cr::prove(&Direct, &b, c, &roots, &data, &w, b"binding").unwrap();
     cr::verify(&Direct, &b, c, &roots, &p, b"binding").unwrap();
+    zkie_core::metrics::enable(false);
+    let scopes = zkie_core::metrics::scoped_snapshot();
+    for name in ["delta", "index", "tail", "remainder"] {
+        for event in ["range_prove", "range_verify"] {
+            assert!(
+                scopes.iter().any(|(path, kind, count, _)| path
+                    .ends_with(&format!("clipped-rescale/{name}/range"))
+                    && *kind == event
+                    && *count == 1),
+                "missing {name} {event} measurement: {scopes:?}"
+            );
+        }
+    }
     assert!(cr::verify(&Direct, &b, c, &roots, &p, b"other").is_err());
     assert!(cr::verify(
         &Direct,
