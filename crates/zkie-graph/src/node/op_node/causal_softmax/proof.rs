@@ -632,3 +632,77 @@ impl VirtualProof {
         self.lookup.research_wrong_tail_binding();
     }
 }
+
+/// Forward-trace witness collection; no proof or challenge is evaluated here.
+pub fn collect_witnesses(
+    node: &CausalSoftmax,
+    rows: &Backend,
+    tensor: &Backend,
+    table: &Backend,
+    scores: &[i64],
+    trace: &super::Witness,
+    output_table: &[i64],
+    binding: &[u8],
+    valid_length: usize,
+) -> Result<(), &'static str> {
+    let cfg = node.config();
+    let (nr, n) = shape(cfg, rows, tensor)?;
+    let bind = scoped(binding, cfg, valid_length)?;
+    if scores.len() != cfg.heads * cfg.tokens * cfg.tokens
+        || trace.c.len() != cfg.heads * cfg.tokens
+    {
+        return Err("softmax preparation shape");
+    }
+    let base = 1i64 << cfg.score_bound_bits;
+    let rule = crate::node::data_node::public_tensor::CausalMask::new(
+        cfg.heads,
+        cfg.tokens,
+        valid_length,
+    )?;
+    let masked: Vec<_> = (0..n)
+        .map(|i| {
+            if rule.value_at(i) == Scalar::new(1) {
+                scores[i]
+            } else {
+                -base
+            }
+        })
+        .collect();
+    let mut cs = trace.c.clone();
+    cs.resize(nr, -base);
+    lookup::collect_witnesses(
+        rows,
+        tensor,
+        table,
+        &row_map(cfg, rows, tensor)?,
+        lookup_config(cfg),
+        &masked,
+        &cs,
+        output_table,
+        &bind,
+    )?;
+    let mut probabilities = vec![0; n];
+    if trace.output_index.len() != scores.len() {
+        return Err("softmax preparation indices");
+    }
+    for (i, &index) in trace.output_index.iter().enumerate() {
+        if rule.value_at(i) == Scalar::new(1) {
+            probabilities[i] = *output_table
+                .get(usize::try_from(index).map_err(|_| "softmax index")?)
+                .ok_or("softmax index")?;
+        }
+    }
+    rows::collect_virtual(
+        rows,
+        tensor,
+        &probabilities,
+        crate::node::data_node::public_tensor::ActiveRows::new(
+            cfg.heads,
+            cfg.tokens,
+            valid_length,
+        )?,
+        cfg.normalization_tolerance,
+        cfg.probability_fraction_bits,
+        &bind,
+    )
+}

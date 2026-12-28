@@ -8,7 +8,7 @@ use crate::{EdgeKind, Graph, NodeId, NodeKind, OrderError, PortId};
 use std::collections::HashMap;
 
 /// Shared logical value/claim selected by the verifier-owned program.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, PartialOrd, Ord)]
 pub struct Slot(pub usize);
 
 /// Generic dispatch adapter for graph execution, not a second operator relation.

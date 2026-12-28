@@ -32,7 +32,7 @@ pub struct Statement {
 pub struct Witness {
     pub a: Vec<i64>,
     pub b: Vec<i64>,
-    tables: Vec<HashMap<Slot, Vec<Scalar>>>,
+    tables: Vec<zkie_graph::plan::runtime::ComputedTrace>,
 }
 pub struct Commitments {
     roots: BTreeMap<String, Commitment>,
@@ -819,3 +819,46 @@ impl LayerNormComponent {
 mod static_cache_tests;
 #[cfg(test)]
 mod virtual_input_tests;
+
+impl LayerNormComponent {
+    fn auxiliary_source(&self, w: &Witness, name: &str) -> Result<Vec<u8>, &'static str> {
+        let id = w
+            .tables
+            .first()
+            .and_then(|t| t.identity)
+            .ok_or("LN frozen trace")?;
+        bincode::serialize(&(b"layer-norm-auxiliary-instance-v1", id.0, name))
+            .map_err(|_| "LN witness identity")
+    }
+    pub(crate) fn collect_witnesses(&self, w: &Witness) -> Result<(), &'static str> {
+        for trace in &w.tables {
+            if let Some(witness) = trace.prepared.values().next() {
+                let n = witness
+                    .columns
+                    .first()
+                    .ok_or("LN empty protocol witness")?
+                    .len();
+                if !n.is_power_of_two() {
+                    return Err("LN protocol shape");
+                }
+                let b = self
+                    .backend
+                    .with_num_variables(n.trailing_zeros() as usize)
+                    .map_err(|_| "LN protocol backend")?;
+                trace.collect_witnesses(&b)?;
+            }
+        }
+        for (name, values) in [("a", &w.a), ("b", &w.b)] {
+            let b = self.terminal_backend(name)?;
+            let values = self.padded_terminal(name, values)?;
+            let source = self.auxiliary_source(w, name)?;
+            b.register_ready(&source, &[vals(&values)])
+                .map_err(|_| "LN auxiliary collection")?;
+            let (min, width) = self.range_config(name);
+            zkie_core::protocols::range::register_prepared_bits(
+                &b, &source, 0, &values, min, width,
+            )?;
+        }
+        Ok(())
+    }
+}

@@ -43,7 +43,7 @@ impl ModelParameters {
     > {
         let mut bound = original;
         let mut digest = Sha256::new();
-        digest.update(b"zkie-pcs-engine-native-batches-v3");
+        digest.update(b"zkie-pcs-engine-logup-gkr-v4");
         digest
             .update(bincode::serialize(&self.resources.pcs_config()).expect("PCS grouping config"));
         digest.update(bound.0 .0);
@@ -284,6 +284,7 @@ impl Witness {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
+    pcs_manifest: Vec<zkie_engine::pcs::ManifestGroup>,
     pcs_batches: Vec<zkie_engine::pcs::BatchProof>,
     bucket: usize,
     length: usize,
@@ -506,14 +507,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v31-pcs-terminal-batches".to_vec();
+        let mut bytes = b"zkie-independent-proof-v32-pcs-logup-gkr".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v31-pcs-terminal-batches")
+            .strip_prefix(b"zkie-independent-proof-v32-pcs-logup-gkr")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -1292,6 +1293,22 @@ impl Model for Gpt2Block {
         let pcs = execution
             .pcs_session_with_config(bind.clone(), self.parameters.resources.pcs_config())?;
         let pcs_scope = pcs.enter();
+        let started = std::time::Instant::now();
+        self.attention.collect_witnesses(
+            self.frontend().score.value_backend(),
+            &w.values,
+            &bind,
+        )?;
+        self.ln1.collect_witnesses(w.inner.score.ln1_witness()?)?;
+        self.block_output
+            .collect_witnesses(&w.block_output, &bind)?;
+        self.ln2.collect_witnesses(&w.ln2, &bind)?;
+        self.gelu.collect_witnesses(&w.gelu, input.0.len(), &bind)?;
+        self.frontend()
+            .collect_witnesses(&w.inner, input.0.len(), &bind)?;
+        pcs.seal_registered()?;
+        let pcs_manifest = pcs.manifest()?;
+        self.record("global_witness_commit", started);
         let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();
         let (block_output, projection_claims, skip_claims) = self.block_output.prove(
@@ -1380,6 +1397,7 @@ impl Model for Gpt2Block {
         #[cfg(not(feature = "research-test-hooks"))]
         let _ = pcs_counts;
         Ok(Proof {
+            pcs_manifest,
             pcs_batches,
             bucket: self.bucket,
             length: input.0.len(),
@@ -1408,6 +1426,7 @@ impl Model for Gpt2Block {
             bind.clone(),
             self.parameters.resources.pcs_config(),
         )?;
+        pcs.install_manifest(&p.pcs_manifest)?;
         let pcs_scope = pcs.enter();
         let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();

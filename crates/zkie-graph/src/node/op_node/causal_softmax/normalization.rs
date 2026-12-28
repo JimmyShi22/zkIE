@@ -350,3 +350,40 @@ pub fn verify_virtual(
         sum_claim(h, active, output_bits)?,
     ])
 }
+
+/// Prepare the same two bounded row statistics before relation challenges.
+pub fn collect_virtual(
+    rows: &Backend,
+    active: crate::node::data_node::public_tensor::ActiveRows,
+    tolerance: u32,
+    output_bits: u8,
+    sums: &[i64],
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    let (eps, width) = params_precision(tolerance, output_bits)?;
+    if sums.len() != 1usize << rows.num_variables() {
+        return Err("normalization shape");
+    }
+    let d: Vec<_> = sums
+        .iter()
+        .enumerate()
+        .map(|(i, &s)| {
+            s - if active.value_at(i) == Scalar::new(1) {
+                1i64 << output_bits
+            } else {
+                0
+            }
+        })
+        .collect();
+    if d.iter().any(|v| v.abs() > eps) {
+        return Err("normalization tolerance");
+    }
+    range::register_virtual_bound(rows, &d, -eps, width, &virtual_binding(binding, b"low")?)?;
+    range::register_virtual_bound(
+        rows,
+        &d,
+        eps - ((1i64 << width) - 1),
+        width,
+        &virtual_binding(binding, b"high")?,
+    )
+}

@@ -92,6 +92,45 @@ impl PolynomialRegistry {
             state: Mutex::new(State::default()),
         })
     }
+    pub fn group_roots(&self) -> Result<Vec<GroupRoot>, &'static str> {
+        Ok(self
+            .state
+            .lock()
+            .map_err(|_| "PCS registry lock")?
+            .groups
+            .values()
+            .map(|g| g.public.clone())
+            .collect())
+    }
+    pub fn view(
+        &self,
+        id: &PolynomialId,
+    ) -> Result<
+        Option<(
+            zkie_core::pcs::whir::Commitment,
+            zkie_core::pcs::whir::ProverData,
+        )>,
+        &'static str,
+    > {
+        let state = self.state.lock().map_err(|_| "PCS registry lock")?;
+        let Some(registered) = state.registry.get(id) else {
+            return Ok(None);
+        };
+        let Some(event) = &registered.group else {
+            return Ok(None);
+        };
+        let group = state.groups.get(event).ok_or("PCS group missing")?;
+        let index = group
+            .public
+            .members
+            .iter()
+            .position(|m| &m.0 == id)
+            .ok_or("PCS member missing")?;
+        Ok(Some(
+            group.data.view(index).map_err(|_| "PCS view missing")?,
+        ))
+    }
+
     pub fn views(
         &self,
         event: &str,

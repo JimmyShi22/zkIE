@@ -331,3 +331,63 @@ pub fn verify(
         &p.conditional,
     )
 }
+
+pub fn commit_named(
+    b: &Backend,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(Roots, Data), &'static str> {
+    let columns: Vec<_> = [&w.low, &w.high0, &w.high1, &w.slack, &w.sum]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let mut views = b
+        .commit_ready_named(source, &columns)
+        .map_err(|_| "named witness commitment")?
+        .into_iter();
+    let (low, low_data) = views.next().ok_or("named witness shape")?;
+    let (high0, high0_data) = views.next().ok_or("named witness shape")?;
+    let (high1, high1_data) = views.next().ok_or("named witness shape")?;
+    let (slack, slack_data) = views.next().ok_or("named witness shape")?;
+    let (sum, sum_data) = views.next().ok_or("named witness shape")?;
+    Ok((
+        Roots {
+            low,
+            high0,
+            high1,
+            slack,
+            sum,
+        },
+        Data {
+            low: low_data,
+            high0: high0_data,
+            high1: high1_data,
+            slack: slack_data,
+            sum: sum_data,
+        },
+    ))
+}
+
+pub fn collect_witnesses(
+    b: &Backend,
+    c: Config,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(), &'static str> {
+    let (_, sb) = c.validate()?;
+    let columns: Vec<_> = [&w.low, &w.high0, &w.high1, &w.slack, &w.sum]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    b.register_ready(source, &columns)
+        .map_err(|_| "row limb preparation")?;
+    for (part, v, width) in [
+        (0, &w.low, c.limb_bits),
+        (1, &w.high0, 1),
+        (2, &w.high1, 1),
+        (3, &w.slack, sb),
+    ] {
+        range::register_prepared_bits(b, source, part, v, 0, width)?;
+    }
+    Ok(())
+}

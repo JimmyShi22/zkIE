@@ -401,6 +401,9 @@ impl Backend {
             }
             return Ok(());
         };
+        if runtime.global_ready(self, roots, variables)? {
+            return Ok(());
+        }
         let mut cursor = 0;
         for count in runtime.group_ready(&shapes)? {
             if count == 0 || cursor + count > roots.len() {
@@ -424,6 +427,23 @@ impl Backend {
             return Err(Error::InvalidShape);
         }
         Ok(())
+    }
+    /// Forward witness preparation: no commitment or Fiat-Shamir sampling.
+    pub fn identity_for_source(&self, source: &[u8]) -> Result<Vec<u8>, Error> {
+        deferred::active_runtime()
+            .ok_or(Error::InvalidParameters)?
+            .identity_for_source(source)
+    }
+    pub fn register_ready(&self, source: &[u8], tables: &[Vec<Scalar>]) -> Result<(), Error> {
+        deferred::active_runtime()
+            .ok_or(Error::InvalidParameters)?
+            .register_ready(self, source, tables)
+    }
+    pub fn source_identity(&self, root: &Commitment) -> Result<Option<(Vec<u8>, u32)>, Error> {
+        match deferred::active_runtime() {
+            Some(r) => r.source_identity(root),
+            None => Ok(None),
+        }
     }
     pub fn commit_ready_named(
         &self,
@@ -512,29 +532,47 @@ impl ProverData {
 }
 
 impl Data {
+    /// Resolve one logical polynomial without cloning every sibling view.
+    pub fn view(&self, index: usize) -> Result<(Commitment, ProverData), Error> {
+        let shape = self.root.shapes.get(index).ok_or(Error::InvalidShape)?;
+        if shape.columns != 1 {
+            return Err(Error::InvalidShape);
+        }
+        let view = View {
+            shapes: self.root.shapes.clone(),
+            table: index,
+        };
+        Ok((
+            Commitment(self.root.commitment.0.clone(), Some(view.clone())),
+            ProverData {
+                data: self.data.clone(),
+                commitment: self.root.commitment.0.clone(),
+                variables: shape.variables,
+                view: Some(view),
+            },
+        ))
+    }
     pub fn views(&self) -> Result<Vec<(Commitment, ProverData)>, Error> {
-        self.root
-            .shapes
-            .iter()
-            .enumerate()
-            .map(|(i, shape)| {
-                if shape.columns != 1 {
-                    return Err(Error::InvalidShape);
-                }
-                let view = View {
-                    shapes: self.root.shapes.clone(),
-                    table: i,
-                };
-                Ok((
-                    Commitment(self.root.commitment.0.clone(), Some(view.clone())),
-                    ProverData {
-                        data: self.data.clone(),
-                        commitment: self.root.commitment.0.clone(),
-                        variables: shape.variables,
-                        view: Some(view),
-                    },
-                ))
-            })
-            .collect()
+        (0..self.root.shapes.len()).map(|i| self.view(i)).collect()
+    }
+}
+
+impl Root {
+    pub fn shapes(&self) -> &[Shape] {
+        &self.shapes
+    }
+    pub fn view(&self, index: usize) -> Result<Commitment, Error> {
+        let shape = self.shapes.get(index).ok_or(Error::InvalidShape)?;
+        if shape.columns != 1 {
+            return Err(Error::InvalidShape);
+        }
+        variables(&self.shapes)?;
+        Ok(Commitment(
+            self.commitment.0.clone(),
+            Some(View {
+                shapes: self.shapes.clone(),
+                table: index,
+            }),
+        ))
     }
 }

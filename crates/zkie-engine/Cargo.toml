@@ -23,3 +23,8 @@ bincode = "=1.3.3"
 name = "pcs_stacking"
 path = "../../research/step42171-global-pcs/stacking.rs"
 required-features = ["research-benchmarks"]
+
+[[example]]
+name = "step42172_lookup_managed"
+path = "../../research/step42172-logup-global/lookup_managed.rs"
+required-features = ["research-benchmarks"]

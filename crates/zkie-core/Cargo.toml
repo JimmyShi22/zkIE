@@ -70,3 +70,8 @@ required-features = ["research-test-hooks"]
 name = "step4216_whir_preflight"
 path = "../../research/step4216-pcs64-whir/preflight.rs"
 required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step42172_lookup_compare"
+path = "../../research/step42172-logup-global/lookup_compare.rs"
+required-features = ["research-test-hooks"]

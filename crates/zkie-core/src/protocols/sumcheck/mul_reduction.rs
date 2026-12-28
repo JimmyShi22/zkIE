@@ -63,7 +63,7 @@ fn absorb<F: CubicField, T: Transcript<Challenge = F::Element>>(
     }
     t.challenge(b"mul-sumcheck-challenge")
 }
-fn evaluate<F: CubicField>(m: &Round<F::Element>, r: &F::Element) -> F::Element {
+pub(crate) fn evaluate<F: CubicField>(m: &Round<F::Element>, r: &F::Element) -> F::Element {
     let [v0, v1, v2, v3] = &m.values;
     let d0 = F::sub(v1, v0);
     let d1 = F::sub(v2, v1);

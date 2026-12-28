@@ -8,3 +8,5 @@ pub use registry::{
     Representation, Source,
 };
 pub use runtime::{BatchProof, Counts, PcsEngine};
+mod collection;
+pub use collection::ManifestGroup;

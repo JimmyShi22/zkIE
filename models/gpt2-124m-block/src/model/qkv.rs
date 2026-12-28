@@ -31,6 +31,11 @@ pub struct Witness {
     ln: Option<LnWitness>,
     accumulators: Vec<i64>,
 }
+impl Witness {
+    pub(crate) fn ln1_witness(&self) -> Result<&LnWitness, &'static str> {
+        self.ln.as_ref().ok_or("LN1 trace missing")
+    }
+}
 #[cfg(feature = "research-test-hooks")]
 impl Witness {
     pub(super) fn research_ln1(&self) -> Vec<i64> {

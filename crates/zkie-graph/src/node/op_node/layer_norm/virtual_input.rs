@@ -16,7 +16,7 @@ use zkie_core::{
 };
 
 type C = Claim<Vec<Scalar>, Scalar>;
-type Tables = HashMap<Slot, Vec<Scalar>>;
+type Tables = crate::plan::runtime::ComputedTrace;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct DeferredProof {

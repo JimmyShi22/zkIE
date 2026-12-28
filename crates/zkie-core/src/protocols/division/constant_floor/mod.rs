@@ -605,3 +605,79 @@ pub fn verify_shared_bits(
         Scalar::new(1),
     )
 }
+
+/// Identified variant for forward-collected quotient/remainder columns.
+pub fn commit_virtual_named(
+    b: &Backend,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(VirtualRoots, VirtualData), &'static str> {
+    let values: Vec<_> = [&w.quotient, &w.remainder]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let mut views = b
+        .commit_ready_named(source, &values)
+        .map_err(|_| "rescale named commitment")?
+        .into_iter();
+    let (quotient, qd) = views.next().ok_or("rescale quotient")?;
+    let (remainder, rd) = views.next().ok_or("rescale remainder")?;
+    Ok((
+        VirtualRoots {
+            quotient,
+            remainder,
+        },
+        VirtualData {
+            quotient: qd,
+            remainder: rd,
+        },
+    ))
+}
+
+pub fn commit_named(
+    b: &Backend,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(Roots, Data), &'static str> {
+    let columns: Vec<_> = [&w.numerator, &w.quotient, &w.remainder]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let mut views = b
+        .commit_ready_named(source, &columns)
+        .map_err(|_| "named division commit")?
+        .into_iter();
+    let (numerator, numerator_data) = views.next().ok_or("division columns")?;
+    let (quotient, quotient_data) = views.next().ok_or("division columns")?;
+    let (remainder, remainder_data) = views.next().ok_or("division columns")?;
+    Ok((
+        Roots {
+            numerator,
+            quotient,
+            remainder,
+        },
+        Data {
+            numerator: numerator_data,
+            quotient: quotient_data,
+            remainder: remainder_data,
+        },
+    ))
+}
+impl Witness {
+    pub fn into_prepared(
+        self,
+        c: Config,
+    ) -> Result<crate::pcs::witness::IntegerColumns, &'static str> {
+        c.validate()?;
+        let mut ranges = vec![];
+        if !c.numerator_range_implied()? {
+            ranges.push((0, c.numerator_min, c.numerator_bits));
+        }
+        ranges.push((1, c.quotient_min, c.quotient_bits));
+        ranges.push((2, 0, c.shift));
+        Ok(crate::pcs::witness::IntegerColumns {
+            columns: vec![self.numerator, self.quotient, self.remainder],
+            ranges,
+        })
+    }
+}

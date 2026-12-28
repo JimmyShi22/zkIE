@@ -142,6 +142,26 @@ impl<'a> std::ops::Deref for View<'a> {
     }
 }
 impl<'a> View<'a> {
+    pub(crate) fn collect_witnesses(
+        &self,
+        w: &Witness,
+        valid: usize,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        self.score.collect_witnesses(&w.score, binding)?;
+        op::proof::collect_witnesses(
+            &self.node,
+            &self.rows,
+            self.score.tensor_backend(),
+            &self.output_wide,
+            &w.score_output.0,
+            &w.softmax,
+            &self.output_table,
+            binding,
+            valid,
+        )
+    }
+
     pub(crate) fn from_parts(state: &'a State, score: attention_score::View<'a>) -> Self {
         Self { state, score }
     }

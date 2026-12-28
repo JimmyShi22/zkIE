@@ -270,3 +270,26 @@ impl Proof {
         self.value_range = None;
     }
 }
+
+impl AttentionValue {
+    pub fn collect_witnesses(
+        &self,
+        b: &Backend,
+        values: &[i64],
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        let cfg = self.config();
+        if values.len() != cfg.heads * cfg.tokens * cfg.head_dimension {
+            return Err("value preparation shape");
+        }
+        let mut padded = values.to_vec();
+        padded.resize(1usize << b.num_variables(), 0);
+        range::register_virtual_bound(
+            b,
+            &padded,
+            cfg.value_range.min,
+            width(self)?,
+            &scope(binding)?,
+        )
+    }
+}

@@ -173,8 +173,10 @@ impl LayerNormComponent {
             let backend = self.terminal_backend(name)?;
             let values = self.padded_terminal(name, dynamic.get(name).ok_or("dynamic")?)?;
             let (root, opening) = backend
-                .commit(&vals(&values), &mut backend.context())
-                .map_err(|_| "dynamic commit")?;
+                .commit_ready_named(&self.auxiliary_source(witness, name)?, &[vals(&values)])
+                .map_err(|_| "LN auxiliary commitment")?
+                .pop()
+                .ok_or("LN auxiliary")?;
             let (min, width) = self.range_config(name);
             ranges.push(zkie_graph::node::data_node::range_adapter::prove(
                 &backend,

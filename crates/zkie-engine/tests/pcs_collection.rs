@@ -1,0 +1,132 @@
+use zkie_core::{
+    pcs::whir::{Backend, Parameters, Scalar},
+    OpeningVerifier,
+};
+use zkie_engine::{
+    execution::resources::ExecutionResources,
+    pcs::{PcsConfig, PcsEngine},
+};
+#[test]
+fn independently_registered_sources_share_a_root_and_close_all_points() {
+    let mut base = Backend::new(Parameters {
+        version: 1,
+        num_variables: 7,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    base.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let other = base.with_num_variables(6).unwrap();
+    let x: Vec<_> = (0..128).map(Scalar::new).collect();
+    let y: Vec<_> = (0..64).map(|i| Scalar::new(i + 3)).collect();
+    let cfg = PcsConfig {
+        max_stacked_variables: 9,
+    };
+    let session = PcsEngine::with_config(b"collection-test".to_vec(), cfg).unwrap();
+    session
+        .register_polynomials(&base, b"operator-A/range", &[x.clone()])
+        .unwrap();
+    session
+        .register_polynomials(&other, b"operator-B/lookup", &[y.clone()])
+        .unwrap();
+    assert!(session.registered_views(b"operator-A/range", 1).is_err());
+    assert_eq!(session.seal_registered().unwrap(), 1);
+    let (xr, xd) = session
+        .registered_views(b"operator-A/range", 1)
+        .unwrap()
+        .pop()
+        .unwrap();
+    let (yr, yd) = session
+        .registered_views(b"operator-B/lookup", 1)
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(
+        base.physical_key(&xr).unwrap(),
+        other.physical_key(&yr).unwrap()
+    );
+    let scope = session.enter();
+    let again = base
+        .commit_ready_named(b"operator-A/range", &[x.clone()])
+        .unwrap();
+    assert!(again[0].0 == xr);
+    let xp = vec![Scalar::new(3); 7];
+    let yp = vec![Scalar::new(5); 6];
+    let mut c = base.context();
+    base.bind_commitment(&xr, &mut c).unwrap();
+    let (xo, xv) = base.open(xd, &xp, &mut c).unwrap();
+    drop(c);
+    let mut c = other.context();
+    other.bind_commitment(&yr, &mut c).unwrap();
+    let (yo, yv) = other.open(yd, &yp, &mut c).unwrap();
+    drop(c);
+    drop(scope);
+    let manifest = session.manifest().unwrap();
+    let (proof, counts) = session.finish_prover().unwrap();
+    assert_eq!(counts.batches, 1);
+    assert_eq!(counts.immediate, 0);
+    assert_eq!(counts.claims, 2);
+    let verifier = PcsEngine::with_config(b"collection-test".to_vec(), cfg).unwrap();
+    verifier.install_manifest(&manifest).unwrap();
+    let scope = verifier.enter();
+    base.validate_ready(&[xr.clone()], &[7]).unwrap();
+    other.validate_ready(&[yr.clone()], &[6]).unwrap();
+    assert!(base.validate_ready(&[xr.clone()], &[6]).is_err());
+    let mut c = base.context();
+    base.bind_commitment(&xr, &mut c).unwrap();
+    base.verify_opening(&xr, &xp, &xv, &xo, &mut c).unwrap();
+    drop(c);
+    let mut c = other.context();
+    other.bind_commitment(&yr, &mut c).unwrap();
+    other.verify_opening(&yr, &yp, &yv, &yo, &mut c).unwrap();
+    drop(c);
+    drop(scope);
+    verifier.finish_verifier(&proof).unwrap();
+    let conflict = PcsEngine::new(b"conflict".to_vec()).unwrap();
+    conflict
+        .register_polynomials(&base, b"same-role", &[x.clone()])
+        .unwrap();
+    let mut bad = x.clone();
+    bad[0] = Scalar::new(99);
+    assert!(conflict
+        .register_polynomials(&base, b"same-role", &[bad])
+        .is_err());
+    // Equal data from different sources remains two logical slots.
+    conflict
+        .register_polynomials(&base, b"different-role", &[x])
+        .unwrap();
+    assert_eq!(conflict.seal_registered().unwrap(), 1);
+    let a = conflict.registered_views(b"same-role", 1).unwrap();
+    let b = conflict.registered_views(b"different-role", 1).unwrap();
+    assert!(a[0].0 != b[0].0);
+}
+
+#[test]
+fn unsealed_sources_and_cross_request_manifest_are_rejected() {
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 5,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let p = PcsEngine::new(b"request-a".to_vec()).unwrap();
+    p.register_polynomials(&b, b"instance/slot", &[vec![Scalar::new(7); 32]])
+        .unwrap();
+    assert!(p.finish_prover().is_err());
+    p.seal_registered().unwrap();
+    let manifest = p.manifest().unwrap();
+    let v = PcsEngine::new(b"request-b".to_vec()).unwrap();
+    assert!(v.install_manifest(&manifest).is_err());
+    let mut duplicate = manifest.clone();
+    duplicate.extend(manifest.clone());
+    let v = PcsEngine::new(b"request-a".to_vec()).unwrap();
+    assert!(v.install_manifest(&duplicate).is_err());
+    let scope = v.enter();
+    let c = b.context();
+    assert!(v.install_manifest(&manifest).is_err());
+    drop(c);
+    drop(scope);
+    v.install_manifest(&manifest).unwrap();
+}

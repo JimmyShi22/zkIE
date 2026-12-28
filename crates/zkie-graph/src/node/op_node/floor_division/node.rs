@@ -101,14 +101,20 @@ impl Relation for DivFloor {
             .collect();
         let w =
             crate::node::op_node::floor_division::compute_with_bits(&n, &d, self.denominator_bits)?;
-        s.output(
+        let output = w.columns[crate::node::op_node::floor_division::QUOTIENT]
+            .iter()
+            .copied()
+            .map(signed_field)
+            .collect();
+        let ranges = crate::node::op_node::floor_division::ranges(self.denominator_bits)?.to_vec();
+        s.remember_witness(
             self.out,
-            w.columns[crate::node::op_node::floor_division::QUOTIENT]
-                .iter()
-                .copied()
-                .map(signed_field)
-                .collect(),
-        )
+            zkie_core::pcs::witness::IntegerColumns {
+                columns: w.columns,
+                ranges,
+            },
+        )?;
+        s.output(self.out, output)
     }
     fn prove(&self, s: &mut State<'_>) -> Result<Item, &'static str> {
         let claim = s.take(self.out)?;
@@ -136,7 +142,11 @@ impl Relation for DivFloor {
             return Err("floor division compute");
         }
         let b = s.backend;
-        let (roots, data) = crate::node::op_node::floor_division::commit_witness(b, &w)?;
+        let (roots, data) = if let Some(source) = s.witness_source(self.out)? {
+            crate::node::op_node::floor_division::commit_witness_named(b, &w, &source)?
+        } else {
+            crate::node::op_node::floor_division::commit_witness(b, &w)?
+        };
         let component = crate::node::op_node::floor_division::prove_with_bits(
             b,
             &roots,

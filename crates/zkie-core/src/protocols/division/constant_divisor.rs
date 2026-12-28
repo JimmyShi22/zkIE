@@ -276,3 +276,55 @@ mod inferred_mean_tests {
         assert!(Config::for_signed_mean(62, 768).is_err());
     }
 }
+
+pub fn commit_named(
+    b: &Backend,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(Roots, Data), &'static str> {
+    let columns: Vec<_> = [&w.numerator, &w.quotient, &w.remainder, &w.slack]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let mut views = b
+        .commit_ready_named(source, &columns)
+        .map_err(|_| "named division commit")?
+        .into_iter();
+    let (numerator, numerator_data) = views.next().ok_or("division columns")?;
+    let (quotient, quotient_data) = views.next().ok_or("division columns")?;
+    let (remainder, remainder_data) = views.next().ok_or("division columns")?;
+    let (slack, slack_data) = views.next().ok_or("division columns")?;
+    Ok((
+        Roots {
+            numerator,
+            quotient,
+            remainder,
+            slack,
+        },
+        Data {
+            numerator: numerator_data,
+            quotient: quotient_data,
+            remainder: remainder_data,
+            slack: slack_data,
+        },
+    ))
+}
+impl Witness {
+    pub fn into_prepared(
+        self,
+        c: Config,
+    ) -> Result<crate::pcs::witness::IntegerColumns, &'static str> {
+        c.validate()?;
+        let mut ranges = vec![];
+        if !c.numerator_range_implied()? {
+            ranges.push((0, c.numerator_min, c.numerator_bits));
+        }
+        ranges.push((1, c.quotient_min, c.quotient_bits));
+        ranges.push((2, 0, c.remainder_bits()));
+        ranges.push((3, 0, c.remainder_bits()));
+        Ok(crate::pcs::witness::IntegerColumns {
+            columns: vec![self.numerator, self.quotient, self.remainder, self.slack],
+            ranges,
+        })
+    }
+}

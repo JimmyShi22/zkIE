@@ -93,14 +93,23 @@ impl Relation for ISqrt {
             .map(to_signed)
             .collect();
         let w = crate::node::op_node::integer_sqrt::compute_with_bits(&x, self.input_bits)?;
-        s.output(
+        let output = w.columns[crate::node::op_node::integer_sqrt::ROOT_COLUMN]
+            .iter()
+            .copied()
+            .map(signed_field)
+            .collect();
+        let ranges = crate::node::op_node::integer_sqrt::ranges(self.input_bits)?
+            .into_iter()
+            .filter(|(i, _, _)| *i != zkie_core::protocols::division::integer_sqrt::S2)
+            .collect();
+        s.remember_witness(
             self.out,
-            w.columns[crate::node::op_node::integer_sqrt::ROOT_COLUMN]
-                .iter()
-                .copied()
-                .map(signed_field)
-                .collect(),
-        )
+            zkie_core::pcs::witness::IntegerColumns {
+                columns: w.columns,
+                ranges,
+            },
+        )?;
+        s.output(self.out, output)
     }
     fn prove(&self, s: &mut State<'_>) -> Result<Item, &'static str> {
         let claim = s.take(self.out)?;
@@ -121,7 +130,11 @@ impl Relation for ISqrt {
             return Err("sqrt compute");
         }
         let b = s.backend;
-        let (roots, data) = crate::node::op_node::integer_sqrt::commit_witness(b, &w)?;
+        let (roots, data) = if let Some(source) = s.witness_source(self.out)? {
+            crate::node::op_node::integer_sqrt::commit_witness_named(b, &w, &source)?
+        } else {
+            crate::node::op_node::integer_sqrt::commit_witness(b, &w)?
+        };
         let component = crate::node::op_node::integer_sqrt::prove_with_bits(
             b,
             &roots,

@@ -728,3 +728,31 @@ mod tensor_tests {
             .is_err());
     }
 }
+
+impl BatchedMatMul {
+    pub fn collect_range_witnesses(
+        &self,
+        b: &Backend,
+        left: &[i64],
+        right: &[i64],
+        binding: &[u8],
+        width: u8,
+    ) -> Result<(), &'static str> {
+        let min = self.range_params(width)?;
+        for (i, values) in [left, right].into_iter().enumerate() {
+            if values.len() > 1usize << b.num_variables() {
+                return Err("matmul preparation shape");
+            }
+            let mut padded = values.to_vec();
+            padded.resize(1usize << b.num_variables(), 0);
+            zkie_core::protocols::range::register_virtual_bound(
+                b,
+                &padded,
+                min,
+                width,
+                &range_binding(binding, i)?,
+            )?;
+        }
+        Ok(())
+    }
+}

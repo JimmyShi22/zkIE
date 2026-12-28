@@ -3,12 +3,26 @@ use super::*;
 /// every nonterminal output must be computed by its relation.
 pub struct ComputeState {
     pub(crate) tables: HashMap<Slot, Vec<Scalar>>,
+    pub(crate) prepared: std::collections::BTreeMap<Slot, zkie_core::pcs::witness::IntegerColumns>,
     pub(crate) active: Option<(Slot, Vec<Slot>)>,
     pub(crate) cursor: usize,
     pub(crate) bad: bool,
     pub(crate) lanes: usize,
 }
 impl ComputeState {
+    pub fn remember_witness(
+        &mut self,
+        slot: Slot,
+        w: zkie_core::pcs::witness::IntegerColumns,
+    ) -> Result<(), &'static str> {
+        if self.active.as_ref().map(|x| x.0) != Some(slot)
+            || self.prepared.insert(slot, w).is_some()
+        {
+            return Err("duplicate protocol witness");
+        }
+        Ok(())
+    }
+
     pub fn lanes(&self) -> usize {
         self.lanes
     }
@@ -307,4 +321,47 @@ fn check_transition(
         }
     }
     Ok(())
+}
+
+/// Request-owned output trace plus deterministic protocol data made by Compute.
+#[derive(Clone)]
+pub struct ComputedTrace {
+    pub tables: HashMap<Slot, Vec<Scalar>>,
+    pub prepared: std::collections::BTreeMap<Slot, zkie_core::pcs::witness::IntegerColumns>,
+    pub identity: Option<crate::numeric::contract::ProofDagId>,
+}
+impl std::ops::Deref for ComputedTrace {
+    type Target = HashMap<Slot, Vec<Scalar>>;
+    fn deref(&self) -> &Self::Target {
+        &self.tables
+    }
+}
+impl std::ops::DerefMut for ComputedTrace {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.tables
+    }
+}
+pub(crate) fn witness_source(
+    identity: crate::numeric::contract::ProofDagId,
+    slot: Slot,
+) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"graph-forward-witness-v1", identity.0, slot.0 as u64))
+        .map_err(|_| "graph witness identity")
+}
+impl ComputedTrace {
+    pub fn collect_witnesses(&self, backend: &Backend) -> Result<(), &'static str> {
+        let id = self.identity.ok_or("unfrozen witness plan")?;
+        for (&slot, w) in &self.prepared {
+            w.register(backend, &witness_source(id, slot)?)?;
+        }
+        Ok(())
+    }
+}
+
+impl<'a> IntoIterator for &'a ComputedTrace {
+    type Item = (&'a Slot, &'a Vec<Scalar>);
+    type IntoIter = std::collections::hash_map::Iter<'a, Slot, Vec<Scalar>>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.tables.iter()
+    }
 }

@@ -143,6 +143,26 @@ impl Component {
         Ok((output, Witness { traces }))
     }
 
+    pub fn collect_witnesses(
+        &self,
+        w: &Witness,
+        valid: usize,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        if w.traces.len() != self.features / self.chunk {
+            return Err("GELU trace chunks");
+        }
+        for (i, trace) in w.traces.iter().enumerate() {
+            gelu::collect_witnesses(
+                &self.backend,
+                &self.table_backend,
+                self.config,
+                trace,
+                &self.scope(binding, i, valid)?,
+            )?;
+        }
+        Ok(())
+    }
     pub fn prove_claims(
         &self,
         c: &Commitments,

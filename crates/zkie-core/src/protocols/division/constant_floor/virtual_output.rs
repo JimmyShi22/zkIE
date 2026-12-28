@@ -54,17 +54,28 @@ pub fn prepare(
         return Err("rescale shape");
     }
     let values: Vec<_> = w.remainder.iter().copied().map(range::signed).collect();
+    let source = witness_source(c, base, b"remainder")?;
     let (root, data) = b
-        .commit(&values, &mut b.context())
-        .map_err(|_| "rescale remainder commitment")?;
+        .commit_ready_named(&source, &[values])
+        .map_err(|_| "rescale remainder commitment")?
+        .pop()
+        .ok_or("rescale remainder")?;
     let s = scope(base, c, &root)?;
-    let (quotient_range, claim) = range::prove_virtual_bound(
+    let bits = range::prepare_shared_bits_named(
+        b,
+        &w.quotient,
+        c.quotient_min,
+        c.quotient_bits,
+        &witness_source(c, base, b"quotient-bits")?,
+    )?;
+    let (quotient_range, claim) = range::prove_virtual_collected_bound(
         boundary,
         b,
         &w.quotient,
         c.quotient_min,
         c.quotient_bits,
         &s,
+        bits,
     )?;
     let remainder_range = range::prove_bound(
         boundary,
@@ -176,4 +187,31 @@ pub fn verify(
         point: q.point.clone(),
         value: q.value * Scalar::new(1u64 << c.shift) + p.value - range::signed(c.offset),
     })
+}
+
+fn witness_source(c: Config, base: &[u8], role: &[u8]) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"rescale-forward-witness-v1", base, c, role))
+        .map_err(|_| "rescale identity")
+}
+pub fn collect_witnesses(
+    b: &Backend,
+    w: &Witness,
+    c: Config,
+    base: &[u8],
+) -> Result<(), &'static str> {
+    c.validate()?;
+    let source = witness_source(c, base, b"remainder")?;
+    b.register_ready(
+        &source,
+        &[w.remainder.iter().copied().map(range::signed).collect()],
+    )
+    .map_err(|_| "rescale preparation")?;
+    range::register_prepared_bits(b, &source, 0, &w.remainder, 0, c.shift)?;
+    range::register_virtual_bits(
+        b,
+        &witness_source(c, base, b"quotient-bits")?,
+        &w.quotient,
+        c.quotient_min,
+        c.quotient_bits,
+    )
 }

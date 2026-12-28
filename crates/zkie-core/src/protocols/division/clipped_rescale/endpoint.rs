@@ -279,3 +279,29 @@ pub fn verify_bits(
         &p.zero,
     )
 }
+
+pub fn commit_bits_named(
+    b: &Backend,
+    w: &BitWitness,
+    source: &[u8],
+) -> Result<(BitRoots, BitData), &'static str> {
+    let columns: Vec<_> = [&w.high, &w.low, &w.both]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let mut views = b
+        .commit_ready_named(source, &columns)
+        .map_err(|_| "named witness commitment")?
+        .into_iter();
+    let (high, high_data) = views.next().ok_or("named witness shape")?;
+    let (low, low_data) = views.next().ok_or("named witness shape")?;
+    let (both, both_data) = views.next().ok_or("named witness shape")?;
+    Ok((
+        BitRoots { high, low, both },
+        BitData {
+            high: high_data,
+            low: low_data,
+            both: both_data,
+        },
+    ))
+}

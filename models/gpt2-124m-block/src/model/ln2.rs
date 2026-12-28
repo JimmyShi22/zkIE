@@ -340,6 +340,26 @@ impl Component {
             source_node,
         )
     }
+    pub(crate) fn collect_witnesses(
+        &self,
+        w: &Witness,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        let backend = self.inner.terminal_backend("x0")?;
+        if w.conversions.len() != self.inner.layout().chunks {
+            return Err("LN2 conversion trace");
+        }
+        for (chunk, conversion) in w.conversions.iter().enumerate() {
+            rescale::collect_witnesses(
+                &backend,
+                self.rescale,
+                conversion,
+                &linked::chunk_binding(binding, chunk)?,
+            )?;
+        }
+        self.inner.collect_witnesses(&w.inner)?;
+        Ok(())
+    }
     pub(crate) fn prove_claims_with_skip(
         &self,
         c: &layer_norm::Commitments,

@@ -24,6 +24,11 @@ pub struct Witness {
     q: Vec<i64>,
     k: Vec<i64>,
 }
+impl Witness {
+    pub(crate) fn ln1_witness(&self) -> Result<&super::layer_norm::Witness, &'static str> {
+        self.qkv.ln1_witness()
+    }
+}
 #[cfg(feature = "research-test-hooks")]
 impl Witness {
     pub(super) fn research_upstream(&self) -> (Vec<i64>, Vec<i64>) {
@@ -1096,4 +1101,15 @@ fn verify_views(
             value: c.value,
         })
         .collect())
+}
+
+impl<'a> View<'a> {
+    pub(crate) fn collect_witnesses(
+        &self,
+        w: &Witness,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        self.mat
+            .collect_range_witnesses(&self.backend, &w.q, &w.k, binding, self.operand_bits)
+    }
 }

@@ -82,6 +82,31 @@ pub trait Runtime: Send + Sync {
         source: &[u8],
         tables: &[Vec<Scalar>],
     ) -> Result<Vec<(Commitment, ProverData)>, Error>;
+    fn identity_for_source(&self, _source: &[u8]) -> Result<Vec<u8>, Error> {
+        Err(Error::InvalidParameters)
+    }
+    fn register_ready(
+        &self,
+        _base: &Backend,
+        _source: &[u8],
+        _tables: &[Vec<Scalar>],
+    ) -> Result<(), Error> {
+        Err(Error::InvalidParameters)
+    }
+    fn source_identity(&self, _root: &Commitment) -> Result<Option<(Vec<u8>, u32)>, Error> {
+        Ok(None)
+    }
+    fn global_binding(&self) -> Result<Vec<u8>, Error> {
+        Ok(Vec::new())
+    }
+    fn global_ready(
+        &self,
+        _base: &Backend,
+        _roots: &[Commitment],
+        _variables: &[usize],
+    ) -> Result<bool, Error> {
+        Ok(false)
+    }
     fn group_ready(&self, shapes: &[batch::Shape]) -> Result<Vec<usize>, Error>;
     fn stacked(&self, shapes: &[batch::Shape]);
     fn finalized(&self) -> bool;

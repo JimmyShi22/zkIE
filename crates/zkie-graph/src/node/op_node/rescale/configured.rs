@@ -229,3 +229,13 @@ pub fn verify(b: &Backend, cfg: Config, p: &Proof, c: &C, base: &[u8]) -> Result
         value: c.value,
     })
 }
+
+pub fn collect_witnesses(
+    b: &Backend,
+    cfg: Config,
+    w: &Witness,
+    base: &[u8],
+) -> Result<(), &'static str> {
+    cfg.validate()?;
+    core::virtual_output::collect_witnesses(b, &w.inner, cfg.core()?, base)
+}

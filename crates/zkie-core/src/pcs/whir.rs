@@ -323,6 +323,15 @@ impl Backend {
         if !self.binding.is_empty() {
             context.append(b"zkie-global-statement-v1", &self.binding);
         }
+        if let Some(runtime) = context.runtime.clone() {
+            match runtime.global_binding() {
+                Ok(binding) if !binding.is_empty() => {
+                    context.append(b"zkie-global-ready-manifest-v1", &binding)
+                }
+                Ok(_) => (),
+                Err(_) => context.fault = true,
+            }
+        }
         context
     }
     fn check_context(&self, context: &Context) -> Result<(), Error> {

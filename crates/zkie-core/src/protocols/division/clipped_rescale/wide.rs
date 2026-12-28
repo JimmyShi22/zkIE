@@ -343,7 +343,7 @@ pub fn prove(
         shift: c.shift,
     };
     let ew = endpoint::compute_bits(ec, &w.flag, &w.remainder)?;
-    let (er, ed) = endpoint::commit_bits(tensor, &ew)?;
+    let (er, ed) = endpoint::commit_bits_named(tensor, &ew, &endpoint_source(&bind)?)?;
     let ep = endpoint::prove_bits(
         boundary,
         tensor,
@@ -544,4 +544,100 @@ fn verify_inner(
         &bind,
         Scalar::new(1),
     )
+}
+
+pub fn commit_named(
+    b: &Backend,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(Roots, Data), &'static str> {
+    let columns: Vec<_> = [
+        &w.index,
+        &w.flag,
+        &w.k,
+        &w.gap,
+        &w.low,
+        &w.remainder,
+        &w.tail,
+    ]
+    .into_iter()
+    .map(|v| v.iter().copied().map(range::signed).collect())
+    .collect();
+    let mut views = b
+        .commit_ready_named(source, &columns)
+        .map_err(|_| "named witness commitment")?
+        .into_iter();
+    let (index, index_data) = views.next().ok_or("named witness shape")?;
+    let (flag, flag_data) = views.next().ok_or("named witness shape")?;
+    let (k, k_data) = views.next().ok_or("named witness shape")?;
+    let (gap, gap_data) = views.next().ok_or("named witness shape")?;
+    let (low, low_data) = views.next().ok_or("named witness shape")?;
+    let (remainder, remainder_data) = views.next().ok_or("named witness shape")?;
+    let (tail, tail_data) = views.next().ok_or("named witness shape")?;
+    Ok((
+        Roots {
+            index,
+            flag,
+            k,
+            gap,
+            low,
+            remainder,
+            tail,
+        },
+        Data {
+            index: index_data,
+            flag: flag_data,
+            k: k_data,
+            gap: gap_data,
+            low: low_data,
+            remainder: remainder_data,
+            tail: tail_data,
+        },
+    ))
+}
+
+fn endpoint_source(binding: &[u8]) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"wide-endpoint-witness-v1", binding)).map_err(|_| "endpoint source")
+}
+pub fn collect_witnesses(
+    b: &Backend,
+    c: Config,
+    w: &Witness,
+    source: &[u8],
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    let (_, _, _, lowbits) = c.validate()?;
+    let columns: Vec<_> = [
+        &w.index,
+        &w.flag,
+        &w.k,
+        &w.gap,
+        &w.low,
+        &w.remainder,
+        &w.tail,
+    ]
+    .into_iter()
+    .map(|v| v.iter().copied().map(range::signed).collect())
+    .collect();
+    b.register_ready(source, &columns)
+        .map_err(|_| "wide preparation")?;
+    for (part, v, width) in [
+        (2, &w.k, 2),
+        (3, &w.gap, 2),
+        (4, &w.low, lowbits),
+        (5, &w.remainder, c.shift),
+    ] {
+        range::register_prepared_bits(b, source, part, v, 0, width)?;
+    }
+    let ec = endpoint::Config {
+        endpoint: c.cutoff,
+        shift: c.shift,
+    };
+    let ew = endpoint::compute_bits(ec, &w.flag, &w.remainder)?;
+    let columns: Vec<_> = [&ew.high, &ew.low, &ew.both]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    b.register_ready(&endpoint_source(&scope(c, binding)?)?, &columns)
+        .map_err(|_| "endpoint preparation")
 }

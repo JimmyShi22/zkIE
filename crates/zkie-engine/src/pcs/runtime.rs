@@ -43,19 +43,21 @@ struct Group {
     claims: Vec<(usize, Vec<u8>, Vec<Scalar>, Scalar)>,
 }
 pub struct PcsEngine {
-    binding: Vec<u8>,
-    config: super::PcsConfig,
+    pub(super) binding: Vec<u8>,
+    pub(super) config: super::PcsConfig,
     groups: Mutex<BTreeMap<Vec<u8>, Group>>,
-    failed: AtomicBool,
-    closed: AtomicBool,
+    pub(super) failed: AtomicBool,
+    pub(super) closed: AtomicBool,
     immediate: AtomicUsize,
     receipt_events: Mutex<Vec<zkie_core::pcs::whir::deferred::ReceiptEvent>>,
     immediate_events: Mutex<Vec<zkie_core::pcs::whir::deferred::ImmediateEvent>>,
-    active: AtomicUsize,
-    stacked_groups: AtomicUsize,
-    stacked_polynomials: AtomicUsize,
-    registry: super::PolynomialRegistry,
+    pub(super) active: AtomicUsize,
+    pub(super) stacked_groups: AtomicUsize,
+    pub(super) stacked_polynomials: AtomicUsize,
+    pub(super) registry: super::PolynomialRegistry,
     reused: AtomicUsize,
+    pub(super) manifest: Mutex<Vec<super::collection::ManifestGroup>>,
+    pub(super) prepared: Mutex<BTreeMap<super::PolynomialId, (Vec<u8>, Backend, batch::Shape)>>,
 }
 impl PcsEngine {
     pub fn new(binding: Vec<u8>) -> Result<Arc<Self>, &'static str> {
@@ -83,6 +85,8 @@ impl PcsEngine {
             stacked_groups: AtomicUsize::new(0),
             stacked_polynomials: AtomicUsize::new(0),
             reused: AtomicUsize::new(0),
+            manifest: Mutex::new(Vec::new()),
+            prepared: Mutex::new(BTreeMap::new()),
         }))
     }
     pub fn enter(self: &Arc<Self>) -> Scope {
@@ -196,6 +200,14 @@ impl PcsEngine {
         Ok((backend, root, requests, ctx))
     }
     pub fn finish_prover(&self) -> Result<(Vec<BatchProof>, Counts), &'static str> {
+        if !self
+            .prepared
+            .lock()
+            .map_err(|_| "PCS collection lock")?
+            .is_empty()
+        {
+            return Err("unsealed PCS witnesses");
+        }
         let mut counts = Counts {
             immediate: self.immediate.load(Ordering::Relaxed),
             receipt_events: self
@@ -295,6 +307,43 @@ impl PcsEngine {
     }
 }
 impl Runtime for PcsEngine {
+    fn identity_for_source(&self, source: &[u8]) -> Result<Vec<u8>, Error> {
+        use sha2::{Digest, Sha256};
+        Ok(format!("{:x}", Sha256::digest(source)).into_bytes())
+    }
+    fn register_ready(
+        &self,
+        base: &Backend,
+        source: &[u8],
+        tables: &[Vec<Scalar>],
+    ) -> Result<(), Error> {
+        self.register_polynomials(base, source, tables)
+            .map_err(|_| Error::ContextMismatch)
+    }
+    fn source_identity(&self, root: &Commitment) -> Result<Option<(Vec<u8>, u32)>, Error> {
+        let groups = self.manifest.lock().map_err(|_| Error::ContextMismatch)?;
+        for entry in groups.iter() {
+            if let Ok(view) = entry.group.root.view(root.table_index()) {
+                if &view == root {
+                    let id = &entry.group.members[root.table_index()].0;
+                    return Ok(Some((id.owner.as_bytes().to_vec(), id.part)));
+                }
+            }
+        }
+        Ok(None)
+    }
+    fn global_binding(&self) -> Result<Vec<u8>, Error> {
+        self.manifest_binding().map_err(|_| Error::ContextMismatch)
+    }
+    fn global_ready(
+        &self,
+        base: &Backend,
+        roots: &[Commitment],
+        vars: &[usize],
+    ) -> Result<bool, Error> {
+        self.validate_global_ready(base, roots, vars)
+            .map_err(|_| Error::ContextMismatch)
+    }
     fn prover_terminal(
         &self,
         b: Backend,
@@ -327,6 +376,14 @@ impl Runtime for PcsEngine {
         tables: &[Vec<Scalar>],
     ) -> Result<Vec<(Commitment, ProverData)>, Error> {
         use sha2::{Digest, Sha256};
+        if self.registered_views(source, tables.len()).is_ok() {
+            self.register_polynomials(base, source, tables)
+                .map_err(|_| Error::ContextMismatch)?;
+            self.reused.fetch_add(tables.len(), Ordering::Relaxed);
+            return self
+                .registered_views(source, tables.len())
+                .map_err(|_| Error::OpeningRejected);
+        }
         let shapes = tables
             .iter()
             .map(|table| {

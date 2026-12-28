@@ -176,6 +176,9 @@ impl Component {
         let value = evaluate(&point, |i| signed(table[i]))?;
         Ok(C { point, value })
     }
+    pub fn collect_witnesses(&self, w: &Witness, binding: &[u8]) -> Result<(), &'static str> {
+        rescale::collect_witnesses(&self.backend, self.config, &w.conversion, binding)
+    }
     pub fn prove(
         &self,
         w: &Witness,

@@ -640,3 +640,35 @@ mod virtual_tests {
         .is_err());
     }
 }
+
+/// Collect native row range witnesses from the saved masked probabilities.
+pub fn collect_virtual(
+    rows: &Backend,
+    tensor: &Backend,
+    masked: &[i64],
+    active: crate::node::data_node::public_tensor::ActiveRows,
+    tolerance: u32,
+    output_bits: u8,
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    let (n, width) = shape(rows, tensor)?;
+    if masked.len() != n * width
+        || masked
+            .iter()
+            .any(|&v| !(0..=1i64 << output_bits).contains(&v))
+    {
+        return Err("softmax preparation probabilities");
+    }
+    let sums: Vec<i64> = masked.chunks_exact(width).map(|x| x.iter().sum()).collect();
+    let bits = output_bits + width.trailing_zeros() as u8 + 1;
+    let max = 1i64 << (bits - 1);
+    range::register_virtual_bound(rows, &sums, 0, bits, &range_binding(binding, b"low")?)?;
+    range::register_virtual_bound(
+        rows,
+        &sums,
+        -(max - 1),
+        bits,
+        &range_binding(binding, b"high")?,
+    )?;
+    super::normalization::collect_virtual(rows, active, tolerance, output_bits, &sums, binding)
+}

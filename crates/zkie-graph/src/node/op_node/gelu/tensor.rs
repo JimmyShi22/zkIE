@@ -335,7 +335,8 @@ pub fn prove_impl(
     if w.output.len() != 1 << b.num_variables() {
         return Err("GELU trace shape");
     }
-    let (rounded, rd) = rescale::commit_virtual(b, &w.rounded)?;
+    let (rounded, rd) =
+        rescale::commit_virtual_named(b, &w.rounded, &witness_source(&scope, b"rounded")?)?;
     let (rounding, input_claim, shared) = rescale::prove_shared_bits(
         &GraphBoundary,
         b,
@@ -345,18 +346,15 @@ pub fn prove_impl(
         &w.rounded,
         &scope,
     )?;
-    let mut columns = Vec::new();
-    let mut data = Vec::new();
-    for v in &w.columns {
-        let (root, d) = b
-            .commit(
-                &v.iter().copied().map(range::signed).collect::<Vec<_>>(),
-                &mut b.context(),
-            )
-            .map_err(|_| "GELU column")?;
-        columns.push(root);
-        data.push(d);
-    }
+    let values: Vec<_> = w
+        .columns
+        .iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let committed = b
+        .commit_ready_named(&witness_source(&scope, b"columns")?, &values)
+        .map_err(|_| "GELU columns")?;
+    let (columns, data): (Vec<_>, Vec<_>) = committed.into_iter().unzip();
     let width = c.rounding().quotient_bits;
     let sign = range::bit_slice::prove(
         &GraphBoundary,
@@ -935,4 +933,56 @@ mod aligned_range_tests {
         bigger.validate().unwrap();
         assert!(bigger.rounding().quotient_bits > r.quotient_bits);
     }
+}
+
+fn witness_source(scope: &[u8], role: &[u8]) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"gelu-native-witness-v1", scope, role))
+        .map_err(|_| "GELU witness identity")
+}
+/// Collect challenge-independent protocol witnesses from the saved integer trace.
+/// This performs no proof, sampling, commitment or upstream recomputation.
+pub fn collect_witnesses(
+    b: &Backend,
+    tb: &Backend,
+    c: Config,
+    w: &Trace,
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    let (scope, bits) = check(c, b, tb, binding)?;
+    let source = witness_source(&scope, b"rounded")?;
+    let values: Vec<_> = [&w.rounded.quotient, &w.rounded.remainder]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    b.register_ready(&source, &values)
+        .map_err(|_| "GELU rounded preparation")?;
+    range::register_prepared_bits(
+        b,
+        &source,
+        0,
+        &w.rounded.quotient,
+        c.rounding().quotient_min,
+        c.rounding().quotient_bits,
+    )?;
+    range::register_prepared_bits(b, &source, 1, &w.rounded.remainder, 0, c.rounding().shift)?;
+    let source = witness_source(&scope, b"columns")?;
+    let values: Vec<_> = w
+        .columns
+        .iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    b.register_ready(&source, &values)
+        .map_err(|_| "GELU column preparation")?;
+    for (i, min, width) in ranges(c, bits)? {
+        range::register_prepared_bits(b, &source, i as u32, &w.columns[i], min, width)?;
+    }
+    lookup::register_multiplicity(
+        b,
+        tb,
+        &w.columns[INDEX]
+            .iter()
+            .map(|&x| usize::try_from(x).map_err(|_| "GELU index"))
+            .collect::<Result<Vec<_>, _>>()?,
+        &scope,
+    )
 }

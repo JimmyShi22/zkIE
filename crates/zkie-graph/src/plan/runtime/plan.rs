@@ -56,6 +56,17 @@ impl Plan {
             Phase,
         ) -> Result<(), &'static str>,
     ) -> Result<HashMap<Slot, Vec<Scalar>>, &'static str> {
+        self.compute_traced(inputs, drive).map(|trace| trace.tables)
+    }
+    pub fn compute_traced(
+        &self,
+        inputs: &[(Slot, &[Scalar])],
+        drive: impl FnOnce(
+            &Program<ComputeState, &'static str>,
+            &mut ComputeState,
+            Phase,
+        ) -> Result<(), &'static str>,
+    ) -> Result<ComputedTrace, &'static str> {
         for &(slot, _) in inputs {
             let node = self
                 .nodes
@@ -160,7 +171,7 @@ impl Plan {
             &mut ComputeState,
             Phase,
         ) -> Result<(), &'static str>,
-    ) -> Result<HashMap<Slot, Vec<Scalar>>, &'static str> {
+    ) -> Result<ComputedTrace, &'static str> {
         let p = self.compute_program()?;
         let mut lanes = inputs
             .iter()
@@ -183,6 +194,7 @@ impl Plan {
         self.validate_execution_shapes(lanes)?;
         let mut state = ComputeState {
             tables: HashMap::new(),
+            prepared: std::collections::BTreeMap::new(),
             active: None,
             cursor: 0,
             bad: false,
@@ -217,7 +229,11 @@ impl Plan {
         {
             return Err("incomplete compute");
         }
-        Ok(state.tables)
+        Ok(ComputedTrace {
+            tables: state.tables,
+            prepared: state.prepared,
+            identity: self.numeric_id,
+        })
     }
     fn validate_execution_shapes(&self, lanes: usize) -> Result<(), &'static str> {
         if let Some(spec) = &self.numeric_spec {
@@ -1301,6 +1317,7 @@ impl Plan {
         Ok((
             p,
             State {
+                pcs_identity: self.numeric_id,
                 backend,
                 ctx: None,
                 handoff: Some(ctx),

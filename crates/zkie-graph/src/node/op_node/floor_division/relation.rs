@@ -213,3 +213,21 @@ mod tests {
         assert!(compute_with_bits(&n, &d, 24).is_err());
     }
 }
+
+pub fn commit_witness_named(
+    b: &Backend,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(Roots, Data), &'static str> {
+    let columns: Vec<_> = w
+        .columns
+        .iter()
+        .map(|v| v.iter().copied().map(signed).collect())
+        .collect();
+    let (roots, data): (Vec<_>, Vec<_>) = b
+        .commit_ready_named(source, &columns)
+        .map_err(|_| "named witness commit")?
+        .into_iter()
+        .unzip();
+    Ok((Roots { columns: roots }, Data { columns: data }))
+}
