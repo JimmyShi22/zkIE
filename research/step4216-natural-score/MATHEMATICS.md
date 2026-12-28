@@ -1,0 +1,94 @@
+# Natural Score and bounded joint rescale: integer obligations
+
+Status: a conditional integer derivation and host-integer reference, not an
+implemented or accepted cryptographic proof. Production remains at the baseline.
+No claimed performance result follows from this note.
+
+## Score and representation
+
+For independently authenticated signed29 Q/K elements and head dimension 64,
+absolute products are at most 2^56 and absolute partial/final sums at most
+B=2^62. This is below Goldilocks' centered capacity. The interval [-B,B]
+has width 2B<p, so distinct integers in this interval have distinct field
+representations. The producer's existing MatMul relation and authenticated
+operand ranges are necessary premises; the inference observations are not.
+The existing accumulator-plus-output centered-capacity check cannot simply be
+left unchanged when removing the separate bounded-output relation. Its purpose
+and the producer relation must be reconciled at integration.
+
+The masked value is X_m=(X+B)M-B with a public Boolean M. Evaluate the host
+expression using i128 or separate field additions: X+B can equal 2^63.
+The masked value itself remains in [-B,B]. For E=2^55, C lies in [-B,B+E].
+Its canonical decomposition is C=(j-1)B+c, j in {0,1,2}, 0<=c<B,
+and j=2 implies c<=E. All row columns must be bound to the same native C.
+The conditional top-limb bound is required; a two-bit j range alone is not
+this contract. Inactive row C=-B must retain its public padding binding.
+
+The full difference has lower bound -2B-E=-9259400833873739776, which is
+below i64::MIN. Do not construct it with signed i64 subtraction or reinterpret
+a modular field representative as an integer difference.
+
+## Joint relation and integer lifting
+
+For F_EXP=f, a=2^(51-f), h=a/2, K=12*2^f and L=B/a, require
+
+    0 <= I <= K; 0 <= k <= j; 0 <= t < L; 0 <= R < a;
+    T=kL+t; I*T=0;
+    X_m-C+kB+h = a*(I-K-t)+R;
+    I=K implies R<=h.
+
+These bounds are independent obligations, not deductions from an unchecked
+field equality. Substitute C=(j-1)B+c. The affine residual is
+
+    e=X_m+(1+k-j)B-c+h-aI+aK+at-R.
+
+Since -1<=1+k-j<=1, a conservative interval is
+
+    -3B + 2 + h-a <= e <= 3B + h+aK-a.
+
+For f in {10,12,14}, both endpoints lie strictly inside (-p,p). Thus a
+field equality for this bounded residual lifts to integer equality. Also
+I*T <= K*(3L-1)<p, so the complement equation lifts to integer zero.
+These conclusions depend on the actual proof enforcing every listed bound
+and authenticating X_m, C and the row-to-tensor j mapping.
+
+Rearrange the lifted equality to
+
+    X_m-C+h=a*(I-K-T)+R.
+
+Euclidean division makes q=I-K-T the unique rounded quotient. Nonnegative
+I,T and IT=0 imply I=max(q+K,0), T=max(-q-K,0). If I<K then q<=-1 and
+X_m-C<=-h-1<0; if I=K, complement forces T=0 and the endpoint condition
+R<=h gives X_m-C<=0. Consequently the clipping and nonpositive relation
+match the intended half-offset Floor semantics.
+
+Conversely, for X_m<=C, form q=floor((X_m-C+h)/a), its Euclidean remainder,
+I=max(q+K,0) and T=max(-q-K,0). Because X_m>=-B and c<B,
+X_m-C>=-jB-c, giving T<(j+1)L. Its decomposition T=kL+t therefore has
+k<=j. The endpoint remainder condition follows from X_m-C<=0. This
+establishes completeness of these integer equations, including negative
+half-offset rounding and the tails. It does not implement their proof.
+
+## Table and endpoint obligations
+
+The currently implemented heterogeneous indexed Lookup explicitly requires
+its caller to constrain legal indices and padding. Removing Index Range
+without replacing that obligation is not part of this checkpoint. A future
+actual-row/endpoint extension must bind the actual prefix length, reject
+padded rows, and bind any endpoint flag to I=K. Existing remainder bits may
+then support R<=h; an unconstrained endpoint flag is insufficient.
+
+## Compatibility and remaining work
+
+For old legal active Score inputs and the same C, deterministic integer
+indices and EXP values are unchanged. Masked sentinel changes are intentional
+intermediate differences, not automatically output differences: the graph
+must still prove Mask and active-row normalization. This statement has not
+been checked on the real model in this checkpoint.
+
+Remaining implementation includes row decomposition constraints, the tensor
+borrow/high-part binding, endpoint and actual-row Lookup obligations, Virtual
+Claim routing, safe host arithmetic, frozen identity updates and per-range
+metrics. No Score/Delta/Index checks have been removed. No final source
+candidate, T64/T512 execution, independent proof replay, Workspace regression,
+or performance comparison has yet been produced for this new contract.
