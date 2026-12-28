@@ -150,13 +150,13 @@ fn absorb_bytes(ch: &mut Challenger, bytes: &[u8]) {
 impl Transcript for Context {
     type Challenge = Scalar;
     fn append(&mut self, label: &[u8], message: &[u8]) {
-        self.flush_openings();
+        self.flush_openings(&format!("append/{}", String::from_utf8_lossy(label)));
         self.challenger.observe(Scalar::new(1));
         absorb_bytes(&mut self.challenger, label);
         absorb_bytes(&mut self.challenger, message);
     }
     fn challenge(&mut self, label: &[u8]) -> Scalar {
-        self.flush_openings();
+        self.flush_openings(&format!("challenge/{}", String::from_utf8_lossy(label)));
         // Distinct operation tag prevents append/challenge framing ambiguity.
         self.challenger.observe(Scalar::new(2));
         absorb_bytes(&mut self.challenger, label);
@@ -243,6 +243,10 @@ impl Backend {
             params,
             binding: Vec::new(),
         })
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_required_pow_bits(&self) -> usize {
+        self.pcs.config.max_pow_bits()
     }
     /// Bind every component transcript to an application-owned statement
     /// before any per-component challenge. The caller must authenticate and
@@ -423,6 +427,10 @@ impl Backend {
                 origin,
                 opening: opening.clone(),
             });
+            context.flush_openings("open-return");
+            if context.fault {
+                return Err(Error::OpeningRejected);
+            }
             Ok((opening, value))
         } else {
             self.open_immediate(data, point, context)
@@ -502,6 +510,10 @@ impl OpeningVerifier for Backend {
                 origin,
                 opening: opening.clone(),
             });
+            context.flush_openings("verify-return");
+            if context.fault {
+                return Err(Error::OpeningRejected);
+            }
             Ok(())
         } else {
             self.verify_immediate(commitment, point, value, opening, context)

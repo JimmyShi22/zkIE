@@ -1,4 +1,6 @@
 //! Request-scoped PCS execution and explicit logical polynomial registration.
+pub mod config;
+pub use config::PcsConfig;
 pub mod registry;
 pub mod runtime;
 pub use registry::{

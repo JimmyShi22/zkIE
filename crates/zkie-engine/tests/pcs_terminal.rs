@@ -4,7 +4,7 @@ use zkie_core::{
 };
 use zkie_engine::{execution::resources::ExecutionResources, pcs::PcsEngine};
 #[test]
-fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts() {
+fn receipts_bind_intermediate_values_and_group_multiple_contexts() {
     let mut b = Backend::new(Parameters {
         version: 1,
         num_variables: 7,
@@ -27,7 +27,8 @@ fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts
     b.bind_commitment(&root, &mut c).unwrap();
     let (early, value) = b.open(data.clone(), &point, &mut c).unwrap();
     assert_eq!(value, old_value);
-    assert_eq!(expected, c.challenge(b"dependent-challenge"));
+    let receipt_challenge = c.challenge(b"dependent-challenge");
+    assert_ne!(expected, receipt_challenge);
     let other = vec![Scalar::new(5); 7];
     let (last, last_value) = b.open(data.clone(), &other, &mut c).unwrap();
     drop(c);
@@ -38,16 +39,16 @@ fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts
     drop(branch);
     drop(scope);
     let (proof, counts) = session.finish_prover().unwrap();
-    assert_eq!(counts.immediate, 1);
+    assert_eq!(counts.immediate, 0);
     assert_eq!(counts.batches, 1);
-    assert_eq!(counts.claims, 2);
+    assert_eq!(counts.claims, 3);
     let verification = PcsEngine::new(b"request".to_vec()).unwrap();
     let scope = verification.enter();
     let mut c = b.context();
     b.bind_commitment(&root, &mut c).unwrap();
     b.verify_opening(&root, &point, &value, &early, &mut c)
         .unwrap();
-    assert_eq!(expected, c.challenge(b"dependent-challenge"));
+    assert_eq!(receipt_challenge, c.challenge(b"dependent-challenge"));
     b.verify_opening(&root, &other, &last_value, &last, &mut c)
         .unwrap();
     drop(c);
@@ -60,15 +61,16 @@ fn terminal_batch_preserves_intermediate_transcript_and_groups_multiple_contexts
     drop(scope);
     let verified = verification.finish_verifier(&proof).unwrap();
     assert_eq!(verified.batches, 1);
-    assert_eq!(verified.claims, 2);
+    assert_eq!(verified.claims, 3);
     let omitted = PcsEngine::new(b"request".to_vec()).unwrap();
     assert!(omitted.finish_verifier(&proof).is_err());
     let wrong = PcsEngine::new(b"request".to_vec()).unwrap();
     let scope = wrong.enter();
     let mut c = b.context();
     b.bind_commitment(&root, &mut c).unwrap();
-    b.verify_opening(&root, &point, &value, &last, &mut c)
-        .unwrap();
+    assert!(b
+        .verify_opening(&root, &point, &value, &last, &mut c)
+        .is_err());
     let _ = c.challenge(b"dependent-challenge");
     drop(c);
     drop(scope);
@@ -222,7 +224,7 @@ fn live_context_cannot_finalize_or_cross_request_replay() {
 }
 
 #[test]
-fn serialized_opening_preserves_cross_context_message_dependency() {
+fn serialized_receipt_binds_cross_context_message_and_requires_final_batch() {
     let mut b = Backend::new(Parameters {
         version: 1,
         num_variables: 7,
@@ -250,16 +252,17 @@ fn serialized_opening_preserves_cross_context_message_dependency() {
     assert_eq!(got, value);
     drop(ctx);
     let bytes = bincode::serialize(&opening).unwrap();
-    assert_eq!(bytes, old_bytes);
+    assert!(bytes != old_bytes); // explicitly versioned transcript/wire change
     let mut next = b.context();
     next.append(b"previous-proof", &bytes);
-    assert_eq!(next.challenge(b"next-relation"), expected);
+    let receipt_challenge = next.challenge(b"next-relation");
+    assert_ne!(receipt_challenge, expected);
     drop(next);
     drop(scope);
     let (proof, counts) = session.finish_prover().unwrap();
-    assert!(proof.is_empty());
-    assert_eq!(counts.immediate, 1);
-    assert_eq!(counts.claims, 0);
+    assert_eq!(proof.len(), 1);
+    assert_eq!(counts.immediate, 0);
+    assert_eq!(counts.claims, 1);
 
     let verification = PcsEngine::new(b"request".to_vec()).unwrap();
     let scope = verification.enter();
@@ -269,7 +272,79 @@ fn serialized_opening_preserves_cross_context_message_dependency() {
     b.verify_opening(&root, &point, &value, &decoded, &mut ctx)
         .unwrap();
     drop(ctx);
+    let mut next = b.context();
+    next.append(b"previous-proof", &bytes);
+    assert_eq!(next.challenge(b"next-relation"), receipt_challenge);
+    drop(next);
     drop(scope);
     let counts = verification.finish_verifier(&proof).unwrap();
-    assert_eq!(counts.immediate, 1);
+    assert_eq!(counts.immediate, 0);
+    for mutation in 0..5 {
+        let verification = PcsEngine::new(b"request".to_vec()).unwrap();
+        let scope = verification.enter();
+        let mut ctx = b.context();
+        b.bind_commitment(&root, &mut ctx).unwrap();
+        let mut wrong_point = point.clone();
+        let mut wrong_value = value;
+        let mut changed = bytes.clone();
+        if mutation == 0 {
+            wrong_point[0] += Scalar::new(1);
+        }
+        if mutation == 1 {
+            wrong_value += Scalar::new(1);
+        }
+        if mutation == 2 {
+            let n = changed.len();
+            changed[n - 1] ^= 1;
+        }
+        let opening = if mutation == 3 {
+            bincode::deserialize(&old_bytes).unwrap()
+        } else {
+            bincode::deserialize(&changed).unwrap()
+        };
+        let local = b.verify_opening(&root, &wrong_point, &wrong_value, &opening, &mut ctx);
+        drop(ctx);
+        drop(scope);
+        if mutation == 4 {
+            assert!(local.is_ok());
+            assert!(verification.finish_verifier(&[]).is_err());
+        } else {
+            assert!(local.is_err());
+            assert!(verification.finish_verifier(&proof).is_err());
+        }
+    }
+}
+
+#[test]
+fn configurable_stacking_preserves_native_domains_and_rejects_invalid_policy() {
+    use zkie_core::pcs::whir::{batch::Shape, deferred::Runtime};
+    use zkie_engine::pcs::PcsConfig;
+    for cap in [20, 22, 23, 24, 25, 26] {
+        let e = PcsEngine::with_config(
+            b"config".to_vec(),
+            PcsConfig {
+                max_stacked_variables: cap,
+            },
+        )
+        .unwrap();
+        let shapes = vec![
+            Shape {
+                variables: 22,
+                columns: 1
+            };
+            8
+        ];
+        let groups = e.group_ready(&shapes).unwrap();
+        assert_eq!(groups.iter().sum::<usize>(), 8);
+        assert!(groups
+            .iter()
+            .all(|&n| n == 1 || n * (1usize << 22) <= 1usize << cap));
+    }
+    assert!(PcsEngine::with_config(
+        b"x".to_vec(),
+        PcsConfig {
+            max_stacked_variables: usize::MAX
+        }
+    )
+    .is_err());
 }

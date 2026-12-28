@@ -10,6 +10,12 @@ impl Default for ExecutionConfig {
     }
 }
 impl ExecutionConfig {
+    pub fn resources_with_pcs(
+        self,
+        config: zkie_engine::pcs::PcsConfig,
+    ) -> Result<ExecutionResources, &'static str> {
+        self.resources()?.with_pcs_config(config)
+    }
     pub fn resources(self) -> Result<ExecutionResources, &'static str> {
         ExecutionResources::new(self.pcs_threads)
     }

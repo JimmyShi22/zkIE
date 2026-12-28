@@ -43,7 +43,9 @@ impl ModelParameters {
     > {
         let mut bound = original;
         let mut digest = Sha256::new();
-        digest.update(b"zkie-pcs-engine-native-batches-v2");
+        digest.update(b"zkie-pcs-engine-native-batches-v3");
+        digest
+            .update(bincode::serialize(&self.resources.pcs_config()).expect("PCS grouping config"));
         digest.update(bound.0 .0);
         bound.0 .0 = digest.finalize().into();
         Ok(bound)
@@ -504,14 +506,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v30-pcs-terminal-batches".to_vec();
+        let mut bytes = b"zkie-independent-proof-v31-pcs-terminal-batches".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v30-pcs-terminal-batches")
+            .strip_prefix(b"zkie-independent-proof-v31-pcs-terminal-batches")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()
@@ -1094,7 +1096,10 @@ impl Model for Gpt2Block {
             self.bucket,
         ))
         .map_err(|_| "PCS static binding")?;
-        let pcs = zkie_engine::pcs::PcsEngine::new(binding)?;
+        let pcs = zkie_engine::pcs::PcsEngine::with_config(
+            binding,
+            self.parameters.resources.pcs_config(),
+        )?;
         let scope = pcs.enter();
         let t = std::time::Instant::now();
         let table = self.frontend().prepare_exp_table()?;
@@ -1284,7 +1289,8 @@ impl Model for Gpt2Block {
         self.check_request(input, c)?;
         let (expected, w) = execution.values();
         let bind = request_binding(input, expected, c);
-        let pcs = execution.pcs_session(bind.clone())?;
+        let pcs = execution
+            .pcs_session_with_config(bind.clone(), self.parameters.resources.pcs_config())?;
         let pcs_scope = pcs.enter();
         let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();
@@ -1398,7 +1404,10 @@ impl Model for Gpt2Block {
             return Err("unapproved bucket proof");
         }
         let bind = request_binding(&s.input, &s.output, c);
-        let pcs = zkie_engine::pcs::PcsEngine::new(bind.clone())?;
+        let pcs = zkie_engine::pcs::PcsEngine::with_config(
+            bind.clone(),
+            self.parameters.resources.pcs_config(),
+        )?;
         let pcs_scope = pcs.enter();
         let backend = self.frontend().score.value_backend();
         let started = std::time::Instant::now();

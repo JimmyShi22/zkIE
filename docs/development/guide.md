@@ -166,3 +166,10 @@ published static handles. Requests at different points remain separate obligatio
 even when one native opening covers them. A later transcript event is a barrier;
 request finalization must complete before Model verify returns success. See the
 Step 4.2.17 report for actual migrated paths and remaining limitations.
+
+For managed opening aggregation, bind the complete root/layout, evaluation point,
+value and origin receipt before every dependent challenge; never merely remove a
+flush. Finalization rejects unclosed contexts, missing/extra batches and conflicting
+values. Changing this transcript requires matching Prover/Verifier and wire/model
+versions. Use ZKIE_MAX_STACKED_VARIABLES in research Model runs to choose the frozen
+physical policy; it is not a numeric precision setting. Default remains 20.

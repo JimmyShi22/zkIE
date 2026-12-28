@@ -111,6 +111,7 @@ crates/zkie-engine/src/metrics/benchmark.rs
 crates/zkie-engine/src/metrics/mod.rs
 crates/zkie-engine/src/metrics/timing.rs
 crates/zkie-engine/src/model.rs
+crates/zkie-engine/src/pcs/config.rs
 crates/zkie-engine/src/pcs/mod.rs
 crates/zkie-engine/src/pcs/registry.rs
 crates/zkie-engine/src/pcs/runtime.rs
@@ -1278,6 +1279,9 @@ research/step4217-pcs-engine/fixture-pins.json
 research/step4217-pcs-engine/measurements.json
 research/step4217-pcs-engine/pcs-domains.csv
 research/step4217-pcs-engine/terminal-layouts.csv
+research/step42171-global-pcs/DESIGN.md
+research/step42171-global-pcs/PLAN.md
+research/step42171-global-pcs/stacking.rs
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

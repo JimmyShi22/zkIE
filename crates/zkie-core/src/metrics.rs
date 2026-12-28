@@ -30,7 +30,7 @@ impl Drop for Scope {
         }
     }
 }
-fn scope_path() -> String {
+pub fn scope_path() -> String {
     SCOPE.with(|s| {
         let s = s.borrow();
         if s.is_empty() {

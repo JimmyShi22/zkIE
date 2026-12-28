@@ -23,7 +23,7 @@ The existing versioned proof serialization in `claim::serialization` still enume
 
 The reusable tensor relations, including repeated-prefix static binding, are grouped in `zkie-core/src/protocols/tensor/`. The reusable offset rescale relation and virtual quotient/bit-sharing variants belong to Core division/constant_floor/. Graph Rescale adapts it to node boundaries; Softmax retains only its nonpositive Score contract. Generic affine, product and range relations remain in Core. Historical graph adapters with current test or model dependencies are retained.
 
-Engine `execution::resources` owns the generic shared worker pool. Core PCS runs Merkle commitment work in the supplied pool, while the Core Sumcheck and graph scheduler remain serial. Execution settings are not part of the numeric configuration or proof identity. The real model separates `config/{precision,execution}`, `graph/` specifications and `model/` lifecycle entry points. The formal real-model entry is `model/block.rs`; parameters are in `config/parameters.rs` and model-specific commitment binding is in `model/publication.rs`. Independent operator components remain available for targeted tests.
+Engine `execution::resources` owns the generic shared worker pool. Core PCS runs Merkle commitment work in the supplied pool, while the Core Sumcheck and graph scheduler remain serial. Worker thread counts are not part of numeric configuration or proof identity. Physical PCS grouping policy is separately frozen and bound when it changes commitment layouts and proof encoding. The real model separates `config/{precision,execution}`, `graph/` specifications and `model/` lifecycle entry points. The formal real-model entry is `model/block.rs`; parameters are in `config/parameters.rs` and model-specific commitment binding is in `model/publication.rs`. Independent operator components remain available for targeted tests.
 
 See [fixed tensor shapes and publication](tensor-shape.md) for the v1.5 shape authority, selection, static sharing and verifier lifecycle.
 
@@ -294,3 +294,20 @@ peak memory as well as reduced call counts. Virtual producer merges remain where
 they route upstream obligations. The new proof wrapper and model/DAG version are
 explicit; old proof bytes require the prior verifier. Independent bucket
 publication remains the accepted policy despite inherited cross-bucket wording.
+
+## Step 4.2.17.1 bound opening receipts
+
+Engine owns request-wide collection of authenticated opening obligations. Core
+contexts bind complete versioned evaluation receipts at the existing opening
+event, before later challenges or subproof serialization. Verifier rebuilds the
+expected statements; native batches must authenticate the complete ledger before
+Model acceptance. This changes transcript/wire versions, not integer relations.
+See research/step42171-global-pcs/DESIGN.md for scope and review boundaries.
+
+PcsConfig.max_stacked_variables is an instance-owned physical grouping limit.
+Native tensors larger than the limit remain intact. Already-published roots are
+never retroactively combined. Ready named Range and LogUp witnesses use canonical
+protocol sources and frozen representations; equal bytes do not identify sources.
+Synchronous legacy commit deadlines still limit cross-call commitment stacking.
+Static authenticated model handles remain reusable and separate from dynamic
+request witnesses. Virtual producer claims retain their existing reductions.

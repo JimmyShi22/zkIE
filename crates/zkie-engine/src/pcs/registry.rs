@@ -58,7 +58,7 @@ pub struct Metrics {
 }
 struct Registered {
     representation: Representation,
-    values: Option<Arc<[Scalar]>>,
+    values: Option<Vec<Scalar>>,
     digest: [u8; 32],
     group: Option<String>,
 }
@@ -129,6 +129,14 @@ impl PolynomialRegistry {
         representation: Representation,
         values: Arc<[Scalar]>,
     ) -> Result<(), &'static str> {
+        self.register_slice(id, representation, &values)
+    }
+    pub fn register_slice(
+        &self,
+        id: PolynomialId,
+        representation: Representation,
+        values: &[Scalar],
+    ) -> Result<(), &'static str> {
         if id.namespace.is_empty()
             || id.owner.is_empty()
             || id.slot.is_empty()
@@ -144,9 +152,19 @@ impl PolynomialRegistry {
             return Err("PCS registration shape or identity");
         }
         // Hash outside the metadata lock; identical bytes do not merge different IDs.
-        let digest: [u8; 32] =
-            Sha256::digest(bincode::serialize(&values.as_ref()).map_err(|_| "PCS data encoding")?)
-                .into();
+        struct HashWriter<'a>(&'a mut Sha256);
+        impl std::io::Write for HashWriter<'_> {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.update(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let mut hash = Sha256::new();
+        bincode::serialize_into(HashWriter(&mut hash), values).map_err(|_| "PCS data encoding")?;
+        let digest: [u8; 32] = hash.finalize().into();
         let mut state = self.state.lock().map_err(|_| "PCS session lock")?;
         if state.finalized || state.failed || state.sealing {
             return Err("PCS registration closed");
@@ -162,12 +180,13 @@ impl PolynomialRegistry {
             id,
             Registered {
                 representation,
-                values: Some(values),
+                values: Some(values.to_vec()),
                 digest,
                 group: None,
             },
         );
         state.metrics.logical_polynomials += 1;
+        state.metrics.copied_bytes += values.len() * std::mem::size_of::<Scalar>();
         Ok(())
     }
     /// Seals only caller-declared compatible ready data before its first challenge.
@@ -209,11 +228,19 @@ impl PolynomialRegistry {
                     return Err("polynomial already sealed in another PCS group");
                 }
                 members.push((id.clone(), r.representation.clone()));
+                if r.values.is_none() {
+                    return Err("PCS source already consumed");
+                }
+            }
+            for id in &ids {
                 values.push(
-                    r.values
-                        .as_ref()
-                        .ok_or("PCS source already consumed")?
-                        .clone(),
+                    state
+                        .registry
+                        .get_mut(id)
+                        .ok_or("PCS missing member")?
+                        .values
+                        .take()
+                        .ok_or("PCS source already consumed")?,
                 );
             }
             state.sealing = true;
@@ -243,7 +270,7 @@ impl PolynomialRegistry {
                 .map(|v| v.len() * std::mem::size_of::<Scalar>())
                 .sum();
             let (root, data) = backend
-                .commit(values.iter().map(|v| v.to_vec()).collect(), &mut context)
+                .commit(values, &mut context)
                 .map_err(|_| "PCS stacked commit")?;
             let public = GroupRoot {
                 event: event.into(),
@@ -270,7 +297,7 @@ impl PolynomialRegistry {
                     registered.values = None;
                 }
                 state.metrics.physical_roots += 1;
-                state.metrics.copied_bytes += copied_bytes;
+                let _ = copied_bytes;
                 state
                     .metrics
                     .stacked_variables

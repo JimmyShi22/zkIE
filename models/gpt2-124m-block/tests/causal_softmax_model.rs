@@ -768,7 +768,11 @@ fn published_fixture() -> (
                     zkie_gpt2_124m_block::config::execution::ExecutionConfig::default().pcs_threads
                 }),
         }
-        .resources()
+        .resources_with_pcs(zkie_engine::pcs::PcsConfig {
+            max_stacked_variables: std::env::var("ZKIE_MAX_STACKED_VARIABLES")
+                .map(|s| s.parse().expect("stacking variables integer"))
+                .unwrap_or(20),
+        })
         .unwrap(),
     };
     (p, input)

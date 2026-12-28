@@ -797,9 +797,13 @@ fn prove_heterogeneous_inner(
     }
     let (count_root, count_data) = {
         let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupMultiplicityCommit);
+        let source = bincode::serialize(&(b"logup-multiplicity-slot-v1", binding, roots))
+            .map_err(|_| "lookup source")?;
         table_backend
-            .commit(&counts, &mut table_backend.context())
+            .commit_ready_named(&source, &[counts.clone()])
             .map_err(|_| "count commitment")?
+            .pop()
+            .ok_or("missing count commitment")?
     };
     let mut qc = hetero_context(
         query_backend,
@@ -848,18 +852,25 @@ fn prove_heterogeneous_inner(
         .collect();
     let qinv = invert(&qden)?;
     let tinv = invert(&tden)?;
-    let (query_inverse_root, query_inverse_data) = {
-        let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupQueryCommit);
-        query_backend
-            .commit(&qinv, &mut query_backend.context())
-            .map_err(|_| "query inverse")?
-    };
-    let (table_inverse_root, table_inverse_data) = {
-        let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupTableCommit);
-        table_backend
-            .commit(&tinv, &mut table_backend.context())
-            .map_err(|_| "table inverse")?
-    };
+    // Both inverse tensors exist after the same compression/shift challenge.
+    // Seal one compatible ready set before either inverse-check challenge.
+    let inverse_source = bincode::serialize(&(
+        b"logup-inverse-slots-v1",
+        binding,
+        roots,
+        &count_root,
+        beta,
+        gamma,
+        valid_challenge,
+        endpoint_challenge,
+    ))
+    .map_err(|_| "lookup inverse source")?;
+    let mut inverse_ready = query_backend
+        .commit_ready_named(&inverse_source, &[qinv.clone(), tinv.clone()])
+        .map_err(|_| "inverse ready commitments")?
+        .into_iter();
+    let (query_inverse_root, query_inverse_data) = inverse_ready.next().ok_or("query inverse")?;
+    let (table_inverse_root, table_inverse_data) = inverse_ready.next().ok_or("table inverse")?;
     bind_hetero_inverses(
         query_backend,
         &mut qc,
@@ -1088,6 +1099,18 @@ fn verify_heterogeneous_inner(
         (Scalar::new(0), Scalar::new(0))
     };
     let gamma = qc.challenge(b"inverse-shift");
+    query_backend
+        .validate_ready(
+            &[
+                proof.query_inverse_root.clone(),
+                proof.table_inverse_root.clone(),
+            ],
+            &[qn, tn],
+        )
+        .map_err(|_| "inverse ready layout")?;
+    table_backend
+        .validate_ready(std::slice::from_ref(&proof.count_root), &[tn])
+        .map_err(|_| "multiplicity ready layout")?;
     bind_hetero_inverses(
         query_backend,
         &mut qc,

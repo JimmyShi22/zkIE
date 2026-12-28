@@ -1,6 +1,6 @@
-//! Terminal opening collection for existing relation contexts. Intermediate
-//! openings remain at their original transcript barriers; only terminal events
-//! are grouped. No separate roots are combined after they have been published.
+//! Request-wide collection of transcript-bound evaluation receipts.
+//! Existing contexts bind statements before subsequent challenges; final native
+//! batches authenticate all collected obligations before Model acceptance.
 use std::{
     collections::BTreeMap,
     sync::{
@@ -10,7 +10,7 @@ use std::{
 };
 use zkie_core::pcs::whir::{
     batch::{self, BatchBackend, Request},
-    deferred::{Runtime, Scope, TerminalTicket},
+    deferred::{Runtime, Scope},
     Backend, Commitment, Error, ProverData, Scalar,
 };
 
@@ -25,6 +25,8 @@ pub struct Counts {
     pub physical_requests: usize,
     pub batches: usize,
     pub immediate: usize,
+    pub receipt_events: Vec<zkie_core::pcs::whir::deferred::ReceiptEvent>,
+    pub immediate_events: Vec<zkie_core::pcs::whir::deferred::ImmediateEvent>,
     pub groups: Vec<(usize, usize)>,
     pub stacked_groups: usize,
     pub stacked_polynomials: usize,
@@ -39,14 +41,16 @@ struct Group {
     root: Commitment,
     data: Option<ProverData>,
     claims: Vec<(usize, Vec<u8>, Vec<Scalar>, Scalar)>,
-    tickets: Vec<Option<TerminalTicket>>,
 }
 pub struct PcsEngine {
     binding: Vec<u8>,
+    config: super::PcsConfig,
     groups: Mutex<BTreeMap<Vec<u8>, Group>>,
     failed: AtomicBool,
     closed: AtomicBool,
     immediate: AtomicUsize,
+    receipt_events: Mutex<Vec<zkie_core::pcs::whir::deferred::ReceiptEvent>>,
+    immediate_events: Mutex<Vec<zkie_core::pcs::whir::deferred::ImmediateEvent>>,
     active: AtomicUsize,
     stacked_groups: AtomicUsize,
     stacked_polynomials: AtomicUsize,
@@ -55,16 +59,26 @@ pub struct PcsEngine {
 }
 impl PcsEngine {
     pub fn new(binding: Vec<u8>) -> Result<Arc<Self>, &'static str> {
+        Self::with_config(binding, super::PcsConfig::default())
+    }
+    pub fn with_config(
+        binding: Vec<u8>,
+        config: super::PcsConfig,
+    ) -> Result<Arc<Self>, &'static str> {
+        let config = config.validate()?;
         if binding.is_empty() {
             return Err("empty PCS request binding");
         }
         Ok(Arc::new(Self {
             registry: super::PolynomialRegistry::new(binding.clone())?,
             binding,
+            config,
             groups: Mutex::new(BTreeMap::new()),
             failed: AtomicBool::new(false),
             closed: AtomicBool::new(false),
             immediate: AtomicUsize::new(0),
+            immediate_events: Mutex::new(Vec::new()),
+            receipt_events: Mutex::new(Vec::new()),
             active: AtomicUsize::new(0),
             stacked_groups: AtomicUsize::new(0),
             stacked_polynomials: AtomicUsize::new(0),
@@ -82,7 +96,6 @@ impl PcsEngine {
         point: Vec<Scalar>,
         value: Scalar,
         origin: Vec<u8>,
-        ticket: Option<TerminalTicket>,
     ) -> Result<(), Error> {
         if self.closed.load(Ordering::Acquire) || self.failed.load(Ordering::Acquire) {
             return Err(Error::OpeningRejected);
@@ -95,7 +108,6 @@ impl PcsEngine {
             root,
             data: None,
             claims: Vec::new(),
-            tickets: Vec::new(),
         });
         if group.data.is_none() {
             group.data = data;
@@ -108,7 +120,6 @@ impl PcsEngine {
             return Err(Error::ValueMismatch);
         }
         group.claims.push((table, origin, point, value));
-        group.tickets.push(ticket);
         Ok(())
     }
     fn take(&self) -> Result<BTreeMap<Vec<u8>, Group>, &'static str> {
@@ -120,19 +131,6 @@ impl PcsEngine {
         }
         self.registry.release()?;
         let mut groups = std::mem::take(&mut *self.groups.lock().map_err(|_| "PCS session lock")?);
-        for group in groups.values_mut() {
-            let mut retained = Vec::new();
-            for (claim, ticket) in group.claims.drain(..).zip(group.tickets.drain(..)) {
-                if let Some(ticket) = ticket {
-                    if !ticket.active() {
-                        continue;
-                    }
-                    ticket.seal().map_err(|_| "PCS serialization barrier")?;
-                }
-                retained.push(claim);
-            }
-            group.claims = retained;
-        }
         groups.retain(|_, group| !group.claims.is_empty());
         Ok(groups)
     }
@@ -200,6 +198,16 @@ impl PcsEngine {
     pub fn finish_prover(&self) -> Result<(Vec<BatchProof>, Counts), &'static str> {
         let mut counts = Counts {
             immediate: self.immediate.load(Ordering::Relaxed),
+            receipt_events: self
+                .receipt_events
+                .lock()
+                .map_err(|_| "PCS receipt metrics")?
+                .clone(),
+            immediate_events: self
+                .immediate_events
+                .lock()
+                .map_err(|_| "PCS metrics lock")?
+                .clone(),
             stacked_groups: self.stacked_groups.load(Ordering::Relaxed),
             stacked_polynomials: self.stacked_polynomials.load(Ordering::Relaxed),
             committed_polynomials: self.registry.metrics()?.logical_polynomials,
@@ -242,6 +250,16 @@ impl PcsEngine {
         }
         let mut counts = Counts {
             immediate: self.immediate.load(Ordering::Relaxed),
+            receipt_events: self
+                .receipt_events
+                .lock()
+                .map_err(|_| "PCS receipt metrics")?
+                .clone(),
+            immediate_events: self
+                .immediate_events
+                .lock()
+                .map_err(|_| "PCS metrics lock")?
+                .clone(),
             stacked_groups: self.stacked_groups.load(Ordering::Relaxed),
             stacked_polynomials: self.stacked_polynomials.load(Ordering::Relaxed),
             committed_polynomials: self.registry.metrics()?.logical_polynomials,
@@ -284,9 +302,8 @@ impl Runtime for PcsEngine {
         p: Vec<Scalar>,
         v: Scalar,
         o: Vec<u8>,
-        ticket: TerminalTicket,
     ) -> Result<Vec<u8>, Error> {
-        self.add(b, d.commitment(), Some(d), p, v, o.clone(), Some(ticket))?;
+        self.add(b, d.commitment(), Some(d), p, v, o.clone())?;
         Ok(o)
     }
     fn verifier_terminal(
@@ -301,7 +318,7 @@ impl Runtime for PcsEngine {
         if o != reference {
             return Err(Error::ContextMismatch);
         }
-        self.add(b, r, None, p, v, o, None)
+        self.add(b, r, None, p, v, o)
     }
     fn named_ready(
         &self,
@@ -348,13 +365,13 @@ impl Runtime for PcsEngine {
                     bincode::serialize(&(source, base.configuration_key()?, &shapes[part]))
                         .map_err(|_| Error::InvalidShape)?;
                 self.registry
-                    .register(
+                    .register_slice(
                         id.clone(),
                         super::Representation {
                             variables: shapes[part].variables,
                             frozen,
                         },
-                        tables[part].clone().into(),
+                        &tables[part],
                     )
                     .map_err(|error| {
                         eprintln!("pcs_registration_error source={owner} part={part}: {error}");
@@ -399,14 +416,17 @@ impl Runtime for PcsEngine {
         if self.closed.load(Ordering::Acquire) || self.failed.load(Ordering::Acquire) {
             return Err(Error::OpeningRejected);
         }
-        // Bound each ready group to at most the existing 2^20-element working
-        // domain. A larger native tensor stays alone; never shrink its domain.
+        // Instance-owned cap limits ready-set stacking, not a native tensor.
+        // Larger native tensors stay alone and retain their complete domain.
         let mut groups = Vec::new();
         let mut count = 0;
         let mut elements = 0usize;
         for shape in shapes {
             let n = shape.elements()?;
-            if count > 0 && elements.checked_add(n).ok_or(Error::InvalidShape)? > 1 << 20 {
+            if count > 0
+                && elements.checked_add(n).ok_or(Error::InvalidShape)?
+                    > 1usize << self.config.max_stacked_variables
+            {
                 groups.push(count);
                 count = 0;
                 elements = 0;
@@ -436,8 +456,16 @@ impl Runtime for PcsEngine {
     fn context_closed(&self) {
         self.active.fetch_sub(1, Ordering::AcqRel);
     }
-    fn immediate(&self) {
+    fn receipt(&self, event: zkie_core::pcs::whir::deferred::ReceiptEvent) {
+        if let Ok(mut events) = self.receipt_events.lock() {
+            events.push(event);
+        }
+    }
+    fn immediate(&self, event: zkie_core::pcs::whir::deferred::ImmediateEvent) {
         self.immediate.fetch_add(1, Ordering::Relaxed);
+        if let Ok(mut events) = self.immediate_events.lock() {
+            events.push(event);
+        }
     }
     fn failed(&self) {
         self.failed.store(true, Ordering::Release);
