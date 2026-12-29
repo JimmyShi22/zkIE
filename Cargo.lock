@@ -257,11 +257,9 @@ dependencies = [
 [[package]]
 name = "p3-challenger"
 version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d33cda6d6dadf1e541121a479589206b83877889d04a3e6a42610c834d348ed2"
 dependencies = [
  "p3-field",
- "p3-maybe-rayon",
+ "p3-pcs-rayon",
  "p3-symmetric",
  "p3-util",
  "tracing",
@@ -787,6 +785,7 @@ dependencies = [
 name = "zkie-engine"
 version = "0.1.0"
 dependencies = [
+ "bincode",
  "memmap2",
  "rayon",
  "serde",
@@ -830,6 +829,7 @@ dependencies = [
  "p3-field",
  "rayon",
  "serde",
+ "serde_json",
  "sha2",
  "zkie-core",
 ]

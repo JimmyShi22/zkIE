@@ -5,6 +5,7 @@ type ExecutionPool = Arc<rayon::ThreadPool>;
 #[derive(Clone)]
 pub struct ExecutionResources {
     pool: ExecutionPool,
+    pcs: crate::pcs::PcsConfig,
 }
 impl ExecutionResources {
     pub fn new(threads: usize) -> Result<Self, &'static str> {
@@ -12,6 +13,7 @@ impl ExecutionResources {
             return Err("thread count must be positive");
         }
         Ok(Self {
+            pcs: crate::pcs::PcsConfig::default(),
             pool: Arc::new(
                 rayon::ThreadPoolBuilder::new()
                     .num_threads(threads)
@@ -19,6 +21,13 @@ impl ExecutionResources {
                     .map_err(|_| "thread pool")?,
             ),
         })
+    }
+    pub fn with_pcs_config(mut self, config: crate::pcs::PcsConfig) -> Result<Self, &'static str> {
+        self.pcs = config.validate()?;
+        Ok(self)
+    }
+    pub fn pcs_config(&self) -> crate::pcs::PcsConfig {
+        self.pcs
     }
     pub fn threads(&self) -> usize {
         self.pool.current_num_threads()

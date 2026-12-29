@@ -98,6 +98,10 @@ enum WireItem {
     WideFloor(WideFloorProof),
 }
 impl Proof {
+    /// Dedicated envelope for reconstructed openings; v10 remains WideFloor.
+    pub const WIRE_VERSION: u32 = 13;
+    /// Transport envelope using the shared layout dictionary.
+    pub const ARCHIVE_VERSION: u32 = 14;
     /// Debug-only fixtures for functional rejection tests.
     #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
     pub fn research_omit_item(&mut self, index: usize) -> Result<(), &'static str> {
@@ -177,8 +181,64 @@ impl Proof {
         }
         Err("two different terminal openings required")
     }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn archive_serialization_sizes(
+        bytes: &[u8],
+    ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
+        let proof = zkie_core::pcs::whir::layout::read_current(|| Self::from_archive_bytes(bytes))?;
+        proof.with_wire(|(_, items)| {
+            zkie_core::serialization_audit::measure(&(Self::ARCHIVE_VERSION, items), None)
+                .map_err(|_| "graph archive accounting")
+        })
+    }
+    pub(crate) fn archive_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        if !zkie_core::pcs::whir::layout::active() {
+            return Err("missing layout archive");
+        }
+        self.with_wire(|(_, items)| {
+            let mut bytes = Vec::new();
+            bincode::serialize_into(&mut bytes, &(Self::ARCHIVE_VERSION, items))
+                .map_err(|_| "graph archive encoding")?;
+            Ok(bytes)
+        })
+    }
+    pub(crate) fn from_archive_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        if !zkie_core::pcs::whir::layout::active() {
+            return Err("missing layout archive");
+        }
+        zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
+            Self::decode_wire_version(bytes, false, Self::ARCHIVE_VERSION)
+        })
+    }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         use bincode::Options;
+        self.with_wire(|wire| {
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(64 * 1024 * 1024)
+                .serialize(wire)
+                .map_err(|_| "proof encoding")
+        })
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn serialization_sizes(
+        &self,
+    ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
+        self.with_wire(|wire| {
+            zkie_core::serialization_audit::measure(wire, None).map_err(|_| "proof accounting")
+        })
+    }
+    fn with_wire<R>(
+        &self,
+        f: impl FnOnce(&(u32, Vec<Option<WireItemRef<'_>>>)) -> Result<R, &'static str>,
+    ) -> Result<R, &'static str> {
+        self.with_wire_mode(false, f)
+    }
+    fn with_wire_mode<R>(
+        &self,
+        legacy: bool,
+        f: impl FnOnce(&(u32, Vec<Option<WireItemRef<'_>>>)) -> Result<R, &'static str>,
+    ) -> Result<R, &'static str> {
         fn leaf(item: &Item) -> Result<WireLeafRef<'_>, &'static str> {
             match encode(item)? {
                 WireItemRef::Pair(v) => Ok(WireLeafRef::Pair(v)),
@@ -349,23 +409,60 @@ impl Proof {
         } else {
             1u32
         };
-        bincode::DefaultOptions::new()
-            .with_fixint_encoding()
-            .with_limit(64 * 1024 * 1024)
-            .serialize(&(version, items))
-            .map_err(|_| "proof encoding")
+        f(&(if legacy { version } else { Self::WIRE_VERSION }, items))
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
+            Self::decode_wire(bytes, false)
+        })
+    }
+    /// Read archived graph envelopes only; this is not a production fallback.
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_from_legacy_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        zkie_core::pcs::whir::deferred::with_legacy_opening_decoding(|| {
+            Self::decode_wire(bytes, true)
+        })
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_legacy_serialization_sizes(
+        &self,
+    ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
+        zkie_core::serialization_audit::with_legacy_receipts(true, || {
+            self.with_wire_mode(true, |wire| {
+                zkie_core::serialization_audit::measure(wire, None).map_err(|_| "proof accounting")
+            })
+        })
+    }
+    fn decode_wire(bytes: &[u8], legacy: bool) -> Result<Self, &'static str> {
+        Self::decode_wire_version(bytes, legacy, Self::WIRE_VERSION)
+    }
+    fn decode_wire_version(
+        bytes: &[u8],
+        legacy: bool,
+        expected: u32,
+    ) -> Result<Self, &'static str> {
         use bincode::Options;
+        // Reject the envelope before decoding its potentially nested payload.
+        let version = u32::from_le_bytes(
+            bytes
+                .get(..4)
+                .ok_or("proof version")?
+                .try_into()
+                .map_err(|_| "proof version")?,
+        );
+        if if legacy {
+            !(1..=10).contains(&version)
+        } else {
+            version != expected
+        } {
+            return Err("proof version");
+        }
         let (version, items): (u32, Vec<Option<WireItem>>) = bincode::DefaultOptions::new()
             .with_fixint_encoding()
             .with_limit(64 * 1024 * 1024)
             .reject_trailing_bytes()
             .deserialize(bytes)
             .map_err(|_| "proof decoding")?;
-        if !(1..=10).contains(&version) {
-            return Err("proof version");
-        }
         if version < 10
             && items.iter().any(|v| match v {
                 Some(WireItem::WideFloor(_)) => true,
@@ -541,3 +638,99 @@ enum DisabledLegacyProof {}
 type GeluProof = DisabledLegacyProof;
 #[cfg(not(feature = "legacy-research"))]
 type Q8ExpProof = DisabledLegacyProof;
+
+#[cfg(test)]
+mod wire_format_tests {
+    use super::*;
+
+    #[test]
+    fn archive_version_constant_matches_actual_envelope() {
+        let p = Proof {
+            items: vec![None, Some(Rc::new(()) as Item)],
+        };
+        zkie_core::pcs::whir::layout::collect(|| {
+            let bytes = p.archive_bytes()?;
+            assert_eq!(&bytes[..4], &Proof::ARCHIVE_VERSION.to_le_bytes());
+            assert!(Proof::from_bytes(&bytes).is_err());
+            let decoded = Proof::from_archive_bytes(&bytes)?;
+            assert_eq!(decoded.archive_bytes()?, bytes);
+            Ok(())
+        })
+        .unwrap();
+    }
+    #[test]
+    fn current_round_trip_and_legacy_versions_rejected() {
+        let proof = Proof {
+            items: vec![None, Some(Rc::new(()) as Item)],
+        };
+        let bytes = proof.to_bytes().unwrap();
+        assert_eq!(&bytes[..4], &Proof::WIRE_VERSION.to_le_bytes());
+        assert_eq!(
+            Proof::from_bytes(&bytes).unwrap().to_bytes().unwrap(),
+            bytes
+        );
+        for version in (0u32..=12).chain([14, u32::MAX]) {
+            let mut other = bytes.clone();
+            other[..4].copy_from_slice(&version.to_le_bytes());
+            assert!(matches!(Proof::from_bytes(&other), Err("proof version")));
+        }
+        let mut trailing = bytes.clone();
+        trailing.push(0);
+        assert!(Proof::from_bytes(&trailing).is_err());
+    }
+
+    #[cfg(feature = "research-test-hooks")]
+    #[test]
+    fn nested_opening_format_follows_graph_entry() {
+        use zkie_core::pcs::whir::deferred::with_legacy_opening_decoding;
+        #[derive(serde::Serialize)]
+        #[allow(dead_code)]
+        enum OldOpening {
+            Inline(()),
+            Deferred(Vec<u8>),
+            Reconstructed,
+        }
+        let old_bytes = bincode::serialize(&OldOpening::Deferred(vec![1])).unwrap();
+        let old: Opening =
+            with_legacy_opening_decoding(|| bincode::deserialize(&old_bytes)).unwrap();
+        let openings = vec![old];
+        let items = vec![Some(WireItemRef::Openings(&openings))];
+        let bytes = zkie_core::serialization_audit::with_legacy_receipts(true, || {
+            bincode::serialize(&(Proof::WIRE_VERSION, &items)).unwrap()
+        });
+        assert!(Proof::from_bytes(&bytes).is_err());
+        let mut legacy = bytes;
+        legacy[..4].copy_from_slice(&10u32.to_le_bytes());
+        assert!(Proof::research_from_legacy_bytes(&legacy).is_ok());
+        with_legacy_opening_decoding(|| assert!(Proof::from_bytes(&legacy).is_err()));
+        // A newly written marker cannot be mislabeled as an archived receipt.
+        let new = Proof::research_from_legacy_bytes(&legacy)
+            .unwrap()
+            .to_bytes()
+            .unwrap();
+        assert!(Proof::from_bytes(&new).is_ok());
+        let mut mislabeled = new;
+        mislabeled[..4].copy_from_slice(&10u32.to_le_bytes());
+        assert!(Proof::research_from_legacy_bytes(&mislabeled).is_err());
+    }
+
+    #[cfg(feature = "research-test-hooks")]
+    #[test]
+    fn archive_graph_reader_preserves_version_contract() {
+        let proof = Proof {
+            items: vec![None, Some(Rc::new(()) as Item)],
+        };
+        let mut bytes = proof.to_bytes().unwrap();
+        assert!(Proof::research_from_legacy_bytes(&bytes).is_err());
+        for version in 1u32..=10 {
+            bytes[..4].copy_from_slice(&version.to_le_bytes());
+            assert!(Proof::research_from_legacy_bytes(&bytes).is_ok());
+            assert!(Proof::from_bytes(&bytes).is_err());
+        }
+        bytes[..4].copy_from_slice(&0u32.to_le_bytes());
+        assert!(Proof::research_from_legacy_bytes(&bytes).is_err());
+    }
+}
+
+#[cfg(all(test, feature = "research-test-hooks"))]
+mod census_tests;

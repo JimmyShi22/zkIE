@@ -13,6 +13,7 @@ pub struct Config {
     pub value_fraction_bits: u8,
     pub probability_range: Range,
     pub value_range: Range,
+    pub range_strategy: zkie_core::protocols::range::strategy::Strategy,
 }
 pub struct AttentionValue {
     config: Config,
@@ -33,6 +34,7 @@ impl AttentionValue {
             scale_down_bits: 0,
             left_range: c.probability_range,
             right_range: c.value_range,
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         })?;
         Ok(Self { config: c, matmul })
     }
@@ -97,6 +99,7 @@ mod tests {
                 min: 0,
                 max: 1 << 20,
             },
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
             value_range: Range {
                 min: -(1 << 27),
                 max: (1 << 27) - 1,

@@ -1,6 +1,8 @@
 //! Offset range argument using bit tensors and per-chunk claim aggregation.
 //! Returned data claims must still be authenticated by the caller.
 pub mod bit_slice;
+pub mod chunked;
+pub mod strategy;
 const CENTERED_MAX: i128 = ((1u128 << 64) - (1u128 << 32)) as i128 / 2;
 
 pub fn checked_bounds(min: i64, width: u8) -> Result<(), &'static str> {
@@ -79,6 +81,7 @@ struct Chunk {
     opening: Opening,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename = "zkie_range")]
 pub struct Proof {
     roots: Vec<Commitment>,
     value: Scalar,
@@ -135,6 +138,14 @@ fn bind(
     if bits.len() != layout.len() {
         return Err("chunk count");
     }
+    b.validate_ready(
+        bits,
+        &layout
+            .iter()
+            .map(|(_, size)| n + size.trailing_zeros() as usize)
+            .collect::<Vec<_>>(),
+    )
+    .map_err(|_| "bit ready layout")?;
     let mut c = b.context();
     match root {
         Some(_) => c.append(b"zkie-range-tensor-v1", &(n as u64).to_le_bytes()),
@@ -277,6 +288,7 @@ struct RangeParts {
     chunks: Vec<Chunk>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename = "zkie_range")]
 pub struct VirtualProof {
     roots: Vec<Commitment>,
     value: Scalar,
@@ -392,23 +404,24 @@ pub fn prepare_shared_bits(
             return Err("out of range");
         }
     }
-    let mut out = Vec::new();
-    for (start, size) in chunks(width, b.num_variables())? {
-        let table = tensor(values, min, start, size);
-        let cb = b
-            .with_num_variables(b.num_variables() + size.trailing_zeros() as usize)
-            .map_err(|_| "tensor backend")?;
-        let (root, data) = cb
-            .commit(&table, &mut cb.context())
-            .map_err(|_| "bit tensor commit")?;
-        out.push(SharedBitChunk {
+    let layout = chunks(width, b.num_variables())?;
+    let tables: Vec<_> = layout
+        .iter()
+        .map(|&(start, size)| tensor(values, min, start, size))
+        .collect();
+    let committed = b.commit_ready(&tables).map_err(|_| "bit tensor commit")?;
+    let out = layout
+        .into_iter()
+        .zip(tables)
+        .zip(committed)
+        .map(|(((start, size), table), (root, data))| SharedBitChunk {
             start,
             width: size,
             root,
             table,
             data,
-        });
-    }
+        })
+        .collect();
     Ok(SharedBitWitness { chunks: out })
 }
 /// Include caller-supplied pending bit claims in the same per-chunk merge and
@@ -702,13 +715,29 @@ fn prove_parts(
             if bit.len() != values.len() * size {
                 return Err("override shape");
             }
-            let cb = b
-                .with_num_variables(n + size.trailing_zeros() as usize)
-                .map_err(|_| "tensor backend")?;
-            let (root, data) = cb
-                .commit(&bit, &mut cb.context())
-                .map_err(|_| "bit tensor commit")?;
             tables.push(bit);
+        }
+        // Only virtual-input bindings identify the source polynomial here.
+        // A committed-input binding can be shared by different roots; retain
+        // separate ready groups rather than infer an identity from equal bytes.
+        if let (Some(root), Some(data)) = (expected, data.as_ref()) {
+            if &data.commitment() != root {
+                return Err("range source data mismatch");
+            }
+        }
+        let identity = data.as_ref().and_then(ProverData::source_identity);
+        let committed = if let Some((owner, part)) = identity {
+            let source = prepared_source(&owner, part, min, width, n)?;
+            b.commit_ready_named(&source, &tables)
+        } else if let (None, Some(external)) = (expected, external) {
+            let source = bincode::serialize(&(b"range-bit-source-v1", external, min, width, n))
+                .map_err(|_| "bit source")?;
+            b.commit_ready_named(&source, &tables)
+        } else {
+            b.commit_ready(&tables)
+        }
+        .map_err(|_| "bit tensor commit")?;
+        for (root, data) in committed {
             roots.push(root);
             datas.push(data);
         }
@@ -1155,4 +1184,160 @@ mod tests {
             verify(&Direct, &b, &root, min, width, &proof).unwrap();
         }
     }
+}
+
+fn prepared_source(
+    owner: &[u8],
+    part: u32,
+    min: i64,
+    width: u8,
+    n: usize,
+) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"range-prepared-source-v1", owner, part, min, width, n))
+        .map_err(|_| "range source")
+}
+/// Prepare bit tensors for an explicitly identified source before any challenge.
+/// The proof path resolves this identity from the authenticated native view.
+pub fn register_prepared_bits(
+    b: &Backend,
+    source: &[u8],
+    part: u32,
+    values: &[i64],
+    min: i64,
+    width: u8,
+) -> Result<(), &'static str> {
+    checked_bounds(min, width)?;
+    if values.len() != 1usize << b.num_variables() {
+        return Err("range preparation shape");
+    }
+    for &x in values {
+        let d = i128::from(x) - i128::from(min);
+        if d < 0 || d >= (1i128 << width) {
+            return Err("out of range");
+        }
+    }
+    let owner = b.identity_for_source(source).map_err(|_| "range source")?;
+    let source = prepared_source(&owner, part, min, width, b.num_variables())?;
+    let tables: Vec<_> = chunks(width, b.num_variables())?
+        .iter()
+        .map(|&(start, size)| tensor(values, min, start, size))
+        .collect();
+    b.register_ready(&source, &tables)
+        .map_err(|_| "range preparation")
+}
+
+/// Materialize a previously registered bit set (or a local ready set outside
+/// global execution); the proof still binds its own input relation and range.
+pub fn prepare_shared_bits_named(
+    b: &Backend,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    source: &[u8],
+) -> Result<SharedBitWitness, &'static str> {
+    checked_bounds(min, width)?;
+    if values.len() != 1usize << b.num_variables() {
+        return Err("range shape");
+    }
+    for &x in values {
+        let d = i128::from(x) - i128::from(min);
+        if d < 0 || d >= 1i128 << width {
+            return Err("out of range");
+        }
+    }
+    let layout = chunks(width, b.num_variables())?;
+    let tables: Vec<_> = layout
+        .iter()
+        .map(|&(start, size)| tensor(values, min, start, size))
+        .collect();
+    let views = b
+        .commit_ready_named(source, &tables)
+        .map_err(|_| "range named preparation")?;
+    Ok(SharedBitWitness {
+        chunks: layout
+            .into_iter()
+            .zip(tables)
+            .zip(views)
+            .map(|(((start, width), table), (root, data))| SharedBitChunk {
+                start,
+                width,
+                table,
+                root,
+                data,
+            })
+            .collect(),
+    })
+}
+pub fn register_virtual_bits(
+    b: &Backend,
+    source: &[u8],
+    values: &[i64],
+    min: i64,
+    width: u8,
+) -> Result<(), &'static str> {
+    checked_bounds(min, width)?;
+    if values.len() != 1usize << b.num_variables() {
+        return Err("range shape");
+    }
+    for &x in values {
+        let d = i128::from(x) - i128::from(min);
+        if d < 0 || d >= 1i128 << width {
+            return Err("out of range");
+        }
+    }
+    let tables: Vec<_> = chunks(width, b.num_variables())?
+        .iter()
+        .map(|&(start, size)| tensor(values, min, start, size))
+        .collect();
+    b.register_ready(source, &tables)
+        .map_err(|_| "range preparation")
+}
+
+pub fn prove_virtual_collected_bound(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    binding: &[u8],
+    prepared: SharedBitWitness,
+) -> Result<(VirtualProof, multipoint::Evaluation), &'static str> {
+    let p = prove_parts(
+        boundary,
+        b,
+        None,
+        None,
+        values,
+        min,
+        width,
+        Some(binding),
+        None,
+        Some(prepared),
+        None,
+    )?;
+    let proof = VirtualProof {
+        roots: p.roots,
+        value: p.value,
+        chunks: p.chunks,
+    };
+    let claim = virtual_claim_with_extras(b, min, width, &proof, binding, None)?;
+    Ok((proof, claim))
+}
+
+pub fn register_virtual_bound(
+    b: &Backend,
+    values: &[i64],
+    min: i64,
+    width: u8,
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    let source = bincode::serialize(&(
+        b"range-bit-source-v1",
+        binding,
+        min,
+        width,
+        b.num_variables(),
+    ))
+    .map_err(|_| "range identity")?;
+    register_virtual_bits(b, &source, values, min, width)
 }

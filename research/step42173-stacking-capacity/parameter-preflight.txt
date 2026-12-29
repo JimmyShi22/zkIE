@@ -1,0 +1,50 @@
+variables=5 fft_variables=1 required_pow=17 raw_bytes=256 status=ok
+variables=6 fft_variables=2 required_pow=17 raw_bytes=512 status=ok
+variables=7 fft_variables=3 required_pow=17 raw_bytes=1024 status=ok
+variables=8 fft_variables=4 required_pow=17 raw_bytes=2048 status=ok
+variables=9 fft_variables=5 required_pow=17 raw_bytes=4096 status=ok
+variables=10 fft_variables=6 required_pow=17 raw_bytes=8192 status=ok
+variables=11 fft_variables=7 required_pow=17 raw_bytes=16384 status=ok
+variables=12 fft_variables=8 required_pow=17 raw_bytes=32768 status=ok
+variables=13 fft_variables=9 required_pow=17 raw_bytes=65536 status=ok
+variables=14 fft_variables=10 required_pow=17 raw_bytes=131072 status=ok
+variables=15 fft_variables=11 required_pow=17 raw_bytes=262144 status=ok
+variables=16 fft_variables=12 required_pow=17 raw_bytes=524288 status=ok
+variables=17 fft_variables=13 required_pow=17 raw_bytes=1048576 status=ok
+variables=18 fft_variables=14 required_pow=17 raw_bytes=2097152 status=ok
+variables=19 fft_variables=15 required_pow=17 raw_bytes=4194304 status=ok
+variables=20 fft_variables=16 required_pow=17 raw_bytes=8388608 status=ok
+variables=21 fft_variables=17 required_pow=17 raw_bytes=16777216 status=ok
+variables=22 fft_variables=18 required_pow=17 raw_bytes=33554432 status=ok
+variables=23 fft_variables=19 required_pow=17 raw_bytes=67108864 status=ok
+variables=24 fft_variables=20 required_pow=17 raw_bytes=134217728 status=ok
+variables=25 fft_variables=21 required_pow=17 raw_bytes=268435456 status=ok
+variables=26 fft_variables=22 required_pow=17 raw_bytes=536870912 status=ok
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 27, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 25, budget: 17 }
+variables=27 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 28, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 26, budget: 17 }
+variables=28 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 29, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 27, budget: 17 }
+variables=29 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 30, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 28, budget: 17 }
+variables=30 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 31, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 29, budget: 17 }
+variables=31 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 32, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 37, budget: 17 }
+variables=32 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 33, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 38, budget: 17 }
+variables=33 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 34, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 39, budget: 17 }
+variables=34 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 35, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 40, budget: 17 }
+variables=35 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 36, security_bits: 90, pow_bits: 17 } error=PowBitsExceedBudget { required: 41, budget: 17 }
+variables=36 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 37, security_bits: 90, pow_bits: 17 } error=FoldedDomainExceedsTwoAdicity { log_folded_domain_size: 33, two_adicity: 32 }
+variables=37 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 38, security_bits: 90, pow_bits: 17 } error=FoldedDomainExceedsTwoAdicity { log_folded_domain_size: 34, two_adicity: 32 }
+variables=38 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 39, security_bits: 90, pow_bits: 17 } error=FoldedDomainExceedsTwoAdicity { log_folded_domain_size: 35, two_adicity: 32 }
+variables=39 status=rejected error=InvalidParameters
+whir_configuration_rejected parameters=Parameters { version: 1, num_variables: 40, security_bits: 90, pow_bits: 17 } error=FoldedDomainExceedsTwoAdicity { log_folded_domain_size: 36, two_adicity: 32 }
+variables=40 status=rejected error=InvalidParameters

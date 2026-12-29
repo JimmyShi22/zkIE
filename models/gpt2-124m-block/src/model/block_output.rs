@@ -56,17 +56,19 @@ impl Component {
         linear: &mlp::Component,
         target: u8,
         rounding: zkie_core::protocols::division::constant_floor::Rounding,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy,
         skip_min: i64,
         skip_max: i64,
         source: &Backend,
     ) -> Result<Self, &'static str> {
         let c = linear.op.config();
-        let config = rescale::Config::from_source_bound(
+        let mut config = rescale::Config::from_source_bound(
             c.output_fraction_bits,
             target,
             linear.op.bounds().output_abs,
             rounding,
         )?;
+        config.range_strategy = range_strategy;
         let q = (linear.op.bounds().output_abs + (1i128 << config.shift) - 1) >> config.shift;
         let bound = zkie_graph::node::op_node::add::relation::checked_scaled_bound(
             skip_min, skip_max, q, 1,
@@ -175,6 +177,9 @@ impl Component {
             .collect();
         let value = evaluate(&point, |i| signed(table[i]))?;
         Ok(C { point, value })
+    }
+    pub fn collect_witnesses(&self, w: &Witness, binding: &[u8]) -> Result<(), &'static str> {
+        rescale::collect_witnesses(&self.backend, self.config, &w.conversion, binding)
     }
     pub fn prove(
         &self,

@@ -1,0 +1,471 @@
+[
+  {
+    "scope": "block-output/rescale/range",
+    "trigger": "append/chunk-sum",
+    "variables": 19,
+    "count": 1,
+    "seconds": 0.050077564
+  },
+  {
+    "scope": "block-output",
+    "trigger": "serialization",
+    "variables": 20,
+    "count": 26,
+    "seconds": 2.0264183680000003
+  },
+  {
+    "scope": "block-output",
+    "trigger": "serialization",
+    "variables": 19,
+    "count": 1,
+    "seconds": 0.040980509
+  },
+  {
+    "scope": "gelu/rescale/range",
+    "trigger": "append/chunk-sum",
+    "variables": 19,
+    "count": 6,
+    "seconds": 0.261454917
+  },
+  {
+    "scope": "gelu/relu-product/product",
+    "trigger": "append/zkie-mul-evaluation-sumcheck-v1",
+    "variables": 19,
+    "count": 3,
+    "seconds": 0.13475494
+  },
+  {
+    "scope": "gelu/index-lower-range/range",
+    "trigger": "append/chunk-sum",
+    "variables": 19,
+    "count": 3,
+    "seconds": 0.136924748
+  },
+  {
+    "scope": "gelu/index-upper-range/range",
+    "trigger": "append/chunk-sum",
+    "variables": 19,
+    "count": 3,
+    "seconds": 0.131749369
+  },
+  {
+    "scope": "gelu/tail-difference-range/range",
+    "trigger": "append/chunk-sum",
+    "variables": 19,
+    "count": 3,
+    "seconds": 0.126878393
+  },
+  {
+    "scope": "gelu/native-lookup/indexed-lookup",
+    "trigger": "append/zkie-linear-sumcheck-v1",
+    "variables": 19,
+    "count": 9,
+    "seconds": 0.36085021399999995
+  },
+  {
+    "scope": "gelu/native-lookup/indexed-lookup",
+    "trigger": "append/zkie-product-sumcheck-v1",
+    "variables": 15,
+    "count": 6,
+    "seconds": 0.022674131
+  },
+  {
+    "scope": "ln2/rescale/range",
+    "trigger": "append/chunk-sum",
+    "variables": 17,
+    "count": 3,
+    "seconds": 0.044268932
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 20,
+    "count": 48,
+    "seconds": 3.7786163409999998
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 18,
+    "count": 12,
+    "seconds": 0.567604066
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 17,
+    "count": 30,
+    "seconds": 0.8056990639999999
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 19,
+    "count": 9,
+    "seconds": 0.47753728600000006
+  },
+  {
+    "scope": "ln2/range",
+    "trigger": "append/chunk-sum",
+    "variables": 9,
+    "count": 2,
+    "seconds": 0.001459636
+  },
+  {
+    "scope": "ln2/mean/constant-divisor/range",
+    "trigger": "append/chunk-sum",
+    "variables": 9,
+    "count": 3,
+    "seconds": 0.007506005
+  },
+  {
+    "scope": "ln2/mean",
+    "trigger": "append/claim-slot",
+    "variables": 9,
+    "count": 2,
+    "seconds": 0.011314403
+  },
+  {
+    "scope": "ln2/mean",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 1,
+    "seconds": 0.003197824
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 13,
+    "count": 9,
+    "seconds": 0.035139972
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 10,
+    "count": 3,
+    "seconds": 0.01190833
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 24,
+    "seconds": 0.067547499
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 12,
+    "count": 11,
+    "seconds": 0.034931102
+  },
+  {
+    "scope": "ln2/scale/range",
+    "trigger": "append/chunk-sum",
+    "variables": 9,
+    "count": 10,
+    "seconds": 0.026951615999999998
+  },
+  {
+    "scope": "ln2/scale/product",
+    "trigger": "append/zkie-mul-evaluation-sumcheck-v1",
+    "variables": 9,
+    "count": 2,
+    "seconds": 0.000766532
+  },
+  {
+    "scope": "ln2/scale",
+    "trigger": "append/claim-slot",
+    "variables": 9,
+    "count": 5,
+    "seconds": 0.014339094999999998
+  },
+  {
+    "scope": "ln2/scale",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 1,
+    "seconds": 0.004030707
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 14,
+    "count": 3,
+    "seconds": 0.011278972
+  },
+  {
+    "scope": "ln2",
+    "trigger": "serialization",
+    "variables": 11,
+    "count": 2,
+    "seconds": 0.007891262
+  },
+  {
+    "scope": "ln2/square-sum",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 3,
+    "seconds": 0.003481841
+  },
+  {
+    "scope": "ln2/output/rescale/floor/range",
+    "trigger": "append/chunk-sum",
+    "variables": 17,
+    "count": 12,
+    "seconds": 0.17307593100000002
+  },
+  {
+    "scope": "ln2/output",
+    "trigger": "append/zkie-mul-evaluation-sumcheck-v1",
+    "variables": 17,
+    "count": 12,
+    "seconds": 0.140140681
+  },
+  {
+    "scope": "ln2/output",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 6,
+    "seconds": 0.015192487000000001
+  },
+  {
+    "scope": "ln2/output",
+    "trigger": "serialization",
+    "variables": 8,
+    "count": 6,
+    "seconds": 0.014903264999999999
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/row-low/range",
+    "trigger": "append/chunk-sum",
+    "variables": 13,
+    "count": 1,
+    "seconds": 0.005216739
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/row-high0/range",
+    "trigger": "append/chunk-sum",
+    "variables": 13,
+    "count": 1,
+    "seconds": 0.002048295
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/row-high1/range",
+    "trigger": "append/chunk-sum",
+    "variables": 13,
+    "count": 1,
+    "seconds": 0.006200432
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/row-slack/range",
+    "trigger": "append/chunk-sum",
+    "variables": 13,
+    "count": 1,
+    "seconds": 0.003859712
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/tail-high/range",
+    "trigger": "append/chunk-sum",
+    "variables": 22,
+    "count": 1,
+    "seconds": 0.371192638
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/tail-gap/range",
+    "trigger": "append/chunk-sum",
+    "variables": 22,
+    "count": 1,
+    "seconds": 0.371590322
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/tail-low/range",
+    "trigger": "append/chunk-sum",
+    "variables": 22,
+    "count": 1,
+    "seconds": 0.379196351
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/remainder/range",
+    "trigger": "append/chunk-sum",
+    "variables": 22,
+    "count": 1,
+    "seconds": 0.39950224
+  },
+  {
+    "scope": "softmax/exp-lookup/wide-clipped-rescale/product",
+    "trigger": "append/zkie-mul-evaluation-sumcheck-v1",
+    "variables": 22,
+    "count": 1,
+    "seconds": 0.373107581
+  },
+  {
+    "scope": "softmax/exp-lookup/indexed-lookup",
+    "trigger": "append/zkie-linear-sumcheck-v1",
+    "variables": 22,
+    "count": 4,
+    "seconds": 1.4417284959999999
+  },
+  {
+    "scope": "softmax/exp-lookup/indexed-lookup",
+    "trigger": "append/zkie-product-sumcheck-v1",
+    "variables": 18,
+    "count": 2,
+    "seconds": 0.043346605
+  },
+  {
+    "scope": "attention-score/qkv/range",
+    "trigger": "append/chunk-sum",
+    "variables": 9,
+    "count": 2,
+    "seconds": 0.00974206
+  },
+  {
+    "scope": "attention-score/qkv/mean/constant-divisor/range",
+    "trigger": "append/chunk-sum",
+    "variables": 9,
+    "count": 3,
+    "seconds": 0.0064800280000000005
+  },
+  {
+    "scope": "attention-score/qkv/mean",
+    "trigger": "append/claim-slot",
+    "variables": 9,
+    "count": 2,
+    "seconds": 0.008364194
+  },
+  {
+    "scope": "attention-score/qkv/mean",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 1,
+    "seconds": 0.000430345
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 13,
+    "count": 8,
+    "seconds": 0.030126771000000004
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 12,
+    "count": 6,
+    "seconds": 0.022047705999999997
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 10,
+    "count": 2,
+    "seconds": 0.005447732
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 23,
+    "seconds": 0.05815309500000001
+  },
+  {
+    "scope": "attention-score/qkv/scale/range",
+    "trigger": "append/chunk-sum",
+    "variables": 9,
+    "count": 10,
+    "seconds": 0.017442404
+  },
+  {
+    "scope": "attention-score/qkv/scale/product",
+    "trigger": "append/zkie-mul-evaluation-sumcheck-v1",
+    "variables": 9,
+    "count": 2,
+    "seconds": 0.002295976
+  },
+  {
+    "scope": "attention-score/qkv/scale",
+    "trigger": "append/claim-slot",
+    "variables": 9,
+    "count": 5,
+    "seconds": 0.008961216999999997
+  },
+  {
+    "scope": "attention-score/qkv/scale",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 1,
+    "seconds": 0.001239931
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 14,
+    "count": 3,
+    "seconds": 0.014372301
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 11,
+    "count": 8,
+    "seconds": 0.043562473000000004
+  },
+  {
+    "scope": "attention-score/qkv/square-sum",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 3,
+    "seconds": 0.012418874000000002
+  },
+  {
+    "scope": "attention-score/qkv/output/rescale/floor/range",
+    "trigger": "append/chunk-sum",
+    "variables": 17,
+    "count": 12,
+    "seconds": 0.17243139999999996
+  },
+  {
+    "scope": "attention-score/qkv/output",
+    "trigger": "append/zkie-mul-evaluation-sumcheck-v1",
+    "variables": 17,
+    "count": 12,
+    "seconds": 0.15579879299999996
+  },
+  {
+    "scope": "attention-score/qkv/output",
+    "trigger": "serialization",
+    "variables": 9,
+    "count": 6,
+    "seconds": 0.009745110000000001
+  },
+  {
+    "scope": "attention-score/qkv/output",
+    "trigger": "serialization",
+    "variables": 8,
+    "count": 6,
+    "seconds": 0.013352734
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 20,
+    "count": 30,
+    "seconds": 2.359866152
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 19,
+    "count": 6,
+    "seconds": 0.232665095
+  },
+  {
+    "scope": "attention-score/qkv",
+    "trigger": "serialization",
+    "variables": 17,
+    "count": 18,
+    "seconds": 0.209414269
+  }
+]

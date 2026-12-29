@@ -9,3 +9,6 @@ pub mod protocols;
 
 #[cfg(test)]
 mod test_support;
+
+#[cfg(feature = "research-test-hooks")]
+pub mod serialization_audit;

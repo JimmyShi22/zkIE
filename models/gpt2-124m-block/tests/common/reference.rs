@@ -162,6 +162,7 @@ mod tests {
         let gamma = vec![256; FEATURES];
         let beta = vec![0; FEATURES];
         let c = Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
             requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
             fx: 8,
             input_bits: 12,
@@ -182,6 +183,7 @@ mod tests {
     #[test]
     fn errors() {
         let c = Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
             requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
             fx: 8,
             input_bits: 12,

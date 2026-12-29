@@ -16,6 +16,7 @@ pub(crate) fn build(
     m: NodeId,
     linear: &Linear,
     rounding: zkie_core::protocols::division::constant_floor::Rounding,
+    range_strategy: zkie_core::protocols::range::strategy::Strategy,
 ) -> Result<(NodeId, NodeId, NodeId, Vec<NodeConfig>), &'static str> {
     let xp = s
         .ports
@@ -29,12 +30,13 @@ pub(crate) fn build(
         .find(|p| p.node == m.0 as u64)
         .ok_or("MLP output port")?
         .clone();
-    let c = Config::from_source_bound(
+    let mut c = Config::from_source_bound(
         mp.fraction_bits,
         xp.fraction_bits,
         linear.bounds().output_abs,
         rounding,
     )?;
+    c.range_strategy = range_strategy;
     let rescale = g.add_node(NodeKind::Op);
     link(g, s, m, rescale, ComputeRole::Read, mp.clone())?;
     let m12 = g.add_node(NodeKind::Data);
@@ -94,6 +96,10 @@ pub(crate) fn build(
                 instance: rescale.0 as u64,
                 relation: "rescale-offset-virtual-v2".into(),
                 parameters: vec![
+                    (
+                        "range_strategy".into(),
+                        Parameter::Unsigned(range_strategy as u64),
+                    ),
                     (
                         "source_fraction".into(),
                         Parameter::Unsigned(c.source_fraction_bits as u64),

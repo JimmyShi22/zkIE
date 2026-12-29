@@ -17,6 +17,7 @@ use zkie_core::{
 pub struct Config {
     pub score_bound_bits: u8,
     pub c_extra: i64,
+    pub range_chunk_bits: u8,
     pub exp_fraction_bits: u8,
     pub exp_clip_magnitude: u8,
     pub output_bits: u8,
@@ -40,6 +41,7 @@ impl Config {
                 extra: self.c_extra,
                 shift: SCORE_FRACTION_BITS - self.exp_fraction_bits,
                 cutoff,
+                range_chunk_bits: self.range_chunk_bits,
             },
             len,
         ))
@@ -135,19 +137,15 @@ pub fn prove(
         },
         row_values,
     )?;
+    let row_fields: Vec<_> = row_values.iter().copied().map(range::signed).collect();
     let (row, row_data) = rows
-        .commit(
-            &row_values
-                .iter()
-                .copied()
-                .map(range::signed)
-                .collect::<Vec<_>>(),
-            &mut rows.context(),
-        )
-        .map_err(|_| "wide lookup C commit")?;
-    let (lr, ld) = limb::commit(rows, &rw)?;
+        .commit_ready_named(&witness_source(&binding, b"C")?, &[row_fields])
+        .map_err(|_| "wide C commit")?
+        .pop()
+        .ok_or("wide C")?;
+    let (lr, ld) = limb::commit_named(rows, &rw, &witness_source(&binding, b"row-limbs")?)?;
     let ww = wide::compute(wc, masked, row_values, row_of)?;
-    let (roots, data) = wide::commit(tensor, &ww)?;
+    let (roots, data) = wide::commit_named(tensor, &ww, &witness_source(&binding, b"wide")?)?;
     let (wp, claim) = wide::prove(
         &GraphBoundary,
         rows,
@@ -178,8 +176,10 @@ pub fn prove(
         .map(|&i| Scalar::new(i as u64))
         .collect::<Vec<_>>();
     let (output, od) = tensor
-        .commit(&values, &mut tensor.context())
-        .map_err(|_| "wide lookup output")?;
+        .commit_ready_named(&witness_source(&binding, b"exp-output")?, &[values.clone()])
+        .map_err(|_| "wide output")?
+        .pop()
+        .ok_or("wide output")?;
     let mut padded = table
         .iter()
         .map(|&i| Scalar::new(i as u64))
@@ -281,4 +281,63 @@ pub fn verify(
         &receipt,
     )?;
     Ok(claim)
+}
+
+fn witness_source(binding: &[u8], role: &[u8]) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"wide-lookup-witness-v1", binding, role)).map_err(|_| "wide source")
+}
+pub fn collect_witnesses(
+    rows: &Backend,
+    tensor: &Backend,
+    tb: &Backend,
+    map: &AxisMap,
+    c: Config,
+    masked: &[i64],
+    row_values: &[i64],
+    table: &[i64],
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    let (wc, len) = c.validate(tb)?;
+    if table.len() != len {
+        return Err("wide preparation table");
+    }
+    let binding = scope(c, binding)?;
+    let row_of = |i: usize| {
+        map.axes()
+            .iter()
+            .enumerate()
+            .fold(0usize, |a, (bit, &axis)| a | (((i >> axis) & 1) << bit))
+    };
+    let lc = limb::Config {
+        limb_bits: c.score_bound_bits,
+        extra: c.c_extra,
+    };
+    let rw = limb::compute(lc, row_values)?;
+    rows.register_ready(
+        &witness_source(&binding, b"C")?,
+        &[row_values.iter().copied().map(range::signed).collect()],
+    )
+    .map_err(|_| "C preparation")?;
+    limb::collect_witnesses(rows, lc, &rw, &witness_source(&binding, b"row-limbs")?)?;
+    let ww = wide::compute(wc, masked, row_values, row_of)?;
+    wide::collect_witnesses(
+        tensor,
+        wc,
+        &ww,
+        &witness_source(&binding, b"wide")?,
+        &binding,
+    )?;
+    let indices: Vec<_> = ww
+        .index
+        .iter()
+        .map(|&i| usize::try_from(i).map_err(|_| "wide index"))
+        .collect::<Result<_, _>>()?;
+    let values: Vec<_> = indices
+        .iter()
+        .map(|&i| table.get(i).copied().map(range::signed).ok_or("wide index"))
+        .collect::<Result<_, _>>()?;
+    tensor
+        .register_ready(&witness_source(&binding, b"exp-output")?, &[values])
+        .map_err(|_| "EXP preparation")?;
+    lookup::register_multiplicity(tensor, tb, &indices, &binding)
 }

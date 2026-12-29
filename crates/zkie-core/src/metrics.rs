@@ -30,7 +30,7 @@ impl Drop for Scope {
         }
     }
 }
-fn scope_path() -> String {
+pub fn scope_path() -> String {
     SCOPE.with(|s| {
         let s = s.borrow();
         if s.is_empty() {
@@ -68,7 +68,7 @@ pub fn scoped_snapshot() -> Vec<(String, &'static str, u64, u64)> {
         .collect()
 }
 
-const N: usize = 37;
+const N: usize = 45;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static COUNT: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
 static NANOS: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
@@ -111,6 +111,14 @@ pub enum Event {
     LookupTableVerifyOpen,
     RelationProve,
     RelationVerify,
+    ProverDataClone,
+    EvaluationCopy,
+    FractionTreeProve,
+    FractionTreeVerify,
+    FractionLayerProve,
+    FractionLayerVerify,
+    PowGrind,
+    PowGrindNonzero,
 }
 const NAMES: [&str; N] = [
     "pcs_commit",
@@ -150,6 +158,14 @@ const NAMES: [&str; N] = [
     "lookup_table_verify_open",
     "relation_prove",
     "relation_verify",
+    "pcs_prover_data_clone",
+    "pcs_evaluation_copy",
+    "fraction_tree_prove",
+    "fraction_tree_verify",
+    "fraction_layer_sumcheck_prove",
+    "fraction_layer_sumcheck_verify",
+    "pow_grind",
+    "pow_grind_nonzero",
 ];
 pub struct Guard {
     event: Event,

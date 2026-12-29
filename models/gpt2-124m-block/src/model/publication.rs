@@ -8,11 +8,19 @@ use zkie_engine::execution::publication::{
 
 pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     let mut h = Sha256::new();
-    h.update(b"gpt2-block-wide-clipped-rescale-independent-buckets-v15");
+    h.update(b"gpt2-block-pcs-logup-gkr-independent-buckets-v19");
+    h.update(bincode::serialize(&p.resources.pcs_config()).expect("PCS grouping config"));
     h.update(b"smallest-bucket;valid-prefix;causal-mask-v1");
     h.update((p.layer_index as u64).to_le_bytes());
     h.update([p.score_operand_bits]);
     h.update(p.softmax_c_extra.to_le_bytes());
+    h.update([p.softmax_range_chunk_bits]);
+    h.update([
+        p.operand_range_strategy as u8,
+        p.output_range_strategy as u8,
+        p.ln1_precision.range_strategy as u8,
+        p.ln2_precision.range_strategy as u8,
+    ]);
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
     }

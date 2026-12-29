@@ -64,13 +64,7 @@ impl LayerNorm {
         dynamic: &BTreeMap<String, Vec<i64>>,
         statics: &BTreeMap<String, Vec<i64>>,
         mut drive: F,
-    ) -> Result<
-        (
-            Vec<std::collections::HashMap<Slot, Vec<zkie_core::pcs::whir::Scalar>>>,
-            Coverage,
-        ),
-        &'static str,
-    >
+    ) -> Result<(Vec<crate::plan::runtime::ComputedTrace>, Coverage), &'static str>
     where
         F: FnMut(
             Kind,
@@ -146,7 +140,7 @@ impl LayerNorm {
             let inputs: Vec<_> = entries.iter().map(|(s, v)| (*s, v.as_slice())).collect();
             let tables = built
                 .plan
-                .compute_from_terminals(&inputs, |p, s, phase| drive(kind, p, s, phase))?;
+                .compute_traced(&inputs, |p, s, phase| drive(kind, p, s, phase))?;
             if matches!(
                 kind,
                 Kind::Mean | Kind::Scale | Kind::MeanRows | Kind::ScaleRows
@@ -165,7 +159,7 @@ impl LayerNorm {
     pub fn output(
         &self,
         specs: &[CompiledSpec],
-        tables: &[std::collections::HashMap<Slot, Vec<zkie_core::pcs::whir::Scalar>>],
+        tables: &[crate::plan::runtime::ComputedTrace],
     ) -> Result<Vec<Vec<i64>>, &'static str> {
         use p3_field::PrimeField64;
         if specs.len() != self.kinds().len() || tables.len() != specs.len() {

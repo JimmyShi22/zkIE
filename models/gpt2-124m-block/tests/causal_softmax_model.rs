@@ -62,6 +62,7 @@ fn fixture_for_bucket(
         score_fraction_bits: 51,
         score_bound_bits: 60,
         c_extra: 1i64 << 55,
+        range_chunk_bits: 0,
         exp_fraction_bits: f,
         probability_fraction_bits: 20,
         rounding:
@@ -156,6 +157,7 @@ fn verifier_for_bucket(
         score_fraction_bits: 51,
         score_bound_bits: 60,
         c_extra: 1i64 << 55,
+        range_chunk_bits: 0,
         exp_fraction_bits: f,
         probability_fraction_bits: 20,
         rounding:
@@ -680,11 +682,15 @@ fn published_fixture() -> (
         output_fraction_bits: 14,
         cutoff: 5,
         input_abs_bound: 1378585286400,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
         table_sha256: gh.finalize().into(),
     };
     let p = ModelParameters {
         layer_index: 0,
         softmax_c_extra: 1i64 << 55,
+        softmax_range_chunk_bits: 16,
+        output_range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+        operand_range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
         score_operand_bits: std::env::var("ZKIE_SCORE_OPERAND_BITS")
             .ok()
             .map(|s| s.parse().unwrap())
@@ -706,14 +712,20 @@ fn published_fixture() -> (
         gelu_precision,
         gamma: values("G"),
         beta: values("beta"),
-        ln1_precision: zkie_gpt2_124m_block::config::q12_config(),
+        ln1_precision: zkie_gpt2_124m_block::config::Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+            ..zkie_gpt2_124m_block::config::q12_config()
+        },
         ln2_gamma: read(
             &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("gamma-q12.i64le"),
         ),
         ln2_beta: read(
             &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("beta-q12.i64le"),
         ),
-        ln2_precision: zkie_gpt2_124m_block::config::ln2_q12_config(),
+        ln2_precision: zkie_gpt2_124m_block::config::Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+            ..zkie_gpt2_124m_block::config::ln2_q12_config()
+        },
         weights: read(&q.join("validation-W.i64le")),
         bias: read(&q.join("validation-B.i64le")),
         output_weights: read(
@@ -768,7 +780,11 @@ fn published_fixture() -> (
                     zkie_gpt2_124m_block::config::execution::ExecutionConfig::default().pcs_threads
                 }),
         }
-        .resources()
+        .resources_with_pcs(zkie_engine::pcs::PcsConfig {
+            max_stacked_variables: std::env::var("ZKIE_MAX_STACKED_VARIABLES")
+                .map(|s| s.parse().expect("stacking variables integer"))
+                .unwrap_or(20),
+        })
         .unwrap(),
     };
     (p, input)
@@ -912,6 +928,15 @@ fn real_60_independent_bucket_model() {
     zkie_core::metrics::reset();
     let t = Instant::now();
     zkie_engine::execution::claims::diagnostics::start();
+    #[cfg(feature = "research-test-hooks")]
+    if let Ok(cap) = std::env::var("ZKIE_GLOBAL_STACKING_ONLY") {
+        let (output, witness) = ctx
+            .for_request(&m.request_key(&input, &c).unwrap())
+            .unwrap();
+        m.research_global_stacking(&input, output, witness, &c, cap.parse().unwrap())
+            .unwrap();
+        return;
+    }
     let (out, proof) = m.prove(&input, &c, Some(&ctx)).unwrap();
     eprintln!(
         "engine_claims_prove={:?}",
@@ -930,6 +955,12 @@ fn real_60_independent_bucket_model() {
         read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
     );
     let bytes = proof.to_bytes().unwrap();
+    #[cfg(feature = "research-test-hooks")]
+    {
+        let sizes = proof.research_serialization_sizes(false).unwrap();
+        assert_eq!(sizes.total(), bytes.len() as u64);
+        eprintln!("serialization_categories={sizes:?}");
+    }
     std::fs::write(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap(), &bytes).unwrap();
     let registry = zkie_engine::execution::publication::ApprovedBuckets::new(
         zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
@@ -1092,7 +1123,8 @@ fn real_60_independent_bucket_model() {
             Proof::research_wrong_ln2_b,
         ]);
         eprintln!("proof_mutation_controls={}", controls.len());
-        for mutate in controls {
+        for (control_index, mutate) in controls.into_iter().enumerate() {
+            eprintln!("proof_control_index={control_index}");
             let mut bad = Proof::from_bytes(&bytes).unwrap();
             mutate(&mut bad);
             assert!(v.verify(&statement, &c.public(), &bad).is_err());
@@ -1114,6 +1146,24 @@ fn real_60_independent_bucket_model() {
             );
         }
         eprintln!("instance_rounding_binding_controls=6 rejected");
+        let mut wrong_range_strategy = p.clone();
+        wrong_range_strategy.softmax_range_chunk_bits = 0;
+        assert!(Gpt2Block::verifier(&wrong_range_strategy, &c.public(), c.identity()).is_err());
+        eprintln!("chunk_range_configuration_binding=rejected");
+        for choice in 0..5 {
+            let mut wrong = p.clone();
+            let bits = zkie_core::protocols::range::strategy::Strategy::Bits;
+            match choice {
+                0 => wrong.gelu_precision.range_strategy = bits,
+                1 => wrong.operand_range_strategy = bits,
+                2 => wrong.output_range_strategy = bits,
+                3 => wrong.ln1_precision.range_strategy = bits,
+                _ => wrong.ln2_precision.range_strategy = bits,
+            };
+            assert!(Gpt2Block::verifier(&wrong, &c.public(), c.identity()).is_err());
+        }
+        eprintln!("general_range_instance_binding=5 rejected");
+
         let mut other_layer = p.clone();
         other_layer.layer_index = 1;
         assert!(Gpt2Block::verifier(&other_layer, &c.public(), c.identity()).is_err());
@@ -1296,14 +1346,92 @@ fn independent_bucket_saved_proof_verifier() {
     // Diagnostic only: native Linear chunk counts depend on the selected bucket.
     // Static roots are authenticated by the actual verifier, not by a T64 count.
     eprintln!("projection_and_mlp_static_authentication_commitments={static_commits}");
-    let proof =
-        Proof::from_bytes(&std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap())
-            .unwrap();
+    let saved_bytes = std::fs::read(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap()).unwrap();
+    #[cfg(feature = "research-test-hooks")]
+    if std::env::var("ZKIE_AUDIT_LEGACY").as_deref() == Ok("1") {
+        assert!(Proof::from_bytes(&saved_bytes).is_err());
+        let legacy = Proof::research_from_legacy_bytes(&saved_bytes).unwrap();
+        let sizes = legacy.research_serialization_sizes(true).unwrap();
+        assert_eq!(sizes.total(), saved_bytes.len() as u64);
+        eprintln!(
+            "legacy_serialization_categories={sizes:?} proof_bytes={}",
+            saved_bytes.len()
+        );
+        return;
+    }
+    let proof = Proof::from_bytes(&saved_bytes).unwrap();
     let output = Output(read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap())));
-    v.verify(&Statement { input, output }, &c.public(), &proof)
-        .unwrap();
+    v.verify(
+        &Statement {
+            input: input.clone(),
+            output: output.clone(),
+        },
+        &c.public(),
+        &proof,
+    )
+    .unwrap();
     #[cfg(feature = "research-test-hooks")]
     check_pcs_parameters(&p);
+    #[cfg(feature = "research-test-hooks")]
+    if std::env::var("ZKIE_REPLAY_CONTROLS").as_deref() == Ok("1") {
+        let statement = Statement {
+            input: input.clone(),
+            output: output.clone(),
+        };
+        let bytes = saved_bytes.clone();
+        let mut controls: Vec<fn(&mut Proof)> = vec![
+            Proof::research_wrong_residual2_skip,
+            Proof::research_omit_residual2_branch,
+            Proof::research_wrong_residual2_merge,
+            Proof::research_omit_mlp_output,
+            Proof::research_omit_mlp_output_relation,
+            Proof::research_omit_gelu_merge,
+            Proof::research_wrong_gelu_index,
+            Proof::research_wrong_gelu_rounding,
+            Proof::research_omit_gelu,
+            Proof::research_omit_gelu_chunk,
+            Proof::research_omit_mlp,
+            Proof::research_omit_mlp_relation,
+            Proof::research_omit_ln2,
+            Proof::research_wrong_bucket,
+            Proof::research_wrong_publication,
+            Proof::research_wrong_c,
+            Proof::research_wrong_mask,
+            Proof::research_wrong_exp,
+            Proof::research_omit_score,
+            Proof::research_wrong_score_opening,
+            Proof::research_wrong_value_view,
+            Proof::research_omit_score_range,
+            Proof::research_wrong_score_claim,
+            Proof::research_wrong_range_claim,
+            Proof::research_wrong_lookup_index,
+            Proof::research_omit_normalization,
+            Proof::research_omit_projection,
+            Proof::research_wrong_projection_floor,
+            Proof::research_omit_projection_view,
+            Proof::research_omit_projection_linear,
+            Proof::research_omit_attention,
+            Proof::research_omit_value_range,
+            Proof::research_wrong_p_merge,
+            Proof::research_omit_p_merge,
+            Proof::research_omit_p_reduction,
+        ];
+        controls.extend([
+            Proof::research_omit_ln2_floor,
+            Proof::research_wrong_ln2_merge,
+            Proof::research_wrong_ln2_remainder,
+            Proof::research_wrong_ln2_input_root,
+            Proof::research_wrong_ln2_a,
+            Proof::research_wrong_ln2_b,
+        ]);
+        eprintln!("proof_mutation_controls={}", controls.len());
+        for (control_index, mutate) in controls.into_iter().enumerate() {
+            eprintln!("proof_control_index={control_index}");
+            let mut bad = Proof::from_bytes(&bytes).unwrap();
+            mutate(&mut bad);
+            assert!(v.verify(&statement, &c.public(), &bad).is_err());
+        }
+    }
     eprintln!("independent_bucket_saved_proof_verified");
 }
 

@@ -1,0 +1,21 @@
+{
+  "EVIDENCE.sha256": "3c5653b483619072b5c101ce2c62dc960bc0a0dd910a5d0e184562a040a14c96",
+  "architecture-check.json": "62a748d18c78710825338820f4561ee6801dad1cf6e89957466291e556003a5f",
+  "comparison.csv": "db442aae43c462052b316eea9fb15845c90a2c35baf2a691714a21471a202093",
+  "component-bytes.csv": "6dd806c112283f337ff6f4cc654ec77b73fef2323ed967f51e21a3fdb105daba",
+  "component-groups.csv": "5d3806c2d5836faf2cb09f6237ead9b30b689b28bb2b97289e99254b93dea5c0",
+  "component-metrics.csv": "b8cedef8026f8195fcb68f92e32fbe04ae14324de6ba25b6b60cabde8915ea25",
+  "component-scopes.csv": "8f4138981e19ff748b6db508d2fc798426edc94155ec4dc10d65f32c7525206a",
+  "components.csv": "0f41bfcc85b44156444cdc4b6349d8a90b9cc2f1da044f7172209e3634b9a501",
+  "executable.json": "f9618f78defda1e86696467ae3e5ba0a40e9e5577ef9ed7f224327ba33f26201",
+  "functional-checks.csv": "1e8bfa36502a95dadbc636c73954abfaa9028c102c0af899e72ba31dacdf5784",
+  "metrics.csv": "bf804bb68f3c8d7b77e370f59657721aaec1a11604ce245acd1d970cdfae2157",
+  "model-results.csv": "7a44a054e1f4d2988c684ea9dcffdc5812b4134e350eb02b694fcd0681f081cd",
+  "node-timings.csv": "f8075c1ef893bd5706b0c776bb4ff0bc39569f558e94293659902a92b9ea8b90",
+  "opening-layouts.csv": "ab2284e8f7f632893392d1691d29b38bd8cb1cedc88d0be15564a821befb468f",
+  "opening-scopes.csv": "783378983e752a832220451a9f4a0272bf3842e900e6e943b724947d7e6d53c8",
+  "protocol-scopes.csv": "290626bdd4b166507eed7009710c5169ee48cd6338176883bb7dbd5feaca212e",
+  "serialization-bytes.csv": "b541dac89c46b43b55f5d74e77e2cde9f2f19cf85328236d2f89b0f418e502a6",
+  "source.json": "c1ced7963adf782fc346126d8a73d309e0b86a3ae3dea2da7e9826f08d4e5a57",
+  "validation-summary.json": "dd7448db54dcb0192805f23bd5ff09aa1b54db37c9bc6b916cccdf5d0066bf60"
+}

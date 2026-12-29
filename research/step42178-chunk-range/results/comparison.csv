@@ -1,0 +1,28 @@
+metric,stage7,stage8
+Commit s,1.561723783,1.60499834
+Inference s,18.694222779,17.25196112
+Prove s,223.656932301,155.019167515
+Verify s,1.518116365,1.299627928
+Proof bytes,2928180,2426445
+Normal HWM KiB,26190928,18049448
+Whole-test HWM KiB incl.controls,26190928,18049448
+Static logical polynomials,32,32
+Dynamic logical polynomials,626,583
+Static physical C/O,1,1
+Dynamic physical C/O,11,8
+Collected claims,866,835
+Deduplicated physical requests,866,831
+Immediate openings,0,0
+Global seal rounds,1,1
+PCS dynamic Commitment s,39.395311773,27.757690858
+PCS Opening s,77.046358871,55.088277579
+PoW s (inside Opening),0.458316677,0.389266573
+PoW calls,223,166
+Bit Range proofs,92,91
+Bit Range prove s (inclusive),84.248369586,50.962882696
+Merge count,583,526
+Merge prove s (nested),18.783782072,10.995112741
+GKR fraction trees,8,16
+GKR tree s (inclusive),0.517583348,1.785344175
+GKR layer Sumchecks,142,294
+Registered-source copy bytes,5407645696,3799654400

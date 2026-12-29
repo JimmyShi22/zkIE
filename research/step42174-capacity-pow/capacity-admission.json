@@ -1,0 +1,58 @@
+[
+  {
+    "cap": 27,
+    "pow_budget": 25,
+    "security_target": 90,
+    "native_elements": 675955712,
+    "max_native_elements": 4194304,
+    "group_count_upper_estimate": 6,
+    "physical_element_upper_estimate": 805306368,
+    "peak_gib_estimate": 80.0,
+    "grant_gib": 192,
+    "address_space_guard_gib": 180,
+    "status": "backend preflight passed; full run pending",
+    "note": "Shape estimate from frozen prior Trace; group order/actual sizes and RSS must be measured. 32GiB process allowance plus8x padded field storage; not an allocator proof."
+  },
+  {
+    "cap": 28,
+    "pow_budget": 26,
+    "security_target": 90,
+    "native_elements": 675955712,
+    "max_native_elements": 4194304,
+    "group_count_upper_estimate": 3,
+    "physical_element_upper_estimate": 805306368,
+    "peak_gib_estimate": 80.0,
+    "grant_gib": 192,
+    "address_space_guard_gib": 180,
+    "status": "backend preflight passed; full run pending",
+    "note": "Shape estimate from frozen prior Trace; group order/actual sizes and RSS must be measured. 32GiB process allowance plus8x padded field storage; not an allocator proof."
+  },
+  {
+    "cap": 29,
+    "pow_budget": 27,
+    "security_target": 90,
+    "native_elements": 675955712,
+    "max_native_elements": 4194304,
+    "group_count_upper_estimate": 2,
+    "physical_element_upper_estimate": 1073741824,
+    "peak_gib_estimate": 96.0,
+    "grant_gib": 192,
+    "address_space_guard_gib": 180,
+    "status": "backend preflight passed; full run pending",
+    "note": "Shape estimate from frozen prior Trace; group order/actual sizes and RSS must be measured. 32GiB process allowance plus8x padded field storage; not an allocator proof."
+  },
+  {
+    "cap": 30,
+    "pow_budget": 28,
+    "security_target": 90,
+    "native_elements": 675955712,
+    "max_native_elements": 4194304,
+    "group_count_upper_estimate": 1,
+    "physical_element_upper_estimate": 1073741824,
+    "peak_gib_estimate": 96.0,
+    "grant_gib": 192,
+    "address_space_guard_gib": 180,
+    "status": "backend preflight passed; full run pending",
+    "note": "Shape estimate from frozen prior Trace; group order/actual sizes and RSS must be measured. 32GiB process allowance plus8x padded field storage; not an allocator proof."
+  }
+]

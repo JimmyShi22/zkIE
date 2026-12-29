@@ -24,6 +24,11 @@ pub struct Witness {
     q: Vec<i64>,
     k: Vec<i64>,
 }
+impl Witness {
+    pub(crate) fn ln1_witness(&self) -> Result<&super::layer_norm::Witness, &'static str> {
+        self.qkv.ln1_witness()
+    }
+}
 #[cfg(feature = "research-test-hooks")]
 impl Witness {
     pub(super) fn research_upstream(&self) -> (Vec<i64>, Vec<i64>) {
@@ -246,6 +251,7 @@ impl AttentionScoreComponent {
             scale_down_bits: 3,
             left_range: range,
             right_range: range,
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         })?;
         let backend = zkie_engine::execution::resources::serial_backend(
             Backend::new(Parameters {
@@ -295,6 +301,15 @@ impl AttentionScoreComponent {
     }
     pub(crate) fn enable_virtual_ln_inputs(&mut self) -> Result<(), &'static str> {
         self.qkv.enable_virtual_ln_inputs()
+    }
+    pub(crate) fn set_range_strategy(
+        &mut self,
+        strategy: zkie_core::protocols::range::strategy::Strategy,
+    ) -> Result<(), &'static str> {
+        let mut c = self.mat.config();
+        c.range_strategy = strategy;
+        self.mat = BatchedMatMul::new(c)?;
+        Ok(())
     }
     pub(crate) fn set_operand_bits(&mut self, bits: u8) -> Result<(), &'static str> {
         if !(2..=29).contains(&bits) {
@@ -1096,4 +1111,21 @@ fn verify_views(
             value: c.value,
         })
         .collect())
+}
+
+impl<'a> View<'a> {
+    pub(crate) fn collect_witnesses(
+        &self,
+        w: &Witness,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        self.mat
+            .collect_range_witnesses(&self.backend, &w.q, &w.k, binding, self.operand_bits)
+    }
+}
+
+impl State {
+    pub(crate) fn approve_identity(&mut self, dag: ProofDagId) {
+        self.approved = Some(dag);
+    }
 }

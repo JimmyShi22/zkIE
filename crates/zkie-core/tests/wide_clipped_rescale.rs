@@ -38,6 +38,11 @@ use zkie_core::protocols::{
 };
 #[test]
 fn wide_integer_relation_closes_to_source_and_rejects_changes() {
+    for bits in [0, 16] {
+        run_relation(bits);
+    }
+}
+fn run_relation(range_chunk_bits: u8) {
     let mk = |n| {
         support::backend(Parameters {
             version: 1,
@@ -58,6 +63,7 @@ fn wide_integer_relation_closes_to_source_and_rejects_changes() {
         extra,
         shift: 37,
         cutoff,
+        range_chunk_bits,
     };
     let rv = (0..32)
         .map(|i| match i % 4 {
@@ -181,6 +187,7 @@ fn wide_index_is_bound_to_heterogeneous_lookup() {
         extra: 1 << 12,
         shift: 10,
         cutoff: 12,
+        range_chunk_bits: 0,
     };
     let row_values = (0..32)
         .map(|i| if i % 2 == 0 { 0 } else { 1 << 20 })

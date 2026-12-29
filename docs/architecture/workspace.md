@@ -23,7 +23,7 @@ The existing versioned proof serialization in `claim::serialization` still enume
 
 The reusable tensor relations, including repeated-prefix static binding, are grouped in `zkie-core/src/protocols/tensor/`. The reusable offset rescale relation and virtual quotient/bit-sharing variants belong to Core division/constant_floor/. Graph Rescale adapts it to node boundaries; Softmax retains only its nonpositive Score contract. Generic affine, product and range relations remain in Core. Historical graph adapters with current test or model dependencies are retained.
 
-Engine `execution::resources` owns the generic shared worker pool. Core PCS runs Merkle commitment work in the supplied pool, while the Core Sumcheck and graph scheduler remain serial. Execution settings are not part of the numeric configuration or proof identity. The real model separates `config/{precision,execution}`, `graph/` specifications and `model/` lifecycle entry points. The formal real-model entry is `model/block.rs`; parameters are in `config/parameters.rs` and model-specific commitment binding is in `model/publication.rs`. Independent operator components remain available for targeted tests.
+Engine `execution::resources` owns the generic shared worker pool. Core PCS runs Merkle commitment work and native WHIR PoW grinding in the supplied pool, while the Core Sumcheck and graph scheduler remain serial. Worker thread counts are not part of numeric configuration or proof identity. Physical PCS grouping policy is separately frozen and bound when it changes commitment layouts and proof encoding. The real model separates `config/{precision,execution}`, `graph/` specifications and `model/` lifecycle entry points. The formal real-model entry is `model/block.rs`; parameters are in `config/parameters.rs` and model-specific commitment binding is in `model/publication.rs`. Independent operator components remain available for targeted tests.
 
 See [fixed tensor shapes and publication](tensor-shape.md) for the v1.5 shape authority, selection, static sharing and verifier lifecycle.
 
@@ -259,3 +259,197 @@ The joint Softmax chunk experiment is isolated in
 Lookup or a complete replacement for the existing authenticated relation.
 
 The clipped rescale protocol, wide adapter, and endpoint guard live together under Core division/clipped_rescale/. Historical Softmax lookup and requantize fixtures are test support; the production path uses the wide lookup. The Graph affine and product adapters select the original 256/512 protocol versions by domain. The model execution configuration defaults to 64 shared PCS workers and remains configurable independently of numerical identity.
+
+## Request-scoped PCS Engine (Step 4.2.17)
+
+Engine `pcs/registry.rs` owns logical polynomial registration, immutable sealing,
+source conflicts and explicit obligations; `pcs/runtime.rs` collects the existing
+relation contexts' transcript-bound evaluation requests. Core `pcs/whir/batch.rs` adapts native
+Plonky3 0.7 prescribed-point stacking and `deferred.rs` provides the narrow
+runtime callback. Graph never imports Engine. The existing Node signatures and
+serial graph schedule are unchanged.
+
+The original Step4.2.17 path materialized openings at append/challenge and
+serialization barriers. Step4.2.17.1 replaces those opaque messages with complete,
+versioned evaluation receipts before the same dependent challenges. Native
+opening authentication completes at request finalization. The verifier rebuilds
+every expected obligation before accepting the batch list. Separate published
+roots are never combined afterwards. Already-ready tables use deterministic
+groups bounded by the explicit PcsConfig, default2^20 field elements; larger native
+tables remain single. Physical PCS parameters are validated for each group.
+This is a versioned layout policy, not a Tensor numerical-shape change.
+
+Virtual-input Range bindings can identify reusable logical bit sources. Existing
+committed-input Range bindings are not assumed to identify a unique source and
+remain separate ready groups. Published static roots and immutable ProverData
+remain in their authenticated model commitment handles; their opening requests
+use the same Engine batch finalization. This implementation does not yet migrate
+every historical Core call site to a graph-defined logical ID. It does not claim
+content-based deduplication or global single-root stacking. Explicit registry
+identities support static namespaces as well as request-scoped dynamic ones.
+
+Backend/ProverData sharing uses Arc, and committed registry source buffers are
+released. Native WHIR consumes data: a remaining shared owner requires an actual
+clone, measured separately. Deferred opening keeps some data live longer; report
+peak memory as well as reduced call counts. Virtual producer merges remain where
+they route upstream obligations. The new proof wrapper and model/DAG version are
+explicit; old proof bytes require the prior verifier. Independent bucket
+publication remains the accepted policy despite inherited cross-bucket wording.
+
+## Step 4.2.17.1 bound opening receipts
+
+Engine owns request-wide collection of authenticated opening obligations. Core
+contexts bind complete versioned evaluation receipts at the existing opening
+event, before later challenges or subproof serialization. Verifier rebuilds the
+expected statements; native batches must authenticate the complete ledger before
+Model acceptance. This changes transcript/wire versions, not integer relations.
+See research/step42171-global-pcs/DESIGN.md for scope and review boundaries.
+
+PcsConfig.max_stacked_variables is an instance-owned physical grouping limit.
+Native tensors larger than the limit remain intact. Already-published roots are
+never retroactively combined. Ready named Range and LogUp witnesses use canonical
+protocol sources and frozen representations; equal bytes do not identify sources.
+Synchronous legacy commit deadlines still limit cross-call commitment stacking.
+Static authenticated model handles remain reusable and separate from dynamic
+request witnesses. Virtual producer claims retain their existing reductions.
+
+
+## Step 4.2.17.2 global ready catalogue
+
+The production Block now registers challenge-independent dynamic witnesses from
+its existing forward trace before reverse claims. Engine `pcs/collection.rs`
+seals cross-operator groups under the frozen physical policy. Core
+`pcs/witness.rs` supplies generic integer-column/range preparation; Graph owns
+role identities and relation composition. Static weights, biases and lookup
+parameters have a separate publication-scoped catalogue with shared native views.
+Independent bucket publication remains unchanged.
+
+Core `protocols/lookup/fraction_tree.rs` and `lookup/logup_indexed/gkr.rs` implement
+native-domain virtual fraction trees; no inverse or intermediate GKR polynomial
+is independently committed. The existing receipt ledger authenticates all final
+native batch openings. Manifest and relation roots are bound before dependent
+challenges. Later challenge-independent sources are diagnostic failures of the
+intended full Block collection, not a claim of one universal global root.
+
+This supersedes the earlier 4.2.17/4.2.17.1 production-path collection limitation,
+while retaining their historical reports. Standalone historical adapters may
+still use local commitment contexts. Details and measured scope are recorded in
+`research/step42172-logup-global/GLOBAL-COLLECTION.md` and its report.
+
+## Step 4.2.17.3 capacity admission
+
+The physical stacking cap is an instance grouping policy, not an artificial26-variable limit or an allocation request. Engine checks addressable sizes; Core validates each actual group's WHIR parameters and FFT domain. Backend::parameter_capacity shares the constructor's checks without allocating FFT tables. Machine-memory admission belongs to execution/research policy, not numerical semantics. Native larger tables remain intact. Published static and request-local dynamic roots remain separate.
+
+Canonical physical-root keys are derived from validated parameters, shapes and roots without constructing a temporary backend/FFT. Encoding remains identical. Request instrumentation records actual native opening groups by current-manifest versus external publication scope; seal count, logical requests and physical roots are distinct metrics. No new Node interface, commitment protocol, operator parallelism or default cap change is introduced. See research/step42173-stacking-capacity/REPORT.md for actual90/17 limits and measurements.
+
+## Step 4.2.17.4 PCS grinding isolation
+
+The pinned native Challenger uses the existing PCS-specific Rayon compatibility package, as Merkle already does. Registry p3-maybe-rayon remains serial: Cargo feature unification must not enable Sumcheck, GKR, operator or DAG parallelism. Engine owns and shares the pool; Core delegates native grinding and verification without a new search implementation. Worker count remains outside numerical/proof identity. Different valid PoW witnesses may change proof bytes and later transcript challenges; roots, integer semantics and verification obligations remain fixed. Test cross-pool verification, not byte equality between independently generated proofs. Research stores exact constructor fields, resource admission, samples and full-model evidence; target security configuration is not an asserted whole-system security level.
+
+## Proof file format isolation (Step 4.2.17.5 candidate)
+
+Production Opening decoding rejects legacy deferred Receipt payloads. Graph
+proof files use dedicated version 11 (version 10 remains historical WideFloor);
+the Block file envelope is v34-isolated-opening-format. Explicit research-only
+archive readers retain Graph v1–10 and Model v32 contracts; enabling research
+features does not relax the production reader. This is a format admission change,
+not completion of the candidate's outstanding binding review or full acceptance.
+See `research/step42175-opening-receipts/FORMAT-COMPATIBILITY.md`.
+
+## Read-only research measurement
+
+The Step 4.2.17.6 census is compiled only as unit tests with
+`research-test-hooks`. Its observer consumes the existing forward-registration
+calls without sealing or proving. Saved Model and Graph wire objects are read
+by their current decoders; field accounting and offline storage simulations
+live in test modules and `research/step42176-witness-census/`. These measurements
+add no production API, registry policy or serialization format. Content equality
+is not logical polynomial identity, and an offline byte estimate is not a
+replacement proof or an assertion of verification equivalence.
+
+## Shared layouts and proof archive v35
+
+Core `pcs/whir/layout.rs` owns immutable shared `SharedLayout` values. Cloning a
+Commitment View or Root shares its layout allocation. Ordinary serde encoding is
+unchanged: transcript inputs, physical keys and published commitments retain the
+canonical full layout. Only an explicitly scoped proof archive uses u32 layout
+indices. The archive contains one dictionary for the entire model, including
+nested Graph blobs. Core rejects invalid, duplicate and unused dictionary entries,
+invalid references and trailing bytes. Graph `claim/layout_archive.rs` adapts its
+opaque proof blobs; Models only selects the versioned outer envelope.
+
+The Model v35 envelope is distinct from archived v34. Nested transport Graph
+blobs use v12; their in-memory canonical form remains v11. Decoding reconstructs
+that canonical form before ordinary verification. v34 is available only through
+an explicit research reader, not a production fallback. This is a storage-format
+change, not a claim that the separate human binding Review has concluded.
+
+## Scoped chunk range implementation (Step 4.2.17.8)
+
+Core `protocols/range/chunked.rs` composes the existing tagged heterogeneous
+LogUp GKR and affine reconstruction for fixed-width unsigned offset chunks.
+The highest partial chunk uses the exact valid prefix; the remainder's highest
+chunk can retain a bit range for the existing endpoint bit projection. Core
+checks the public identity table's evaluation and retains its PCS obligation.
+Graph's wide clipped-rescale relation selects bits or chunks from its frozen
+instance configuration. Models bind `softmax_range_chunk_bits` to definition,
+Node configuration and DAG. No Engine scheduling or Node interface changes.
+The selected Softmax instance uses 16-bit chunks only for its remainder and
+tail-low ranges; other operators retain their existing range implementation.
+The public identity table is registered once per request by its logical source
+and shared by these ranges; this is not a new publication-level table cache.
+
+Model wire v36 identifies the new range-proof variant and retains the v35
+layout dictionary. v34/v35 saved full-model proofs require their pinned original
+reader (v35 checkpoint c1dca479); they are not accepted at the v36 Model entry.
+Canonical encodings and transcript obligations inside unchanged protocols are
+retained; new range configuration and relations have distinct bindings.
+Historical codec-only reproduction remains documented under step42177-layout.
+
+### Configured range representations (Step 4.2.17.9)
+
+Core `protocols/range/strategy.rs` selects the existing bit or 16-bit chunk composition for an exact offset interval. GELU freezes that selection in its instance config and graph identity. The rescale shared-quotient path retains the top chunk's authenticated bits for the existing sign projection; no second sign decomposition is created. Range tables share an identified request-level table across consumers. Publication-level caching remains a separate lifecycle decision. Research component drivers stay outside production exports.
+
+### General range selection (Step 4.2.17.10)
+
+The .8 scope above describes its historical integration. Current instances also
+select the same Core range strategy for Q/K/V and large LayerNorm/Rescale
+columns. Core returns a virtual affine reconstruction claim when the original
+input is uncommitted; Graph closes it through the existing producer and Merge
+path. Chunk reconstruction does not require a new original-input commitment.
+Small native-row mean, square-root and division relations keep Bits. GELU keeps
+the authenticated high-chunk sign bits; Softmax keeps its endpoint bits.
+
+Selection is explicit in existing instance configuration and bound by model,
+Node and proof configuration. Exact minimum/width, highest partial prefix and
+rounding are independent of the representation. The request-scoped public range
+table is reused across operators, retaining its evaluation/PCS obligations.
+There is no new static-publication protocol. Model wire v38 and Graph canonical
+v13/archive-v14 isolate the changed range enum; historical proofs use their
+pinned readers. The layout dictionary, one dynamic seal and global openings
+remain in place. Component experiments live in Research, not production exports.
+
+### Manifest transport dictionary (Step 4.2.17.11)
+
+Model archive v39 scopes an Engine-owned manifest codec. Namespace/binding,
+slot, backend and source byte strings are dictionary entries; exact shared
+prefixes are losslessly encoded. Lowercase digest owners use 32 bytes. Native
+representations reconstruct their original tuple bytes from source/backend
+references and the existing root layout. Other representations remain opaque.
+Only matching global-ready event strings are reconstructed; custom events remain
+explicit. No logical polynomial is merged by content.
+
+Core's archive-only Commitment codec references exact Views already present in
+the decoded manifest, including repeated public identity-table Views. Unmapped
+commitments remain explicit. Invalid/forward references are rejected. Ordinary
+canonical serialization, transcript messages, roots, IDs and relation protocols
+are unchanged; the Model envelope owns this transport context. Nested Graph
+archive v14 is interpreted only within that enclosing archive context; its
+canonical v13 representation is restored before verification. The production
+Model reader admits v39 only; explicit research reads v38 for codec comparison.
+
+The research byte counter uses Graph's archive version constant, and measures
+disjoint categories including nested LayerNorm proofs. A reclassification of
+existing bytes is reported separately from actual transport savings. Historical
+reports and pinned readers remain reproducible. This is not completion of the
+outstanding human binding Review.

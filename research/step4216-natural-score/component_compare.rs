@@ -92,6 +92,7 @@ fn main() {
         extra: 1 << 55,
         shift: 37,
         cutoff,
+        range_chunk_bits: 0,
     };
     let ow = old::compute(
         old::Config {

@@ -22,6 +22,7 @@ pub enum Variant {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub rounding: rescale::Rounding,
+    pub range_strategy: range::strategy::Strategy,
     pub variant: Variant,
     pub source_fraction_bits: u8,
     pub input_fraction_bits: u8,
@@ -85,6 +86,7 @@ impl Config {
                 offset,
                 numerator_min: quotient_min * (1i64 << shift) - offset,
                 numerator_bits: width + shift,
+                range_strategy: self.range_strategy,
                 quotient_min,
                 quotient_bits: width,
             }
@@ -186,6 +188,24 @@ pub struct StaticTable {
     pub data: ProverData,
 }
 pub fn commit_table(b: &Backend, c: Config, t: &[i64]) -> Result<StaticTable, &'static str> {
+    commit_table_named(b, c, t, b"standalone-gelu-table")
+}
+pub fn collect_table(b: &Backend, c: Config, t: &[i64], source: &[u8]) -> Result<(), &'static str> {
+    c.validate_table(t)?;
+    if b.num_variables() != c.table_variables() {
+        return Err("GELU table backend");
+    }
+    let mut table: Vec<_> = t.iter().copied().map(range::signed).collect();
+    table.resize(1usize << b.num_variables(), Scalar::new(0));
+    b.register_ready(source, &[table])
+        .map_err(|_| "GELU table registration")
+}
+pub fn commit_table_named(
+    b: &Backend,
+    c: Config,
+    t: &[i64],
+    source: &[u8],
+) -> Result<StaticTable, &'static str> {
     c.validate_table(t)?;
     if b.num_variables() != c.table_variables() {
         return Err("GELU table backend");
@@ -193,8 +213,9 @@ pub fn commit_table(b: &Backend, c: Config, t: &[i64]) -> Result<StaticTable, &'
     let mut table: Vec<_> = t.iter().copied().map(range::signed).collect();
     table.resize(1 << b.num_variables(), Scalar::new(0));
     let (root, data) = b
-        .commit(&table, &mut b.context())
-        .map_err(|_| "GELU table commitment")?;
+        .commit_published_named(source, &[table])
+        .map_err(|_| "GELU table commitment")?
+        .remove(0);
     Ok(StaticTable { root, data })
 }
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -205,7 +226,7 @@ pub struct Proof {
     sign: projection::Proof,
     relu: product::Proof,
     links: Vec<affine::Proof>,
-    ranges: Vec<range::Proof>,
+    ranges: Vec<range::strategy::Proof>,
     tail: product::VirtualProof,
     lookup: lookup::HeterogeneousProof,
     output: av::Proof,
@@ -305,6 +326,10 @@ fn public_output(output: &[i64], claim: &Evaluation) -> Result<(), &'static str>
     }
     Ok(())
 }
+fn range_binding(scope: &[u8], index: usize, min: i64, width: u8) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(scope, b"gelu-range-v1", index as u64, min, width))
+        .map_err(|_| "GELU range binding")
+}
 fn ranges(c: Config, bits: u8) -> Result<Vec<(usize, i64, u8)>, &'static str> {
     Ok(vec![
         (INDEX, 0, bits),
@@ -335,29 +360,28 @@ pub fn prove_impl(
     if w.output.len() != 1 << b.num_variables() {
         return Err("GELU trace shape");
     }
-    let (rounded, rd) = rescale::commit_virtual(b, &w.rounded)?;
-    let (rounding, input_claim, shared) = rescale::prove_shared_bits(
+    let (rounded, rd) =
+        rescale::commit_virtual_named(b, &w.rounded, &witness_source(&scope, b"rounded")?)?;
+    let (rounding, input_claim, shared) = rescale::prove_shared_with_strategy(
         &GraphBoundary,
         b,
         c.rounding(),
+        c.range_strategy,
         &rounded,
         &rd,
         &w.rounded,
         &scope,
     )?;
-    let mut columns = Vec::new();
-    let mut data = Vec::new();
-    for v in &w.columns {
-        let (root, d) = b
-            .commit(
-                &v.iter().copied().map(range::signed).collect::<Vec<_>>(),
-                &mut b.context(),
-            )
-            .map_err(|_| "GELU column")?;
-        columns.push(root);
-        data.push(d);
-    }
-    let width = c.rounding().quotient_bits;
+    let values: Vec<_> = w
+        .columns
+        .iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let committed = b
+        .commit_ready_named(&witness_source(&scope, b"columns")?, &values)
+        .map_err(|_| "GELU columns")?;
+    let (columns, data): (Vec<_>, Vec<_>) = committed.into_iter().unzip();
+    let width = rescale::shared_bit_width(c.rounding(), c.range_strategy)?;
     let sign = range::bit_slice::prove(
         &GraphBoundary,
         b,
@@ -422,14 +446,15 @@ pub fn prove_impl(
                 "index-upper-range"
             };
             let _scope = zkie_core::metrics::Scope::new(label);
-            range::prove(
+            c.range_strategy.prove(
                 &GraphBoundary,
                 b,
                 &columns[i],
-                data[i].clone(),
+                &data[i],
                 &w.columns[i],
                 min,
                 width,
+                &range_binding(&scope, i, min, width)?,
             )
         })
         .collect::<Result<_, _>>()?;
@@ -540,15 +565,16 @@ pub fn verify_impl(
     if p.columns.len() != 5 || p.links.len() != 1 || p.ranges.len() != 3 {
         return Err("GELU relation count");
     }
-    let input = rescale::verify_shared_bits(
+    let input = rescale::verify_shared_with_strategy(
         &GraphBoundary,
         b,
         c.rounding(),
+        c.range_strategy,
         &p.rounded,
         &p.rounding,
         &scope,
     )?;
-    let width = c.rounding().quotient_bits;
+    let width = rescale::shared_bit_width(c.rounding(), c.range_strategy)?;
     range::bit_slice::verify(
         &GraphBoundary,
         b,
@@ -576,7 +602,15 @@ pub fn verify_impl(
         )?;
     }
     for ((i, min, width), rp) in ranges(c, bits)?.into_iter().zip(&p.ranges) {
-        range::verify(&GraphBoundary, b, &p.columns[i], min, width, rp)?;
+        c.range_strategy.verify(
+            &GraphBoundary,
+            b,
+            &p.columns[i],
+            min,
+            width,
+            rp,
+            &range_binding(&scope, i, min, width)?,
+        )?;
     }
     product::verify_virtual_right_offset(
         &GraphBoundary,
@@ -676,7 +710,8 @@ mod tests {
                 output_fraction_bits: 12,
                 cutoff: 5,
                 input_abs_bound: 1 << 53,
-                table_sha256: h.finalize().into(),
+                range_strategy: range::strategy::Strategy::Bits,
+            table_sha256: h.finalize().into(),
             },
             table,
         )
@@ -714,7 +749,12 @@ mod tests {
     }
     #[test]
     fn tensor_lookup_roundtrip_and_rejections() {
-        let (c, t) = fixture();
+        roundtrip(range::strategy::Strategy::Bits);
+        roundtrip(range::strategy::Strategy::Chunks16);
+    }
+    fn roundtrip(strategy: range::strategy::Strategy) {
+        let (mut c, t) = fixture();
+        c.range_strategy = strategy;
         let b = crate::test_support::backend(Parameters {
             version: 1,
             num_variables: 8,
@@ -751,6 +791,21 @@ mod tests {
             )
             .unwrap()
         );
+        let mut wrong_config = c;
+        wrong_config.range_strategy = match strategy {
+            range::strategy::Strategy::Bits => range::strategy::Strategy::Chunks16,
+            _ => range::strategy::Strategy::Bits,
+        };
+        assert!(verify(
+            &b,
+            &tb,
+            wrong_config,
+            &table.root,
+            &w.output,
+            b"gelu-component-test",
+            &p
+        )
+        .is_err());
         let mut wrong = w.output.clone();
         wrong[0] += 1;
         assert!(verify(&b, &tb, c, &table.root, &wrong, b"gelu-component-test", &p).is_err());
@@ -893,6 +948,7 @@ mod aligned_range_tests {
             output_fraction_bits: 14,
             cutoff: 5,
             input_abs_bound: 1_378_585_286_400,
+            range_strategy: range::strategy::Strategy::Bits,
             table_sha256: [0; 32],
         }
     }
@@ -935,4 +991,63 @@ mod aligned_range_tests {
         bigger.validate().unwrap();
         assert!(bigger.rounding().quotient_bits > r.quotient_bits);
     }
+}
+
+fn witness_source(scope: &[u8], role: &[u8]) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"gelu-native-witness-v1", scope, role))
+        .map_err(|_| "GELU witness identity")
+}
+/// Collect challenge-independent protocol witnesses from the saved integer trace.
+/// This performs no proof, sampling, commitment or upstream recomputation.
+pub fn collect_witnesses(
+    b: &Backend,
+    tb: &Backend,
+    c: Config,
+    w: &Trace,
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    let (scope, bits) = check(c, b, tb, binding)?;
+    let source = witness_source(&scope, b"rounded")?;
+    let values: Vec<_> = [&w.rounded.quotient, &w.rounded.remainder]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    b.register_ready(&source, &values)
+        .map_err(|_| "GELU rounded preparation")?;
+    rescale::register_shared_ranges(
+        b,
+        c.rounding(),
+        c.range_strategy,
+        &w.rounded,
+        &source,
+        &scope,
+    )?;
+    let source = witness_source(&scope, b"columns")?;
+    let values: Vec<_> = w
+        .columns
+        .iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    b.register_ready(&source, &values)
+        .map_err(|_| "GELU column preparation")?;
+    for (i, min, width) in ranges(c, bits)? {
+        c.range_strategy.register(
+            b,
+            &source,
+            i as u32,
+            &w.columns[i],
+            min,
+            width,
+            &range_binding(&scope, i, min, width)?,
+        )?;
+    }
+    lookup::register_multiplicity(
+        b,
+        tb,
+        &w.columns[INDEX]
+            .iter()
+            .map(|&x| usize::try_from(x).map_err(|_| "GELU index"))
+            .collect::<Result<Vec<_>, _>>()?,
+        &scope,
+    )
 }

@@ -27,6 +27,7 @@ fn rectangular_proof_emits_claims_for_original_operands() {
             min: 0,
             max: 1 << 20,
         },
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         value_range: Range {
             min: -(1 << 27),
             max: (1 << 27) - 1,

@@ -186,6 +186,10 @@ pub(super) fn build(
         ),
         ("c_extra".into(), Parameter::Signed(cfg.c_extra)),
         (
+            "range_chunk_bits".into(),
+            Parameter::Unsigned(cfg.range_chunk_bits as u64),
+        ),
+        (
             "exp_fraction".into(),
             Parameter::Unsigned(cfg.exp_fraction_bits as u64),
         ),

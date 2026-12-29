@@ -1,0 +1,42 @@
+{
+  "source_snapshot": "d016c65ab73966d718637dcd8765621bad705efc",
+  "model_unit": {
+    "passed": 15,
+    "failed": 0,
+    "ignored": 5
+  },
+  "graph_wire": {
+    "passed": 3,
+    "failed": 0
+  },
+  "python": {
+    "passed": 4,
+    "failed": 0
+  },
+  "saved_model_and_graph_roundtrip": "both archived v34 cases; exact bytes preserved",
+  "original500_manifest_and_integer_reference": "matched",
+  "samples": [
+    "original500",
+    "repeat500",
+    "window499",
+    "prefix488"
+  ],
+  "full_proof_rerun": false,
+  "new_independent_proof_replay": false,
+  "default_release_check": "passed",
+  "fmt": "passed",
+  "manager_lease": "zkie-step42176-census-20261229",
+  "lease_status": "RELEASED",
+  "release_confirmation": "manager confirmed no remaining task jobs; preserved evidence and tested instrumentation stash",
+  "binding_review": "unchanged; not performed",
+  "test_log_hashes": {
+    "model-unit.log": "6c00eac60af91fb3fe64115a50e9cb8ddcfd9d5fbe7f525313eca8c0d0e21c63",
+    "graph-wire-tests.log": "20e041e944856e850de2cd2c2cf6eb18ea22932401073f56d5cb389f95dcc8d8",
+    "default-check.log": "6a8456cad9b28fbbce17d41a97d029ad856ce8101fada2066f0f9d77a43f201e",
+    "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "python-tests-final.log": "e6ec182765cd965f2837d8eeaef5a64af48a104f245cd1a0b7281559194c57c1",
+    "wire-manifest.log": "a19a07569be9f15db681db49427de8cbe1f23eea397662208bba104f55311340",
+    "graph-census.log": "da4c2f44b3fd6fd06055314fe7e8128264fa5930bd4a6f58d09684df43923fb9",
+    "metadata-test.log": "4b032e2b9f4712b9e358e8f23d93e2284d3a098fa4932b55e7036a0b79fee059"
+  }
+}

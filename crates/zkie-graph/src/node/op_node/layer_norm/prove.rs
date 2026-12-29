@@ -8,7 +8,7 @@ impl LayerNorm {
         static_roots: &BTreeMap<String, zkie_core::pcs::whir::Commitment>,
         dynamic_data: &BTreeMap<String, zkie_core::pcs::whir::ProverData>,
         static_data: &BTreeMap<String, zkie_core::pcs::whir::ProverData>,
-        tables: &[std::collections::HashMap<Slot, Vec<zkie_core::pcs::whir::Scalar>>],
+        tables: &[crate::plan::runtime::ComputedTrace],
         expected: &[Vec<zkie_core::pcs::whir::Scalar>],
         drive: F,
     ) -> Result<(Vec<Vec<u8>>, Coverage), &'static str>
@@ -85,7 +85,7 @@ impl LayerNorm {
         static_roots: &BTreeMap<String, zkie_core::pcs::whir::Commitment>,
         dynamic_data: &BTreeMap<String, zkie_core::pcs::whir::ProverData>,
         static_data: &BTreeMap<String, zkie_core::pcs::whir::ProverData>,
-        tables: &[std::collections::HashMap<Slot, Vec<zkie_core::pcs::whir::Scalar>>],
+        tables: &[crate::plan::runtime::ComputedTrace],
         claims: &[Vec<
             crate::Claim<Vec<zkie_core::pcs::whir::Scalar>, zkie_core::pcs::whir::Scalar>,
         >],

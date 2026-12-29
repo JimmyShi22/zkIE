@@ -5,7 +5,7 @@ use crate::{
     protocols::sumcheck::mul_reduction, protocols::sumcheck::product_sumcheck,
     protocols::sumcheck::sumcheck, Transcript,
 };
-use p3_field::{Field, PrimeField64};
+use p3_field::Field;
 
 use crate::pcs::whir::{
     Backend, Commitment, Context, GoldilocksSumcheckField as F, Opening, ProverData, Scalar,
@@ -516,30 +516,28 @@ pub fn verify(
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct HeterogeneousProof {
     count_root: Commitment,
-    query_inverse_root: Commitment,
-    table_inverse_root: Commitment,
-    query: QueryInverse,
-    table: TableInverse,
-    total: Scalar,
-    sum: SumProof,
-    query_sum_open: Open,
-    product: ProductSum,
+    query: super::fraction_tree::Proof<Scalar>,
+    table: super::fraction_tree::Proof<Scalar>,
+    index: Open,
+    value: Open,
+    table_open: Open,
+    count: Open,
 }
-
 impl HeterogeneousProof {
     #[doc(hidden)]
     pub fn research_shift_query_value(&mut self, delta: Scalar) {
-        self.query.value.value += delta;
+        self.value.value += delta;
     }
     #[doc(hidden)]
     pub fn research_shift_count_value(&mut self, delta: Scalar) {
-        self.product.count.value += delta;
+        self.count.value += delta;
     }
     #[doc(hidden)]
     pub fn research_replace_count_root(&mut self, root: Commitment) {
         self.count_root = root;
     }
 }
+mod gkr;
 
 /// Prefix and endpoint metadata are verifier-owned and request-bound.
 pub struct TaggedStatement<'a> {
@@ -678,21 +676,6 @@ fn hetero_context(
     Ok(ctx)
 }
 
-fn bind_hetero_inverses(
-    backend: &Backend,
-    ctx: &mut Context,
-    query: &Commitment,
-    table: &Commitment,
-) -> Result<(), &'static str> {
-    backend
-        .bind_commitment(query, ctx)
-        .map_err(|_| "query inverse root")?;
-    backend
-        .bind_commitment(table, ctx)
-        .map_err(|_| "table inverse root")?;
-    Ok(())
-}
-
 /// The separate PCS backends must use matching security parameters and
 /// statement bindings, except for their domain dimensions.
 #[allow(clippy::too_many_arguments)]
@@ -764,240 +747,18 @@ fn prove_heterogeneous_inner(
     binding: &[u8],
     tag: Option<&TaggedWitness<'_>>,
 ) -> Result<(HeterogeneousProof, Option<Open>), &'static str> {
-    let _scope = crate::metrics::Scope::new("indexed-lookup");
-    if !query_backend.compatible_except_shape(table_backend) {
-        return Err("incompatible lookup backends");
-    }
-    let query_boundary = MeasuredBoundary {
-        inner: boundary,
-        query: true,
-    };
-    let table_boundary = MeasuredBoundary {
-        inner: boundary,
-        query: false,
-    };
-    let qn = query_backend.num_variables();
-    let tn = table_backend.num_variables();
-    let qlen = 1usize.checked_shl(qn as u32).ok_or("query shape")?;
-    let tlen = 1usize.checked_shl(tn as u32).ok_or("table shape")?;
-    if indices.len() != qlen
-        || values.len() != qlen
-        || table.len() != tlen
-        || indices.iter().any(|&i| i >= tlen)
-        || tag.is_some_and(|t| {
-            t.flag_values.len() != qlen || indices.iter().any(|&i| i >= t.statement.valid_length)
-        })
-    {
-        return Err("shape");
-    }
-    let index: Vec<_> = indices.iter().map(|&i| Scalar::new(i as u64)).collect();
-    let mut counts = vec![Scalar::new(0); tlen];
-    for &i in indices {
-        counts[i] += Scalar::new(1);
-    }
-    let (count_root, count_data) = {
-        let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupMultiplicityCommit);
-        table_backend
-            .commit(&counts, &mut table_backend.context())
-            .map_err(|_| "count commitment")?
-    };
-    let mut qc = hetero_context(
+    gkr::prove(
+        boundary,
         query_backend,
-        qn,
-        tn,
+        table_backend,
         roots,
-        &count_root,
+        data,
+        indices,
+        values,
+        table,
         binding,
-        tag.map(|t| &t.statement),
-    )?;
-    let beta = qc.challenge(b"pair-compression");
-    let (valid_challenge, endpoint_challenge) = if tag.is_some() {
-        (
-            qc.challenge(b"valid-tag-compression"),
-            qc.challenge(b"endpoint-tag-compression"),
-        )
-    } else {
-        (Scalar::new(0), Scalar::new(0))
-    };
-    let gamma = qc.challenge(b"inverse-shift");
-    let qden: Vec<_> = index
-        .iter()
-        .zip(values)
-        .enumerate()
-        .map(|(n, (i, v))| {
-            gamma
-                + *i
-                + beta * *v
-                + tag.map_or(Scalar::new(0), |t| {
-                    valid_challenge + endpoint_challenge * t.flag_values[n]
-                })
-        })
-        .collect();
-    let tden: Vec<_> = table
-        .iter()
-        .enumerate()
-        .map(|(i, v)| {
-            gamma
-                + Scalar::new(i as u64)
-                + beta * *v
-                + tag.map_or(Scalar::new(0), |t| {
-                    valid_challenge * Scalar::new(u64::from(i < t.statement.valid_length))
-                        + endpoint_challenge * Scalar::new(u64::from(i == t.statement.endpoint))
-                })
-        })
-        .collect();
-    let qinv = invert(&qden)?;
-    let tinv = invert(&tden)?;
-    let (query_inverse_root, query_inverse_data) = {
-        let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupQueryCommit);
-        query_backend
-            .commit(&qinv, &mut query_backend.context())
-            .map_err(|_| "query inverse")?
-    };
-    let (table_inverse_root, table_inverse_data) = {
-        let _guard = crate::metrics::Guard::new(crate::metrics::Event::LookupTableCommit);
-        table_backend
-            .commit(&tinv, &mut table_backend.context())
-            .map_err(|_| "table inverse")?
-    };
-    bind_hetero_inverses(
-        query_backend,
-        &mut qc,
-        &query_inverse_root,
-        &table_inverse_root,
-    )?;
-    let (reduction, inverse, index_open, value_open, flag_point) = boolean_product(
-        &query_boundary,
-        query_backend,
-        &mut qc,
-        &qinv,
-        &qden,
-        &query_inverse_root,
-        &query_inverse_data,
-        &roots.index,
-        &data.index,
-        OpeningRole::Dynamic,
-        Some((&roots.value, &data.value)),
-    )?;
-    let flag_open = if let Some(t) = tag {
-        Some(open(
-            &query_boundary,
-            query_backend,
-            OpeningRole::Dynamic,
-            t.statement.flag,
-            t.flag_data,
-            &flag_point,
-            &mut qc,
-        )?)
-    } else {
-        None
-    };
-    let query = QueryInverse {
-        reduction,
-        inverse,
-        index: index_open,
-        value: value_open.ok_or("value")?,
-    };
-    let (total, sum, sum_end) = sumcheck::prove::<F, Context>(&qinv, &mut qc).map_err(|_| "sum")?;
-    let query_sum_open = open(
-        &query_boundary,
-        query_backend,
-        OpeningRole::Dynamic,
-        &query_inverse_root,
-        &query_inverse_data,
-        &sum_end.point,
-        &mut qc,
-    )?;
-    if query_sum_open.value != sum_end.value {
-        return Err("sum opening");
-    }
-
-    let mut tc = hetero_context(
-        table_backend,
-        qn,
-        tn,
-        roots,
-        &count_root,
-        binding,
-        tag.map(|t| &t.statement),
-    )?;
-    let mut challenge_bytes = beta.as_canonical_u64().to_le_bytes().to_vec();
-    if tag.is_some() {
-        challenge_bytes.extend(valid_challenge.as_canonical_u64().to_le_bytes());
-        challenge_bytes.extend(endpoint_challenge.as_canonical_u64().to_le_bytes());
-    }
-    challenge_bytes.extend(gamma.as_canonical_u64().to_le_bytes());
-    tc.append(b"query-challenges", &challenge_bytes);
-    bind_hetero_inverses(
-        table_backend,
-        &mut tc,
-        &query_inverse_root,
-        &table_inverse_root,
-    )?;
-    tc.append(b"query-total", &total.as_canonical_u64().to_le_bytes());
-    let (reduction, inverse, table_open, _, _) = boolean_product(
-        &table_boundary,
-        table_backend,
-        &mut tc,
-        &tinv,
-        &tden,
-        &table_inverse_root,
-        &table_inverse_data,
-        &roots.table,
-        &data.table,
-        OpeningRole::Static,
-        None,
-    )?;
-    let table_proof = TableInverse {
-        reduction,
-        inverse,
-        table: table_open,
-    };
-    let (product_sum, reduction, end) =
-        product_sumcheck::prove::<F, Context>(&counts, &tinv, &mut tc)
-            .map_err(|_| "product sum")?;
-    if total != product_sum {
-        return Err("lookup multiset");
-    }
-    let count = open(
-        &table_boundary,
-        table_backend,
-        OpeningRole::Dynamic,
-        &count_root,
-        &count_data,
-        &end.claim.point,
-        &mut tc,
-    )?;
-    let inverse = open(
-        &table_boundary,
-        table_backend,
-        OpeningRole::Dynamic,
-        &table_inverse_root,
-        &table_inverse_data,
-        &end.claim.point,
-        &mut tc,
-    )?;
-    if count.value != end.left || inverse.value != end.right {
-        return Err("product opening");
-    }
-    Ok((
-        HeterogeneousProof {
-            count_root,
-            query_inverse_root,
-            table_inverse_root,
-            query,
-            table: table_proof,
-            total,
-            sum,
-            query_sum_open,
-            product: ProductSum {
-                reduction,
-                count,
-                inverse,
-            },
-        },
-        flag_open,
-    ))
+        tag,
+    )
 }
 
 pub fn verify_heterogeneous(
@@ -1055,201 +816,33 @@ fn verify_heterogeneous_inner(
     binding: &[u8],
     tag: Option<(&TaggedStatement<'_>, &Open)>,
 ) -> Result<(), &'static str> {
-    let _scope = crate::metrics::Scope::new("indexed-lookup");
-    if !query_backend.compatible_except_shape(table_backend) {
-        return Err("incompatible lookup backends");
-    }
-    let query_boundary = MeasuredBoundary {
-        inner: boundary,
-        query: true,
-    };
-    let table_boundary = MeasuredBoundary {
-        inner: boundary,
-        query: false,
-    };
-    let qn = query_backend.num_variables();
-    let tn = table_backend.num_variables();
-    let mut qc = hetero_context(
+    gkr::verify(
+        boundary,
         query_backend,
-        qn,
-        tn,
+        table_backend,
         roots,
-        &proof.count_root,
+        proof,
         binding,
-        tag.map(|t| t.0),
-    )?;
-    let beta = qc.challenge(b"pair-compression");
-    let (valid_challenge, endpoint_challenge) = if tag.is_some() {
-        (
-            qc.challenge(b"valid-tag-compression"),
-            qc.challenge(b"endpoint-tag-compression"),
-        )
-    } else {
-        (Scalar::new(0), Scalar::new(0))
-    };
-    let gamma = qc.challenge(b"inverse-shift");
-    bind_hetero_inverses(
-        query_backend,
-        &mut qc,
-        &proof.query_inverse_root,
-        &proof.table_inverse_root,
-    )?;
-    let r = point(&mut qc, b"inverse-check-point", qn);
-    let end =
-        mul_reduction::verify::<F, Context>(&r, &Scalar::new(1), &proof.query.reduction, &mut qc)
-            .map_err(|_| "query reduction")?;
-    check(
-        &query_boundary,
-        query_backend,
-        OpeningRole::Dynamic,
-        &proof.query_inverse_root,
-        &end.point,
-        &proof.query.inverse,
-        &mut qc,
-    )?;
-    check(
-        &query_boundary,
-        query_backend,
-        OpeningRole::Dynamic,
-        &roots.index,
-        &end.point,
-        &proof.query.index,
-        &mut qc,
-    )?;
-    check(
-        &query_boundary,
-        query_backend,
-        OpeningRole::Dynamic,
-        &roots.value,
-        &end.point,
-        &proof.query.value,
-        &mut qc,
-    )?;
-    let flag_value = if let Some((t, flag)) = tag {
-        check(
-            &query_boundary,
-            query_backend,
-            OpeningRole::Dynamic,
-            t.flag,
-            &end.point,
-            flag,
-            &mut qc,
-        )?;
-        valid_challenge + endpoint_challenge * flag.value
-    } else {
-        Scalar::new(0)
-    };
-    if end.claim
-        != end.weight
-            * proof.query.inverse.value
-            * (gamma + proof.query.index.value + beta * proof.query.value.value + flag_value)
-    {
-        return Err("query relation");
-    }
-    let end =
-        sumcheck::verify::<F, Context>(qn, &proof.total, &proof.sum, &mut qc).map_err(|_| "sum")?;
-    check(
-        &query_boundary,
-        query_backend,
-        OpeningRole::Dynamic,
-        &proof.query_inverse_root,
-        &end.point,
-        &proof.query_sum_open,
-        &mut qc,
-    )?;
-    if end.value != proof.query_sum_open.value {
-        return Err("sum terminal");
-    }
+        tag,
+    )
+}
 
-    let mut tc = hetero_context(
-        table_backend,
-        qn,
-        tn,
-        roots,
-        &proof.count_root,
-        binding,
-        tag.map(|t| t.0),
-    )?;
-    let mut challenge_bytes = beta.as_canonical_u64().to_le_bytes().to_vec();
-    if tag.is_some() {
-        challenge_bytes.extend(valid_challenge.as_canonical_u64().to_le_bytes());
-        challenge_bytes.extend(endpoint_challenge.as_canonical_u64().to_le_bytes());
+/// Register the challenge-independent histogram using a unique frozen lookup
+/// instance binding. Equal bytes from different lookup instances remain distinct.
+pub fn register_multiplicity(
+    qb: &Backend,
+    tb: &Backend,
+    indices: &[usize],
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    if !qb.compatible_except_shape(tb) || indices.len() != 1usize << qb.num_variables() {
+        return Err("lookup preparation shape");
     }
-    challenge_bytes.extend(gamma.as_canonical_u64().to_le_bytes());
-    tc.append(b"query-challenges", &challenge_bytes);
-    bind_hetero_inverses(
-        table_backend,
-        &mut tc,
-        &proof.query_inverse_root,
-        &proof.table_inverse_root,
-    )?;
-    tc.append(
-        b"query-total",
-        &proof.total.as_canonical_u64().to_le_bytes(),
-    );
-    let r = point(&mut tc, b"inverse-check-point", tn);
-    let end =
-        mul_reduction::verify::<F, Context>(&r, &Scalar::new(1), &proof.table.reduction, &mut tc)
-            .map_err(|_| "table reduction")?;
-    check(
-        &table_boundary,
-        table_backend,
-        OpeningRole::Dynamic,
-        &proof.table_inverse_root,
-        &end.point,
-        &proof.table.inverse,
-        &mut tc,
-    )?;
-    check(
-        &table_boundary,
-        table_backend,
-        OpeningRole::Static,
-        &roots.table,
-        &end.point,
-        &proof.table.table,
-        &mut tc,
-    )?;
-    let table_tag = if let Some((t, _)) = tag {
-        let prefix = crate::protocols::tensor::public::evaluate(&end.point, |i| {
-            Scalar::new(u64::from(i < t.valid_length))
-        })?;
-        let marker = crate::protocols::tensor::public::evaluate(&end.point, |i| {
-            Scalar::new(u64::from(i == t.endpoint))
-        })?;
-        valid_challenge * prefix + endpoint_challenge * marker
-    } else {
-        Scalar::new(0)
-    };
-    if end.claim
-        != end.weight
-            * proof.table.inverse.value
-            * (gamma + index_eval(&end.point) + beta * proof.table.table.value + table_tag)
-    {
-        return Err("table relation");
+    let mut counts = vec![Scalar::new(0); 1usize << tb.num_variables()];
+    for &i in indices {
+        *counts.get_mut(i).ok_or("lookup preparation index")? += Scalar::new(1);
     }
-    let end =
-        product_sumcheck::verify::<F, Context>(tn, &proof.total, &proof.product.reduction, &mut tc)
-            .map_err(|_| "product sum")?;
-    check(
-        &table_boundary,
-        table_backend,
-        OpeningRole::Dynamic,
-        &proof.count_root,
-        &end.point,
-        &proof.product.count,
-        &mut tc,
-    )?;
-    check(
-        &table_boundary,
-        table_backend,
-        OpeningRole::Dynamic,
-        &proof.table_inverse_root,
-        &end.point,
-        &proof.product.inverse,
-        &mut tc,
-    )?;
-    if end.product != proof.product.count.value * proof.product.inverse.value {
-        return Err("product terminal");
-    }
-    Ok(())
+    let source = gkr::multiplicity_source(binding, qb.num_variables(), tb.num_variables())?;
+    tb.register_ready(&source, &[counts])
+        .map_err(|_| "lookup preparation")
 }

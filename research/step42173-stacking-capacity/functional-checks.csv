@@ -1,0 +1,35 @@
+case,check
+final512-90-17,gelu_independent_reference_equal=1572864
+final512-90-17,stage_reference_equal=ln1 elements=393216
+final512-90-17,stage_reference_equal=qkv elements=1179648
+final512-90-17,stage_reference_equal=score elements=3145728
+final512-90-17,stage_reference_equal=probability elements=3145728
+final512-90-17,stage_reference_equal=context elements=393216
+final512-90-17,stage_reference_equal=residual elements=393216
+final512-90-17,stage_reference_equal=shared-q12 elements=393216
+final512-90-17,stage_reference_equal=ln2-q12 elements=393216
+final512-90-17,stage_reference_equal=fc-q24 elements=1572864
+final512-90-17,stage_reference_equal=projection-q26 elements=393216
+final512-90-17,stage_reference_equal=mlp-q12 elements=393216
+final512-90-17,"block_io_contract=IoContract { tokens: 512, features: 768, input_fraction_bits: 12, output_fraction_bits: 12, input_min: -32768, input_max: 32767, output_min: -210054178464, output_max: 210054178464 } static_entails_next_input=false observed_min=-312504 observed_max=448203 sample_fits_next_input=false"
+final512-90-17,proof_mutation_controls=41
+final512-90-17,exp_clip_instance_binding=rejected
+final512-90-17,selected_ln2_controls_wrong_weights_config_and_existing_negative_controls=rejected
+final512-90-17,pcs_parameter_binding_controls=2 rejected
+final64-90-17,gelu_independent_reference_equal=196608
+final64-90-17,stage_reference_equal=ln1 elements=49152
+final64-90-17,stage_reference_equal=qkv elements=147456
+final64-90-17,stage_reference_equal=score elements=49152
+final64-90-17,stage_reference_equal=probability elements=49152
+final64-90-17,stage_reference_equal=context elements=49152
+final64-90-17,stage_reference_equal=residual elements=49152
+final64-90-17,stage_reference_equal=shared-q12 elements=49152
+final64-90-17,stage_reference_equal=ln2-q12 elements=49152
+final64-90-17,stage_reference_equal=fc-q24 elements=196608
+final64-90-17,stage_reference_equal=projection-q26 elements=49152
+final64-90-17,stage_reference_equal=mlp-q12 elements=49152
+final64-90-17,"block_io_contract=IoContract { tokens: 64, features: 768, input_fraction_bits: 12, output_fraction_bits: 12, input_min: -32768, input_max: 32767, output_min: -210054178464, output_max: 210054178464 } static_entails_next_input=false observed_min=-288922 observed_max=436870 sample_fits_next_input=false"
+final64-90-17,proof_mutation_controls=41
+final64-90-17,exp_clip_instance_binding=rejected
+final64-90-17,selected_ln2_controls_wrong_weights_config_and_existing_negative_controls=rejected
+final64-90-17,pcs_parameter_binding_controls=2 rejected

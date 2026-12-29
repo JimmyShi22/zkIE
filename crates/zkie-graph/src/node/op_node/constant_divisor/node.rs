@@ -79,10 +79,9 @@ impl Relation for ConstantDivisor {
             .map(to_signed)
             .collect();
         let w = core::compute(&n, self.config)?;
-        s.output(
-            self.out,
-            w.quotient.iter().copied().map(signed_field).collect(),
-        )
+        let output = w.quotient.iter().copied().map(signed_field).collect();
+        s.remember_witness(self.out, w.into_prepared(self.config)?)?;
+        s.output(self.out, output)
     }
     fn prove(&self, s: &mut State<'_>) -> Result<Item, &'static str> {
         let claim = s.take(self.out)?;
@@ -103,7 +102,11 @@ impl Relation for ConstantDivisor {
             return Err("constant floor output");
         }
         let b = s.backend;
-        let (roots, data) = core::commit(b, &w)?;
+        let (roots, data) = if let Some(source) = s.witness_source(self.out)? {
+            core::commit_named(b, &w, &source)?
+        } else {
+            core::commit(b, &w)?
+        };
         let component = core::prove(&GraphBoundary, b, self.config, &roots, &data, &w)?;
         let ctx = s.transcript()?;
         for root in [&roots.numerator, &roots.quotient] {

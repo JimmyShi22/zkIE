@@ -32,13 +32,14 @@ impl Component {
         crate::config::validate_layer_norm(config, 768)?;
         let target = u8::try_from(config.fx).map_err(|_| "ln2 precision")?;
         let min = crate::config::input_min(config);
-        let rescale = rescale::Config::new(
+        let mut rescale = rescale::Config::new(
             residual_fraction_bits,
             target,
             min,
             crate::config::input_width(config),
             rounding,
         )?;
+        rescale.range_strategy = config.range_strategy;
         let lanes = tokens.checked_mul(256).ok_or("ln2 shape")?;
         if !lanes.is_power_of_two() {
             return Err("ln2 shape");
@@ -51,6 +52,7 @@ impl Component {
         };
         let mut inner =
             layer_norm::LayerNormComponent::new(gamma, beta.clone(), params, config, tokens)?;
+        inner.static_role = "ln2";
         inner.set_execution_resources(resources);
         inner.enable_virtual_inputs()?;
         Ok(Self {
@@ -85,6 +87,7 @@ impl Component {
             self.tokens,
             dag,
         )?;
+        self.inner.static_role = "ln2";
         self.inner.set_execution_resources(resources);
         self.inner.enable_virtual_inputs()?;
         Ok(())
@@ -339,6 +342,26 @@ impl Component {
             &[],
             source_node,
         )
+    }
+    pub(crate) fn collect_witnesses(
+        &self,
+        w: &Witness,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        let backend = self.inner.terminal_backend("x0")?;
+        if w.conversions.len() != self.inner.layout().chunks {
+            return Err("LN2 conversion trace");
+        }
+        for (chunk, conversion) in w.conversions.iter().enumerate() {
+            rescale::collect_witnesses(
+                &backend,
+                self.rescale,
+                conversion,
+                &linked::chunk_binding(binding, chunk)?,
+            )?;
+        }
+        self.inner.collect_witnesses(&w.inner)?;
+        Ok(())
     }
     pub(crate) fn prove_claims_with_skip(
         &self,

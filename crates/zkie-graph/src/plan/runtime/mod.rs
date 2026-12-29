@@ -19,8 +19,8 @@ use crate::node::{DeferredTerminal, NativeTerminal, PublicConstant, StaticTermin
 pub(crate) use state::{bind_pair, bind_slot, eval, C};
 pub use state::{Item, Relation, State, Witness};
 mod execution;
-pub use execution::ComputeState;
 pub(crate) use execution::{Adapter, BatchedProof, ComputeNode, Skipped};
+pub use execution::{ComputeState, ComputedTrace};
 mod plan;
 use crate::claim::serialization;
 pub use plan::Plan;

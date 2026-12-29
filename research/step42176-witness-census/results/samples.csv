@@ -1,0 +1,5 @@
+sample,polynomials,elements,registration_calls,repeat_registrations,zero_columns,one_columns,constant_columns,whole_equal_columns,whole_unique_elements,chunk_unique_elements,same_ordinal_as_baseline
+original500,626,675955712,133,0,53,1,56,122,567592448,395642368,0
+prefix488,626,675955712,133,0,53,1,56,122,567592448,385377792,78
+repeat500,626,675955712,133,0,53,1,56,122,567592448,395642368,626
+window499,626,675955712,133,0,55,1,58,126,564444672,395730432,63

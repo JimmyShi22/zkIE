@@ -1,0 +1,26 @@
+[
+  {
+    "case": "final512-parallel-cap27-90-25",
+    "commit": "21f8d2238cc828e8613563556c1a094ac3e0ef30",
+    "tree": "588e6b1386fe529049766bba5cc543e8e63a4192",
+    "status": ""
+  },
+  {
+    "case": "final512-parallel-cap28-90-26",
+    "commit": "21f8d2238cc828e8613563556c1a094ac3e0ef30",
+    "tree": "588e6b1386fe529049766bba5cc543e8e63a4192",
+    "status": ""
+  },
+  {
+    "case": "final512-parallel-cap29-90-27",
+    "commit": "21f8d2238cc828e8613563556c1a094ac3e0ef30",
+    "tree": "588e6b1386fe529049766bba5cc543e8e63a4192",
+    "status": ""
+  },
+  {
+    "case": "final512-parallel-cap30-90-28",
+    "commit": "21f8d2238cc828e8613563556c1a094ac3e0ef30",
+    "tree": "588e6b1386fe529049766bba5cc543e8e63a4192",
+    "status": ""
+  }
+]

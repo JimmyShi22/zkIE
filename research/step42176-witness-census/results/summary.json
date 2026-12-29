@@ -1,0 +1,44 @@
+{
+  "census": {
+    "polynomials": 626,
+    "elements": 675955712,
+    "canonical_bytes": 5407645696,
+    "registration_events": 133
+  },
+  "wire": [
+    {
+      "case": "cap26",
+      "proof_bytes": 3867994,
+      "known_dynamic_view_occurrences": 628,
+      "known_dynamic_view_bytes": 988788,
+      "root_bytes_in_these_views": 45216,
+      "option_bytes_in_these_views": 628,
+      "table_index_bytes_in_these_views": 5024,
+      "shape_occurrences": 639,
+      "unique_shape_vectors": 5,
+      "measured_shape_bytes": 948024,
+      "offline_dictionary_and_u32_refs_bytes": 8820,
+      "offline_shape_only_saving": 939204,
+      "offline_shape_only_proof_bytes": 2928790,
+      "unclassified_bytes": 2879206,
+      "status": "layout-only byte simulation, no replacement proof or equivalence claim"
+    },
+    {
+      "case": "cap30",
+      "proof_bytes": 7786719,
+      "known_dynamic_view_occurrences": 628,
+      "known_dynamic_view_bytes": 6345940,
+      "root_bytes_in_these_views": 45216,
+      "option_bytes_in_these_views": 628,
+      "table_index_bytes_in_these_views": 5024,
+      "shape_occurrences": 629,
+      "unique_shape_vectors": 1,
+      "measured_shape_bytes": 6305096,
+      "offline_dictionary_and_u32_refs_bytes": 12556,
+      "offline_shape_only_saving": 6292540,
+      "offline_shape_only_proof_bytes": 1494179,
+      "unclassified_bytes": 1440779,
+      "status": "layout-only byte simulation, no replacement proof or equivalence claim"
+    }
+  ]
+}

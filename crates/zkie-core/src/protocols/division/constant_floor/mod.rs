@@ -37,6 +37,7 @@ pub struct Config {
     pub shift: u8,
     pub numerator_min: i64,
     pub numerator_bits: u8,
+    pub range_strategy: range::strategy::Strategy,
     pub quotient_min: i64,
     pub quotient_bits: u8,
 }
@@ -93,7 +94,7 @@ pub struct Witness {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
-    ranges: Vec<range::Proof>,
+    ranges: Vec<range::strategy::Proof>,
     equation: affine::Proof,
 }
 fn version(b: &Backend) -> affine::Version {
@@ -164,13 +165,14 @@ pub fn commit(b: &Backend, w: &Witness) -> Result<(Roots, Data), &'static str> {
         },
     ))
 }
-pub fn prove(
+pub fn prove_named(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     cfg: Config,
     r: &Roots,
     d: &Data,
     w: &Witness,
+    source: &[u8],
 ) -> Result<Proof, &'static str> {
     let _scope = crate::metrics::Scope::new("rescale");
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::FloorProve);
@@ -182,6 +184,7 @@ pub fn prove(
     let mut cols = Vec::new();
     if !cfg.numerator_range_implied()? {
         cols.push((
+            0,
             &r.numerator,
             &d.numerator,
             &w.numerator,
@@ -190,17 +193,27 @@ pub fn prove(
         ));
     }
     cols.push((
+        1,
         &r.quotient,
         &d.quotient,
         &w.quotient,
         cfg.quotient_min,
         cfg.quotient_bits,
     ));
-    cols.push((&r.remainder, &d.remainder, &w.remainder, 0, cfg.shift));
+    cols.push((2, &r.remainder, &d.remainder, &w.remainder, 0, cfg.shift));
     let ranges = cols
         .into_iter()
-        .map(|(root, data, values, min, bits)| {
-            range::prove(boundary, b, root, data.clone(), values, min, bits)
+        .map(|(part, root, data, values, min, bits)| {
+            cfg.range_strategy.prove(
+                boundary,
+                b,
+                root,
+                data,
+                values,
+                min,
+                bits,
+                &range::strategy::column_binding(source, part, min, bits)?,
+            )
         })
         .collect::<Result<Vec<_>, _>>()?;
     let equation = affine::prove(
@@ -212,12 +225,13 @@ pub fn prove(
     )?;
     Ok(Proof { ranges, equation })
 }
-pub fn verify(
+pub fn verify_named(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     cfg: Config,
     r: &Roots,
     p: &Proof,
+    source: &[u8],
 ) -> Result<(), &'static str> {
     let _scope = crate::metrics::Scope::new("rescale");
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::FloorVerify);
@@ -226,18 +240,45 @@ pub fn verify(
     // Three-range proofs are the original format and remain accepted. A
     // two-range proof is valid only when the checked bounds imply the third.
     match p.ranges.len() {
-        3 => cols.push((&r.numerator, cfg.numerator_min, cfg.numerator_bits)),
+        3 => cols.push((0, &r.numerator, cfg.numerator_min, cfg.numerator_bits)),
         2 if cfg.numerator_range_implied()? => {}
         _ => return Err("shape"),
     }
-    cols.push((&r.quotient, cfg.quotient_min, cfg.quotient_bits));
-    cols.push((&r.remainder, 0, cfg.shift));
-    for ((root, min, bits), proof) in cols.into_iter().zip(&p.ranges) {
-        range::verify(boundary, b, root, min, bits, proof)?;
+    cols.push((1, &r.quotient, cfg.quotient_min, cfg.quotient_bits));
+    cols.push((2, &r.remainder, 0, cfg.shift));
+    for ((part, root, min, bits), proof) in cols.into_iter().zip(&p.ranges) {
+        cfg.range_strategy.verify(
+            boundary,
+            b,
+            root,
+            min,
+            bits,
+            proof,
+            &range::strategy::column_binding(source, part, min, bits)?,
+        )?;
     }
     affine::verify(boundary, version(b), b, &statement(r, cfg), &p.equation)
 }
 
+pub fn prove(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &Roots,
+    d: &Data,
+    w: &Witness,
+) -> Result<Proof, &'static str> {
+    prove_named(boundary, b, c, r, d, w, b"standalone-rescale")
+}
+pub fn verify(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &Roots,
+    p: &Proof,
+) -> Result<(), &'static str> {
+    verify_named(boundary, b, c, r, p, b"standalone-rescale")
+}
 /// Floor relation with an uncommitted numerator. The returned numerator claim
 /// must be closed by its producer; quotient and remainder remain committed.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -500,22 +541,74 @@ pub fn verify_virtual_shared_range(
 
 pub mod virtual_output;
 
+#[derive(serde::Serialize, serde::Deserialize)]
+enum SharedQuotientProof {
+    Bits(range::Proof),
+    Chunks(range::chunked::Proof),
+}
+fn shared_chunk_config(c: Config) -> range::chunked::Config {
+    range::chunked::Config {
+        minimum: c.quotient_min,
+        width: c.quotient_bits,
+        chunk_bits: 16,
+        retain_top_bits: true,
+    }
+}
+pub fn shared_bit_width(
+    c: Config,
+    strategy: range::strategy::Strategy,
+) -> Result<u8, &'static str> {
+    match strategy {
+        range::strategy::Strategy::Bits => Ok(c.quotient_bits),
+        range::strategy::Strategy::Chunks16 => shared_chunk_config(c).top_width(),
+    }
+}
+pub fn register_shared_ranges(
+    b: &Backend,
+    c: Config,
+    strategy: range::strategy::Strategy,
+    w: &Witness,
+    source: &[u8],
+    base: &[u8],
+) -> Result<(), &'static str> {
+    let scope = virtual_scope(c, base)?;
+    match strategy {
+        range::strategy::Strategy::Bits => range::register_prepared_bits(
+            b,
+            source,
+            0,
+            &w.quotient,
+            c.quotient_min,
+            c.quotient_bits,
+        )?,
+        range::strategy::Strategy::Chunks16 => {
+            range::chunked::register(b, shared_chunk_config(c), &w.quotient, &scope)?
+        }
+    };
+    strategy.register(b, source, 1, &w.remainder, 0, c.shift, &scope)
+}
 /// A committed quotient range whose authenticated bit tensors can be reused.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct SharedProof {
-    quotient_range: range::Proof,
-    remainder_range: range::Proof,
+    quotient_range: SharedQuotientProof,
+    remainder_range: range::strategy::Proof,
     equation: crate::protocols::arithmetic::affine_broadcast::Proof,
 }
 impl SharedProof {
     pub fn quotient_bits(&self) -> &[Commitment] {
-        self.quotient_range.bit_roots()
+        match &self.quotient_range {
+            SharedQuotientProof::Bits(p) => p.bit_roots(),
+            SharedQuotientProof::Chunks(p) => {
+                p.top_bits().expect("validated retained bits").bit_roots()
+            }
+        }
     }
 }
-pub fn prove_shared_bits(
+pub fn prove_shared_with_strategy(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     c: Config,
+    strategy: range::strategy::Strategy,
     r: &VirtualRoots,
     d: &VirtualData,
     w: &Witness,
@@ -530,21 +623,41 @@ pub fn prove_shared_bits(
 > {
     let _scope = crate::metrics::Scope::new("rescale");
     let scope = virtual_scope(c, base)?;
-    let (quotient_range, bits) = range::prove_shared_bound(
-        boundary,
-        b,
-        &r.quotient,
-        d.quotient.clone(),
-        &w.quotient,
-        c.quotient_min,
-        c.quotient_bits,
-        &scope,
-    )?;
-    let remainder_range = range::prove_bound(
+    let (quotient_range, bits) = match strategy {
+        range::strategy::Strategy::Bits => {
+            let (p, w) = range::prove_shared_bound(
+                boundary,
+                b,
+                &r.quotient,
+                d.quotient.clone(),
+                &w.quotient,
+                c.quotient_min,
+                c.quotient_bits,
+                &scope,
+            )?;
+            (SharedQuotientProof::Bits(p), w)
+        }
+        range::strategy::Strategy::Chunks16 => {
+            let (p, w) = range::chunked::prove(
+                boundary,
+                b,
+                shared_chunk_config(c),
+                &r.quotient,
+                &d.quotient,
+                &w.quotient,
+                &scope,
+            )?;
+            (
+                SharedQuotientProof::Chunks(p),
+                w.ok_or("missing quotient sign bits")?,
+            )
+        }
+    };
+    let remainder_range = strategy.prove(
         boundary,
         b,
         &r.remainder,
-        d.remainder.clone(),
+        &d.remainder,
         &w.remainder,
         0,
         c.shift,
@@ -568,26 +681,33 @@ pub fn prove_shared_bits(
         bits,
     ))
 }
-pub fn verify_shared_bits(
+pub fn verify_shared_with_strategy(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     c: Config,
+    strategy: range::strategy::Strategy,
     r: &VirtualRoots,
     p: &SharedProof,
     base: &[u8],
 ) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
     let _scope = crate::metrics::Scope::new("rescale");
     let scope = virtual_scope(c, base)?;
-    range::verify_bound(
-        boundary,
-        b,
-        &r.quotient,
-        c.quotient_min,
-        c.quotient_bits,
-        &p.quotient_range,
-        &scope,
-    )?;
-    range::verify_bound(
+    match (strategy, &p.quotient_range) {
+        (range::strategy::Strategy::Bits, SharedQuotientProof::Bits(p)) => range::verify_bound(
+            boundary,
+            b,
+            &r.quotient,
+            c.quotient_min,
+            c.quotient_bits,
+            p,
+            &scope,
+        )?,
+        (range::strategy::Strategy::Chunks16, SharedQuotientProof::Chunks(p)) => {
+            range::chunked::verify(boundary, b, shared_chunk_config(c), &r.quotient, p, &scope)?
+        }
+        _ => return Err("quotient range representation"),
+    }
+    strategy.verify(
         boundary,
         b,
         &r.remainder,
@@ -604,4 +724,118 @@ pub fn verify_shared_bits(
         &scope,
         Scalar::new(1),
     )
+}
+
+pub fn prove_shared_bits(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &VirtualRoots,
+    d: &VirtualData,
+    w: &Witness,
+    base: &[u8],
+) -> Result<
+    (
+        SharedProof,
+        crate::protocols::multipoint::Evaluation,
+        range::SharedBitWitness,
+    ),
+    &'static str,
+> {
+    prove_shared_with_strategy(
+        boundary,
+        b,
+        c,
+        range::strategy::Strategy::Bits,
+        r,
+        d,
+        w,
+        base,
+    )
+}
+pub fn verify_shared_bits(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &VirtualRoots,
+    p: &SharedProof,
+    base: &[u8],
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    verify_shared_with_strategy(boundary, b, c, range::strategy::Strategy::Bits, r, p, base)
+}
+/// Identified variant for forward-collected quotient/remainder columns.
+pub fn commit_virtual_named(
+    b: &Backend,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(VirtualRoots, VirtualData), &'static str> {
+    let values: Vec<_> = [&w.quotient, &w.remainder]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let mut views = b
+        .commit_ready_named(source, &values)
+        .map_err(|_| "rescale named commitment")?
+        .into_iter();
+    let (quotient, qd) = views.next().ok_or("rescale quotient")?;
+    let (remainder, rd) = views.next().ok_or("rescale remainder")?;
+    Ok((
+        VirtualRoots {
+            quotient,
+            remainder,
+        },
+        VirtualData {
+            quotient: qd,
+            remainder: rd,
+        },
+    ))
+}
+
+pub fn commit_named(
+    b: &Backend,
+    w: &Witness,
+    source: &[u8],
+) -> Result<(Roots, Data), &'static str> {
+    let columns: Vec<_> = [&w.numerator, &w.quotient, &w.remainder]
+        .into_iter()
+        .map(|v| v.iter().copied().map(range::signed).collect())
+        .collect();
+    let mut views = b
+        .commit_ready_named(source, &columns)
+        .map_err(|_| "named division commit")?
+        .into_iter();
+    let (numerator, numerator_data) = views.next().ok_or("division columns")?;
+    let (quotient, quotient_data) = views.next().ok_or("division columns")?;
+    let (remainder, remainder_data) = views.next().ok_or("division columns")?;
+    Ok((
+        Roots {
+            numerator,
+            quotient,
+            remainder,
+        },
+        Data {
+            numerator: numerator_data,
+            quotient: quotient_data,
+            remainder: remainder_data,
+        },
+    ))
+}
+impl Witness {
+    pub fn into_prepared(
+        self,
+        c: Config,
+    ) -> Result<crate::pcs::witness::IntegerColumns, &'static str> {
+        c.validate()?;
+        let mut ranges = vec![];
+        if !c.numerator_range_implied()? {
+            ranges.push((0, c.numerator_min, c.numerator_bits));
+        }
+        ranges.push((1, c.quotient_min, c.quotient_bits));
+        ranges.push((2, 0, c.shift));
+        Ok(crate::pcs::witness::IntegerColumns {
+            range_strategy: c.range_strategy,
+            columns: vec![self.numerator, self.quotient, self.remainder],
+            ranges,
+        })
+    }
 }

@@ -367,3 +367,12 @@ pub fn verify_evaluation(
     }
     Ok(())
 }
+
+#[cfg(feature = "research-test-hooks")]
+impl Proof {
+    pub fn research_shift_value(&mut self, index: usize, delta: Scalar) {
+        if let Some(v) = self.values.get_mut(index) {
+            *v += delta;
+        }
+    }
+}

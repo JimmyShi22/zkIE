@@ -7,6 +7,7 @@ models, while `models/gpt2-124m-block` is the real-input implementation.
 
 | Area | Records and status |
 | --- | --- |
+| Step 4.2.17.2 | `step42172-logup-global`: native LogUp GKR, global static/request witness collection, cap/component studies and four-case Model acceptance; performance/memory tradeoffs remain subject to Review. |
 | Early Softmax, EXP, interval and calibration | `softmax-*`, `interval-*`, `gpt2-*`: historical numerical studies. |
 | Step 4.1 and framework engineering | `step41-*`, `step411-*` through `step414-*`: archived POCs and refactoring evidence. |
 | Real LN1, QKV and attention score | `step421-*`, `step422-*`, `step423-*`: historical real-model milestones and reports. |
@@ -57,3 +58,15 @@ report.
 - [Step 4.2.16: Score and Softmax range composition](step4216-score-softmax-range/REPORT.md):
   retained Score contract; joint clipped rescale, real T64/T512 acceptance,
   exact output compatibility and versioned proof format.
+
+- [Step 4.2.17 PCS Engine candidate](step4217-pcs-engine/REPORT.md): native stacking/multipoint opening, four real cases, compatibility and memory/performance tradeoffs; draft for review.
+
+- [Step4.2.17.1 PCS request aggregation](step42171-global-pcs/REPORT.md): versioned evaluation receipts, configurable stacking, old immediate-opening attribution and four-case comparison. Candidate for review; global legacy logical-ID migration and cross-call commitment readiness remain partial. Prior Step4.2.17 and PR55 evidence are retained.
+
+- [Step 4.2.17.3 stacking capacity](step42173-stacking-capacity/REPORT.md): actual90/17 backend limit, progressive trace components and cap26 full Model/replay acceptance; default policy unchanged, larger rejected domains preserved.
+
+- [Step 4.2.17.4 fixed capacity/PoW and native grinding](step42174-capacity-pow/REPORT.md): serial baseline preserved, feature-isolated native PCS grinding, four explicit capacity/PoW experiments, full Model/replay evidence and measured tradeoffs; defaults unchanged.
+
+- [Step 4.2.17.11 proof metadata](step421711-metadata/REPORT.md): corrected nested Graph byte classification, v39 manifest/View transport, exact canonical round trip, one L500/T512 full Model and independent replay; human binding Review remains separate.
+
+- [Step 4.2.18 full-model numeric census](step4218-numeric-census/REPORT.md): real 12-layer GPT-2, embedding/tied head, nine length/type cases, exact Block0 reference check, observed versus static ranges; research only, no multilayer proof.

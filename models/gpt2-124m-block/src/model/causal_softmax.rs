@@ -142,6 +142,26 @@ impl<'a> std::ops::Deref for View<'a> {
     }
 }
 impl<'a> View<'a> {
+    pub(crate) fn collect_witnesses(
+        &self,
+        w: &Witness,
+        valid: usize,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        self.score.collect_witnesses(&w.score, binding)?;
+        op::proof::collect_witnesses(
+            &self.node,
+            &self.rows,
+            self.score.tensor_backend(),
+            &self.output_wide,
+            &w.score_output.0,
+            &w.softmax,
+            &self.output_table,
+            binding,
+            valid,
+        )
+    }
+
     pub(crate) fn from_parts(state: &'a State, score: attention_score::View<'a>) -> Self {
         Self { state, score }
     }
@@ -426,15 +446,24 @@ impl<'a> View<'a> {
         Ok(c)
     }
 
+    pub(crate) fn collect_static(&self) -> Result<(), &'static str> {
+        self.output_wide
+            .register_ready(
+                b"softmax/exp-table",
+                &[padded_table(&self.output_wide, &self.output_table)?],
+            )
+            .map_err(|_| "EXP static registration")
+    }
     pub(crate) fn prepare_exp_table(&self) -> Result<PreparedExpTable, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("static-exp-table");
         let (root, data) = self
             .output_wide
-            .commit(
-                &padded_table(&self.output_wide, &self.output_table)?,
-                &mut self.output_wide.context(),
+            .commit_published_named(
+                b"softmax/exp-table",
+                &[padded_table(&self.output_wide, &self.output_table)?],
             )
-            .map_err(|_| "output table commit")?;
+            .map_err(|_| "output table commit")?
+            .remove(0);
         Ok(PreparedExpTable {
             root,
             data,
@@ -1153,5 +1182,11 @@ impl Proof {
         if let Some(p) = self.score.as_mut() {
             p.swap_openings();
         }
+    }
+}
+
+impl State {
+    pub(crate) fn approve_identity(&mut self, dag: ProofDagId) {
+        self.approved = Some(dag);
     }
 }

@@ -1,0 +1,17 @@
+timer,step42178_seconds,step421710_seconds
+global_witness_commit,38.247009276,17.747971654
+qkv_direct_ln_prove,5.941004237,1.534384899
+qkv_direct_linear_prove,0.036946044,0.036062005
+operand_tensor_ranges_prove,4.273746666,0.350905162
+score_tensor_prove,0.003991818,0.004291641
+softmax_prove,11.079839114,11.577785705
+attention_value_prove,2.174670364,0.334929951
+output_projection_prove,0.685605813,0.721020252
+ln2_rescale_range_prove,3.26262694,0.509054751
+ln2_relation_prove,6.114800774,1.766279499
+mlp_prove,0.04165681,0.04097454
+gelu_prove,23.473584736,6.008395674
+mlp_output_prove,0.05008724,0.052935104
+mlp_rescale_prepare_prove,3.917037229,0.392793797
+residual2_reduce_prove,0.010801213,0.014633894
+pcs_batch_prove,55.400592544,26.632979159

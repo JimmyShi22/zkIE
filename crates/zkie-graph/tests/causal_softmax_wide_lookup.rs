@@ -11,6 +11,11 @@ use zkie_graph::node::op_node::causal_softmax::wide_lookup as wide;
 mod support;
 #[test]
 fn wide_lookup_binds_source_table_shape_and_precision() {
+    for bits in [0, 16] {
+        run_lookup(bits);
+    }
+}
+fn run_lookup(range_chunk_bits: u8) {
     let mk = |n| {
         support::backend(Parameters {
             version: 1,
@@ -28,6 +33,7 @@ fn wide_lookup_binds_source_table_shape_and_precision() {
     let c = wide::Config {
         score_bound_bits: 62,
         c_extra: extra,
+        range_chunk_bits,
         exp_fraction_bits: 10,
         exp_clip_magnitude: 12,
         output_bits: 15,

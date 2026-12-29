@@ -140,6 +140,7 @@ impl Component {
                 shift: precision.rescale_shift,
                 numerator_min: -(1i64 << (precision.numerator_bits - 1)),
                 numerator_bits: precision.numerator_bits,
+                range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
                 quotient_min: -(1i64 << (precision.quotient_bits - 1)),
                 quotient_bits: precision.quotient_bits,
             };
@@ -168,10 +169,24 @@ impl Component {
             omit_residual_x: false,
         })
     }
+    pub fn collect_static(&self) -> Result<(), &'static str> {
+        self.op.collect_static(
+            &self.backend,
+            &self.weights,
+            &self.bias,
+            b"attention-output",
+        )
+    }
     pub fn commit(&self) -> Result<Commitments, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("static-output-projection");
-        let w = Arc::new(self.op.commit_weights(&self.backend, &self.weights)?);
-        let b = self.op.commit_bias(&self.backend, &self.bias)?;
+        let w = Arc::new(self.op.commit_weights_named(
+            &self.backend,
+            &self.weights,
+            b"attention-output/weights",
+        )?);
+        let b = self
+            .op
+            .commit_bias_named(&self.backend, &self.bias, b"attention-output/bias")?;
         Ok(Commitments {
             weights: w.roots.clone(),
             bias: b.roots.clone(),
@@ -181,8 +196,14 @@ impl Component {
     }
     pub fn check_static(&self, c: &Commitments) -> Result<(), &'static str> {
         let _scope = zkie_core::metrics::Scope::new("verify-projection-static");
-        let w = self.op.commit_weights(&self.backend, &self.weights)?;
-        let b = self.op.commit_bias(&self.backend, &self.bias)?;
+        let w = self.op.commit_weights_named(
+            &self.backend,
+            &self.weights,
+            b"attention-output/weights",
+        )?;
+        let b = self
+            .op
+            .commit_bias_named(&self.backend, &self.bias, b"attention-output/bias")?;
         if w.roots != c.weights || b.roots != c.bias {
             return Err("output projection static commitment");
         }

@@ -9,7 +9,7 @@ use zkie_core::protocols::range;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
     product: VirtualTensorProof,
-    value_range: Option<range::VirtualProof>,
+    value_range: Option<range::strategy::VirtualProof>,
 }
 pub struct Claims {
     pub probability: TensorClaim,
@@ -113,7 +113,7 @@ impl AttentionValue {
         padded.resize(lanes, 0);
         let bind = scope(binding)?;
         let bits = width(self)?;
-        let (proof, range_claim) = range::prove_virtual_bound(
+        let (proof, range_claim) = self.config().range_strategy.prove_virtual(
             &GraphBoundary,
             value_backend,
             &padded,
@@ -178,7 +178,7 @@ impl AttentionValue {
             .value_range
             .as_ref()
             .ok_or("missing attention value range")?;
-        let range_claim = range::verify_virtual_bound(
+        let range_claim = self.config().range_strategy.verify_virtual(
             &GraphBoundary,
             value_backend,
             cfg.value_range.min,
@@ -268,5 +268,28 @@ pub fn verify_probability(
 impl Proof {
     pub fn research_omit_value_range(&mut self) {
         self.value_range = None;
+    }
+}
+
+impl AttentionValue {
+    pub fn collect_witnesses(
+        &self,
+        b: &Backend,
+        values: &[i64],
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        let cfg = self.config();
+        if values.len() != cfg.heads * cfg.tokens * cfg.head_dimension {
+            return Err("value preparation shape");
+        }
+        let mut padded = values.to_vec();
+        padded.resize(1usize << b.num_variables(), 0);
+        self.config().range_strategy.register_virtual(
+            b,
+            &padded,
+            cfg.value_range.min,
+            width(self)?,
+            &scope(binding)?,
+        )
     }
 }

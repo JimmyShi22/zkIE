@@ -1,0 +1,13 @@
+{
+  "gist_revision": "652088e0d25cb87623e2688a5bf69d307acbcc7f",
+  "gist_filename": "zkIE-Architecture-Design-v1.6.md",
+  "gist_sha256": "9ecc3d178f7f253a95b48646e8999a78d71dbecc80fa222da92be7953665fc00",
+  "checked": [
+    "docs/architecture/workspace.md",
+    "docs/architecture/directory-tree.txt",
+    "docs/development/guide.md"
+  ],
+  "gist_changed": false,
+  "norm_changed": false,
+  "production_changes_after_tested_source": false
+}

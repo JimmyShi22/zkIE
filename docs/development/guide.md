@@ -34,7 +34,7 @@ The tensor operator is `zkie_graph::node::op_node::causal_softmax::CausalSoftmax
 
 ## Execution resources and tensor relations
 
-Use `config::execution::ExecutionConfig` to select the PCS worker count; the default is 16 and one selects serial PCS execution. Create `ExecutionResources` once, supply them through `ModelParameters.resources` to the Block and verifier, and do not place the worker count in a numeric contract or ProofDAGId. The pool is used by PCS internals only. Add reusable tensor relations under `zkie-core::protocols::tensor`; operator-specific bound and table selection logic belongs in its Graph node.
+Use `config::execution::ExecutionConfig` to select the PCS worker count; the default is 64 and one selects serial PCS execution. Create `ExecutionResources` once, supply them through `ModelParameters.resources` to the Block and verifier, and do not place the worker count in a numeric contract or ProofDAGId. The pool is used by PCS internals only. Add reusable tensor relations under `zkie-core::protocols::tensor`; operator-specific bound and table selection logic belongs in its Graph node.
 
 ### Softmax execution and evidence (Step 4.2.4.2)
 
@@ -154,3 +154,92 @@ for historical arithmetic regression dependencies under Graph research; new
 production conversions must use the configurable Core relation.
 
 For the real-model benchmark, ZKIE_PCS_THREADS selects the shared PCS worker count (default 64). Keep scheduling and non-PCS computation serial; do not apply an unintended CPU affinity limit. Research parameter preflight is documented in research/step4216-pcs64-whir/.
+
+
+### PCS requests and identities
+
+Use Engine pcs for request ownership and Core pcs/whir for backend operations.
+Do not add a Node preparation method or move commitment after its dependent
+challenge. Name reusable data by a canonical protocol source, frozen encoding
+and part; equal bytes do not authorize merging different sources. Reuse immutable
+published static handles. Requests at different points remain separate obligations,
+even when one native opening covers them. A later transcript event is a barrier;
+request finalization must complete before Model verify returns success. See the
+Step 4.2.17 report for actual migrated paths and remaining limitations.
+
+For managed opening aggregation, bind the complete root/layout, evaluation point,
+value and origin receipt before every dependent challenge; never merely remove a
+flush. Finalization rejects unclosed contexts, missing/extra batches and conflicting
+values. Changing this transcript requires matching Prover/Verifier and wire/model
+versions. Use ZKIE_MAX_STACKED_VARIABLES in research Model runs to choose the frozen
+physical policy; it is not a numeric precision setting. Default remains 20.
+
+
+## Forward PCS collection and fraction-tree lookup
+
+Keep Node compute/prove/verify unchanged. Graph Compute traces may retain generic
+integer protocol columns and deterministic bit recipes; Engine registers them by
+logical instance/role/part and seals compatible groups before relation challenges.
+Registration does not commit. Never identify different logical tensors by their
+bytes. A publication registry owns static roots separately from request witnesses.
+Use the existing contexts for terminal receipts and require final batch closure.
+Do not introduce speculative proof traversals to discover commitments.
+
+Core `protocols/lookup/fraction_tree` reduces virtual fraction layers to original
+lookup leaves. A caller must bind and authenticate those leaves, enforce nonzero
+root denominators and the cross-multiplied root equality, and preserve tagged
+prefix/endpoint rules. The standalone tree is not an authenticated lookup proof.
+Historical inverse wires require their recorded verifier. Tests and measurements
+for this migration are in `research/step42172-logup-global/`.
+
+## Stacking capacity checks
+
+Before raising a physical grouping cap, preflight the exact backend parameters and FFT domain without allocating the target tensor. Then admit memory from actual native shapes/padding under the granted resource limit. Passing Engine's addressability check does not imply that every backend/security/domain combination is supported. Never raise PoW or change security targets to make a benchmark pass without authorization. Keep static publication and dynamic request scopes separate, and report real physical opening groups rather than logical-request counts. Key-only identity construction must not allocate a temporary FFT/backend; preserve its canonical bytes and replay compatibility. Research probes belong in Research, exposed only through test/research features.
+
+## Native PCS grinding
+
+Use the Engine-provided pool for native WHIR grinding. Do not enable the shared p3-maybe-rayon parallel feature globally: audit both normal and all-feature dependency trees. Keep the isolated pinned challenger source identical to upstream and record provenance/license. Core measurements may wrap calls but must delegate challenge sampling and witness checks unchanged. Report actual nonzero grinding calls and wall time separately from inclusive Opening time; parallel search has stochastic stopping times, so preserve multiple samples and all regressions. Independent proof bytes may differ; verify saved proofs across pool sizes and retain commitment/value/configuration checks.
+
+### Witness and wire census
+
+See `research/step42176-witness-census/README.md` for the test-only forward census
+and saved-proof field accounting. Use a manager-approved machine and existing
+fixture archives; do not publish raw witnesses, weights or captured input.
+Only aggregate tables are checked in. Model/Graph private wire inspection stays
+in their owning unit-test modules, using standard child modules. Production
+builds do not expose the census interfaces. Do not combine overlapping storage
+simulations or infer that equal sampled values permit shared proof identities.
+
+### Layout archive changes
+
+Use the Core shared-layout type for immutable PCS layouts. Keep canonical
+serialization outside the explicit archive scope: do not use archive IDs as
+transcript messages or physical root keys. Model proof v35 serializes one layout
+dictionary; Graph owns adaptation of embedded Graph wire blobs. Add round-trip,
+version rejection, malformed-reference and canonical-byte preservation tests when
+changing either codec. Historical v34 reading is research-only. Use actual saved
+file sizes and disjoint byte accounting; dictionary bytes belong to Other.
+
+### Selecting a range representation
+
+Use Core `range::strategy::Strategy` in the owning frozen instance configuration.
+Compare real native-domain sizes before choosing Bits or Chunks16. Preserve the
+exact signed-offset interval and partial top chunk. If a consumer needs bits,
+reuse the retained authenticated chunk instead of registering a second sign or
+endpoint decomposition. Virtual range results are evaluation obligations, not
+terminal checks: pass them through the existing Claim Merge/producer closure.
+Use matching logical source bindings in forward registration and proving;
+never merge unrelated logical sources just because their sampled bytes match.
+Small row-domain relations may remain cheaper with Bits. Measure global setup,
+seal and Opening as well as local relation time; do not add nested timers.
+
+### Transport-only proof changes
+
+Keep canonical in-memory encodings separate from explicitly scoped archive
+codecs. A new Model archive version must reject old envelopes rather than guess
+formats. Reconstruct every field exactly, validate references and preserve opaque
+fallbacks for supported generic identities. Test canonical byte equality before
+and after archive round trips, malformed references, independent replay and exact
+byte totals. Record reclassification separately from storage reduction. Saved
+proofs stay on the authorized evidence machine; publish aggregate measurements,
+hashes and reproduction instructions, not large witness or weight files.

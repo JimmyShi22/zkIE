@@ -161,6 +161,7 @@ mod virtual_quotient_tests {
             shift: 5,
             numerator_min: -512,
             numerator_bits: 10,
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
             quotient_min: -16,
             quotient_bits: 5,
         };

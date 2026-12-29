@@ -25,6 +25,7 @@ pub(crate) fn compile(
     mlp_instance: super::linear::Instance<'_>,
 ) -> Result<(ProofDagId, NodeId, NodeId, NodeId, NodeId), &'static str> {
     let output_rounding = mlp_instance.output_rounding;
+    let output_range_strategy = mlp_instance.output_range_strategy;
     let (mut graph, mut spec, context) =
         super::attention_value::build(graph, spec, score, soft, table, security, pow, av)?;
     let template = spec
@@ -218,6 +219,7 @@ pub(crate) fn compile(
         gelu_output,
         super::linear::Instance {
             output_rounding,
+            output_range_strategy,
             op: proj.0,
             weights: proj.1,
             bias: proj.2,
@@ -232,6 +234,7 @@ pub(crate) fn compile(
         mlp_proj_output,
         proj.0,
         output_rounding,
+        output_range_strategy,
     )?;
     let mut dependencies = vec![
         (add2, last_rescale),

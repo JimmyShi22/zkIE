@@ -1,0 +1,11 @@
+{
+  "sample_count": 771,
+  "affinity_samples": {
+    "0-63": 771
+  },
+  "os_thread_samples": {
+    "67": 770,
+    "66": 1
+  },
+  "note": "OS thread totals include the main/test/runtime threads; configured PCS worker count is64, verified by each case parameter audit. No operator parallel schedule is enabled."
+}

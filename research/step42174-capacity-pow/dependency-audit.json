@@ -1,0 +1,15 @@
+{
+  "upstream": "fb9382687f8f62f4478e1757bbdcea9036d75f51",
+  "version": "0.7.0",
+  "native_source_identical": true,
+  "source_hashes": {
+    "duplex_challenger.rs": "4d8950ec84bafef5174a9c8dc5c6b54238959937b207613731c02c3d15f391c3",
+    "grinding_challenger.rs": "8ea8467cc5b240b985a00a4470377c9b21e947eb5d6bb8b07fa38fc05c8488c4",
+    "hash_challenger.rs": "673db478c74237fd5871667e4f6c352c6eddc0945e4447d84e638ab006036a6a",
+    "lib.rs": "ad10905b2145abb28ddba15bbc9ef8169592a639d9b1126192081ea9b225ed26",
+    "multi_field_challenger.rs": "576ca4264542cac3d6a05340274a3e5170a72df036cf10eb1cf5a8decc5efca5",
+    "serializing_challenger.rs": "2be4cbb92f0a0c50f9051be3d45d5e5299b7c901fa557c12351bf8571e9e4537"
+  },
+  "registry_maybe_rayon_parallel": false,
+  "isolated_pcs_rayon_parallel": true
+}

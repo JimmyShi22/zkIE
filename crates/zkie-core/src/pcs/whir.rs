@@ -1,10 +1,16 @@
 //! Replaceable WHIR/Goldilocks backend. Security parameters must be selected
 //! explicitly; this component has not received a production security audit.
+pub mod batch;
+pub mod commitment_archive;
+pub mod deferred;
+mod grinding;
+pub mod layout;
+
 use crate::{OpeningVerifier, Transcript};
-use p3_challenger::{CanObserve, CanSample, DuplexChallenger};
+use p3_challenger::{CanObserve, CanSample};
 use p3_commit::MultilinearPcs;
 use p3_dft::Radix2DFTSmallBatch;
-use p3_field::{extension::BinomialExtensionField, ExtensionField, Field};
+use p3_field::{extension::BinomialExtensionField, ExtensionField, Field, TwoAdicField};
 use p3_goldilocks::{Goldilocks, Poseidon2Goldilocks};
 use p3_matrix::dense::RowMajorMatrix;
 use p3_merkle_tree::MerkleTreeMmcs;
@@ -59,7 +65,7 @@ impl crate::protocols::sumcheck::mul_reduction::CubicField for GoldilocksSumchec
 }
 type Ext = BinomialExtensionField<Scalar, 2>;
 type Perm = Poseidon2Goldilocks<16>;
-type Challenger = DuplexChallenger<Scalar, Perm, 16, 8>;
+type Challenger = grinding::MeasuredChallenger;
 type Packed = <Scalar as Field>::Packing;
 type Hash = PaddingFreeSponge<Perm, 16, 8, 8>;
 type Compress = TruncatedPermutation<Perm, 2, 8, 16>;
@@ -72,7 +78,7 @@ type RawProof = <Pcs as MultilinearPcs<Ext, Challenger>>::Proof;
 
 /// Explicit version and parameters. Values used for testing are not a security
 /// recommendation; verifier must select the exact expected configuration.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Parameters {
     pub version: u32,
     pub num_variables: usize,
@@ -90,15 +96,17 @@ pub enum Error {
     OpeningRejected,
     ValueMismatch,
 }
-#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct Commitment(RawCommitment);
+#[derive(Clone, PartialEq)]
+pub struct Commitment(RawCommitment, Option<batch::View>);
 /// Cloning shares immutable committed data. The consuming backend receives an
-/// owned copy only at an opening boundary; no batched opening claim is made.
+/// owned copy only at a native opening boundary when another owner still exists.
 #[derive(Clone)]
 pub struct ProverData {
     data: Arc<RawData>,
     commitment: RawCommitment,
     variables: usize,
+    view: Option<batch::View>,
+    logical_source: Option<(Vec<u8>, u32)>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl ProverData {
@@ -108,14 +116,16 @@ impl ProverData {
             data: Arc::new((*self.data).clone()),
             commitment: self.commitment.clone(),
             variables: self.variables,
+            view: self.view.clone(),
+            logical_source: self.logical_source.clone(),
         }
     }
 }
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct Opening(RawProof);
+pub use deferred::Opening;
+#[derive(Clone)]
 pub struct Backend {
     pool: Option<ExecutionPool>,
-    pcs: Pcs,
+    pcs: Arc<Pcs>,
     permutation: Perm,
     protocol: OpeningProtocol,
     params: Parameters,
@@ -125,7 +135,11 @@ pub struct Context {
     challenger: Challenger,
     params: Parameters,
     binding: Vec<u8>,
-    bound_commitments: Vec<RawCommitment>,
+    bound_commitments: Vec<Commitment>,
+    runtime: Option<Arc<dyn deferred::Runtime>>,
+    pending: Vec<deferred::Pending>,
+    next_opening: u64,
+    fault: bool,
 }
 
 // Length framing is required: arbitrary byte labels/messages become injective
@@ -141,11 +155,13 @@ fn absorb_bytes(ch: &mut Challenger, bytes: &[u8]) {
 impl Transcript for Context {
     type Challenge = Scalar;
     fn append(&mut self, label: &[u8], message: &[u8]) {
+        self.flush_openings(&format!("append/{}", String::from_utf8_lossy(label)));
         self.challenger.observe(Scalar::new(1));
         absorb_bytes(&mut self.challenger, label);
         absorb_bytes(&mut self.challenger, message);
     }
     fn challenge(&mut self, label: &[u8]) -> Scalar {
+        self.flush_openings(&format!("challenge/{}", String::from_utf8_lossy(label)));
         // Distinct operation tag prevents append/challenge framing ambiguity.
         self.challenger.observe(Scalar::new(2));
         absorb_bytes(&mut self.challenger, label);
@@ -163,8 +179,16 @@ pub fn research_parameter_audit() -> Vec<Parameters> {
     PARAMETER_AUDIT.lock().expect("PCS parameter audit").clone()
 }
 
+/// Allocation-free backend domain/PoW diagnostics. Peak process memory is larger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ParameterCapacity {
+    pub variables: usize,
+    pub fft_variables: usize,
+    pub required_pow_bits: usize,
+    pub raw_field_bytes: usize,
+}
 impl Backend {
-    pub fn new(params: Parameters) -> Result<Self, Error> {
+    fn checked_config(params: Parameters) -> Result<WhirConfig<Ext, Scalar, Challenger>, Error> {
         if params.version != 1 {
             return Err(Error::UnsupportedVersion);
         }
@@ -200,6 +224,52 @@ impl Backend {
                 Error::InvalidParameters
             },
         )?;
+        let fft_bits = config.max_fft_size();
+        if fft_bits > Scalar::TWO_ADICITY {
+            return Err(Error::InvalidParameters);
+        }
+        let elements = 1usize
+            .checked_shl(variable_bits)
+            .ok_or(Error::InvalidParameters)?;
+        if elements
+            .checked_mul(std::mem::size_of::<Scalar>())
+            .filter(|n| *n <= isize::MAX as usize)
+            .is_none()
+        {
+            return Err(Error::InvalidParameters);
+        }
+        Ok(config)
+    }
+    /// Validate the real WHIR configuration without allocating FFT tables or witnesses.
+    /// This reports domain capacity, not a machine-memory admission decision.
+    pub fn parameter_capacity(params: Parameters) -> Result<ParameterCapacity, Error> {
+        let config = Self::checked_config(params)?;
+        Ok(ParameterCapacity {
+            variables: params.num_variables,
+            fft_variables: config.max_fft_size(),
+            required_pow_bits: config.max_pow_bits(),
+            raw_field_bytes: (1usize << params.num_variables) * std::mem::size_of::<Scalar>(),
+        })
+    }
+    /// Research-only derived PoW fields from the exact backend constructor.
+    /// These are configured difficulties, not measured grinding durations.
+    #[cfg(feature = "research-test-hooks")]
+    pub fn parameter_pow_fields(params: Parameters) -> Result<Vec<(String, usize)>, Error> {
+        let config = Self::checked_config(params)?;
+        let mut fields = vec![
+            ("starting_folding".into(), config.starting_folding_pow_bits),
+            ("final_query".into(), config.final_pow_bits),
+            ("final_folding".into(), config.final_folding_pow_bits),
+        ];
+        for (i, round) in config.round_parameters.iter().enumerate() {
+            fields.push((format!("round_{i}_query"), round.pow_bits));
+            fields.push((format!("round_{i}_folding"), round.folding_pow_bits));
+        }
+        Ok(fields)
+    }
+    pub fn new(params: Parameters) -> Result<Self, Error> {
+        let config = Self::checked_config(params)?;
+        let folding = FoldingFactor::Constant(5);
         #[cfg(feature = "research-test-hooks")]
         {
             let mut audit = PARAMETER_AUDIT.lock().expect("PCS parameter audit");
@@ -226,12 +296,16 @@ impl Backend {
         .pad_to_min_num_variables(folding.at_round(0));
         Ok(Self {
             pool: None,
-            pcs,
+            pcs: Arc::new(pcs),
             permutation,
             protocol,
             params,
             binding: Vec::new(),
         })
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_required_pow_bits(&self) -> usize {
+        self.pcs.config.max_pow_bits()
     }
     /// Bind every component transcript to an application-owned statement
     /// before any per-component challenge. The caller must authenticate and
@@ -293,7 +367,14 @@ impl Backend {
             params: self.params,
             binding: self.binding.clone(),
             bound_commitments: Vec::new(),
+            runtime: deferred::active_runtime(),
+            pending: Vec::new(),
+            next_opening: 0,
+            fault: false,
         };
+        if let Some(runtime) = &context.runtime {
+            runtime.context_opened();
+        }
         context.append(
             b"zkie-whir-backend-version",
             &self.params.version.to_le_bytes(),
@@ -301,10 +382,19 @@ impl Backend {
         if !self.binding.is_empty() {
             context.append(b"zkie-global-statement-v1", &self.binding);
         }
+        if let Some(runtime) = context.runtime.clone() {
+            match runtime.global_binding() {
+                Ok(binding) if !binding.is_empty() => {
+                    context.append(b"zkie-global-ready-manifest-v1", &binding)
+                }
+                Ok(_) => (),
+                Err(_) => context.fault = true,
+            }
+        }
         context
     }
     fn check_context(&self, context: &Context) -> Result<(), Error> {
-        if context.params != self.params || context.binding != self.binding {
+        if context.fault || context.params != self.params || context.binding != self.binding {
             Err(Error::ContextMismatch)
         } else {
             Ok(())
@@ -337,20 +427,23 @@ impl Backend {
         context.append(b"zkie-whir-commitment-v1", b"");
         let (commitment, data) = pool.install(|| {
             <Pcs as MultilinearPcs<Ext, Challenger>>::commit(
-                &self.pcs,
+                self.pcs.as_ref(),
                 witness,
                 &mut context.challenger,
             )
         });
-        context.bound_commitments.push(commitment.clone());
-        Ok((
-            Commitment(commitment.clone()),
-            ProverData {
-                data: Arc::new(data),
-                commitment,
-                variables: self.params.num_variables,
-            },
-        ))
+        context
+            .bound_commitments
+            .push(Commitment(commitment.clone(), None));
+        let root = Commitment(commitment.clone(), None);
+        let data = ProverData {
+            data: Arc::new(data),
+            commitment,
+            variables: self.params.num_variables,
+            view: None,
+            logical_source: None,
+        };
+        Ok((root, data))
     }
     /// Mirror the prover commit in the verifier-owned context before sampling.
     pub fn bind_commitment(
@@ -359,12 +452,60 @@ impl Backend {
         context: &mut Context,
     ) -> Result<(), Error> {
         self.check_context(context)?;
+        // A parent transcript may bind a child-domain root. Dimension
+        // compatibility is checked when that root is opened, not absorbed.
+        if let Some(view) = &commitment.1 {
+            if view.shapes.get(view.table).is_none() {
+                return Err(Error::InvalidShape);
+            }
+            batch::variables(&view.shapes)?;
+        }
         context.append(b"zkie-whir-commitment-v1", b"");
+        if let Some(view) = &commitment.1 {
+            context.append(
+                b"stacked-view-v1",
+                &bincode::serialize(view).map_err(|_| Error::InvalidShape)?,
+            );
+        }
         context.challenger.observe(commitment.0.clone());
-        context.bound_commitments.push(commitment.0.clone());
+        context.bound_commitments.push(commitment.clone());
         Ok(())
     }
     pub fn open(
+        &self,
+        data: ProverData,
+        point: &[Scalar],
+        context: &mut Context,
+    ) -> Result<(Opening, Scalar), Error> {
+        if context.runtime.is_some() {
+            self.check_context(context)?;
+            if data.variables != self.params.num_variables || point.len() != data.variables {
+                return Err(Error::InvalidShape);
+            }
+            if !context.bound_commitments.contains(&data.commitment()) {
+                return Err(Error::UnboundCommitment);
+            }
+            let value = deferred::evaluate(&data, point)?;
+            let opening = Opening::pending();
+            let origin = context.opening_origin();
+            context.pending.push(deferred::Pending::Prover {
+                backend: self.clone(),
+                data,
+                point: point.to_vec(),
+                value,
+                origin,
+                opening: opening.clone(),
+            });
+            context.flush_openings("open-return");
+            if context.fault {
+                return Err(Error::OpeningRejected);
+            }
+            Ok((opening, value))
+        } else {
+            self.open_immediate(data, point, context)
+        }
+    }
+    fn open_immediate(
         &self,
         data: ProverData,
         point: &[Scalar],
@@ -382,18 +523,19 @@ impl Backend {
         if point.len() != self.params.num_variables {
             return Err(Error::InvalidShape);
         }
-        if !context.bound_commitments.contains(&data.commitment) {
+        if !context.bound_commitments.contains(&data.commitment()) {
             return Err(Error::UnboundCommitment);
         }
+        let (physical, protocol) = self.view_protocol(&data.commitment())?;
         let point = Point::new(point.iter().rev().map(|&x| Ext::from(x)).collect());
         let proof = self
             .pool
             .as_ref()
             .ok_or(Error::MissingExecutionResources)?
             .install(|| {
-                self.pcs.open_at(
-                    Arc::try_unwrap(data.data).unwrap_or_else(|shared| (*shared).clone()),
-                    &self.protocol,
+                physical.pcs.open_at(
+                    take_prover_data(data.data),
+                    &protocol,
                     std::slice::from_ref(&point),
                     &mut context.challenger,
                 )
@@ -401,7 +543,7 @@ impl Backend {
         let value: Scalar = proof.evals[0].current()[0]
             .as_base()
             .ok_or(Error::OpeningRejected)?;
-        Ok((Opening(proof), value))
+        Ok((Opening::inline(proof), value))
     }
 }
 
@@ -420,6 +562,55 @@ impl OpeningVerifier for Backend {
         opening: &Opening,
         context: &mut Context,
     ) -> Result<(), Error> {
+        if context.runtime.is_some() {
+            self.check_context(context)?;
+            if point.len() != self.params.num_variables {
+                return Err(Error::InvalidShape);
+            }
+            if !context.bound_commitments.contains(commitment) {
+                return Err(Error::UnboundCommitment);
+            }
+            let origin = context.opening_origin();
+            context.pending.push(deferred::Pending::Verifier {
+                backend: self.clone(),
+                commitment: commitment.clone(),
+                point: point.clone(),
+                value: *value,
+                origin,
+                opening: opening.clone(),
+            });
+            context.flush_openings("verify-return");
+            if context.fault {
+                return Err(Error::OpeningRejected);
+            }
+            Ok(())
+        } else {
+            self.verify_immediate(commitment, point, value, opening, context)
+        }
+    }
+}
+
+impl crate::OpeningProver for Backend {
+    type ProverData = ProverData;
+    fn prove_opening(
+        &self,
+        data: ProverData,
+        point: &Vec<Scalar>,
+        context: &mut Context,
+    ) -> Result<(Opening, Scalar), Error> {
+        self.open(data, point, context)
+    }
+}
+
+impl Backend {
+    fn verify_immediate(
+        &self,
+        commitment: &Commitment,
+        point: &Vec<Scalar>,
+        value: &Scalar,
+        opening: &Opening,
+        context: &mut Context,
+    ) -> Result<(), Error> {
         let _metric = crate::metrics::Guard::new(crate::metrics::Event::VerifyOpen);
         let _domain_metric = crate::metrics::DomainGuard::new(
             crate::metrics::DomainEvent::VerifyOpen,
@@ -429,16 +620,22 @@ impl OpeningVerifier for Backend {
         if point.len() != self.params.num_variables {
             return Err(Error::InvalidShape);
         }
-        if !context.bound_commitments.contains(&commitment.0) {
+        if !context.bound_commitments.contains(commitment) {
             return Err(Error::UnboundCommitment);
         }
+        let (physical, protocol) = self.view_protocol(commitment)?;
         let point = Point::new(point.iter().rev().map(|&x| Ext::from(x)).collect());
-        let evals = self
+        let payload = opening.payload.lock().map_err(|_| Error::OpeningRejected)?;
+        let raw = match payload.as_ref() {
+            Some(deferred::Payload::Inline(raw)) => raw.as_ref(),
+            _ => return Err(Error::OpeningRejected),
+        };
+        let evals = physical
             .pcs
             .verify_at(
                 &commitment.0,
-                &opening.0,
-                &self.protocol,
+                raw,
+                &protocol,
                 std::slice::from_ref(&point),
                 &mut context.challenger,
             )
@@ -453,14 +650,9 @@ impl OpeningVerifier for Backend {
     }
 }
 
-impl crate::OpeningProver for Backend {
-    type ProverData = ProverData;
-    fn prove_opening(
-        &self,
-        data: ProverData,
-        point: &Vec<Scalar>,
-        context: &mut Context,
-    ) -> Result<(Opening, Scalar), Error> {
-        self.open(data, point, context)
-    }
+fn take_prover_data(data: Arc<RawData>) -> RawData {
+    Arc::try_unwrap(data).unwrap_or_else(|shared| {
+        let _metric = crate::metrics::Guard::new(crate::metrics::Event::ProverDataClone);
+        (*shared).clone()
+    })
 }

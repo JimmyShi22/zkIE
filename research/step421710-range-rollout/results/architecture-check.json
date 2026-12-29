@@ -1,0 +1,11 @@
+{
+  "gist_revision": "652088e0d25cb87623e2688a5bf69d307acbcc7f",
+  "checked_before_work_and_submission": true,
+  "physical_modules": "Core strategy/chunked; existing Graph adapters; Models config; Research drivers",
+  "new_production_paths": [
+    "crates/zkie-core/src/protocols/range/strategy.rs (stage .9)"
+  ],
+  "new_node_or_engine_interface": false,
+  "gist_change": false,
+  "production_source": "b0ea8b432d14ac52ac4a6caf9abbaea72d515bb8"
+}

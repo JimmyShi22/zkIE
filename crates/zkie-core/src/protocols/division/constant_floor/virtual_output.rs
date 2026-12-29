@@ -12,8 +12,8 @@ use crate::protocols::{
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct PreparedProof {
     pub remainder: Commitment,
-    quotient_range: range::VirtualProof,
-    remainder_range: range::Proof,
+    quotient_range: range::strategy::VirtualProof,
+    remainder_range: range::strategy::Proof,
 }
 pub struct Prepared {
     pub proof: PreparedProof,
@@ -54,28 +54,26 @@ pub fn prepare(
         return Err("rescale shape");
     }
     let values: Vec<_> = w.remainder.iter().copied().map(range::signed).collect();
+    let source = witness_source(c, base, b"remainder")?;
     let (root, data) = b
-        .commit(&values, &mut b.context())
-        .map_err(|_| "rescale remainder commitment")?;
-    let s = scope(base, c, &root)?;
-    let (quotient_range, claim) = range::prove_virtual_bound(
+        .commit_ready_named(&source, &[values])
+        .map_err(|_| "rescale remainder commitment")?
+        .pop()
+        .ok_or("rescale remainder")?;
+    scope(base, c, &root)?;
+    let qb = witness_source(c, base, b"quotient-range-v3")?;
+    let rb = witness_source(c, base, b"remainder-range-v3")?;
+    let (quotient_range, claim) = c.range_strategy.prove_virtual(
         boundary,
         b,
         &w.quotient,
         c.quotient_min,
         c.quotient_bits,
-        &s,
+        &qb,
     )?;
-    let remainder_range = range::prove_bound(
-        boundary,
-        b,
-        &root,
-        data.clone(),
-        &w.remainder,
-        0,
-        c.shift,
-        &s,
-    )?;
+    let remainder_range =
+        c.range_strategy
+            .prove(boundary, b, &root, &data, &w.remainder, 0, c.shift, &rb)?;
     Ok((
         Prepared {
             proof: PreparedProof {
@@ -96,23 +94,23 @@ pub fn verify_prepared(
     base: &[u8],
 ) -> Result<Evaluation, &'static str> {
     let _scope = crate::metrics::Scope::new("rescale");
-    let s = scope(base, c, &p.remainder)?;
-    let q = range::verify_virtual_bound(
+    scope(base, c, &p.remainder)?;
+    let q = c.range_strategy.verify_virtual(
         boundary,
         b,
         c.quotient_min,
         c.quotient_bits,
         &p.quotient_range,
-        &s,
+        &witness_source(c, base, b"quotient-range-v3")?,
     )?;
-    range::verify_bound(
+    c.range_strategy.verify(
         boundary,
         b,
         &p.remainder,
         0,
         c.shift,
         &p.remainder_range,
-        &s,
+        &witness_source(c, base, b"remainder-range-v3")?,
     )?;
     Ok(q)
 }
@@ -176,4 +174,39 @@ pub fn verify(
         point: q.point.clone(),
         value: q.value * Scalar::new(1u64 << c.shift) + p.value - range::signed(c.offset),
     })
+}
+
+fn witness_source(c: Config, base: &[u8], role: &[u8]) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"rescale-forward-witness-v1", base, c, role))
+        .map_err(|_| "rescale identity")
+}
+pub fn collect_witnesses(
+    b: &Backend,
+    w: &Witness,
+    c: Config,
+    base: &[u8],
+) -> Result<(), &'static str> {
+    c.validate()?;
+    let source = witness_source(c, base, b"remainder")?;
+    b.register_ready(
+        &source,
+        &[w.remainder.iter().copied().map(range::signed).collect()],
+    )
+    .map_err(|_| "rescale preparation")?;
+    c.range_strategy.register(
+        b,
+        &source,
+        0,
+        &w.remainder,
+        0,
+        c.shift,
+        &witness_source(c, base, b"remainder-range-v3")?,
+    )?;
+    c.range_strategy.register_virtual(
+        b,
+        &w.quotient,
+        c.quotient_min,
+        c.quotient_bits,
+        &witness_source(c, base, b"quotient-range-v3")?,
+    )
 }

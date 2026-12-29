@@ -148,6 +148,10 @@ pub(super) fn build(
                 "probability_max".into(),
                 Parameter::Signed(cfg.probability_range.max),
             ),
+            (
+                "range_strategy".into(),
+                Parameter::Unsigned(cfg.range_strategy as u64),
+            ),
             ("value_min".into(), Parameter::Signed(cfg.value_range.min)),
             ("value_max".into(), Parameter::Signed(cfg.value_range.max)),
         ],

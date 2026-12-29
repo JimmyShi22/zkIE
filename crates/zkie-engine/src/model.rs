@@ -7,6 +7,21 @@ pub struct ProvingInput<'a, O, W> {
     witness: &'a W,
 }
 impl<'a, O, W> ProvingInput<'a, O, W> {
+    /// Create a PCS runtime tied to this matched proof execution. Relation
+    /// contexts inherit it only inside the returned session scope.
+    pub fn pcs_session(
+        &self,
+        binding: Vec<u8>,
+    ) -> Result<std::sync::Arc<crate::pcs::PcsEngine>, &'static str> {
+        crate::pcs::PcsEngine::new(binding)
+    }
+    pub fn pcs_session_with_config(
+        &self,
+        binding: Vec<u8>,
+        config: crate::pcs::PcsConfig,
+    ) -> Result<std::sync::Arc<crate::pcs::PcsEngine>, &'static str> {
+        crate::pcs::PcsEngine::with_config(binding, config)
+    }
     pub fn values(&self) -> (&'a O, &'a W) {
         (self.output, self.witness)
     }

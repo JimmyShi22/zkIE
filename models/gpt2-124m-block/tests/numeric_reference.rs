@@ -21,6 +21,7 @@ fn native_capture_matches_independent_integer_reference() {
             let bits = case["bits"].as_u64().unwrap() as u32;
             for row in case["rows"].as_array().unwrap() {
                 let c = Config {
+                    range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
                     requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
                     fx: bits,
                     input_bits: (bits + 4) as u8,

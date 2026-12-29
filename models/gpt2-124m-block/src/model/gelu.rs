@@ -73,9 +73,13 @@ impl Component {
     pub fn padding_row(&self) -> &[i64] {
         &self.padding
     }
+    pub fn collect_static(&self) -> Result<(), &'static str> {
+        gelu::collect_table(&self.table_backend, self.config, &self.table, b"gelu/table")
+    }
     pub fn commit(&self) -> Result<Commitments, &'static str> {
         let _scope = zkie_core::metrics::Scope::new("static-gelu-table");
-        let c = gelu::commit_table(&self.table_backend, self.config, &self.table)?;
+        let c =
+            gelu::commit_table_named(&self.table_backend, self.config, &self.table, b"gelu/table")?;
         Ok(Commitments {
             root: c.root,
             data: Some(c.data),
@@ -143,6 +147,26 @@ impl Component {
         Ok((output, Witness { traces }))
     }
 
+    pub fn collect_witnesses(
+        &self,
+        w: &Witness,
+        valid: usize,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        if w.traces.len() != self.features / self.chunk {
+            return Err("GELU trace chunks");
+        }
+        for (i, trace) in w.traces.iter().enumerate() {
+            gelu::collect_witnesses(
+                &self.backend,
+                &self.table_backend,
+                self.config,
+                trace,
+                &self.scope(binding, i, valid)?,
+            )?;
+        }
+        Ok(())
+    }
     pub fn prove_claims(
         &self,
         c: &Commitments,

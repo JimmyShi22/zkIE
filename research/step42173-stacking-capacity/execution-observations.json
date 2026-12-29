@@ -1,0 +1,10 @@
+{
+  "sample_count": 560,
+  "affinity_samples": {
+    "0-63": 560
+  },
+  "os_thread_samples": {
+    "67": 560
+  },
+  "note": "PCS configured64; OS counts include main/test/runtime threads. Sampling began during component runs. Operators remain serial. RLIMIT_AS90GiB; manager grant96GiB."
+}

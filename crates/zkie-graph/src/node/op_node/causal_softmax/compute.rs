@@ -13,6 +13,7 @@ pub struct Config {
     pub score_fraction_bits: u8,
     pub score_bound_bits: u8,
     pub c_extra: i64,
+    pub range_chunk_bits: u8,
     pub exp_fraction_bits: u8,
     pub probability_fraction_bits: u8,
     pub exp_clip_magnitude: u8,
@@ -125,6 +126,9 @@ fn lookup(delta: i128, cfg: Config, table: &[i64]) -> Result<(i64, i64), &'stati
 }
 impl CausalSoftmax {
     pub fn new(config: Config) -> Result<Self, &'static str> {
+        if ![0, 8, 12, 16].contains(&config.range_chunk_bits) {
+            return Err("softmax range strategy");
+        }
         if config.rounding
             != zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity
         {
@@ -304,6 +308,7 @@ mod tests {
             score_fraction_bits: 51,
             score_bound_bits: 60,
             c_extra: 1i64 << 55,
+            range_chunk_bits: 0,
             exp_fraction_bits: 10,
             probability_fraction_bits: 20,
             rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,
@@ -324,6 +329,7 @@ mod tests {
         .is_err());
         assert!(CausalSoftmax::new(Config {
             c_extra: (1i64 << 55) - 1,
+            range_chunk_bits: 0,
             ..cfg
         })
         .is_err());
@@ -370,6 +376,7 @@ mod tests {
                     score_fraction_bits: 51,
                     score_bound_bits: 60,
                     c_extra: 1i64 << 55,
+                    range_chunk_bits: 0,
                     exp_fraction_bits: 14,
                     probability_fraction_bits: out,
                     rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,                    exp_clip_magnitude: 16,
@@ -416,6 +423,7 @@ mod tests {
             score_fraction_bits: 51,
             score_bound_bits: 60,
             c_extra: 1i64 << 55,
+            range_chunk_bits: 0,
             exp_fraction_bits: bits,
             probability_fraction_bits: 20,
             rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,

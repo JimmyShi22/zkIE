@@ -1,0 +1,10 @@
+case,group,scope,variables,requests,native_open_s
+final512-cap26-90-17,0,dynamic_request,23,287,0.770731966
+final512-cap26-90-17,1,published_static,24,34,1.696201956
+final512-cap26-90-17,2,dynamic_request,26,65,7.370494928
+final512-cap26-90-17,3,dynamic_request,26,64,7.497979768
+final512-cap26-90-17,4,dynamic_request,26,65,7.527915457
+final512-cap26-90-17,5,dynamic_request,26,64,7.379922035
+final512-cap26-90-17,6,dynamic_request,26,188,7.502642434
+final512-cap26-90-17,7,dynamic_request,26,40,7.748094399
+final512-cap26-90-17,8,dynamic_request,26,24,7.601033338

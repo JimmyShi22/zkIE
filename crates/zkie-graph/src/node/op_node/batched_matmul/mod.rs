@@ -13,6 +13,7 @@ pub struct Config {
     pub scale_down_bits: u8,
     pub left_range: Range,
     pub right_range: Range,
+    pub range_strategy: zkie_core::protocols::range::strategy::Strategy,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BatchedMatMul {
@@ -138,6 +139,7 @@ mod tests {
             scale_down_bits: 3,
             left_range: Range { min: -8, max: 8 },
             right_range: Range { min: -8, max: 8 },
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         }
     }
     #[test]

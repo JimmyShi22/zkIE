@@ -264,6 +264,7 @@ pub(crate) fn data_states<'a>(
     data
 }
 pub struct State<'a> {
+    pub(crate) pcs_identity: Option<crate::numeric::contract::ProofDagId>,
     pub backend: &'a Backend,
     pub(crate) ctx: Option<Context>,
     pub(crate) handoff: Option<Context>,
@@ -277,6 +278,12 @@ pub struct State<'a> {
     pub(crate) terminal_merge: bool,
 }
 impl State<'_> {
+    pub fn witness_source(&self, slot: Slot) -> Result<Option<Vec<u8>>, &'static str> {
+        self.pcs_identity
+            .map(|id| super::execution::witness_source(id, slot))
+            .transpose()
+    }
+
     pub fn transcript(&mut self) -> Result<&mut Context, &'static str> {
         self.ctx.as_mut().ok_or("no transcript ownership")
     }

@@ -1,0 +1,30 @@
+[
+  {
+    "case": "final64-32-10",
+    "dag": "71b88f125106fba90e038d1987123c7f10ae62c041bfdda2fcf0b70440325c7d",
+    "publication_id": "8fb2339643c399c94a4322d8281aa911ed57ec051051846eeb0546fce3ce48a0",
+    "proof_sha256": "5f4a7916f3976f63622f2fc8a7f1e16c8665cbde72ca5b084b1b0ede3241f546",
+    "proof_bytes": 5538854
+  },
+  {
+    "case": "final512-32-10",
+    "dag": "7af791716bebc9b916aecdda49690e815a11f2a06d0ad1f730e44ed72a4e287d",
+    "publication_id": "5255d10b7276f1ab6f6994e8db39b3ed75937df39fd23a912e84b0134878dc84",
+    "proof_sha256": "d97123601b9ee248132e7952403380a8f8e7b279eb6ac1cebe2b253ac40a0d94",
+    "proof_bytes": 16737788
+  },
+  {
+    "case": "final64-90-17",
+    "dag": "44b8e8216f270e78af7d916cbfbc89e73385103e6c571489aceea9c3ffa01e08",
+    "publication_id": "d16fb55305d4cc887c984fef7b31b208809a20fa2c5c0230696fd91423ab03c2",
+    "proof_sha256": "aaae411fd925ae6b8c64b9f91831dd06e674c175292095965ad867865db8146a",
+    "proof_bytes": 12474060
+  },
+  {
+    "case": "final512-90-17",
+    "dag": "d0d1f2090c9cf136e9e2bef740d54d056e7665ad2a295bbb6de5fc26a625712e",
+    "publication_id": "5589cfa3b905be02451baaa36dd00ce0e40673f68def7d95eb7574448fee748a",
+    "proof_sha256": "fdf4f56eb3587e7b0346accf0ba75bc0985256a99419924758a0c8a6f9f1c5ce",
+    "proof_bytes": 22339059
+  }
+]
