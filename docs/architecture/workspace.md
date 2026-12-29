@@ -405,3 +405,7 @@ reader (v35 checkpoint c1dca479); they are not accepted at the v36 Model entry.
 Canonical encodings and transcript obligations inside unchanged protocols are
 retained; new range configuration and relations have distinct bindings.
 Historical codec-only reproduction remains documented under step42177-layout.
+
+### Configured range representations (Step 4.2.17.9)
+
+Core `protocols/range/strategy.rs` selects the existing bit or 16-bit chunk composition for an exact offset interval. GELU freezes that selection in its instance config and graph identity. The rescale shared-quotient path retains the top chunk's authenticated bits for the existing sign projection; no second sign decomposition is created. Range tables share an identified request-level table across consumers. Publication-level caching remains a separate lifecycle decision. Research component drivers stay outside production exports.

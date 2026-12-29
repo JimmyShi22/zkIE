@@ -67,6 +67,7 @@ pub(super) fn published_fixture() -> (crate::config::parameters::ModelParameters
         output_fraction_bits: 14,
         cutoff: 5,
         input_abs_bound: 1378585286400,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
         table_sha256: gh.finalize().into(),
     };
     let p = ModelParameters {

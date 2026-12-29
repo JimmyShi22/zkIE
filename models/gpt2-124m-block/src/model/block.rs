@@ -301,7 +301,7 @@ pub struct Proof {
 }
 impl Proof {
     // v36 binds the chunk-range proof variant; retains the v35 layout dictionary.
-    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v36-chunk-ranges";
+    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v37-gelu-range-strategy";
     #[cfg(feature = "research-test-hooks")]
     const LEGACY_WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v32-pcs-logup-gkr";
 

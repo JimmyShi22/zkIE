@@ -500,22 +500,74 @@ pub fn verify_virtual_shared_range(
 
 pub mod virtual_output;
 
+#[derive(serde::Serialize, serde::Deserialize)]
+enum SharedQuotientProof {
+    Bits(range::Proof),
+    Chunks(range::chunked::Proof),
+}
+fn shared_chunk_config(c: Config) -> range::chunked::Config {
+    range::chunked::Config {
+        minimum: c.quotient_min,
+        width: c.quotient_bits,
+        chunk_bits: 16,
+        retain_top_bits: true,
+    }
+}
+pub fn shared_bit_width(
+    c: Config,
+    strategy: range::strategy::Strategy,
+) -> Result<u8, &'static str> {
+    match strategy {
+        range::strategy::Strategy::Bits => Ok(c.quotient_bits),
+        range::strategy::Strategy::Chunks16 => shared_chunk_config(c).top_width(),
+    }
+}
+pub fn register_shared_ranges(
+    b: &Backend,
+    c: Config,
+    strategy: range::strategy::Strategy,
+    w: &Witness,
+    source: &[u8],
+    base: &[u8],
+) -> Result<(), &'static str> {
+    let scope = virtual_scope(c, base)?;
+    match strategy {
+        range::strategy::Strategy::Bits => range::register_prepared_bits(
+            b,
+            source,
+            0,
+            &w.quotient,
+            c.quotient_min,
+            c.quotient_bits,
+        )?,
+        range::strategy::Strategy::Chunks16 => {
+            range::chunked::register(b, shared_chunk_config(c), &w.quotient, &scope)?
+        }
+    };
+    strategy.register(b, source, 1, &w.remainder, 0, c.shift, &scope)
+}
 /// A committed quotient range whose authenticated bit tensors can be reused.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct SharedProof {
-    quotient_range: range::Proof,
-    remainder_range: range::Proof,
+    quotient_range: SharedQuotientProof,
+    remainder_range: range::strategy::Proof,
     equation: crate::protocols::arithmetic::affine_broadcast::Proof,
 }
 impl SharedProof {
     pub fn quotient_bits(&self) -> &[Commitment] {
-        self.quotient_range.bit_roots()
+        match &self.quotient_range {
+            SharedQuotientProof::Bits(p) => p.bit_roots(),
+            SharedQuotientProof::Chunks(p) => {
+                p.top_bits().expect("validated retained bits").bit_roots()
+            }
+        }
     }
 }
-pub fn prove_shared_bits(
+pub fn prove_shared_with_strategy(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     c: Config,
+    strategy: range::strategy::Strategy,
     r: &VirtualRoots,
     d: &VirtualData,
     w: &Witness,
@@ -530,21 +582,41 @@ pub fn prove_shared_bits(
 > {
     let _scope = crate::metrics::Scope::new("rescale");
     let scope = virtual_scope(c, base)?;
-    let (quotient_range, bits) = range::prove_shared_bound(
-        boundary,
-        b,
-        &r.quotient,
-        d.quotient.clone(),
-        &w.quotient,
-        c.quotient_min,
-        c.quotient_bits,
-        &scope,
-    )?;
-    let remainder_range = range::prove_bound(
+    let (quotient_range, bits) = match strategy {
+        range::strategy::Strategy::Bits => {
+            let (p, w) = range::prove_shared_bound(
+                boundary,
+                b,
+                &r.quotient,
+                d.quotient.clone(),
+                &w.quotient,
+                c.quotient_min,
+                c.quotient_bits,
+                &scope,
+            )?;
+            (SharedQuotientProof::Bits(p), w)
+        }
+        range::strategy::Strategy::Chunks16 => {
+            let (p, w) = range::chunked::prove(
+                boundary,
+                b,
+                shared_chunk_config(c),
+                &r.quotient,
+                &d.quotient,
+                &w.quotient,
+                &scope,
+            )?;
+            (
+                SharedQuotientProof::Chunks(p),
+                w.ok_or("missing quotient sign bits")?,
+            )
+        }
+    };
+    let remainder_range = strategy.prove(
         boundary,
         b,
         &r.remainder,
-        d.remainder.clone(),
+        &d.remainder,
         &w.remainder,
         0,
         c.shift,
@@ -568,26 +640,33 @@ pub fn prove_shared_bits(
         bits,
     ))
 }
-pub fn verify_shared_bits(
+pub fn verify_shared_with_strategy(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     c: Config,
+    strategy: range::strategy::Strategy,
     r: &VirtualRoots,
     p: &SharedProof,
     base: &[u8],
 ) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
     let _scope = crate::metrics::Scope::new("rescale");
     let scope = virtual_scope(c, base)?;
-    range::verify_bound(
-        boundary,
-        b,
-        &r.quotient,
-        c.quotient_min,
-        c.quotient_bits,
-        &p.quotient_range,
-        &scope,
-    )?;
-    range::verify_bound(
+    match (strategy, &p.quotient_range) {
+        (range::strategy::Strategy::Bits, SharedQuotientProof::Bits(p)) => range::verify_bound(
+            boundary,
+            b,
+            &r.quotient,
+            c.quotient_min,
+            c.quotient_bits,
+            p,
+            &scope,
+        )?,
+        (range::strategy::Strategy::Chunks16, SharedQuotientProof::Chunks(p)) => {
+            range::chunked::verify(boundary, b, shared_chunk_config(c), &r.quotient, p, &scope)?
+        }
+        _ => return Err("quotient range representation"),
+    }
+    strategy.verify(
         boundary,
         b,
         &r.remainder,
@@ -606,6 +685,43 @@ pub fn verify_shared_bits(
     )
 }
 
+pub fn prove_shared_bits(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &VirtualRoots,
+    d: &VirtualData,
+    w: &Witness,
+    base: &[u8],
+) -> Result<
+    (
+        SharedProof,
+        crate::protocols::multipoint::Evaluation,
+        range::SharedBitWitness,
+    ),
+    &'static str,
+> {
+    prove_shared_with_strategy(
+        boundary,
+        b,
+        c,
+        range::strategy::Strategy::Bits,
+        r,
+        d,
+        w,
+        base,
+    )
+}
+pub fn verify_shared_bits(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &VirtualRoots,
+    p: &SharedProof,
+    base: &[u8],
+) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+    verify_shared_with_strategy(boundary, b, c, range::strategy::Strategy::Bits, r, p, base)
+}
 /// Identified variant for forward-collected quotient/remainder columns.
 pub fn commit_virtual_named(
     b: &Backend,

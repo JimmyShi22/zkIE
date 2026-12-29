@@ -33,3 +33,13 @@ required-features = ["research-benchmarks"]
 name = "step42178_chunk_range"
 path = "../../research/step42178-chunk-range/compare.rs"
 required-features = ["research-benchmarks"]
+
+[[example]]
+name = "step42179_gelu_ranges"
+path = "../../research/step42179-gelu-chunks/compare.rs"
+required-features = ["research-benchmarks"]
+
+[[example]]
+name = "step42179_gelu"
+path = "../../research/step42179-gelu-chunks/gelu.rs"
+required-features = ["research-benchmarks"]

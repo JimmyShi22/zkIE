@@ -76,6 +76,10 @@ pub(crate) fn build(
             instance: op.0 as u64,
             relation: "gelu-tensor-lookup-aligned-v2".into(),
             parameters: vec![
+                (
+                    "range_strategy".into(),
+                    Parameter::Unsigned(c.range_strategy as u64),
+                ),
                 ("rounding".into(), Parameter::Unsigned(c.rounding as u64)),
                 (
                     "source_fraction".into(),
