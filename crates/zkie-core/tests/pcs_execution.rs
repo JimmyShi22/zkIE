@@ -48,14 +48,17 @@ fn pcs_pool_configuration_preserves_commitment_and_opening() {
     let (op, ov) = one.open(od, &point, &mut oc).unwrap();
     let (mp, mv) = many.open(md, &point, &mut mc).unwrap();
     assert_eq!(ov, mv);
-    assert_eq!(
-        bincode::serialize(&op).unwrap(),
-        bincode::serialize(&mp).unwrap()
-    );
-    let mut check = many.context();
-    many.bind_commitment(&oroot, &mut check).unwrap();
-    many.verify_opening(&oroot, &point, &ov, &op, &mut check)
-        .unwrap();
+    // Native parallel grinding may select a different valid witness. Roots and
+    // evaluations stay identical; both proofs must verify under either pool.
+    for verifier in [&one, &many] {
+        for proof in [&op, &mp] {
+            let mut check = verifier.context();
+            verifier.bind_commitment(&oroot, &mut check).unwrap();
+            verifier
+                .verify_opening(&oroot, &point, &ov, proof, &mut check)
+                .unwrap();
+        }
+    }
     let mut bad = many.context();
     many.bind_commitment(&oroot, &mut bad).unwrap();
     assert!(many
