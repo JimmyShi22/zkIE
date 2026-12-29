@@ -74,3 +74,5 @@ report.
 - [Step 4.2.19 plan](step4219-architecture-numeric/PLAN.md): production architecture
   cleanup and separate full-model numeric research; independent acceptance and commits.
 - [Shared offline utilities](common/README.md) and [current test entry-point map](step4219-architecture-numeric/REPRODUCE.md).
+
+- [Step 4.2.19.2 full-model numeric rotation research](step4219-numeric/REPORT.md): native 768-dimensional rotation, complete numeric control and residual ordering; no production adoption.

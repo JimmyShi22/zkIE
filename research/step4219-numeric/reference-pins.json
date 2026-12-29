@@ -1,0 +1,11 @@
+{
+  "commit": "f79de4324971855517f98f1bad96be33ed87d058",
+  "source_sha256": {
+    "zkml/src/quantization/llm_quant/gpt2.rs": "030453dc3103764f3b424ed51404caa82b73f72f92a9c1977198a6480302f4af",
+    "zkml/src/quantization/llm_quant/rotation.rs": "bb897452c08663dd796d91b3c47e22716480319411969ed1c5850fdba3f36a8b",
+    "zkml/src/model/transform/impls/gpt2rmsnorm.rs": "26d59b474f725994f3a43195f4dc041af6ba1af1eebb5e8cb2667683d2a5f366",
+    "LICENSE": "a987edea4642b280ae02ca3db6c67ada8425556017fe5225041f38b007e8e9fd",
+    "README.md": "4c9bdfbfa2dffbacf3514ca9e00180d93d0c1bb16ad964ca088ac977ccdfa0d5"
+  },
+  "usage": "read-only design reference; no copied source or dependency"
+}

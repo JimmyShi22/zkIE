@@ -1,0 +1,11 @@
+{
+  "elements": 384000,
+  "old_vs_saved_changes": 0,
+  "reordered_changes": 0,
+  "projection_min": -37761771940611582,
+  "projection_max": 40249867845414180,
+  "residual_min": -37055885475579390,
+  "residual_max": 39999179194281252,
+  "derivation": "projection recovered exactly from saved residual minus saved input *2^39; no new inference",
+  "arithmetic": "Python unbounded integers; no field operations or proof changes"
+}
