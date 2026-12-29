@@ -2,6 +2,7 @@
 import argparse,hashlib,json,math
 from pathlib import Path
 import numpy as np
+from kernels import layer_norm
 p=argparse.ArgumentParser();p.add_argument('--fixtures',type=Path,required=True);p.add_argument('--capture',type=Path,required=True);p.add_argument('--gelu-table',type=Path,required=True);p.add_argument('--fc',type=Path,required=True);p.add_argument('--projection',type=Path,required=True);p.add_argument('--baseline',type=Path,required=True);p.add_argument('--out',type=Path,required=True)
 p.add_argument('--length',type=int,default=60);p.add_argument('--bucket',type=int,default=64);p.add_argument('--input',type=Path,required=True)
 a=p.parse_args();L=a.length;T=a.bucket;assert 0<L<=T and T in [16,64,512];a.out.mkdir(parents=True,exist_ok=True)
@@ -36,12 +37,10 @@ for mode in ['mixed']:
   conversions[name]=dict(elements=int(x[valid].size),ties=int(np.count_nonzero(r[valid]==d//2)),error=stats((y[valid]*d-x[valid]).astype(float)/(d*4096)))
   return y
  def ln(x,g,b,label):
-  centered=np.empty_like(x);scale=np.empty((T,1),dtype=np.int64)
-  for row in range(T):
-   vals=list(map(int,x[row]));m=sum(vals)//768;v=[z-m for z in vals];q=sum(z*z for z in v)+128849
-   centered[row]=v;scale[row,0]=464943848//max(math.isqrt(q)+1,64)
-  z=cv(centered*scale,12,label+'.normalize',True)
-  return cv(z*g,12,label+'.affine',True)+b
+  def observe(name,values,fraction_bits):
+   if name==label+".normalize_numerator": cv(values,12,label+".normalize",True)
+   if name==label+".affine_numerator": cv(values,12,label+".affine",True)
+  return layer_norm(x,g,b,label,observe)
  l1=ln(input,g1,b1,'ln1');qkv=l1@wq+bq*4096
  q,k,v=[qkv[:,i*768:(i+1)*768].reshape(T,12,64).transpose(1,0,2) for i in range(3)]
  score=q@k.transpose(0,2,1)
