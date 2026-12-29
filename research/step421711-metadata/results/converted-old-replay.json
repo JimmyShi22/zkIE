@@ -1,0 +1,13 @@
+{
+  "command": [
+    "bash",
+    "-c",
+    ". $OLD_EVIDENCE/final512-cap26-90-17/env.sh; export ZKIE_PUBLISHED_PROOF=$EVIDENCE/reencoded-v39.bin; exec taskset -c 0-63 cargo test --release --locked --offline -p zkie-gpt2-124m-block --all-features --test causal_softmax_model independent_bucket_saved_proof_verifier -- --exact --ignored --nocapture"
+  ],
+  "exit": 0,
+  "elapsed_seconds": 3.697562353219837,
+  "user_seconds": 20.227664,
+  "system_seconds": 0.21476699999999999,
+  "cpu_percent": 552.8623738339053,
+  "maxrss_kib": 947900
+}

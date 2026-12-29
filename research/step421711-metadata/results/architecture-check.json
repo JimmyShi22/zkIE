@@ -1,0 +1,16 @@
+{
+  "gist_revision": "652088e0d25cb87623e2688a5bf69d307acbcc7f",
+  "gist_unchanged": true,
+  "tested_source": "0ad98e562a4978fc07b68068e5ad749874f56b60",
+  "layers": "Models -> Engine -> Graph -> Core",
+  "new_production_modules": [
+    "crates/zkie-core/src/pcs/whir/commitment_archive.rs",
+    "crates/zkie-engine/src/pcs/manifest_archive.rs"
+  ],
+  "research_module": "models/gpt2-124m-block/src/model/block/metadata_tests.rs",
+  "node_interface_changes": false,
+  "default_parameter_changes": false,
+  "canonical_graph_version": 13,
+  "graph_layout_version": 14,
+  "model_archive_version": 39
+}

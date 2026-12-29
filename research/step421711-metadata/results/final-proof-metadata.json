@@ -1,0 +1,153 @@
+{
+  "baseline_categories": null,
+  "canonical_manifest_fields": {
+    "backend": 176,
+    "event": 340,
+    "frozen": 136507,
+    "groups_length": 8,
+    "members_length": 32,
+    "namespace": 20600,
+    "owner": 37080,
+    "part": 2060,
+    "root": 308,
+    "slot": 15450,
+    "variables": 4120
+  },
+  "categories": {
+    "gkr": 942056,
+    "opening_receipt": 4100,
+    "other": 76973,
+    "pcs_batch": 734506,
+    "range": 17428,
+    "sumcheck": 205336
+  },
+  "commitment_transport": {
+    "full_commitments": 5,
+    "view_references": 568
+  },
+  "compact_manifest_fields": {
+    "backend_references": 16,
+    "dictionary_length": 8,
+    "dictionary_prefix_and_lengths": 4464,
+    "dictionary_suffix_bytes": 21410,
+    "events": 16,
+    "groups_length": 8,
+    "members_length": 32,
+    "namespace_references": 2060,
+    "owners": 18540,
+    "parts": 2060,
+    "representations": 6180,
+    "roots": 324,
+    "slot_references": 2060
+  },
+  "envelope": 46,
+  "layout_dictionary_and_body_length": 8808,
+  "original_bytes": 1980399,
+  "proof_bytes": 1980399,
+  "top_level_fields": {
+    "attention": {
+      "gkr": 21520,
+      "opening_receipt": 48,
+      "other": 22,
+      "pcs_batch": 0,
+      "range": 224,
+      "sumcheck": 424
+    },
+    "block_output": {
+      "gkr": 43040,
+      "opening_receipt": 104,
+      "other": 105,
+      "pcs_batch": 0,
+      "range": 456,
+      "sumcheck": 464
+    },
+    "bucket": {
+      "gkr": 0,
+      "opening_receipt": 0,
+      "other": 8,
+      "pcs_batch": 0,
+      "range": 0,
+      "sumcheck": 0
+    },
+    "gelu": {
+      "gkr": 224400,
+      "opening_receipt": 840,
+      "other": 1052,
+      "pcs_batch": 0,
+      "range": 3624,
+      "sumcheck": 44064
+    },
+    "identity": {
+      "gkr": 0,
+      "opening_receipt": 0,
+      "other": 32,
+      "pcs_batch": 0,
+      "range": 0,
+      "sumcheck": 0
+    },
+    "inner": {
+      "gkr": 280256,
+      "opening_receipt": 1532,
+      "other": 5213,
+      "pcs_batch": 0,
+      "range": 6676,
+      "sumcheck": 102072
+    },
+    "length": {
+      "gkr": 0,
+      "opening_receipt": 0,
+      "other": 8,
+      "pcs_batch": 0,
+      "range": 0,
+      "sumcheck": 0
+    },
+    "ln2": {
+      "gkr": 372840,
+      "opening_receipt": 1528,
+      "other": 4162,
+      "pcs_batch": 0,
+      "range": 6448,
+      "sumcheck": 56264
+    },
+    "mlp": {
+      "gkr": 0,
+      "opening_receipt": 24,
+      "other": 153,
+      "pcs_batch": 0,
+      "range": 0,
+      "sumcheck": 744
+    },
+    "mlp_output": {
+      "gkr": 0,
+      "opening_receipt": 16,
+      "other": 105,
+      "pcs_batch": 0,
+      "range": 0,
+      "sumcheck": 592
+    },
+    "pcs_batches": {
+      "gkr": 0,
+      "opening_receipt": 0,
+      "other": 8,
+      "pcs_batch": 734506,
+      "range": 0,
+      "sumcheck": 0
+    },
+    "pcs_manifest": {
+      "gkr": 0,
+      "opening_receipt": 0,
+      "other": 57178,
+      "pcs_batch": 0,
+      "range": 0,
+      "sumcheck": 0
+    },
+    "projection": {
+      "gkr": 0,
+      "opening_receipt": 8,
+      "other": 73,
+      "pcs_batch": 0,
+      "range": 0,
+      "sumcheck": 712
+    }
+  }
+}

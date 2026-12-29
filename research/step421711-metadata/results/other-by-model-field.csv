@@ -1,0 +1,16 @@
+field,other_bytes
+attention,22
+block_output,105
+bucket,8
+gelu,1052
+identity,32
+inner,5213
+length,8
+ln2,4162
+mlp,153
+mlp_output,105
+pcs_batches,8
+pcs_manifest,57178
+projection,73
+dictionary_and_body_length,8808
+envelope,46

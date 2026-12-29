@@ -1,0 +1,14 @@
+field,bytes
+backend_references,16
+dictionary_length,8
+dictionary_prefix_and_lengths,4464
+dictionary_suffix_bytes,21410
+events,16
+groups_length,8
+members_length,32
+namespace_references,2060
+owners,18540
+parts,2060
+representations,6180
+roots,324
+slot_references,2060

@@ -66,3 +66,5 @@ report.
 - [Step 4.2.17.3 stacking capacity](step42173-stacking-capacity/REPORT.md): actual90/17 backend limit, progressive trace components and cap26 full Model/replay acceptance; default policy unchanged, larger rejected domains preserved.
 
 - [Step 4.2.17.4 fixed capacity/PoW and native grinding](step42174-capacity-pow/REPORT.md): serial baseline preserved, feature-isolated native PCS grinding, four explicit capacity/PoW experiments, full Model/replay evidence and measured tradeoffs; defaults unchanged.
+
+- [Step 4.2.17.11 proof metadata](step421711-metadata/REPORT.md): corrected nested Graph byte classification, v39 manifest/View transport, exact canonical round trip, one L500/T512 full Model and independent replay; human binding Review remains separate.

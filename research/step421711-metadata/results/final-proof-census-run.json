@@ -1,0 +1,13 @@
+{
+  "command": [
+    "bash",
+    "-c",
+    "export ZKIE_METADATA_PROOF=$EVIDENCE/final512-cap26-90-17/proof.bin ZKIE_METADATA_OUT=$EVIDENCE/final-proof-census.json; exec cargo test --release --locked --offline -p zkie-gpt2-124m-block --all-features --lib model::block::metadata_tests::saved_metadata_census -- --exact --ignored --nocapture"
+  ],
+  "exit": 0,
+  "elapsed_seconds": 0.16566870408132672,
+  "user_seconds": 0.139812,
+  "system_seconds": 0.024933999999999998,
+  "cpu_percent": 99.4430426154153,
+  "maxrss_kib": 47576
+}

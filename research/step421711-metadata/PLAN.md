@@ -8,3 +8,5 @@ Baseline: 510505730f4955f9aaedd52dd546329e730aa855. Preserve .10 source, fixture
 4. Publish report and code to Draft PR56, preserve outstanding human binding review, release manager lease.
 
 Directory check: Models owns its archive envelope; Engine owns logical registry metadata transport; Core owns existing layout dictionary. Research measurement is test-only. No mathematical protocol or Node interface changes.
+
+Completed on frozen source 0ad98e562a4978fc07b68068e5ad749874f56b60: corrected saved-proof census, metadata/View archive, Workspace384/0/58, fmt/Release, one real L500/T512 C/I/P/V, fresh and converted-old independent replay. Report-only delivery follows; prior human binding Review remains.

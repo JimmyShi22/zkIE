@@ -1,0 +1,22 @@
+{
+  "publication.bin": {
+    "equal": true,
+    "sha256": "00cba6b30f0fc712039cc8bc6255bde84ea44349f4574a80dcb05c2bd77aee97"
+  },
+  "publication-id.bin": {
+    "equal": true,
+    "sha256": "68815045a5c3ccc0ed5df055a26bc222fd91280fdd1375eb7cbc48252c28c5ec"
+  },
+  "public-input-q12.i64le": {
+    "equal": true,
+    "sha256": "eecbe88913bebd3719e0753bf6bdf59914a8e1d4b03c40a5dd17973b4da8ff55"
+  },
+  "public-output-q12.i64le": {
+    "equal": true,
+    "sha256": "8a65e5c701e46b1f4c9b28cd57ae96e801fdbf2c7cc37c6c5e6bdcd370c0ba03"
+  },
+  "length-bucket.json": {
+    "equal": true,
+    "sha256": "5e1c9ece431e110171b94c6f968d0ff53e9df62667e389cd03441d168cf3dce7"
+  }
+}
