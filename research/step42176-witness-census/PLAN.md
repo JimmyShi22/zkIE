@@ -8,3 +8,8 @@ Architecture checked: Gist v1.6 revision `652088e0d25cb87623e2688a5bf69d307acbcc
 3. Count canonical values, exact whole-column/chunk equality, native domains and role provenance. Keep raw values in process memory only.
 4. Use current decoders read-only to inspect saved Model and nested Graph encodings. Attribute View/root/layout and manifest bytes without changing codecs. Offline dictionary/bin simulations do not produce proofs or establish binding equivalence.
 5. Publish aggregate CSVs, test code, report and reproducible commands. No production optimization, default changes or binding review. Preserve previous human Review item. Push the same Draft PR and release the manager lease.
+
+Completed: saved-file accounting, exact-ID/domain census, repeat/window sampling,
+content/storage simulations, typed wire attribution, targeted tests and default
+Release check. No full proof rerun. Results and limitations are in REPORT.md.
+Manager explicitly confirmed RELEASED; existing binding Review remains open.

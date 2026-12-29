@@ -1,0 +1,48 @@
+{
+  "execution_base": "de6831c846714404f6240f44c86540e8917ad1c6",
+  "frozen_source": "d016c65ab73966d718637dcd8765621bad705efc",
+  "tree": "afe6d0946e32f5762338b767a794b4e2336dd097",
+  "files": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "d66e7579eec24b28f72772a17d679dd7cbceffa8a64186a1aaab11a3641f383d",
+      "matches_tested_worktree": true
+    },
+    {
+      "path": "crates/zkie-graph/Cargo.toml",
+      "sha256": "243045852c8266383934dae7f0cf8c79e841201ee05dcf31017ab709514d6769",
+      "matches_tested_worktree": true
+    },
+    {
+      "path": "crates/zkie-graph/src/claim/serialization.rs",
+      "sha256": "99fccdab0ddd8fa8ae93147d3a23ce2b7237c1ebee1612b4e90295b03e9a62fc",
+      "matches_tested_worktree": true
+    },
+    {
+      "path": "models/gpt2-124m-block/src/model/block.rs",
+      "sha256": "a266176f6b486221f7a48084db697d971573ecc0db6941c7687a23f74008b04d",
+      "matches_tested_worktree": true
+    },
+    {
+      "path": "crates/zkie-graph/src/claim/serialization/census_tests.rs",
+      "sha256": "9fe033d8893f15910f3a37d97a8b63ef9d5630b170b4d7c9b5164de1713643ea",
+      "matches_tested_worktree": true
+    },
+    {
+      "path": "models/gpt2-124m-block/src/model/block/witness_census_tests.rs",
+      "sha256": "d3a080daa9195735acbc878b7f664cb4b47270148a3a2856b0310c9619524fa7",
+      "matches_tested_worktree": true
+    },
+    {
+      "path": "models/gpt2-124m-block/src/model/block/witness_census_tests/fixture.rs",
+      "sha256": "401820471bcf092fdda6297218f2283d3c27d9c13f34600803314ec57ddff227",
+      "matches_tested_worktree": true
+    },
+    {
+      "path": "models/gpt2-124m-block/src/model/block/witness_census_tests/wire.rs",
+      "sha256": "9f0b5ad352b74be9396c94ddb6ea253d1cb99163908519d274f803699f5d178c",
+      "matches_tested_worktree": true
+    }
+  ],
+  "worktree_clean": true
+}

@@ -1394,13 +1394,17 @@ research/step42175-opening-receipts/v34-results/serialization-bytes.csv
 research/step42175-opening-receipts/v34-results/validation-summary.json
 research/step42176-witness-census/PLAN.md
 research/step42176-witness-census/README.md
+research/step42176-witness-census/REPORT.md
 research/step42176-witness-census/analyze.py
+research/step42176-witness-census/results/EVIDENCE.sha256
 research/step42176-witness-census/results/large-polynomials.csv
 research/step42176-witness-census/results/manifest-dictionary-simulation.csv
 research/step42176-witness-census/results/manifest-fields.csv
 research/step42176-witness-census/results/samples.csv
+research/step42176-witness-census/results/source-provenance.json
 research/step42176-witness-census/results/storage-simulation.csv
 research/step42176-witness-census/results/summary.json
+research/step42176-witness-census/results/validation.json
 research/step42176-witness-census/results/wire-disjoint-fields.csv
 research/step42176-witness-census/results/wire-summary.csv
 research/step42176-witness-census/results/wire-top-fields.csv
