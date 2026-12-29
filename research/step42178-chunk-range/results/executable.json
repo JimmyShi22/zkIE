@@ -1,0 +1,5 @@
+{
+  "sha256": "be6850ef13cc3ab6903377619b6d65a0e26b3aeedcbe57867e3ceade0c5577bc",
+  "source_head": "c1dca47980e004e7976bd7974b90ac9bd86f5e5f",
+  "source_status": " M crates/zkie-engine/Cargo.toml\n M models/gpt2-124m-block/src/model/block/witness_census_tests.rs\n?? research/step42178-chunk-range/\n"
+}

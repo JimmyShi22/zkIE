@@ -13,3 +13,8 @@ Record common input commitment costs separately from candidate auxiliaries.
 No candidate is production-enabled before component evidence. If none clearly
 benefits Prover, retain production and report; otherwise integrate and run one
 complete L500/T512 cap26/17 with independent replay and final regression.
+
+Completed: four real component comparisons, selected16-bit implementation with
+retained endpoint bit proof; frozen435834be Workspace/fullModel/replay passed.
+Report delivery is separate from executable source. No other operator promoted.
+Manager release and remote PR head confirmation recorded at delivery.

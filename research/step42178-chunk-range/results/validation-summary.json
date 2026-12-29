@@ -1,0 +1,47 @@
+{
+  "source": "435834be063e53a5af8577befc2125232e304124",
+  "tree": "5affc450c32b94a0bffb83b3b654bb0861efaf0e",
+  "checkout_clean": true,
+  "fixture_pin_count": 58,
+  "fixture_pins_rehashed": true,
+  "workspace_passed_failed_ignored": [
+    373,
+    0,
+    57
+  ],
+  "workspace_result_targets": 118,
+  "model_exit": 0,
+  "independent_replay_exit": 0,
+  "fmt_exit": 0,
+  "release_targets_exit": 0,
+  "bytes": 2426445,
+  "disjoint_categories": {
+    "pcs_batch": 1306122,
+    "opening_receipt": 3340,
+    "sumcheck": 728040,
+    "gkr": 95856,
+    "range": 56760,
+    "other": 236327
+  },
+  "category_sum_exact": true,
+  "executable_sha256": "529e9bb3d43ce18a85108b7bf187a32858d12002e5fbf7f84a943b15b5e2443e",
+  "checks": [
+    "gelu_independent_reference_equal=1572864",
+    "stage_reference_equal=ln1 elements=393216",
+    "stage_reference_equal=qkv elements=1179648",
+    "stage_reference_equal=score elements=3145728",
+    "stage_reference_equal=probability elements=3145728",
+    "stage_reference_equal=context elements=393216",
+    "stage_reference_equal=residual elements=393216",
+    "stage_reference_equal=shared-q12 elements=393216",
+    "stage_reference_equal=ln2-q12 elements=393216",
+    "stage_reference_equal=fc-q24 elements=1572864",
+    "stage_reference_equal=projection-q26 elements=393216",
+    "stage_reference_equal=mlp-q12 elements=393216",
+    "proof_mutation_controls=41",
+    "instance_rounding_binding_controls=6 rejected",
+    "chunk_range_configuration_binding=rejected",
+    "exp_clip_instance_binding=rejected",
+    "pcs_parameter_binding_controls=2 rejected"
+  ]
+}
