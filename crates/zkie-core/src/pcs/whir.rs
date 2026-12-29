@@ -1,6 +1,7 @@
 //! Replaceable WHIR/Goldilocks backend. Security parameters must be selected
 //! explicitly; this component has not received a production security audit.
 pub mod batch;
+pub mod commitment_archive;
 pub mod deferred;
 mod grinding;
 pub mod layout;
@@ -95,7 +96,7 @@ pub enum Error {
     OpeningRejected,
     ValueMismatch,
 }
-#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq)]
 pub struct Commitment(RawCommitment, Option<batch::View>);
 /// Cloning shares immutable committed data. The consuming backend receives an
 /// owned copy only at a native opening boundary when another owner still exists.

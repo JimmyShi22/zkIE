@@ -42,7 +42,7 @@ impl Drop for Restore {
 /// Canonical encoding is also used for transcript messages and physical keys.
 pub fn canonical<R>(f: impl FnOnce() -> R) -> R {
     let _restore = Restore(ARCHIVE.with(|s| s.replace(None)));
-    f()
+    super::commitment_archive::canonical(f)
 }
 pub fn active() -> bool {
     ARCHIVE.with(|s| s.borrow().is_some())

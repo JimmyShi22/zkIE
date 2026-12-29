@@ -100,6 +100,8 @@ enum WireItem {
 impl Proof {
     /// Dedicated envelope for reconstructed openings; v10 remains WideFloor.
     pub const WIRE_VERSION: u32 = 13;
+    /// Transport envelope using the shared layout dictionary.
+    pub const ARCHIVE_VERSION: u32 = 14;
     /// Debug-only fixtures for functional rejection tests.
     #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
     pub fn research_omit_item(&mut self, index: usize) -> Result<(), &'static str> {
@@ -185,7 +187,7 @@ impl Proof {
     ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
         let proof = zkie_core::pcs::whir::layout::read_current(|| Self::from_archive_bytes(bytes))?;
         proof.with_wire(|(_, items)| {
-            zkie_core::serialization_audit::measure(&(14u32, items), None)
+            zkie_core::serialization_audit::measure(&(Self::ARCHIVE_VERSION, items), None)
                 .map_err(|_| "graph archive accounting")
         })
     }
@@ -195,7 +197,7 @@ impl Proof {
         }
         self.with_wire(|(_, items)| {
             let mut bytes = Vec::new();
-            bincode::serialize_into(&mut bytes, &(14u32, items))
+            bincode::serialize_into(&mut bytes, &(Self::ARCHIVE_VERSION, items))
                 .map_err(|_| "graph archive encoding")?;
             Ok(bytes)
         })
@@ -205,7 +207,7 @@ impl Proof {
             return Err("missing layout archive");
         }
         zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
-            Self::decode_wire_version(bytes, false, 14)
+            Self::decode_wire_version(bytes, false, Self::ARCHIVE_VERSION)
         })
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
@@ -641,6 +643,21 @@ type Q8ExpProof = DisabledLegacyProof;
 mod wire_format_tests {
     use super::*;
 
+    #[test]
+    fn archive_version_constant_matches_actual_envelope() {
+        let p = Proof {
+            items: vec![None, Some(Rc::new(()) as Item)],
+        };
+        zkie_core::pcs::whir::layout::collect(|| {
+            let bytes = p.archive_bytes()?;
+            assert_eq!(&bytes[..4], &Proof::ARCHIVE_VERSION.to_le_bytes());
+            assert!(Proof::from_bytes(&bytes).is_err());
+            let decoded = Proof::from_archive_bytes(&bytes)?;
+            assert_eq!(decoded.archive_bytes()?, bytes);
+            Ok(())
+        })
+        .unwrap();
+    }
     #[test]
     fn current_round_trip_and_legacy_versions_rejected() {
         let proof = Proof {

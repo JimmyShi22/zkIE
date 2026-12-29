@@ -10,3 +10,5 @@ pub use registry::{
 pub use runtime::{BatchProof, Counts, PcsEngine};
 mod collection;
 pub use collection::ManifestGroup;
+
+pub mod manifest_archive;

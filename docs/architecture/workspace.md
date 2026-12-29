@@ -428,3 +428,28 @@ There is no new static-publication protocol. Model wire v38 and Graph canonical
 v13/archive-v14 isolate the changed range enum; historical proofs use their
 pinned readers. The layout dictionary, one dynamic seal and global openings
 remain in place. Component experiments live in Research, not production exports.
+
+### Manifest transport dictionary (Step 4.2.17.11)
+
+Model archive v39 scopes an Engine-owned manifest codec. Namespace/binding,
+slot, backend and source byte strings are dictionary entries; exact shared
+prefixes are losslessly encoded. Lowercase digest owners use 32 bytes. Native
+representations reconstruct their original tuple bytes from source/backend
+references and the existing root layout. Other representations remain opaque.
+Only matching global-ready event strings are reconstructed; custom events remain
+explicit. No logical polynomial is merged by content.
+
+Core's archive-only Commitment codec references exact Views already present in
+the decoded manifest, including repeated public identity-table Views. Unmapped
+commitments remain explicit. Invalid/forward references are rejected. Ordinary
+canonical serialization, transcript messages, roots, IDs and relation protocols
+are unchanged; the Model envelope owns this transport context. Nested Graph
+archive v14 is interpreted only within that enclosing archive context; its
+canonical v13 representation is restored before verification. The production
+Model reader admits v39 only; explicit research reads v38 for codec comparison.
+
+The research byte counter uses Graph's archive version constant, and measures
+disjoint categories including nested LayerNorm proofs. A reclassification of
+existing bytes is reported separately from actual transport savings. Historical
+reports and pinned readers remain reproducible. This is not completion of the
+outstanding human binding Review.

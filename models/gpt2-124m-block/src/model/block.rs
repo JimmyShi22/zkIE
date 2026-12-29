@@ -291,6 +291,7 @@ impl Witness {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
+    #[serde(with = "zkie_engine::pcs::manifest_archive")]
     pcs_manifest: Vec<zkie_engine::pcs::ManifestGroup>,
     pcs_batches: Vec<zkie_engine::pcs::BatchProof>,
     bucket: usize,
@@ -306,11 +307,23 @@ pub struct Proof {
     block_output: Option<super::block_output::Proof>,
 }
 impl Proof {
-    // v38 freezes per-instance range representations and the virtual chunk variant;
-    // retains the layout dictionary with strict format isolation.
-    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v38-configured-range-strategies";
+    // v39 changes only archive manifest metadata; canonical serde remains unchanged.
+    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v39-manifest-dictionary";
     #[cfg(feature = "research-test-hooks")]
     const LEGACY_WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v32-pcs-logup-gkr";
+
+    /// Historical v38 transport only, isolated from the production v39 reader.
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_from_v38_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        let payload = bytes
+            .strip_prefix(b"zkie-independent-proof-v38-configured-range-strategies")
+            .ok_or("v38 archive version")?;
+        zkie_engine::pcs::manifest_archive::canonical(|| {
+            zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
+                zkie_core::pcs::whir::layout::decode(payload)
+            })
+        })
+    }
 
     /// Explicit archived-v34 reader; never a production decoder fallback.
     #[cfg(feature = "research-test-hooks")]
@@ -351,47 +364,74 @@ impl Proof {
         &self,
         legacy: bool,
     ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
+        self.research_serialization_sizes_mode(legacy, !legacy)
+    }
+    #[cfg(feature = "research-test-hooks")]
+    fn research_serialization_sizes_mode(
+        &self,
+        legacy: bool,
+        metadata: bool,
+    ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
         use zkie_core::serialization_audit::{measure, with_legacy_receipts};
-        with_legacy_receipts(legacy, || {
-            let decode = |bytes: &[u8]| {
-                if bytes.len() < 12 {
-                    return None;
-                }
-                let version = u32::from_le_bytes(bytes[..4].try_into().ok()?);
-                type GraphProof = zkie_graph::plan::runtime::Proof;
-                if legacy && (1..=10).contains(&version) {
-                    GraphProof::research_from_legacy_bytes(bytes)
-                        .ok()?
-                        .research_legacy_serialization_sizes()
-                        .ok()
-                } else if !legacy && version == 12 {
-                    GraphProof::archive_serialization_sizes(bytes).ok()
-                } else if !legacy && version == GraphProof::WIRE_VERSION {
-                    GraphProof::from_bytes(bytes)
-                        .ok()?
-                        .serialization_sizes()
-                        .ok()
+        let run = || {
+            with_legacy_receipts(legacy, || {
+                let decode = |bytes: &[u8]| Self::research_graph_sizes(bytes, legacy);
+                let mut sizes = if legacy {
+                    measure(self, Some(&decode)).map_err(|_| "model byte accounting")?
                 } else {
-                    None
-                }
-            };
-            let mut s = if legacy {
-                measure(self, Some(&decode)).map_err(|_| "model byte accounting")?
-            } else {
-                let (mut sizes, layouts) = zkie_core::pcs::whir::layout::collect(|| {
-                    measure(self, Some(&decode)).map_err(|_| "model byte accounting")
-                })?;
-                sizes.other +=
-                    bincode::serialized_size(&layouts).map_err(|_| "dictionary accounting")? + 8;
-                sizes
-            };
-            s.other += if legacy {
-                Self::LEGACY_WIRE_PREFIX.len()
-            } else {
-                Self::WIRE_PREFIX.len()
-            } as u64;
-            Ok(s)
-        })
+                    let (mut sizes, layouts) = zkie_core::pcs::whir::layout::collect(|| {
+                        measure(self, Some(&decode)).map_err(|_| "model byte accounting")
+                    })?;
+                    sizes.other += bincode::serialized_size(&layouts)
+                        .map_err(|_| "dictionary accounting")?
+                        + 8;
+                    sizes
+                };
+                sizes.other += if legacy {
+                    Self::LEGACY_WIRE_PREFIX.len()
+                } else if metadata {
+                    Self::WIRE_PREFIX.len()
+                } else {
+                    b"zkie-independent-proof-v38-configured-range-strategies".len()
+                } as u64;
+                Ok(sizes)
+            })
+        };
+        if metadata {
+            zkie_core::pcs::whir::commitment_archive::scoped(|| {
+                zkie_engine::pcs::manifest_archive::scoped(run)
+            })
+        } else {
+            zkie_core::pcs::whir::commitment_archive::canonical(|| {
+                zkie_engine::pcs::manifest_archive::canonical(run)
+            })
+        }
+    }
+    #[cfg(feature = "research-test-hooks")]
+    fn research_graph_sizes(
+        bytes: &[u8],
+        legacy: bool,
+    ) -> Option<zkie_core::serialization_audit::Sizes> {
+        if bytes.len() < 12 {
+            return None;
+        }
+        let version = u32::from_le_bytes(bytes[..4].try_into().ok()?);
+        type GraphProof = zkie_graph::plan::runtime::Proof;
+        if legacy && (1..=10).contains(&version) {
+            GraphProof::research_from_legacy_bytes(bytes)
+                .ok()?
+                .research_legacy_serialization_sizes()
+                .ok()
+        } else if !legacy && version == GraphProof::ARCHIVE_VERSION {
+            GraphProof::archive_serialization_sizes(bytes).ok()
+        } else if !legacy && version == GraphProof::WIRE_VERSION {
+            GraphProof::from_bytes(bytes)
+                .ok()?
+                .serialization_sizes()
+                .ok()
+        } else {
+            None
+        }
     }
 
     #[cfg(feature = "research-test-hooks")]
@@ -603,7 +643,11 @@ impl Proof {
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         let mut bytes = Self::WIRE_PREFIX.to_vec();
-        bytes.extend(zkie_core::pcs::whir::layout::encode(self)?);
+        bytes.extend(zkie_core::pcs::whir::commitment_archive::scoped(|| {
+            zkie_engine::pcs::manifest_archive::scoped(|| {
+                zkie_core::pcs::whir::layout::encode(self)
+            })
+        })?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
@@ -611,7 +655,11 @@ impl Proof {
             .strip_prefix(Self::WIRE_PREFIX)
             .ok_or("bucket proof version")?;
         zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
-            zkie_core::pcs::whir::layout::decode(payload)
+            zkie_core::pcs::whir::commitment_archive::scoped(|| {
+                zkie_engine::pcs::manifest_archive::scoped(|| {
+                    zkie_core::pcs::whir::layout::decode(payload)
+                })
+            })
         })
     }
 }
@@ -1652,6 +1700,7 @@ mod wire_format_tests {
             b"zkie-independent-proof-v34-isolated-opening-format".as_slice(),
             b"zkie-independent-proof-v35-layout-dictionary".as_slice(),
             b"zkie-independent-proof-v37-chunk-ranges".as_slice(),
+            b"zkie-independent-proof-v38-configured-range-strategies".as_slice(),
         ] {
             let mut wrong = prefix.to_vec();
             wrong.extend(bincode::serialize(&fixture()).unwrap());
@@ -1695,6 +1744,23 @@ mod wire_format_tests {
     }
     #[cfg(feature = "research-test-hooks")]
     #[test]
+    fn model_v38_reader_is_explicit_and_current_reader_rejects_it() {
+        let fixture = fixture();
+        let mut old = b"zkie-independent-proof-v38-configured-range-strategies".to_vec();
+        old.extend(zkie_core::pcs::whir::layout::encode(&fixture).unwrap());
+        assert!(Proof::from_bytes(&old).is_err());
+        let decoded = Proof::research_from_v38_bytes(&old).unwrap();
+        assert_eq!(
+            bincode::serialize(&decoded).unwrap(),
+            bincode::serialize(&fixture).unwrap()
+        );
+        assert!(Proof::research_from_v38_bytes(&fixture.to_bytes().unwrap()).is_err());
+        old.push(0);
+        assert!(Proof::research_from_v38_bytes(&old).is_err());
+    }
+
+    #[cfg(feature = "research-test-hooks")]
+    #[test]
     fn model_archive_entry_retains_v32_only_contract() {
         let mut old = b"zkie-independent-proof-v32-pcs-logup-gkr".to_vec();
         old.extend(bincode::serialize(&fixture()).unwrap());
@@ -1708,3 +1774,6 @@ mod wire_format_tests {
 
 #[cfg(all(test, feature = "research-test-hooks"))]
 mod witness_census_tests;
+
+#[cfg(all(test, feature = "research-test-hooks"))]
+mod metadata_tests;

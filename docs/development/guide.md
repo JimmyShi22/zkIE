@@ -232,3 +232,14 @@ Use matching logical source bindings in forward registration and proving;
 never merge unrelated logical sources just because their sampled bytes match.
 Small row-domain relations may remain cheaper with Bits. Measure global setup,
 seal and Opening as well as local relation time; do not add nested timers.
+
+### Transport-only proof changes
+
+Keep canonical in-memory encodings separate from explicitly scoped archive
+codecs. A new Model archive version must reject old envelopes rather than guess
+formats. Reconstruct every field exactly, validate references and preserve opaque
+fallbacks for supported generic identities. Test canonical byte equality before
+and after archive round trips, malformed references, independent replay and exact
+byte totals. Record reclassification separately from storage reduction. Saved
+proofs stay on the authorized evidence machine; publish aggregate measurements,
+hashes and reproduction instructions, not large witness or weight files.
