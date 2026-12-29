@@ -199,3 +199,13 @@ Before raising a physical grouping cap, preflight the exact backend parameters a
 ## Native PCS grinding
 
 Use the Engine-provided pool for native WHIR grinding. Do not enable the shared p3-maybe-rayon parallel feature globally: audit both normal and all-feature dependency trees. Keep the isolated pinned challenger source identical to upstream and record provenance/license. Core measurements may wrap calls but must delegate challenge sampling and witness checks unchanged. Report actual nonzero grinding calls and wall time separately from inclusive Opening time; parallel search has stochastic stopping times, so preserve multiple samples and all regressions. Independent proof bytes may differ; verify saved proofs across pool sizes and retain commitment/value/configuration checks.
+
+### Witness and wire census
+
+See `research/step42176-witness-census/README.md` for the test-only forward census
+and saved-proof field accounting. Use a manager-approved machine and existing
+fixture archives; do not publish raw witnesses, weights or captured input.
+Only aggregate tables are checked in. Model/Graph private wire inspection stays
+in their owning unit-test modules, using standard child modules. Production
+builds do not expose the census interfaces. Do not combine overlapping storage
+simulations or infer that equal sampled values permit shared proof identities.

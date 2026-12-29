@@ -1,0 +1,5 @@
+scenario,cap,logical_polynomials,elements,canonical_bytes,capacity_only_bins,capacity_only_physical_elements,padding_elements,status
+actual_logical_columns,26,626,675955712,5407645696,11,679477248,3521536,offline optimistic capacity packing; not actual PCS or protocol equivalence
+actual_logical_columns,30,626,675955712,5407645696,1,1073741824,397786112,offline optimistic capacity packing; not actual PCS or protocol equivalence
+hypothetical_content_identity_collapse,26,504,567592448,4540739584,9,570425344,2832896,offline optimistic capacity packing; not actual PCS or protocol equivalence
+hypothetical_content_identity_collapse,30,504,567592448,4540739584,1,1073741824,506149376,offline optimistic capacity packing; not actual PCS or protocol equivalence

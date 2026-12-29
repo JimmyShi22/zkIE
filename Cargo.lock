@@ -829,6 +829,7 @@ dependencies = [
  "p3-field",
  "rayon",
  "serde",
+ "serde_json",
  "sha2",
  "zkie-core",
 ]

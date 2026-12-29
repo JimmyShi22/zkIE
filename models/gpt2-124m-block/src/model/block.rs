@@ -1641,3 +1641,6 @@ mod wire_format_tests {
         assert!(Proof::research_from_legacy_bytes(&old).is_err());
     }
 }
+
+#[cfg(all(test, feature = "research-test-hooks"))]
+mod witness_census_tests;

@@ -1,0 +1,9 @@
+case,actual_bytes,family,occurrences,offline_dictionary_and_u32_refs_bytes,unique_encodings
+cap26,484,backend_config,11,104,1
+cap26,18780,logical_slot,626,2550,1
+cap26,123533,representation_frozen,626,52691,237
+cap26,25040,request_namespace,626,2560,1
+cap30,44,backend_config,1,64,1
+cap30,18780,logical_slot,626,2550,1
+cap30,123533,representation_frozen,626,52691,237
+cap30,25040,request_namespace,626,2560,1

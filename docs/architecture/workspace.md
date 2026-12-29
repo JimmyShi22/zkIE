@@ -355,3 +355,14 @@ archive readers retain Graph v1–10 and Model v32 contracts; enabling research
 features does not relax the production reader. This is a format admission change,
 not completion of the candidate's outstanding binding review or full acceptance.
 See `research/step42175-opening-receipts/FORMAT-COMPATIBILITY.md`.
+
+## Read-only research measurement
+
+The Step 4.2.17.6 census is compiled only as unit tests with
+`research-test-hooks`. Its observer consumes the existing forward-registration
+calls without sealing or proving. Saved Model and Graph wire objects are read
+by their current decoders; field accounting and offline storage simulations
+live in test modules and `research/step42176-witness-census/`. These measurements
+add no production API, registry policy or serialization format. Content equality
+is not logical polynomial identity, and an offline byte estimate is not a
+replacement proof or an assertion of verification equivalence.

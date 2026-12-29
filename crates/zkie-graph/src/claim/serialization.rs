@@ -678,3 +678,6 @@ mod wire_format_tests {
         assert!(Proof::research_from_legacy_bytes(&bytes).is_err());
     }
 }
+
+#[cfg(all(test, feature = "research-test-hooks"))]
+mod census_tests;
