@@ -1,0 +1,325 @@
+{
+  "source": "21f8d2238cc828e8613563556c1a094ac3e0ef30",
+  "grinding_probe_source": "9c94adf9137b96fbf1c4e40553cd485285b70d60",
+  "serial_source": "141bff1ce80b8120e6704984b365063160a8697d",
+  "workspace": {
+    "passed": 360,
+    "failed": 0,
+    "ignored": 53
+  },
+  "targets": 117,
+  "gates": {
+    "debug-final": {
+      "exit": 0,
+      "elapsed_seconds": 7.2260485352016985,
+      "user_seconds": 78.245375,
+      "system_seconds": 38.635703,
+      "cpu_percent": 1617.4964426354704,
+      "maxrss_kib": 817112
+    },
+    "debug-parallel-final": {
+      "exit": 0,
+      "elapsed_seconds": 15.791179514024407,
+      "user_seconds": 119.532738,
+      "system_seconds": 41.794332,
+      "cpu_percent": 1021.6277375399524,
+      "maxrss_kib": 730088
+    },
+    "final512-cap27-90-25-replay": {
+      "exit": 0,
+      "elapsed_seconds": 3.7816081419587135,
+      "user_seconds": 20.192839,
+      "system_seconds": 0.29151099999999996,
+      "cpu_percent": 541.6835703497817,
+      "maxrss_kib": 978280
+    },
+    "final512-cap27-90-25": {
+      "exit": 0,
+      "elapsed_seconds": 2333.252174134366,
+      "user_seconds": 4285.643718,
+      "system_seconds": 11.31289,
+      "cpu_percent": 184.1616888064903,
+      "maxrss_kib": 26181544
+    },
+    "final512-parallel-cap27-90-25-replay": {
+      "exit": 0,
+      "elapsed_seconds": 3.787188495043665,
+      "user_seconds": 20.080589,
+      "system_seconds": 0.345781,
+      "cpu_percent": 539.3544585048305,
+      "maxrss_kib": 978300
+    },
+    "final512-parallel-cap27-90-25": {
+      "exit": 0,
+      "elapsed_seconds": 351.99226479884237,
+      "user_seconds": 5802.448819,
+      "system_seconds": 11.033213,
+      "cpu_percent": 1651.593689231298,
+      "maxrss_kib": 26182004
+    },
+    "final512-parallel-cap28-90-26-replay": {
+      "exit": 0,
+      "elapsed_seconds": 4.283354004845023,
+      "user_seconds": 20.589473,
+      "system_seconds": 0.330692,
+      "cpu_percent": 488.40616433609296,
+      "maxrss_kib": 1113492
+    },
+    "final512-parallel-cap28-90-26": {
+      "exit": 0,
+      "elapsed_seconds": 432.5833885418251,
+      "user_seconds": 9559.201638,
+      "system_seconds": 12.399376,
+      "cpu_percent": 2212.6603257384563,
+      "maxrss_kib": 31503352
+    },
+    "final512-parallel-cap29-90-27-replay": {
+      "exit": 0,
+      "elapsed_seconds": 4.425496174953878,
+      "user_seconds": 20.907884,
+      "system_seconds": 0.285798,
+      "cpu_percent": 478.8995665603728,
+      "maxrss_kib": 1373092
+    },
+    "final512-parallel-cap29-90-27": {
+      "exit": 0,
+      "elapsed_seconds": 404.1770801153034,
+      "user_seconds": 7630.349543,
+      "system_seconds": 12.376054,
+      "cpu_percent": 1890.9349324854563,
+      "maxrss_kib": 31536444
+    },
+    "final512-parallel-cap30-90-28-replay": {
+      "exit": 0,
+      "elapsed_seconds": 5.436267865356058,
+      "user_seconds": 21.758065,
+      "system_seconds": 0.317204,
+      "cpu_percent": 406.07397477008135,
+      "maxrss_kib": 1922540
+    },
+    "final512-parallel-cap30-90-28": {
+      "exit": 0,
+      "elapsed_seconds": 511.39552824618295,
+      "user_seconds": 10477.357801,
+      "system_seconds": 17.257313,
+      "cpu_percent": 2052.1523037150905,
+      "maxrss_kib": 52851608
+    },
+    "fmt-final": {
+      "exit": 0,
+      "elapsed_seconds": 0.8794839601032436,
+      "user_seconds": 0.8423889999999999,
+      "system_seconds": 0.033829,
+      "cpu_percent": 99.62865040735248,
+      "maxrss_kib": 106444
+    },
+    "fmt-parallel-final": {
+      "exit": 0,
+      "elapsed_seconds": 0.8813236253336072,
+      "user_seconds": 0.86129,
+      "system_seconds": 0.016857,
+      "cpu_percent": 99.63956199036367,
+      "maxrss_kib": 104500
+    },
+    "fmt": {
+      "exit": 0,
+      "elapsed_seconds": 0.9031890272162855,
+      "user_seconds": 0.841318,
+      "system_seconds": 0.02805,
+      "cpu_percent": 96.25537664905816,
+      "maxrss_kib": 105500
+    },
+    "grinding-b22-t1-seed1701": {
+      "exit": 0,
+      "elapsed_seconds": 4.141587537713349,
+      "user_seconds": 4.131722,
+      "system_seconds": 0.002836,
+      "cpu_percent": 99.83026948846698,
+      "maxrss_kib": 8684
+    },
+    "grinding-b22-t1-seed1702": {
+      "exit": 0,
+      "elapsed_seconds": 9.590719267725945,
+      "user_seconds": 9.57419,
+      "system_seconds": 0.000797,
+      "cpu_percent": 99.83596363018479,
+      "maxrss_kib": 8704
+    },
+    "grinding-b22-t1-seed1703": {
+      "exit": 0,
+      "elapsed_seconds": 5.281060039997101,
+      "user_seconds": 5.271222,
+      "system_seconds": 0.000823,
+      "cpu_percent": 99.82929487775515,
+      "maxrss_kib": 8736
+    },
+    "grinding-b22-t64-seed1701": {
+      "exit": 0,
+      "elapsed_seconds": 0.013619886711239815,
+      "user_seconds": 0.48152799999999996,
+      "system_seconds": 0.016249,
+      "cpu_percent": 3654.78076692965,
+      "maxrss_kib": 8688
+    },
+    "grinding-b22-t64-seed1702": {
+      "exit": 0,
+      "elapsed_seconds": 0.029763091821223497,
+      "user_seconds": 1.527879,
+      "system_seconds": 0.009375999999999999,
+      "cpu_percent": 5164.970794142471,
+      "maxrss_kib": 8760
+    },
+    "grinding-b22-t64-seed1703": {
+      "exit": 0,
+      "elapsed_seconds": 0.5900230659171939,
+      "user_seconds": 37.292938,
+      "system_seconds": 0.005085999999999999,
+      "cpu_percent": 6321.451847313804,
+      "maxrss_kib": 8764
+    },
+    "grinding-b25-t1-seed1701": {
+      "exit": 0,
+      "elapsed_seconds": 154.6985701569356,
+      "user_seconds": 154.443767,
+      "system_seconds": 0.0009989999999999999,
+      "cpu_percent": 99.8359363265749,
+      "maxrss_kib": 8724
+    },
+    "grinding-b25-t1-seed1702": {
+      "exit": 0,
+      "elapsed_seconds": 13.201001381967217,
+      "user_seconds": 13.177393,
+      "system_seconds": 0.001792,
+      "cpu_percent": 99.83473691626895,
+      "maxrss_kib": 8760
+    },
+    "grinding-b25-t1-seed1703": {
+      "exit": 0,
+      "elapsed_seconds": 14.989839822985232,
+      "user_seconds": 14.96341,
+      "system_seconds": 0.001635,
+      "cpu_percent": 99.83458913985717,
+      "maxrss_kib": 8760
+    },
+    "grinding-b25-t64-seed1701": {
+      "exit": 0,
+      "elapsed_seconds": 1.4628336266614497,
+      "user_seconds": 92.917648,
+      "system_seconds": 0.004985,
+      "cpu_percent": 6352.235230746819,
+      "maxrss_kib": 8732
+    },
+    "grinding-b25-t64-seed1702": {
+      "exit": 0,
+      "elapsed_seconds": 0.03010266600176692,
+      "user_seconds": 1.4825249999999999,
+      "system_seconds": 0.005619,
+      "cpu_percent": 4943.562141348713,
+      "maxrss_kib": 8764
+    },
+    "grinding-b25-t64-seed1703": {
+      "exit": 0,
+      "elapsed_seconds": 0.19365224801003933,
+      "user_seconds": 11.920421,
+      "system_seconds": 0.007496,
+      "cpu_percent": 6159.451864138253,
+      "maxrss_kib": 8764
+    },
+    "preflight": {
+      "exit": 0,
+      "elapsed_seconds": 11.528264682739973,
+      "user_seconds": 28.216642,
+      "system_seconds": 0.300257,
+      "cpu_percent": 247.36506130619358,
+      "maxrss_kib": 715904
+    },
+    "probe-build": {
+      "exit": 0,
+      "elapsed_seconds": 0.35887598525732756,
+      "user_seconds": 0.672489,
+      "system_seconds": 0.073216,
+      "cpu_percent": 207.7890498761854,
+      "maxrss_kib": 244880
+    },
+    "release-final": {
+      "exit": 0,
+      "elapsed_seconds": 28.549698900897056,
+      "user_seconds": 265.577733,
+      "system_seconds": 9.748337,
+      "cpu_percent": 964.374689049169,
+      "maxrss_kib": 910864
+    },
+    "release-parallel-final": {
+      "exit": 0,
+      "elapsed_seconds": 30.534136114176363,
+      "user_seconds": 265.593232,
+      "system_seconds": 9.585312,
+      "cpu_percent": 901.2160781985915,
+      "maxrss_kib": 955276
+    },
+    "serial27-new-verifier-replay": {
+      "exit": 0,
+      "elapsed_seconds": 3.763403280172497,
+      "user_seconds": 20.141179,
+      "system_seconds": 0.247891,
+      "cpu_percent": 541.7721270377768,
+      "maxrss_kib": 978332
+    },
+    "small-opening-90-25": {
+      "exit": 0,
+      "elapsed_seconds": 2.052181664854288,
+      "user_seconds": 2.031514,
+      "system_seconds": 0.043591,
+      "cpu_percent": 101.1170227050703,
+      "maxrss_kib": 8736
+    },
+    "small-opening-90-26": {
+      "exit": 0,
+      "elapsed_seconds": 17.687163833063096,
+      "user_seconds": 17.629661,
+      "system_seconds": 0.062568,
+      "cpu_percent": 100.02863753049787,
+      "maxrss_kib": 8752
+    },
+    "small-opening-90-27": {
+      "exit": 124,
+      "elapsed_seconds": 90.0029635601677,
+      "user_seconds": 89.866832,
+      "system_seconds": 0.007973,
+      "cpu_percent": 99.85760628861736,
+      "maxrss_kib": 8732
+    },
+    "small-opening-90-28": {
+      "exit": 124,
+      "elapsed_seconds": 90.00296174222603,
+      "user_seconds": 89.865858,
+      "system_seconds": 0.007859,
+      "cpu_percent": 99.8563994565021,
+      "maxrss_kib": 8752
+    },
+    "workspace-final": {
+      "exit": 0,
+      "elapsed_seconds": 164.15222211414948,
+      "user_seconds": 430.392822,
+      "system_seconds": 12.083223,
+      "cpu_percent": 269.5522724586131,
+      "maxrss_kib": 902040
+    },
+    "workspace-parallel-final": {
+      "exit": 0,
+      "elapsed_seconds": 133.51970379799604,
+      "user_seconds": 132.994599,
+      "system_seconds": 1.001558,
+      "cpu_percent": 100.35684111666752,
+      "maxrss_kib": 478188
+    },
+    "workspace-parallel": {
+      "exit": 101,
+      "elapsed_seconds": 37.12133262818679,
+      "user_seconds": 301.759232,
+      "system_seconds": 11.356701,
+      "cpu_percent": 843.4932445346703,
+      "maxrss_kib": 951212
+    }
+  }
+}

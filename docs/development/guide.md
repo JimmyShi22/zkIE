@@ -195,3 +195,7 @@ for this migration are in `research/step42172-logup-global/`.
 ## Stacking capacity checks
 
 Before raising a physical grouping cap, preflight the exact backend parameters and FFT domain without allocating the target tensor. Then admit memory from actual native shapes/padding under the granted resource limit. Passing Engine's addressability check does not imply that every backend/security/domain combination is supported. Never raise PoW or change security targets to make a benchmark pass without authorization. Keep static publication and dynamic request scopes separate, and report real physical opening groups rather than logical-request counts. Key-only identity construction must not allocate a temporary FFT/backend; preserve its canonical bytes and replay compatibility. Research probes belong in Research, exposed only through test/research features.
+
+## Native PCS grinding
+
+Use the Engine-provided pool for native WHIR grinding. Do not enable the shared p3-maybe-rayon parallel feature globally: audit both normal and all-feature dependency trees. Keep the isolated pinned challenger source identical to upstream and record provenance/license. Core measurements may wrap calls but must delegate challenge sampling and witness checks unchanged. Report actual nonzero grinding calls and wall time separately from inclusive Opening time; parallel search has stochastic stopping times, so preserve multiple samples and all regressions. Independent proof bytes may differ; verify saved proofs across pool sizes and retain commitment/value/configuration checks.

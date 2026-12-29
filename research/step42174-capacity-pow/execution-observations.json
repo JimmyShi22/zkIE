@@ -1,0 +1,10 @@
+{
+  "sample_count": 4111,
+  "affinity_samples": {
+    "0-63": 4111
+  },
+  "os_thread_samples": {
+    "67": 4111
+  },
+  "note": "PCS configured64; OS totals include main/test/runtime threads. Operators serial. RLIMIT_AS180GiB under192GiB lease. Whole-test CPU includes controls; not per-phase utilization."
+}
