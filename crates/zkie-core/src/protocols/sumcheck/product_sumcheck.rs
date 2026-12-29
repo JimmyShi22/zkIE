@@ -14,6 +14,7 @@ pub struct Round<E> {
     pub two: E,
 }
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename = "zkie_sumcheck")]
 pub struct Proof<E> {
     pub rounds: Vec<Round<E>>,
 }

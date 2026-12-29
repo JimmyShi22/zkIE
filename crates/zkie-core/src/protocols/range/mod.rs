@@ -79,6 +79,7 @@ struct Chunk {
     opening: Opening,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename = "zkie_range")]
 pub struct Proof {
     roots: Vec<Commitment>,
     value: Scalar,
@@ -285,6 +286,7 @@ struct RangeParts {
     chunks: Vec<Chunk>,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename = "zkie_range")]
 pub struct VirtualProof {
     roots: Vec<Commitment>,
     value: Scalar,

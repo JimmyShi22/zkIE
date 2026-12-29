@@ -301,6 +301,48 @@ pub struct Proof {
 }
 impl Proof {
     #[cfg(feature = "research-test-hooks")]
+    pub fn research_from_legacy_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        use bincode::Options;
+        let payload = bytes
+            .strip_prefix(b"zkie-independent-proof-v32-pcs-logup-gkr")
+            .ok_or("legacy proof version")?;
+        bincode::DefaultOptions::new()
+            .with_fixint_encoding()
+            .with_limit(8 * 1024 * 1024 * 1024)
+            .reject_trailing_bytes()
+            .deserialize(payload)
+            .map_err(|_| "legacy proof decoding")
+    }
+    /// Disjoint fixed-bincode categories; opaque Graph blobs are decoded by Graph.
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_serialization_sizes(
+        &self,
+        legacy: bool,
+    ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
+        use zkie_core::serialization_audit::{measure, with_legacy_receipts};
+        with_legacy_receipts(legacy, || {
+            let decode = |bytes: &[u8]| {
+                if bytes.len() < 12 {
+                    return None;
+                }
+                let version = u32::from_le_bytes(bytes[..4].try_into().ok()?);
+                if !(1..=10).contains(&version) {
+                    return None;
+                }
+                let p = zkie_graph::plan::runtime::Proof::from_bytes(bytes).ok()?;
+                p.serialization_sizes().ok()
+            };
+            let mut s = measure(self, Some(&decode)).map_err(|_| "model byte accounting")?;
+            s.other += if legacy {
+                b"zkie-independent-proof-v32-pcs-logup-gkr".len()
+            } else {
+                b"zkie-independent-proof-v33-reconstructed-openings".len()
+            } as u64;
+            Ok(s)
+        })
+    }
+
+    #[cfg(feature = "research-test-hooks")]
     pub fn research_wrong_residual2_skip(&mut self) {
         if let Some(p) = &mut self.block_output {
             p.wrong_skip();
@@ -508,14 +550,14 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v32-pcs-logup-gkr".to_vec();
+        let mut bytes = b"zkie-independent-proof-v33-reconstructed-openings".to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v32-pcs-logup-gkr")
+            .strip_prefix(b"zkie-independent-proof-v33-reconstructed-openings")
             .ok_or("bucket proof version")?;
         bincode::DefaultOptions::new()
             .with_fixint_encoding()

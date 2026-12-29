@@ -1601,6 +1601,9 @@ mod direct_tests {
 #[cfg(feature = "research-test-hooks")]
 impl DirectClaimProof {
     pub fn swap_bias_opening(&mut self, other: &mut Self) {
+        // Compact openings are identical markers; alter the authenticated
+        // evaluation as well to exercise the associated claim and mapping.
+        std::mem::swap(&mut self.bias_value, &mut other.bias_value);
         std::mem::swap(&mut self.bias_opening, &mut other.bias_opening);
     }
 }

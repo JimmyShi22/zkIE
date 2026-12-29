@@ -7,15 +7,24 @@ use std::cell::RefCell;
 use std::sync::Mutex;
 
 #[derive(Serialize, Deserialize)]
+#[serde(rename = "zkie_opening")]
 pub(super) enum Payload {
     Inline(Box<RawProof>),
     Deferred(Vec<u8>),
+    /// Wire v2: the evaluation statement is reconstructed at the existing barrier.
+    Reconstructed,
 }
 #[derive(Clone)]
 pub struct Opening {
     pub(super) payload: Arc<Mutex<Option<Payload>>>,
 }
 impl Opening {
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_legacy_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        let guard = self.payload.lock().map_err(|_| "opening lock")?;
+        bincode::serialize(guard.as_ref().ok_or("pending opening")?).map_err(|_| "opening encoding")
+    }
+
     pub(super) fn pending() -> Self {
         Self {
             payload: Arc::new(Mutex::new(None)),
@@ -29,12 +38,24 @@ impl Opening {
 }
 impl Serialize for Opening {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        self.payload
+        let guard = self
+            .payload
             .lock()
-            .map_err(|_| serde::ser::Error::custom("opening lock"))?
+            .map_err(|_| serde::ser::Error::custom("opening lock"))?;
+        #[cfg(feature = "research-test-hooks")]
+        if crate::serialization_audit::legacy_receipts() {
+            return guard
+                .as_ref()
+                .ok_or_else(|| serde::ser::Error::custom("unresolved opening"))?
+                .serialize(s);
+        }
+        match guard
             .as_ref()
             .ok_or_else(|| serde::ser::Error::custom("unresolved opening"))?
-            .serialize(s)
+        {
+            Payload::Deferred(_) | Payload::Reconstructed => Payload::Reconstructed.serialize(s),
+            inline => inline.serialize(s),
+        }
     }
 }
 impl<'de> Deserialize<'de> for Opening {
@@ -261,20 +282,23 @@ impl Context {
                     } => {
                         let receipt =
                             Self::receipt_bytes(&backend, &commitment, &point, value, &origin)?;
-                        let guard = opening.payload.lock().map_err(|_| Error::OpeningRejected)?;
-                        let Some(Payload::Deferred(encoded)) = guard.as_ref() else {
-                            return Err(Error::OpeningRejected);
-                        };
-                        if encoded != &receipt {
-                            return Err(Error::ContextMismatch);
+                        let mut guard =
+                            opening.payload.lock().map_err(|_| Error::OpeningRejected)?;
+                        match guard.as_ref() {
+                            Some(Payload::Deferred(encoded)) if encoded == &receipt => {}
+                            Some(Payload::Reconstructed) => {}
+                            _ => return Err(Error::ContextMismatch),
                         }
+                        // Retain the derived statement only in memory. Old receipts are
+                        // checked above; compact proofs never supply this redundant data.
+                        *guard = Some(Payload::Deferred(receipt.clone()));
                         runtime.verifier_terminal(
                             backend,
                             commitment,
                             point,
                             value,
                             receipt.clone(),
-                            encoded.clone(),
+                            receipt.clone(),
                         )?;
                         Ok(receipt)
                     }

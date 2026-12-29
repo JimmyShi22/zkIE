@@ -179,6 +179,26 @@ impl Proof {
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         use bincode::Options;
+        self.with_wire(|wire| {
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(64 * 1024 * 1024)
+                .serialize(wire)
+                .map_err(|_| "proof encoding")
+        })
+    }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn serialization_sizes(
+        &self,
+    ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
+        self.with_wire(|wire| {
+            zkie_core::serialization_audit::measure(wire, None).map_err(|_| "proof accounting")
+        })
+    }
+    fn with_wire<R>(
+        &self,
+        f: impl FnOnce(&(u32, Vec<Option<WireItemRef<'_>>>)) -> Result<R, &'static str>,
+    ) -> Result<R, &'static str> {
         fn leaf(item: &Item) -> Result<WireLeafRef<'_>, &'static str> {
             match encode(item)? {
                 WireItemRef::Pair(v) => Ok(WireLeafRef::Pair(v)),
@@ -349,11 +369,7 @@ impl Proof {
         } else {
             1u32
         };
-        bincode::DefaultOptions::new()
-            .with_fixint_encoding()
-            .with_limit(64 * 1024 * 1024)
-            .serialize(&(version, items))
-            .map_err(|_| "proof encoding")
+        f(&(version, items))
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;

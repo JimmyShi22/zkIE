@@ -15,6 +15,7 @@ use zkie_core::pcs::whir::{
 };
 
 #[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename = "zkie_pcs_batch")]
 pub struct BatchProof {
     key: Vec<u8>,
     proof: batch::Proof,

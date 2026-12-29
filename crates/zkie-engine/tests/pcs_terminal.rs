@@ -297,11 +297,19 @@ fn serialized_receipt_binds_cross_context_message_and_requires_final_batch() {
             let n = changed.len();
             changed[n - 1] ^= 1;
         }
-        let opening = if mutation == 3 {
-            bincode::deserialize(&old_bytes).unwrap()
+        let decoded = if mutation == 3 {
+            bincode::deserialize(&old_bytes)
         } else {
-            bincode::deserialize(&changed).unwrap()
+            bincode::deserialize(&changed)
         };
+        if decoded.is_err() {
+            assert_eq!(mutation, 2);
+            drop(ctx);
+            drop(scope);
+            assert!(verification.finish_verifier(&proof).is_err());
+            continue;
+        }
+        let opening = decoded.unwrap();
         let local = b.verify_opening(&root, &wrong_point, &wrong_value, &opening, &mut ctx);
         drop(ctx);
         drop(scope);
@@ -309,7 +317,9 @@ fn serialized_receipt_binds_cross_context_message_and_requires_final_batch() {
             assert!(local.is_ok());
             assert!(verification.finish_verifier(&[]).is_err());
         } else {
-            assert!(local.is_err());
+            if mutation == 3 {
+                assert!(local.is_err());
+            }
             assert!(verification.finish_verifier(&proof).is_err());
         }
     }
@@ -347,4 +357,84 @@ fn configurable_stacking_preserves_native_domains_and_rejects_invalid_policy() {
         }
     )
     .is_err());
+}
+
+#[cfg(feature = "research-benchmarks")]
+#[test]
+fn compact_requests_preserve_barriers_and_reject_changed_obligations() {
+    let mut b = Backend::new(Parameters {
+        version: 1,
+        num_variables: 5,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    b.set_execution_pool(ExecutionResources::new(2).unwrap().pool());
+    let table: Vec<_> = (0..32).map(|i| Scalar::new(i * i + 3)).collect();
+    let (root, data) = b.commit(&table, &mut b.context()).unwrap();
+    let (wrong_root, _) = b
+        .commit(&vec![Scalar::new(9); 32], &mut b.context())
+        .unwrap();
+    let points = [vec![Scalar::new(2); 5], vec![Scalar::new(3); 5]];
+    let prover = PcsEngine::new(b"compact-request".to_vec()).unwrap();
+    let scope = prover.enter();
+    let mut c = b.context();
+    b.bind_commitment(&root, &mut c).unwrap();
+    let mut records = Vec::new();
+    for point in &points {
+        let (opening, value) = b.open(data.clone(), point, &mut c).unwrap();
+        let challenge = c.challenge(b"dependent");
+        let compact = bincode::serialize(&opening).unwrap();
+        let legacy = opening.research_legacy_bytes().unwrap();
+        assert_eq!(compact.len(), 4);
+        assert!(legacy.len() > compact.len());
+        records.push((value, challenge, compact, legacy));
+    }
+    drop(c);
+    drop(scope);
+    let (batch, _) = prover.finish_prover().unwrap();
+    // 0 new wire; 1 old wire. Both reconstruct exactly the same challenge bytes.
+    for legacy in [false, true] {
+        let v = PcsEngine::new(b"compact-request".to_vec()).unwrap();
+        let scope = v.enter();
+        let mut c = b.context();
+        b.bind_commitment(&root, &mut c).unwrap();
+        for (point, (value, challenge, compact, old)) in points.iter().zip(&records) {
+            let o = bincode::deserialize(if legacy { old } else { compact }).unwrap();
+            b.verify_opening(&root, point, value, &o, &mut c).unwrap();
+            assert_eq!(*challenge, c.challenge(b"dependent"));
+        }
+        drop(c);
+        drop(scope);
+        v.finish_verifier(&batch).unwrap();
+    }
+    // Wrong value, polynomial/root, omitted obligation, duplicate obligation,
+    // and reordered points must not authenticate the original final batch.
+    for mode in 0..5 {
+        let v = PcsEngine::new(b"compact-request".to_vec()).unwrap();
+        let scope = v.enter();
+        let mut c = b.context();
+        let selected = if mode == 1 { &wrong_root } else { &root };
+        b.bind_commitment(selected, &mut c).unwrap();
+        let order = match mode {
+            2 => vec![0],
+            3 => vec![0, 0, 1],
+            4 => vec![1, 0],
+            _ => vec![0, 1],
+        };
+        for i in order {
+            let o = bincode::deserialize(&records[i].2).unwrap();
+            let value = records[i].0
+                + if mode == 0 {
+                    Scalar::new(1)
+                } else {
+                    Scalar::new(0)
+                };
+            let _ = b.verify_opening(selected, &points[i], &value, &o, &mut c);
+            let _ = c.challenge(b"dependent");
+        }
+        drop(c);
+        drop(scope);
+        assert!(v.finish_verifier(&batch).is_err(), "mode {mode}");
+    }
 }

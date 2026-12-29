@@ -73,6 +73,7 @@ crates/zkie-core/src/protocols/tensor/row_product.rs
 crates/zkie-core/src/protocols/tensor/row_sum.rs
 crates/zkie-core/src/protocols/tensor/weighted_bits.rs
 crates/zkie-core/src/protocols/vector_projection.rs
+crates/zkie-core/src/serialization_audit.rs
 crates/zkie-core/src/test_support.rs
 crates/zkie-core/src/transcript/mod.rs
 crates/zkie-core/tests/add_mul_fixture.rs
@@ -1369,6 +1370,7 @@ research/step42174-capacity-pow/parameter-preflight.txt
 research/step42174-capacity-pow/preflight.rs
 research/step42174-capacity-pow/protocol-scopes.csv
 research/step42174-capacity-pow/test-summary.json
+research/step42175-opening-receipts/PLAN.md
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

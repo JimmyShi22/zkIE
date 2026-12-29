@@ -14,6 +14,7 @@ pub struct Layer<E> {
     pub children: [E; 4],
 }
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename = "zkie_gkr")]
 pub struct Proof<E> {
     pub numerator: E,
     pub denominator: E,

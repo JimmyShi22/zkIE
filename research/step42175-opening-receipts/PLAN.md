@@ -1,0 +1,7 @@
+# Step 4.2.17.5 — Opening receipt elimination
+
+Base b7b08990088a01a536d6c146cbe56c7552d7a737, same PR56 branch. Preserve old evidence and defaults. Core reconstructs identical evaluation binding bytes at the existing barrier; Engine collects identical ordered requests and performs final batches. Compact wire markers carry no reconstructible receipt fields; actual evaluation values remain in their owning relations. The v33 model wire explicitly rejects v32; the saved v32 proof was also tested with the intermediate verifier and failed with merge verify, so compatibility is not claimed. A research-only decoder measures the retained old proof. No Node, math, security, scheduler or static/dynamic protocol changes.
+
+Before/after directory check: Core owns opening representation and serialization accounting; Engine owns request collection; Graph owns relation serialization; Models own final model envelope; Research owns measurements. Inspect existing Gist v1.6, workspace.md and directory-tree.txt before work and commit.
+
+Local checks cover reconstructed transcript equality, old receipt replay, wrong value/root/mapping, missing/duplicate/reordered obligations, then final Workspace/fmt/Release and real L500/T512 cap26/17 and cap30/28 C/I/P/V plus independent saved-proof replay. PCS64/CPU0–63, target90, unchanged real inputs/weights/integers. Byte categories must be disjoint and sum to actual serialized length. Historical cap26/17 has serial grinding; label it, do not invent a same-execution baseline. Preserve manager-controlled lease and release confirmation.
