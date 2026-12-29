@@ -70,6 +70,7 @@ pub struct Proof {
     dag: [u8; 32],
     dynamic: BTreeMap<String, Commitment>,
     ranges: Vec<zkie_graph::node::data_node::range_adapter::Proof>,
+    #[serde(with = "zkie_graph::claim::layout_archive")]
     graphs: Vec<Vec<u8>>,
     virtual_graphs: Option<zkie_graph::node::op_node::layer_norm::virtual_input::DeferredProof>,
 }

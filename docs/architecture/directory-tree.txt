@@ -14,6 +14,7 @@ crates/zkie-core/src/pcs/whir.rs
 crates/zkie-core/src/pcs/whir/batch.rs
 crates/zkie-core/src/pcs/whir/deferred.rs
 crates/zkie-core/src/pcs/whir/grinding.rs
+crates/zkie-core/src/pcs/whir/layout.rs
 crates/zkie-core/src/pcs/witness.rs
 crates/zkie-core/src/polynomial/mod.rs
 crates/zkie-core/src/polynomial/multilinear.rs
@@ -146,6 +147,7 @@ crates/zkie-graph/examples/score_check.rs
 crates/zkie-graph/examples/softmax_integer_rows.rs
 crates/zkie-graph/examples/variable_rne_rows.rs
 crates/zkie-graph/src/builder.rs
+crates/zkie-graph/src/claim/layout_archive.rs
 crates/zkie-graph/src/claim/merge.rs
 crates/zkie-graph/src/claim/mod.rs
 crates/zkie-graph/src/claim/serialization.rs
@@ -1413,6 +1415,7 @@ research/step42176-witness-census/results/wire-view-occurrences.csv
 research/step42176-witness-census/results/witness-columns.csv
 research/step42176-witness-census/results/witness-sources.csv
 research/step42176-witness-census/test_analyze.py
+research/step42177-layout/PLAN.md
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

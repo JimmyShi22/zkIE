@@ -3,6 +3,7 @@
 pub mod batch;
 pub mod deferred;
 mod grinding;
+pub mod layout;
 
 use crate::{OpeningVerifier, Transcript};
 use p3_challenger::{CanObserve, CanSample};

@@ -179,6 +179,35 @@ impl Proof {
         }
         Err("two different terminal openings required")
     }
+    #[cfg(feature = "research-test-hooks")]
+    pub fn archive_serialization_sizes(
+        bytes: &[u8],
+    ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
+        let proof = zkie_core::pcs::whir::layout::read_current(|| Self::from_archive_bytes(bytes))?;
+        proof.with_wire(|(_, items)| {
+            zkie_core::serialization_audit::measure(&(12u32, items), None)
+                .map_err(|_| "graph archive accounting")
+        })
+    }
+    pub(crate) fn archive_bytes(&self) -> Result<Vec<u8>, &'static str> {
+        if !zkie_core::pcs::whir::layout::active() {
+            return Err("missing layout archive");
+        }
+        self.with_wire(|(_, items)| {
+            let mut bytes = Vec::new();
+            bincode::serialize_into(&mut bytes, &(12u32, items))
+                .map_err(|_| "graph archive encoding")?;
+            Ok(bytes)
+        })
+    }
+    pub(crate) fn from_archive_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        if !zkie_core::pcs::whir::layout::active() {
+            return Err("missing layout archive");
+        }
+        zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
+            Self::decode_wire_version(bytes, false, 12)
+        })
+    }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         use bincode::Options;
         self.with_wire(|wire| {
@@ -403,6 +432,13 @@ impl Proof {
         })
     }
     fn decode_wire(bytes: &[u8], legacy: bool) -> Result<Self, &'static str> {
+        Self::decode_wire_version(bytes, legacy, Self::WIRE_VERSION)
+    }
+    fn decode_wire_version(
+        bytes: &[u8],
+        legacy: bool,
+        expected: u32,
+    ) -> Result<Self, &'static str> {
         use bincode::Options;
         // Reject the envelope before decoding its potentially nested payload.
         let version = u32::from_le_bytes(
@@ -415,7 +451,7 @@ impl Proof {
         if if legacy {
             !(1..=10).contains(&version)
         } else {
-            version != Self::WIRE_VERSION
+            version != expected
         } {
             return Err("proof version");
         }

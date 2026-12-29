@@ -1,5 +1,6 @@
 //! Checked adapter to the existing WHIR prescribed-point stacking API.
 //! Logical identities and request scheduling are owned by the caller.
+use super::layout::SharedLayout;
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -30,7 +31,7 @@ pub struct Request {
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Root {
     commitment: Commitment,
-    shapes: Vec<Shape>,
+    shapes: SharedLayout,
 }
 #[derive(Clone)]
 pub struct Data {
@@ -56,12 +57,15 @@ pub fn variables(shapes: &[Shape]) -> Result<usize, Error> {
 
 pub struct BatchBackend {
     backend: Backend,
-    shapes: Vec<Shape>,
+    shapes: SharedLayout,
 }
 impl BatchBackend {
     pub fn new(base: &Backend, shapes: Vec<Shape>) -> Result<Self, Error> {
         let backend = base.with_num_variables(variables(&shapes)?)?;
-        Ok(Self { backend, shapes })
+        Ok(Self {
+            backend,
+            shapes: shapes.into(),
+        })
     }
     pub fn shapes(&self) -> &[Shape] {
         &self.shapes
@@ -285,7 +289,7 @@ impl BatchBackend {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct View {
-    pub shapes: Vec<Shape>,
+    pub shapes: SharedLayout,
     pub table: usize,
 }
 impl Commitment {
@@ -306,8 +310,9 @@ impl BatchBackend {
                     variables: base.num_variables(),
                     columns: 1,
                 }]
+                .into()
             });
-        let backend = Self::new(base, shapes.clone())?;
+        let backend = Self::new(base, shapes.to_vec())?;
         Ok((
             backend,
             Root {
@@ -326,6 +331,7 @@ impl BatchBackend {
                     variables: data.variables,
                     columns: 1,
                 }]
+                .into()
             });
         if self.shapes != shapes {
             return Err(Error::InvalidShape);
@@ -355,6 +361,7 @@ impl Backend {
                     variables: self.num_variables(),
                     columns: 1,
                 }]
+                .into()
             });
         let mut params = self.params;
         params.num_variables = variables(&shapes)?;
@@ -431,7 +438,7 @@ impl Backend {
             for i in 0..count {
                 if roots[cursor + i].1
                     != Some(View {
-                        shapes: expected.clone(),
+                        shapes: expected.clone().into(),
                         table: i,
                     })
                     || roots[cursor + i].0 != roots[cursor].0
@@ -515,7 +522,7 @@ impl Backend {
             let (root, data) = batch.commit(tables[cursor..cursor + count].to_vec(), &mut ctx)?;
             for (i, shape) in subset.iter().enumerate() {
                 let view = View {
-                    shapes: subset.clone(),
+                    shapes: subset.clone().into(),
                     table: i,
                 };
                 result.push((

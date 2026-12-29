@@ -20,6 +20,7 @@ type Tables = crate::plan::runtime::ComputedTrace;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct DeferredProof {
+    #[serde(with = "crate::claim::layout_archive")]
     graphs: Vec<Vec<u8>>,
 }
 impl DeferredProof {

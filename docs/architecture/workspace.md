@@ -366,3 +366,20 @@ live in test modules and `research/step42176-witness-census/`. These measurement
 add no production API, registry policy or serialization format. Content equality
 is not logical polynomial identity, and an offline byte estimate is not a
 replacement proof or an assertion of verification equivalence.
+
+## Shared layouts and proof archive v35
+
+Core `pcs/whir/layout.rs` owns immutable shared `SharedLayout` values. Cloning a
+Commitment View or Root shares its layout allocation. Ordinary serde encoding is
+unchanged: transcript inputs, physical keys and published commitments retain the
+canonical full layout. Only an explicitly scoped proof archive uses u32 layout
+indices. The archive contains one dictionary for the entire model, including
+nested Graph blobs. Core rejects invalid, duplicate and unused dictionary entries,
+invalid references and trailing bytes. Graph `claim/layout_archive.rs` adapts its
+opaque proof blobs; Models only selects the versioned outer envelope.
+
+The Model v35 envelope is distinct from archived v34. Nested transport Graph
+blobs use v12; their in-memory canonical form remains v11. Decoding reconstructs
+that canonical form before ordinary verification. v34 is available only through
+an explicit research reader, not a production fallback. This is a storage-format
+change, not a claim that the separate human binding Review has concluded.

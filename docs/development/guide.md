@@ -209,3 +209,13 @@ Only aggregate tables are checked in. Model/Graph private wire inspection stays
 in their owning unit-test modules, using standard child modules. Production
 builds do not expose the census interfaces. Do not combine overlapping storage
 simulations or infer that equal sampled values permit shared proof identities.
+
+### Layout archive changes
+
+Use the Core shared-layout type for immutable PCS layouts. Keep canonical
+serialization outside the explicit archive scope: do not use archive IDs as
+transcript messages or physical root keys. Model proof v35 serializes one layout
+dictionary; Graph owns adaptation of embedded Graph wire blobs. Add round-trip,
+version rejection, malformed-reference and canonical-byte preservation tests when
+changing either codec. Historical v34 reading is research-only. Use actual saved
+file sizes and disjoint byte accounting; dictionary bytes belong to Other.

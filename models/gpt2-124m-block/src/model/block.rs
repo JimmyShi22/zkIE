@@ -300,11 +300,29 @@ pub struct Proof {
     block_output: Option<super::block_output::Proof>,
 }
 impl Proof {
-    // v33 was the pre-isolation candidate; v34 requires Graph wire v11.
-    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v34-isolated-opening-format";
+    // v35 transports one layout dictionary; canonical Graph/transcript encoding is unchanged.
+    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v35-layout-dictionary";
     #[cfg(feature = "research-test-hooks")]
     const LEGACY_WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v32-pcs-logup-gkr";
 
+    /// Explicit archived-v34 reader; never a production decoder fallback.
+    #[cfg(feature = "research-test-hooks")]
+    pub fn research_from_v34_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        use bincode::Options;
+        let payload = bytes
+            .strip_prefix(b"zkie-independent-proof-v34-isolated-opening-format")
+            .ok_or("v34 archive version")?;
+        zkie_core::pcs::whir::layout::canonical(|| {
+            zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
+                bincode::DefaultOptions::new()
+                    .with_fixint_encoding()
+                    .with_limit(8 * 1024 * 1024 * 1024)
+                    .reject_trailing_bytes()
+                    .deserialize(payload)
+                    .map_err(|_| "v34 archive decoding")
+            })
+        })
+    }
     #[cfg(feature = "research-test-hooks")]
     pub fn research_from_legacy_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
@@ -339,6 +357,8 @@ impl Proof {
                         .ok()?
                         .research_legacy_serialization_sizes()
                         .ok()
+                } else if !legacy && version == 12 {
+                    GraphProof::archive_serialization_sizes(bytes).ok()
                 } else if !legacy && version == GraphProof::WIRE_VERSION {
                     GraphProof::from_bytes(bytes)
                         .ok()?
@@ -348,7 +368,16 @@ impl Proof {
                     None
                 }
             };
-            let mut s = measure(self, Some(&decode)).map_err(|_| "model byte accounting")?;
+            let mut s = if legacy {
+                measure(self, Some(&decode)).map_err(|_| "model byte accounting")?
+            } else {
+                let (mut sizes, layouts) = zkie_core::pcs::whir::layout::collect(|| {
+                    measure(self, Some(&decode)).map_err(|_| "model byte accounting")
+                })?;
+                sizes.other +=
+                    bincode::serialized_size(&layouts).map_err(|_| "dictionary accounting")? + 8;
+                sizes
+            };
             s.other += if legacy {
                 Self::LEGACY_WIRE_PREFIX.len()
             } else {
@@ -567,21 +596,15 @@ impl Proof {
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
         let mut bytes = Self::WIRE_PREFIX.to_vec();
-        bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
+        bytes.extend(zkie_core::pcs::whir::layout::encode(self)?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
-        use bincode::Options;
         let payload = bytes
             .strip_prefix(Self::WIRE_PREFIX)
             .ok_or("bucket proof version")?;
         zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
-            bincode::DefaultOptions::new()
-                .with_fixint_encoding()
-                .with_limit(8 * 1024 * 1024 * 1024)
-                .reject_trailing_bytes()
-                .deserialize(payload)
-                .map_err(|_| "bucket proof decoding")
+            zkie_core::pcs::whir::layout::decode(payload)
         })
     }
 }
@@ -1615,7 +1638,8 @@ mod wire_format_tests {
         for prefix in [
             b"zkie-independent-proof-v32-pcs-logup-gkr".as_slice(),
             b"zkie-independent-proof-v33-reconstructed-openings".as_slice(),
-            b"zkie-independent-proof-v35-isolated-opening-format".as_slice(),
+            b"zkie-independent-proof-v34-isolated-opening-format".as_slice(),
+            b"zkie-independent-proof-v36-layout-dictionary".as_slice(),
         ] {
             let mut wrong = prefix.to_vec();
             wrong.extend(bincode::serialize(&fixture()).unwrap());
@@ -1629,6 +1653,34 @@ mod wire_format_tests {
         assert!(Proof::from_bytes(&trailing).is_err());
     }
 
+    #[cfg(feature = "research-test-hooks")]
+    #[test]
+    #[ignore = "requires saved v34 files; serialization only, no proof generation"]
+    fn saved_v34_layout_roundtrip() {
+        for var in ["ZKIE_CENSUS_PROOF26", "ZKIE_CENSUS_PROOF30"] {
+            let old = std::fs::read(std::env::var(var).unwrap()).unwrap();
+            assert!(Proof::from_bytes(&old).is_err());
+            let original = Proof::research_from_v34_bytes(&old).unwrap();
+            let canonical = bincode::serialize(&original).unwrap();
+            assert_eq!(
+                canonical.as_slice(),
+                &old[b"zkie-independent-proof-v34-isolated-opening-format".len()..]
+            );
+            let compact = original.to_bytes().unwrap();
+            assert!(Proof::research_from_v34_bytes(&compact).is_err());
+            let restored = Proof::from_bytes(&compact).unwrap();
+            assert_eq!(bincode::serialize(&restored).unwrap(), canonical);
+            assert_eq!(restored.to_bytes().unwrap(), compact);
+            let sizes = restored.research_serialization_sizes(false).unwrap();
+            assert_eq!(sizes.total(), compact.len() as u64);
+            eprintln!(
+                "archive_codec {var} old={} new={} sizes={}",
+                old.len(),
+                compact.len(),
+                serde_json::to_string(&sizes).unwrap()
+            );
+        }
+    }
     #[cfg(feature = "research-test-hooks")]
     #[test]
     fn model_archive_entry_retains_v32_only_contract() {

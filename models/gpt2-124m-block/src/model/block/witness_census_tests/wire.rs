@@ -14,8 +14,10 @@ fn saved_wire_metadata() {
         ("cap30", "ZKIE_CENSUS_PROOF30"),
     ] {
         let bytes = std::fs::read(std::env::var(var).unwrap()).unwrap();
-        let p = Proof::from_bytes(&bytes).unwrap();
-        assert_eq!(p.to_bytes().unwrap(), bytes);
+        let p = Proof::research_from_v34_bytes(&bytes).unwrap();
+        let mut archived = b"zkie-independent-proof-v34-isolated-opening-format".to_vec();
+        archived.extend(bincode::serialize(&p).unwrap());
+        assert_eq!(archived, bytes);
         let mut dictionaries: BTreeMap<String, BTreeMap<Vec<u8>, usize>> = BTreeMap::new();
         let mut manifest_fields: BTreeMap<String, u64> = BTreeMap::new();
         manifest_fields.insert("groups_vector_length".into(), 8);
@@ -101,7 +103,7 @@ fn saved_wire_metadata() {
             .iter()
             .map(|v| v["bytes"].as_u64().unwrap())
             .sum::<u64>()
-            + Proof::WIRE_PREFIX.len() as u64;
+            + b"zkie-independent-proof-v34-isolated-opening-format".len() as u64;
         assert_eq!(total, bytes.len() as u64);
         let mut graph_blobs = Vec::new();
         export_graphs(
