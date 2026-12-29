@@ -70,3 +70,9 @@ report.
 - [Step 4.2.17.11 proof metadata](step421711-metadata/REPORT.md): corrected nested Graph byte classification, v39 manifest/View transport, exact canonical round trip, one L500/T512 full Model and independent replay; human binding Review remains separate.
 
 - [Step 4.2.18 full-model numeric census](step4218-numeric-census/REPORT.md): real 12-layer GPT-2, embedding/tied head, nine length/type cases, exact Block0 reference check, observed versus static ranges; research only, no multilayer proof.
+
+- [Step 4.2.19 plan](step4219-architecture-numeric/PLAN.md): production architecture
+  cleanup and separate full-model numeric research; independent acceptance and commits.
+- [Shared offline utilities](common/README.md) and [current test entry-point map](step4219-architecture-numeric/REPRODUCE.md).
+
+- [Step 4.2.19.2 full-model numeric rotation research](step4219-numeric/REPORT.md): native 768-dimensional rotation, complete numeric control and residual ordering; no production adoption.

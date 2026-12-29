@@ -243,3 +243,16 @@ and after archive round trips, malformed references, independent replay and exac
 byte totals. Record reclassification separately from storage reduction. Saved
 proofs stay on the authorized evidence machine; publish aggregate measurements,
 hashes and reproduction instructions, not large witness or weight files.
+
+## Lifecycle, tests and research organization
+
+Keep a single formal Model implementation with private modules by responsibility;
+do not split by milestone or duplicate operator mathematics in a Model. Move
+research/legacy readers and statistics behind the existing explicit feature and
+out of lifecycle methods without changing archive or protocol identifiers.
+Full-model fixture tests should name their model purpose rather than a historical
+runtime token count. Record old-to-new command mappings and retain pinned
+historical evidence. Shared offline numerical/fixture/benchmark utilities belong
+in research/common, never a production export. Compare old saved proofs with the
+new verifier for organization-only changes; keep numeric research results and
+production acceptance in separate reports/commits.

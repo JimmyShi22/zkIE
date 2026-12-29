@@ -453,3 +453,23 @@ disjoint categories including nested LayerNorm proofs. A reclassification of
 existing bytes is reported separately from actual transport savings. Historical
 reports and pinned readers remain reproducible. This is not completion of the
 outstanding human binding Review.
+
+## Step 4.2.19 responsibility boundaries
+
+`model::block::Gpt2Block` remains the sole real-model lifecycle entry. Its private
+submodules separate types, construction, commitment, computation, proving,
+verification, publication and serialization according to actual responsibility.
+Feature-gated archival/statistical helpers live separately from lifecycle code;
+source organization does not change v39 encoding, model identity or Transcript.
+Graph continues to own reusable operators, Core their generic protocols, Engine
+request/PCS orchestration and Models instance composition. No new scheduler or
+parallel operator execution is introduced.
+
+Whole-Block integration tests use `full_block_model` with fixture/lifecycle/
+replay/contract modules; historical Softmax component tests use
+`legacy_softmax_model`. Names do not encode a token count selected at runtime.
+Shared independent numeric and benchmark launch utilities live in
+`research/common`, outside production exports. Historical reports retain their
+source pins; current compatibility imports and the Step 4.2.19 entry-point map
+explain relocation without rewriting old evidence. Reduced POC models remain
+small Engine/Graph regression cases, not alternate production GPT-2 APIs.

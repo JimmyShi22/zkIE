@@ -1,0 +1,19 @@
+{
+  "unit_tests": 8,
+  "failures": 0,
+  "full_numeric_cases": 9,
+  "full_numeric_layers": 108,
+  "frozen_arrays": 108,
+  "residual_exact_elements": 384000,
+  "residual_mismatches": 0,
+  "production_proofs_generated": 0,
+  "final_script_sha256": {
+    "frozen_census.py": "87a0cdacc31335a3a6f4a19ebba65fbd24de9f04c53732c9901579a641935630",
+    "full_model.py": "525c63530dff85674110f991f64ceaedec0f32633af7bbf0c3151e7b8fda0e71",
+    "residual_check.py": "aa472ab75befa488f34cdf79b89831dd3b9829b93386ba1a7e6be92783df71bf",
+    "summarize.py": "c43363ba3f248cefb95a6d8227ee5bd7b83047a050c63a7c0bcbb3b7a27d9b54",
+    "test_numeric.py": "a856ddfb53be3523934c583241a9d5c71f82841ad765a46bd6658b71e576c8ec",
+    "rotation.py": "b5fc9f9bc27670c59f1b0c0fe15e08ec2a48dbb9665695b6edeab18410256352"
+  },
+  "execution_difference": "rotation.py comment Rows->Columns only; numerical statements unchanged; summarize.py excludes active aggregate.log"
+}

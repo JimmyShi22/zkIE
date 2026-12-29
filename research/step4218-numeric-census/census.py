@@ -15,8 +15,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'research/step4216-single-block'))
-from kernels import add, bound, compact, layer_norm, matmul, mul, rescale, softmax
+sys.path.insert(0,str(ROOT/'research'))
+from common.numeric import add, bound, compact, layer_norm, matmul, mul, rescale, softmax
 
 WEIGHTS_SHA = '248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707'
 WIDTHS = [16,19,20,21,22,23,24]
@@ -258,7 +258,7 @@ def main():
     manifest=dict(checkpoint=args.snapshot.name,weight_sha256=WEIGHTS_SHA,
                   table_hashes={'exp':sha(args.exp_table),'gelu':sha(args.gelu_table)},
                   python=sys.version,torch=torch.__version__,numpy=np.__version__,transformers=transformers.__version__,
-                  compute_threads=1,case_summaries=index,source_files={str(p.relative_to(ROOT)):sha(p) for p in [Path(__file__),ROOT/'research/step4216-single-block/kernels.py']})
+                  compute_threads=1,case_summaries=index,source_files={str(p.relative_to(ROOT)):sha(p) for p in [Path(__file__),ROOT/'research/common/numeric.py']})
     (args.out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     print('complete',len(index),flush=True)
 

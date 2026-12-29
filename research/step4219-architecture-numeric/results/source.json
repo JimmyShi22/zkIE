@@ -1,0 +1,8 @@
+{
+  "source": "0221aa8ba655271167d25e6e30d9eef97d57dc2a",
+  "tree": "f509133e14e6397446ae5831a9369ec984f0071f",
+  "lease": "zkie-step4219-20261230",
+  "expires": "2026-12-30T09:21:00+08:00",
+  "workspace_source": "beb8150dc4a7107c6c583125b24afada63b91969",
+  "workspace_to_execution_rust_cargo_diff": "empty"
+}
