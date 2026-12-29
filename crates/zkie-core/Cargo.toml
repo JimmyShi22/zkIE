@@ -85,3 +85,8 @@ required-features = ["research-test-hooks"]
 name = "step42174_capacity_pow_preflight"
 path = "../../research/step42174-capacity-pow/preflight.rs"
 required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step42174_grinding_probe"
+path = "../../research/step42174-capacity-pow/grinding_probe.rs"
+required-features = ["research-test-hooks"]

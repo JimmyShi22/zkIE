@@ -68,7 +68,7 @@ pub fn scoped_snapshot() -> Vec<(String, &'static str, u64, u64)> {
         .collect()
 }
 
-const N: usize = 43;
+const N: usize = 45;
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static COUNT: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
 static NANOS: [AtomicU64; N] = [const { AtomicU64::new(0) }; N];
@@ -117,6 +117,8 @@ pub enum Event {
     FractionTreeVerify,
     FractionLayerProve,
     FractionLayerVerify,
+    PowGrind,
+    PowGrindNonzero,
 }
 const NAMES: [&str; N] = [
     "pcs_commit",
@@ -162,6 +164,8 @@ const NAMES: [&str; N] = [
     "fraction_tree_verify",
     "fraction_layer_sumcheck_prove",
     "fraction_layer_sumcheck_verify",
+    "pow_grind",
+    "pow_grind_nonzero",
 ];
 pub struct Guard {
     event: Event,

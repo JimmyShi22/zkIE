@@ -2,9 +2,10 @@
 //! explicitly; this component has not received a production security audit.
 pub mod batch;
 pub mod deferred;
+mod grinding;
 
 use crate::{OpeningVerifier, Transcript};
-use p3_challenger::{CanObserve, CanSample, DuplexChallenger};
+use p3_challenger::{CanObserve, CanSample};
 use p3_commit::MultilinearPcs;
 use p3_dft::Radix2DFTSmallBatch;
 use p3_field::{extension::BinomialExtensionField, ExtensionField, Field, TwoAdicField};
@@ -62,7 +63,7 @@ impl crate::protocols::sumcheck::mul_reduction::CubicField for GoldilocksSumchec
 }
 type Ext = BinomialExtensionField<Scalar, 2>;
 type Perm = Poseidon2Goldilocks<16>;
-type Challenger = DuplexChallenger<Scalar, Perm, 16, 8>;
+type Challenger = grinding::MeasuredChallenger;
 type Packed = <Scalar as Field>::Packing;
 type Hash = PaddingFreeSponge<Perm, 16, 8, 8>;
 type Compress = TruncatedPermutation<Perm, 2, 8, 16>;
