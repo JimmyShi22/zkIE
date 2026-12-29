@@ -1,0 +1,15 @@
+case,group,scope,variables,requests,native_open_s
+final512-cap26-90-17,0,dynamic_request,23,279,0.763653711
+final512-cap26-90-17,1,published_static,24,34,1.735890394
+final512-cap26-90-17,2,dynamic_request,26,18,7.437701212
+final512-cap26-90-17,3,dynamic_request,26,29,7.666623309
+final512-cap26-90-17,4,dynamic_request,26,189,7.431971823
+final512-cap26-90-17,5,dynamic_request,26,25,7.360253425
+final512-cap26-90-17,6,dynamic_request,26,16,7.467701026
+final512-cap26-90-17,7,dynamic_request,26,64,7.467387468
+final512-cap26-90-17,8,dynamic_request,26,65,7.360281466
+final512-cap26-90-17,9,dynamic_request,26,64,7.306156483
+final512-cap26-90-17,10,dynamic_request,26,19,7.467170916
+final512-cap26-90-17,11,dynamic_request,26,64,7.446250338
+final512-cap30-90-28,0,published_static,24,34,78.957712299
+final512-cap30-90-28,1,dynamic_request,30,832,168.582777013

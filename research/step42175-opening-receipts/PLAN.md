@@ -1,5 +1,7 @@
 # Step 4.2.17.5 — Opening receipt elimination
 
+Current engineering status (2026-12-29): [v34 test adaptation and benchmarks](V34-REPORT.md) completed the two requested functional runs. Human receipt-binding Review remains pending; the historical plan below is not a statement that that review has passed.
+
 Base b7b08990088a01a536d6c146cbe56c7552d7a737, same PR56 branch. Preserve old evidence and defaults. Core reconstructs identical evaluation binding bytes at the existing barrier; Engine collects identical ordered requests and performs final batches. Compact wire markers carry no reconstructible receipt fields; actual evaluation values remain in their owning relations. The v33 model wire explicitly rejects v32; the saved v32 proof was also tested with the intermediate verifier and failed with merge verify, so compatibility is not claimed. A research-only decoder measures the retained old proof. No Node, math, security, scheduler or static/dynamic protocol changes.
 
 Before/after directory check: Core owns opening representation and serialization accounting; Engine owns request collection; Graph owns relation serialization; Models own final model envelope; Research owns measurements. Inspect existing Gist v1.6, workspace.md and directory-tree.txt before work and commit.

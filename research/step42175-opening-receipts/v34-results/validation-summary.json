@@ -1,0 +1,186 @@
+{
+  "source": {
+    "commit": "b67bc84428bb9d9e2f5852a7a79287d3d2d89605",
+    "tree": "390645d073d7482630031a444f4c2a4a57170b4c",
+    "status": "clean"
+  },
+  "checks": {
+    "fmt": {
+      "command": [
+        "timeout",
+        "120",
+        "bash",
+        "-c",
+        "exec cargo fmt --all -- --check"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 0.8871870441362262,
+      "user_seconds": 0.8585889999999999,
+      "system_seconds": 0.025543999999999997,
+      "cpu_percent": 99.65576096310112,
+      "maxrss_kib": 105656,
+      "test_summary": {
+        "targets": 0,
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "pcs-terminal": {
+      "command": [
+        "timeout",
+        "600",
+        "bash",
+        "-c",
+        "exec taskset -c 0-63 cargo test --release --locked --offline -p zkie-engine --features research-benchmarks --test pcs_terminal -- --test-threads=1"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 7.022087181918323,
+      "user_seconds": 32.247925,
+      "system_seconds": 0.468893,
+      "cpu_percent": 465.91301350181027,
+      "maxrss_kib": 777320,
+      "test_summary": {
+        "targets": 1,
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "workspace": {
+      "command": [
+        "timeout",
+        "3600",
+        "bash",
+        "-c",
+        "exec taskset -c 0-63 cargo test --workspace --all-features --release --locked --offline -- --test-threads=1"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 133.67326488066465,
+      "user_seconds": 134.803224,
+      "system_seconds": 1.039851,
+      "cpu_percent": 101.62321921385882,
+      "maxrss_kib": 449272,
+      "test_summary": {
+        "targets": 117,
+        "passed": 368,
+        "failed": 0,
+        "ignored": 53
+      }
+    },
+    "release-targets": {
+      "command": [
+        "timeout",
+        "1800",
+        "bash",
+        "-c",
+        "exec taskset -c 0-63 cargo test --workspace --release --no-run --locked --offline"
+      ],
+      "exit": 0,
+      "elapsed_seconds": 29.932320429943502,
+      "user_seconds": 269.256579,
+      "system_seconds": 9.794628,
+      "cpu_percent": 932.2738865271687,
+      "maxrss_kib": 943920,
+      "test_summary": {
+        "targets": 0,
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      }
+    }
+  },
+  "cases": [
+    {
+      "case": "final512-cap26-90-17",
+      "exit": 0,
+      "replay_exit": 0,
+      "proof_bytes": 3867994,
+      "categories": {
+        "pcs_batch": 1740592,
+        "opening_receipt": 3464,
+        "sumcheck": 829728,
+        "gkr": 44656,
+        "range": 749646,
+        "other": 499908
+      },
+      "category_sum": 3867994,
+      "fixture_pins_rechecked": 58,
+      "functional_markers": [
+        "stage_reference_equal=ln1 elements=393216",
+        "stage_reference_equal=qkv elements=1179648",
+        "stage_reference_equal=score elements=3145728",
+        "stage_reference_equal=probability elements=3145728",
+        "stage_reference_equal=context elements=393216",
+        "stage_reference_equal=residual elements=393216",
+        "stage_reference_equal=shared-q12 elements=393216",
+        "stage_reference_equal=ln2-q12 elements=393216",
+        "stage_reference_equal=fc-q24 elements=1572864",
+        "stage_reference_equal=projection-q26 elements=393216",
+        "stage_reference_equal=mlp-q12 elements=393216",
+        "proof_mutation_controls=41",
+        "exp_clip_instance_binding=rejected",
+        "selected_ln2_controls_wrong_weights_config_and_existing_negative_controls=rejected",
+        "pcs_parameter_binding_controls=2 rejected"
+      ],
+      "executable": [
+        {
+          "file": "causal_softmax_model-9ffc7c41e2e5a908",
+          "sha256": "b342a33bbb935dbfa9846b34cbf898059bce45cc3286d2d45cdb0e1dd20906cf"
+        }
+      ]
+    },
+    {
+      "case": "final512-cap30-90-28",
+      "exit": 0,
+      "replay_exit": 0,
+      "proof_bytes": 7786719,
+      "categories": {
+        "pcs_batch": 304345,
+        "opening_receipt": 3464,
+        "sumcheck": 829728,
+        "gkr": 44656,
+        "range": 5172078,
+        "other": 1432448
+      },
+      "category_sum": 7786719,
+      "fixture_pins_rechecked": 58,
+      "functional_markers": [
+        "stage_reference_equal=ln1 elements=393216",
+        "stage_reference_equal=qkv elements=1179648",
+        "stage_reference_equal=score elements=3145728",
+        "stage_reference_equal=probability elements=3145728",
+        "stage_reference_equal=context elements=393216",
+        "stage_reference_equal=residual elements=393216",
+        "stage_reference_equal=shared-q12 elements=393216",
+        "stage_reference_equal=ln2-q12 elements=393216",
+        "stage_reference_equal=fc-q24 elements=1572864",
+        "stage_reference_equal=projection-q26 elements=393216",
+        "stage_reference_equal=mlp-q12 elements=393216",
+        "proof_mutation_controls=41",
+        "exp_clip_instance_binding=rejected",
+        "selected_ln2_controls_wrong_weights_config_and_existing_negative_controls=rejected",
+        "pcs_parameter_binding_controls=2 rejected"
+      ],
+      "executable": [
+        {
+          "file": "causal_softmax_model-9ffc7c41e2e5a908",
+          "sha256": "b342a33bbb935dbfa9846b34cbf898059bce45cc3286d2d45cdb0e1dd20906cf"
+        }
+      ]
+    }
+  ],
+  "binding_human_review": "pending; not assessed by this benchmark",
+  "final_source": {
+    "commit": "b67bc84428bb9d9e2f5852a7a79287d3d2d89605",
+    "tree": "390645d073d7482630031a444f4c2a4a57170b4c",
+    "status": "clean"
+  },
+  "manager_release": {
+    "lease": "zkie-step42175-v34-test-adapt-20261229",
+    "status": "RELEASED",
+    "grant": "2026-12-29T16:32:23+08:00",
+    "release": "2026-12-29 around 17:07 +08:00 (confirmation captured)",
+    "confirmation": "Manager independently confirmed no task processes remained; archives preserved."
+  }
+}

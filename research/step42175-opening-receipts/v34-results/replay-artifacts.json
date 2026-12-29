@@ -1,0 +1,22 @@
+{
+  "final512-cap26-90-17": {
+    "fixture-pins.json": "8c95fd22f5a2131ffb6ca29f193d4a26b86317e89bf0945e6183faffa73d02bf",
+    "length-bucket.json": "5e1c9ece431e110171b94c6f968d0ff53e9df62667e389cd03441d168cf3dce7",
+    "proof.bin": "f6dd7655144238934df156270d5ef04cae5734ee8320899f8dfa745d7946ae6a",
+    "public-input-q12.i64le": "eecbe88913bebd3719e0753bf6bdf59914a8e1d4b03c40a5dd17973b4da8ff55",
+    "public-output-q12.i64le": "8a65e5c701e46b1f4c9b28cd57ae96e801fdbf2c7cc37c6c5e6bdcd370c0ba03",
+    "publication-id.bin": "f07304a38675326a1b5aad780f90adec80c5e31bb016ed636bc8425257bb47a4",
+    "publication.bin": "dfed8e6f66a8a61d20ffbca8f6fae5ee3ad759377472e01ed6e4f612b4048c32",
+    "source.json": "7ea6e2dc9294e15c42025a7e8206bf37f972fbf629d06d7f70ded82b8dbc46c8"
+  },
+  "final512-cap30-90-28": {
+    "fixture-pins.json": "8c95fd22f5a2131ffb6ca29f193d4a26b86317e89bf0945e6183faffa73d02bf",
+    "length-bucket.json": "5e1c9ece431e110171b94c6f968d0ff53e9df62667e389cd03441d168cf3dce7",
+    "proof.bin": "a97df9bcb3042b887c8df3e1b5a46c6056c43e496c4e249ffd3ff149b393241b",
+    "public-input-q12.i64le": "eecbe88913bebd3719e0753bf6bdf59914a8e1d4b03c40a5dd17973b4da8ff55",
+    "public-output-q12.i64le": "8a65e5c701e46b1f4c9b28cd57ae96e801fdbf2c7cc37c6c5e6bdcd370c0ba03",
+    "publication-id.bin": "ceb11876a2636bf332c863a1198ae6b2ee4f7b01ff0f5ed2c624ea7310682794",
+    "publication.bin": "c65f9d10230a6b040560fa332f9d31552f9f281f49120f7a0bd2e29cbdaa9003",
+    "source.json": "7ea6e2dc9294e15c42025a7e8206bf37f972fbf629d06d7f70ded82b8dbc46c8"
+  }
+}

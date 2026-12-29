@@ -1,5 +1,7 @@
 # v34 fixed-configuration benchmark status
 
+Historical stopped run. The subsequent authorized test-only adaptation and successful two-case run are recorded in [V34-REPORT.md](V34-REPORT.md); the original failure record below is retained unchanged.
+
 2026-12-29. **Incomplete: existing Workspace regression failed before either model benchmark started.** This delivery contains records only; no implementation, test, default configuration or protocol changes. PR #56 remains Draft and must not be treated as accepted. Receipt-binding human review remains separate and unresolved.
 
 ## Frozen source and environment
