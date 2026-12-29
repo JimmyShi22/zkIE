@@ -8,4 +8,6 @@ mod contracts;
 mod fixture;
 mod lifecycle;
 mod replay;
-use fixture::{check_pcs_parameters, published_fixture};
+#[cfg(feature = "research-test-hooks")]
+use fixture::check_pcs_parameters;
+use fixture::published_fixture;

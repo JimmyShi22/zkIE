@@ -173,6 +173,7 @@ pub(super) fn published_fixture() -> (
     (p, input)
 }
 
+#[cfg(feature = "research-test-hooks")]
 pub(super) fn check_pcs_parameters(p: &zkie_gpt2_124m_block::config::parameters::ModelParameters) {
     let audit = zkie_core::pcs::whir::research_parameter_audit();
     assert!(!audit.is_empty());

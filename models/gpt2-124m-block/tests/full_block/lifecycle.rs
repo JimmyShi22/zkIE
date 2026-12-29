@@ -1,6 +1,5 @@
 use super::*;
 
-#[cfg(feature = "research-test-hooks")]
 #[test]
 #[ignore = "requires captured GPT-2 fixture"]
 fn real_independent_bucket_model() {
