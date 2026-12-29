@@ -1,0 +1,11 @@
+{
+  "lease": "zkie-step4219-20261230",
+  "granted_at": "2026-12-30T06:20:41+08:00",
+  "released_at": "2026-12-30T06:42:28+08:00",
+  "manager_confirmation": "RELEASED",
+  "manager_checked_no_task_computation": true,
+  "preserved_prior_evidence": true,
+  "remote_checkout_at_release": "958cea7fef4deba80c35718cd2a98a94ff826c8e",
+  "remote_checkout_clean": true,
+  "subsequent_remote_compute": "none"
+}

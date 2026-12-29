@@ -1,6 +1,6 @@
 # Step 4.2.19 — Architecture cleanup and full-model numeric research
 
-Status: planned; no new validation results claimed.
+Status: both stages delivered independently; see REPORT.md and DELIVERY.md. Draft PR #57 remains unmerged.
 Base: `961bddbcc2db3a623e300022acd3d975326a52ec` (upstream V2).
 Branch: `step4219-architecture-numeric`; new Draft PR targets V2. PR #56 is closed history.
 Architecture checked against Gist revision `652088e0d25cb87623e2688a5bf69d307acbcc7f`, workspace.md, directory-tree.txt and the development guide.
