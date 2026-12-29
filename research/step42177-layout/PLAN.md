@@ -13,3 +13,6 @@ Targeted codec/compatibility tests precede Workspace and two final L500/T512
 90-bit runs, cap26/17 and cap30/28, PCS64. Save independent replay and exact byte
 accounting; compare integers/padding to v34. Human binding Review remains separate.
 After acceptance and push, proceed to .8 component comparisons on the same branch.
+
+Completed .7: frozen-source Workspace and both requested Model/replay runs passed.
+See REPORT.md and results. Push this stage before starting .8.
