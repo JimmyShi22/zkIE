@@ -345,3 +345,13 @@ Canonical physical-root keys are derived from validated parameters, shapes and r
 ## Step 4.2.17.4 PCS grinding isolation
 
 The pinned native Challenger uses the existing PCS-specific Rayon compatibility package, as Merkle already does. Registry p3-maybe-rayon remains serial: Cargo feature unification must not enable Sumcheck, GKR, operator or DAG parallelism. Engine owns and shares the pool; Core delegates native grinding and verification without a new search implementation. Worker count remains outside numerical/proof identity. Different valid PoW witnesses may change proof bytes and later transcript challenges; roots, integer semantics and verification obligations remain fixed. Test cross-pool verification, not byte equality between independently generated proofs. Research stores exact constructor fields, resource admission, samples and full-model evidence; target security configuration is not an asserted whole-system security level.
+
+## Proof file format isolation (Step 4.2.17.5 candidate)
+
+Production Opening decoding rejects legacy deferred Receipt payloads. Graph
+proof files use dedicated version 11 (version 10 remains historical WideFloor);
+the Block file envelope is v34-isolated-opening-format. Explicit research-only
+archive readers retain Graph v1–10 and Model v32 contracts; enabling research
+features does not relax the production reader. This is a format admission change,
+not completion of the candidate's outstanding binding review or full acceptance.
+See `research/step42175-opening-receipts/FORMAT-COMPATIBILITY.md`.

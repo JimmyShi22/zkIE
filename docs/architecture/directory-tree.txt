@@ -1370,6 +1370,9 @@ research/step42174-capacity-pow/parameter-preflight.txt
 research/step42174-capacity-pow/preflight.rs
 research/step42174-capacity-pow/protocol-scopes.csv
 research/step42174-capacity-pow/test-summary.json
+research/step42175-opening-receipts/FORMAT-COMPATIBILITY.md
+research/step42175-opening-receipts/FORMAT-SOURCE.sha256
+research/step42175-opening-receipts/FORMAT-TESTS.txt
 research/step42175-opening-receipts/PLAN.md
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md

@@ -300,18 +300,25 @@ pub struct Proof {
     block_output: Option<super::block_output::Proof>,
 }
 impl Proof {
+    // v33 was the pre-isolation candidate; v34 requires Graph wire v11.
+    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v34-isolated-opening-format";
+    #[cfg(feature = "research-test-hooks")]
+    const LEGACY_WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v32-pcs-logup-gkr";
+
     #[cfg(feature = "research-test-hooks")]
     pub fn research_from_legacy_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v32-pcs-logup-gkr")
+            .strip_prefix(Self::LEGACY_WIRE_PREFIX)
             .ok_or("legacy proof version")?;
-        bincode::DefaultOptions::new()
-            .with_fixint_encoding()
-            .with_limit(8 * 1024 * 1024 * 1024)
-            .reject_trailing_bytes()
-            .deserialize(payload)
-            .map_err(|_| "legacy proof decoding")
+        zkie_core::pcs::whir::deferred::with_legacy_opening_decoding(|| {
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(8 * 1024 * 1024 * 1024)
+                .reject_trailing_bytes()
+                .deserialize(payload)
+                .map_err(|_| "legacy proof decoding")
+        })
     }
     /// Disjoint fixed-bincode categories; opaque Graph blobs are decoded by Graph.
     #[cfg(feature = "research-test-hooks")]
@@ -326,17 +333,26 @@ impl Proof {
                     return None;
                 }
                 let version = u32::from_le_bytes(bytes[..4].try_into().ok()?);
-                if !(1..=10).contains(&version) {
-                    return None;
+                type GraphProof = zkie_graph::plan::runtime::Proof;
+                if legacy && (1..=10).contains(&version) {
+                    GraphProof::research_from_legacy_bytes(bytes)
+                        .ok()?
+                        .research_legacy_serialization_sizes()
+                        .ok()
+                } else if !legacy && version == GraphProof::WIRE_VERSION {
+                    GraphProof::from_bytes(bytes)
+                        .ok()?
+                        .serialization_sizes()
+                        .ok()
+                } else {
+                    None
                 }
-                let p = zkie_graph::plan::runtime::Proof::from_bytes(bytes).ok()?;
-                p.serialization_sizes().ok()
             };
             let mut s = measure(self, Some(&decode)).map_err(|_| "model byte accounting")?;
             s.other += if legacy {
-                b"zkie-independent-proof-v32-pcs-logup-gkr".len()
+                Self::LEGACY_WIRE_PREFIX.len()
             } else {
-                b"zkie-independent-proof-v33-reconstructed-openings".len()
+                Self::WIRE_PREFIX.len()
             } as u64;
             Ok(s)
         })
@@ -550,21 +566,23 @@ impl Proof {
         self.inner.research_omit_score_range();
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
-        let mut bytes = b"zkie-independent-proof-v33-reconstructed-openings".to_vec();
+        let mut bytes = Self::WIRE_PREFIX.to_vec();
         bytes.extend(bincode::serialize(self).map_err(|_| "bucket proof encoding")?);
         Ok(bytes)
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         use bincode::Options;
         let payload = bytes
-            .strip_prefix(b"zkie-independent-proof-v33-reconstructed-openings")
+            .strip_prefix(Self::WIRE_PREFIX)
             .ok_or("bucket proof version")?;
-        bincode::DefaultOptions::new()
-            .with_fixint_encoding()
-            .with_limit(8 * 1024 * 1024 * 1024)
-            .reject_trailing_bytes()
-            .deserialize(payload)
-            .map_err(|_| "bucket proof decoding")
+        zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
+            bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(8 * 1024 * 1024 * 1024)
+                .reject_trailing_bytes()
+                .deserialize(payload)
+                .map_err(|_| "bucket proof decoding")
+        })
     }
 }
 impl Gpt2Block {
@@ -1561,5 +1579,65 @@ impl Model for Gpt2Block {
         #[cfg(not(feature = "research-test-hooks"))]
         let _ = counts;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod wire_format_tests {
+    use super::*;
+
+    // Serialization-only fixture: intentionally not a valid model proof.
+    fn fixture() -> Proof {
+        Proof {
+            pcs_manifest: vec![],
+            pcs_batches: vec![],
+            bucket: 64,
+            length: 60,
+            identity: [0; 32],
+            inner: bincode::deserialize(&[0u8; 3]).unwrap(),
+            attention: None,
+            projection: None,
+            ln2: None,
+            mlp: None,
+            gelu: None,
+            mlp_output: None,
+            block_output: None,
+        }
+    }
+
+    #[test]
+    fn model_wire_round_trip_and_wrong_headers() {
+        let bytes = fixture().to_bytes().unwrap();
+        assert_eq!(
+            Proof::from_bytes(&bytes).unwrap().to_bytes().unwrap(),
+            bytes
+        );
+        for prefix in [
+            b"zkie-independent-proof-v32-pcs-logup-gkr".as_slice(),
+            b"zkie-independent-proof-v33-reconstructed-openings".as_slice(),
+            b"zkie-independent-proof-v35-isolated-opening-format".as_slice(),
+        ] {
+            let mut wrong = prefix.to_vec();
+            wrong.extend(bincode::serialize(&fixture()).unwrap());
+            assert!(matches!(
+                Proof::from_bytes(&wrong),
+                Err("bucket proof version")
+            ));
+        }
+        let mut trailing = bytes;
+        trailing.push(0);
+        assert!(Proof::from_bytes(&trailing).is_err());
+    }
+
+    #[cfg(feature = "research-test-hooks")]
+    #[test]
+    fn model_archive_entry_retains_v32_only_contract() {
+        let mut old = b"zkie-independent-proof-v32-pcs-logup-gkr".to_vec();
+        old.extend(bincode::serialize(&fixture()).unwrap());
+        assert!(Proof::research_from_legacy_bytes(&old).is_ok());
+        assert!(Proof::from_bytes(&old).is_err());
+        assert!(Proof::research_from_legacy_bytes(&fixture().to_bytes().unwrap()).is_err());
+        old.push(0);
+        assert!(Proof::research_from_legacy_bytes(&old).is_err());
     }
 }

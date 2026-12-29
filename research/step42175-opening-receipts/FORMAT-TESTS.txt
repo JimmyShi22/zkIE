@@ -1,0 +1,36 @@
+Serialization-only follow-up. No proof execution.
+Toolchain: rustc 1.97.1; cargo 1.97.1.
+
+Default format tests — exit 0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.84s
+running 1 test
+test pcs::whir::deferred::wire_format_tests::reconstructed_round_trip_and_old_tag_rejected ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.00s
+running 1 test
+test model::block::wire_format_tests::model_wire_round_trip_and_wrong_headers ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+running 1 test
+test claim::serialization::wire_format_tests::current_round_trip_and_legacy_versions_rejected ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.00s
+
+Research-feature format tests — exit 0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.44s
+running 2 tests
+test pcs::whir::deferred::wire_format_tests::reconstructed_round_trip_and_old_tag_rejected ... ok
+test pcs::whir::deferred::wire_format_tests::archive_reader_is_explicit_scoped_and_strict ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s
+running 2 tests
+test model::block::wire_format_tests::model_archive_entry_retains_v32_only_contract ... ok
+test model::block::wire_format_tests::model_wire_round_trip_and_wrong_headers ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s
+running 3 tests
+test claim::serialization::wire_format_tests::archive_graph_reader_preserves_version_contract ... ok
+test claim::serialization::wire_format_tests::nested_opening_format_follows_graph_entry ... ok
+test claim::serialization::wire_format_tests::current_round_trip_and_legacy_versions_rejected ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 97 filtered out; finished in 0.01s
+
+Workspace compilation — exit 0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.73s
+
+cargo fmt --all -- --check: exit 0
+git diff --check: exit 0

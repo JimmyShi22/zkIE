@@ -60,9 +60,80 @@ impl Serialize for Opening {
 }
 impl<'de> Deserialize<'de> for Opening {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let payload = Payload::deserialize(d)?;
+        let legacy = legacy_opening_decoding();
+        match &payload {
+            Payload::Deferred(_) if !legacy => {
+                return Err(serde::de::Error::custom("legacy opening format"));
+            }
+            Payload::Reconstructed if legacy => {
+                return Err(serde::de::Error::custom(
+                    "reconstructed opening in legacy format",
+                ));
+            }
+            _ => {}
+        }
         Ok(Self {
-            payload: Arc::new(Mutex::new(Some(Payload::deserialize(d)?))),
+            payload: Arc::new(Mutex::new(Some(payload))),
         })
+    }
+}
+
+// Decode policy only: never consulted by serialization, Context or Transcript.
+thread_local! { static LEGACY_OPENING_DECODE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+fn legacy_opening_decoding() -> bool {
+    LEGACY_OPENING_DECODE.with(std::cell::Cell::get)
+}
+fn with_opening_decode_policy<T>(legacy: bool, f: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            LEGACY_OPENING_DECODE.with(|v| v.set(self.0));
+        }
+    }
+    let _reset = Reset(LEGACY_OPENING_DECODE.with(|v| v.replace(legacy)));
+    f()
+}
+/// Keep production entry points strict even inside an archive reader.
+pub fn with_current_opening_decoding<T>(f: impl FnOnce() -> T) -> T {
+    with_opening_decode_policy(false, f)
+}
+/// Explicit, synchronous archive decoding; enabling the feature alone changes nothing.
+#[cfg(feature = "research-test-hooks")]
+pub fn with_legacy_opening_decoding<T>(f: impl FnOnce() -> T) -> T {
+    with_opening_decode_policy(true, f)
+}
+
+#[cfg(test)]
+mod wire_format_tests {
+    use super::*;
+
+    #[test]
+    fn reconstructed_round_trip_and_old_tag_rejected() {
+        let bytes = bincode::serialize(&Payload::Reconstructed).unwrap();
+        let opening: Opening = bincode::deserialize(&bytes).unwrap();
+        assert_eq!(bincode::serialize(&opening).unwrap(), bytes);
+        let old = bincode::serialize(&Payload::Deferred(vec![1, 2, 3])).unwrap();
+        assert!(bincode::deserialize::<Opening>(&old).is_err());
+        assert!(bincode::deserialize::<Opening>(&99u32.to_le_bytes()).is_err());
+    }
+
+    #[cfg(feature = "research-test-hooks")]
+    #[test]
+    fn archive_reader_is_explicit_scoped_and_strict() {
+        let old = bincode::serialize(&Payload::Deferred(vec![1, 2, 3])).unwrap();
+        let new = bincode::serialize(&Payload::Reconstructed).unwrap();
+        with_legacy_opening_decoding(|| {
+            assert!(bincode::deserialize::<Opening>(&old).is_ok());
+            assert!(bincode::deserialize::<Opening>(&new).is_err());
+            with_current_opening_decoding(|| {
+                assert!(bincode::deserialize::<Opening>(&old).is_err());
+                assert!(bincode::deserialize::<Opening>(&new).is_ok());
+            });
+        });
+        assert!(bincode::deserialize::<Opening>(&old).is_err());
+        let _ = std::panic::catch_unwind(|| with_legacy_opening_decoding(|| panic!("scope")));
+        assert!(bincode::deserialize::<Opening>(&old).is_err());
     }
 }
 #[derive(Clone, Debug)]
