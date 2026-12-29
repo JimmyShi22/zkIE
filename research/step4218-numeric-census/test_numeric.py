@@ -1,8 +1,8 @@
 import sys,unittest,math
 from pathlib import Path
 import numpy as np
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'step4216-single-block'))
-from kernels import matmul,rescale,layer_norm,add,mul,softmax
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from common.numeric import matmul,rescale,layer_norm,add,mul,softmax
 
 class NumericTests(unittest.TestCase):
     def test_exact_dot_large_signed(self):
