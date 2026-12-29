@@ -943,9 +943,12 @@ fn real_60_independent_bucket_model() {
         read(Path::new(&std::env::var("ZKIE_REFERENCE60").unwrap()))
     );
     let bytes = proof.to_bytes().unwrap();
-    let sizes = proof.research_serialization_sizes(false).unwrap();
-    assert_eq!(sizes.total(), bytes.len() as u64);
-    eprintln!("serialization_categories={sizes:?}");
+    #[cfg(feature = "research-test-hooks")]
+    {
+        let sizes = proof.research_serialization_sizes(false).unwrap();
+        assert_eq!(sizes.total(), bytes.len() as u64);
+        eprintln!("serialization_categories={sizes:?}");
+    }
     std::fs::write(std::env::var("ZKIE_PUBLISHED_PROOF").unwrap(), &bytes).unwrap();
     let registry = zkie_engine::execution::publication::ApprovedBuckets::new(
         zkie_gpt2_124m_block::config::buckets::bucket_set().unwrap(),
