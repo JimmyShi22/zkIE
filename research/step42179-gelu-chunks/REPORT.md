@@ -40,3 +40,10 @@ Actual native reduction: 119,865,344 slots (67.4%); component Prove reduction 43
 Reproduce with the recorded fixture paths: `cargo run --release --locked --offline -p zkie-engine --features research-benchmarks --example step42179_gelu -- <fc-q24.i64le> <correction-table.i64le> 0` and then `16`, under CPU0–63 and the leased resources. The generic column driver is `step42179_gelu_ranges <i64le> <width> <0-or-16> <minimum> [retain]`.
 
 Architecture checked against Gist revision `652088e0d25cb87623e2688a5bf69d307acbcc7f`, workspace/development guide and directory list before work and submission. New general code belongs to Core; research drivers are Cargo examples behind research-benchmarks. No new architecture norm or Gist edit. Prior human binding Review remains pending; functional tests are not a security audit. Draft PR, no merge.
+
+## Later combined acceptance
+
+Step .10 completed the final combined Model/Workspace gate on source b0ea8b43.
+See [the combined report](../step421710-range-rollout/REPORT.md). The component
+results and acceptance limits above describe this stage's original delivery;
+they are not replaced by an inferred standalone full-model .9 measurement.
