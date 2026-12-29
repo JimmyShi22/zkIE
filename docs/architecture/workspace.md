@@ -335,3 +335,9 @@ This supersedes the earlier 4.2.17/4.2.17.1 production-path collection limitatio
 while retaining their historical reports. Standalone historical adapters may
 still use local commitment contexts. Details and measured scope are recorded in
 `research/step42172-logup-global/GLOBAL-COLLECTION.md` and its report.
+
+## Step 4.2.17.3 capacity admission
+
+The physical stacking cap is an instance grouping policy, not an artificial26-variable limit or an allocation request. Engine checks addressable sizes; Core validates each actual group's WHIR parameters and FFT domain. Backend::parameter_capacity shares the constructor's checks without allocating FFT tables. Machine-memory admission belongs to execution/research policy, not numerical semantics. Native larger tables remain intact. Published static and request-local dynamic roots remain separate.
+
+Canonical physical-root keys are derived from validated parameters, shapes and roots without constructing a temporary backend/FFT. Encoding remains identical. Request instrumentation records actual native opening groups by current-manifest versus external publication scope; seal count, logical requests and physical roots are distinct metrics. No new Node interface, commitment protocol, operator parallelism or default cap change is introduced. See research/step42173-stacking-capacity/REPORT.md for actual90/17 limits and measurements.

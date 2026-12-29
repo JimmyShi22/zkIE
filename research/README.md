@@ -62,3 +62,5 @@ report.
 - [Step 4.2.17 PCS Engine candidate](step4217-pcs-engine/REPORT.md): native stacking/multipoint opening, four real cases, compatibility and memory/performance tradeoffs; draft for review.
 
 - [Step4.2.17.1 PCS request aggregation](step42171-global-pcs/REPORT.md): versioned evaluation receipts, configurable stacking, old immediate-opening attribution and four-case comparison. Candidate for review; global legacy logical-ID migration and cross-call commitment readiness remain partial. Prior Step4.2.17 and PR55 evidence are retained.
+
+- [Step 4.2.17.3 stacking capacity](step42173-stacking-capacity/REPORT.md): actual90/17 backend limit, progressive trace components and cap26 full Model/replay acceptance; default policy unchanged, larger rejected domains preserved.

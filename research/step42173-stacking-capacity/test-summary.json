@@ -1,0 +1,107 @@
+{
+  "source": "ca39f6d33722b86dc246f43c3df87df64a8c6067",
+  "workspace": {
+    "passed": 359,
+    "failed": 0,
+    "ignored": 53
+  },
+  "targets": 117,
+  "gates": {
+    "workspace-final": {
+      "exit": 0,
+      "elapsed_seconds": 156.29370959987864,
+      "user_seconds": 402.500756,
+      "system_seconds": 11.617488999999999,
+      "cpu_percent": 264.9615560729653,
+      "maxrss_kib": 762544
+    },
+    "fmt-final": {
+      "exit": 0,
+      "elapsed_seconds": 0.8779728612862527,
+      "user_seconds": 0.851985,
+      "system_seconds": 0.022810999999999998,
+      "cpu_percent": 99.63815951194681,
+      "maxrss_kib": 105500
+    },
+    "release-final": {
+      "exit": 0,
+      "elapsed_seconds": 28.453849131707102,
+      "user_seconds": 265.337951,
+      "system_seconds": 9.797985,
+      "cpu_percent": 966.955067226411,
+      "maxrss_kib": 912632
+    },
+    "debug-final": {
+      "exit": 0,
+      "elapsed_seconds": 11.065432594157755,
+      "user_seconds": 87.587066,
+      "system_seconds": 38.561982,
+      "cpu_percent": 1140.0281636219377,
+      "maxrss_kib": 943160
+    },
+    "capacity-key-tests": {
+      "exit": 0,
+      "elapsed_seconds": 11.583745835814625,
+      "user_seconds": 28.792247,
+      "system_seconds": 0.310069,
+      "cpu_percent": 251.23406894876317,
+      "maxrss_kib": 695588
+    },
+    "pcs-tests": {
+      "exit": 0,
+      "elapsed_seconds": 12.262321810703725,
+      "user_seconds": 61.597629,
+      "system_seconds": 0.736989,
+      "cpu_percent": 508.34270183309326,
+      "maxrss_kib": 766064
+    },
+    "old-proof-replay": {
+      "exit": 0,
+      "elapsed_seconds": 2.494070522952825,
+      "user_seconds": 14.973367,
+      "system_seconds": 0.19358399999999998,
+      "cpu_percent": 608.1203743205814,
+      "maxrss_kib": 779228
+    },
+    "final64-90-17": {
+      "exit": 0,
+      "elapsed_seconds": 54.5576739590615,
+      "user_seconds": 335.208378,
+      "system_seconds": 1.715274,
+      "cpu_percent": 617.5550157303586,
+      "maxrss_kib": 4358808
+    },
+    "final64-90-17-replay": {
+      "exit": 0,
+      "elapsed_seconds": 2.9860667940229177,
+      "user_seconds": 19.354436,
+      "system_seconds": 0.195219,
+      "cpu_percent": 654.6958373178962,
+      "maxrss_kib": 897928
+    },
+    "final512-90-17": {
+      "exit": 0,
+      "elapsed_seconds": 300.1024955599569,
+      "user_seconds": 2142.798055,
+      "system_seconds": 10.84459,
+      "cpu_percent": 717.6357000902475,
+      "maxrss_kib": 26152924
+    },
+    "final512-90-17-replay": {
+      "exit": 0,
+      "elapsed_seconds": 3.654209177941084,
+      "user_seconds": 19.833366,
+      "system_seconds": 0.220937,
+      "cpu_percent": 548.8000829580131,
+      "maxrss_kib": 947488
+    }
+  },
+  "expected_rejections": {
+    "wrong-cap-replay": {
+      "expected": "rejected",
+      "actual_exit": 101,
+      "source": "ca39f6d33722b86dc246f43c3df87df64a8c6067",
+      "configuration": "saved cap26 proof/publication, verifier instance cap25"
+    }
+  }
+}

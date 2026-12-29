@@ -9,3 +9,5 @@ Base c7ebb587; same PR56. Preserve Node interfaces, integer semantics, GKR, exis
 5. Record physical roots vs seal rounds, actual openings/requests and scope, speed/bytes/memory/padding tradeoffs. Keep prior policy/baseline and no unreviewed default replacement. Push same branch, append Gist results, release manager lease.
 
 Memory admission uses measured native shapes from the prior actual-trace catalogue:32GiB allowance for model/trace/process plus8 times total padded field storage. This is a deliberately conservative engineering estimate, not an allocator proof; actual process RSS and address-space guard are recorded. No unsafe large-domain run is used to discover the budget.
+
+Final status: three actual-trace components, both cap26 full Models and separate replays, prior-proof replay, Workspace/fmt/Debug/Release passed. Report records actual costs and rejected27–30 domains. Delivery/release are verified separately in the handoff.
