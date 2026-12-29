@@ -62,4 +62,3 @@ if rows:
  keys=list(dict.fromkeys(k for row in rows for k in row));rows=[{k:row.get(k,'') for k in keys} for row in rows]
 csvwrite('opening-scopes.csv',opening_scopes);csvwrite('metrics.csv',allmetrics);csvwrite('model-results.csv',rows);csvwrite('node-timings.csv',nodes);csvwrite('protocol-scopes.csv',scopes);csvwrite('opening-layouts.csv',groups);csvwrite('functional-checks.csv',checks)
 print(json.dumps(rows,indent=2))
-
