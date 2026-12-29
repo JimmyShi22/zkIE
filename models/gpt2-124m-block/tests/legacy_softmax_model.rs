@@ -1,11 +1,11 @@
 //! Historical Softmax-stage regression tests; the complete Block entry is full_block_model.
 mod common;
+use common::io::{hex, read};
 use common::stage_model::Gpt2CausalSoftmax;
 use std::path::Path;
 use zkie_engine::Model;
 use zkie_gpt2_124m_block::model::block::Input;
 use zkie_graph::node::op_node::causal_softmax::Config;
-use common::io::{hex, read};
 fn digest(f: u8) -> [u8; 32] {
     hex(match f {
         10 => "7f1b0f9f0a5a24cb2c506f327245fa8b7e48e98a8369781f280b3a556420c089",
@@ -603,4 +603,3 @@ fn exp_table_commitment_is_equal_across_buckets() {
         }
     }
 }
-

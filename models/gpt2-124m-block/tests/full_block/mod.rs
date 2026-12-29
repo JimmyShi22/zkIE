@@ -8,4 +8,4 @@ mod contracts;
 mod fixture;
 mod lifecycle;
 mod replay;
-use fixture::published_fixture;
+use fixture::{check_pcs_parameters, published_fixture};

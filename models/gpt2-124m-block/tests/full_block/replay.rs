@@ -133,4 +133,3 @@ fn independent_bucket_saved_proof_verifier() {
     }
     eprintln!("independent_bucket_saved_proof_verified");
 }
-
