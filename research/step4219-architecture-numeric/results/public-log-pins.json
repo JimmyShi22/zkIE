@@ -1,0 +1,17 @@
+[
+  {
+    "file": "final512-cap26-90-17.log",
+    "bytes": 383654,
+    "sha256": "2abe4cfbcde432eef2577d8b0e2ad47db3f59ca0be84f68229f43eb32a4799e0"
+  },
+  {
+    "file": "old-v39-replay.log",
+    "bytes": 158529,
+    "sha256": "eae7b3b4c3cc9386c68ff4780dd743ae2caf8920898635391ddc1f931040dba3"
+  },
+  {
+    "file": "final512-cap26-90-17-replay.log",
+    "bytes": 158532,
+    "sha256": "a2b5a7207416cc62bea27b875c72d62482747ef9f287c2d5e047652cb0f6d7a6"
+  }
+]
