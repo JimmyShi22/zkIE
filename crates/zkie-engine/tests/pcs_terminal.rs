@@ -393,14 +393,24 @@ fn compact_requests_preserve_barriers_and_reject_changed_obligations() {
     drop(c);
     drop(scope);
     let (batch, _) = prover.finish_prover().unwrap();
-    // 0 new wire; 1 old wire. Both reconstruct exactly the same challenge bytes.
+    // Production rejects old wire; only the explicit archive reader accepts it.
+    // Both accepted paths retain the existing functional checks below.
     for legacy in [false, true] {
         let v = PcsEngine::new(b"compact-request".to_vec()).unwrap();
         let scope = v.enter();
         let mut c = b.context();
         b.bind_commitment(&root, &mut c).unwrap();
         for (point, (value, challenge, compact, old)) in points.iter().zip(&records) {
-            let o = bincode::deserialize(if legacy { old } else { compact }).unwrap();
+            assert!(bincode::deserialize::<zkie_core::pcs::whir::deferred::Opening>(old).is_err());
+            let o = if legacy {
+                zkie_core::pcs::whir::deferred::with_legacy_opening_decoding(|| {
+                    bincode::deserialize(old)
+                })
+                .unwrap()
+            } else {
+                bincode::deserialize(compact).unwrap()
+            };
+            assert!(bincode::deserialize::<zkie_core::pcs::whir::deferred::Opening>(old).is_err());
             b.verify_opening(&root, point, value, &o, &mut c).unwrap();
             assert_eq!(*challenge, c.challenge(b"dependent"));
         }
