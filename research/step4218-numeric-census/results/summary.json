@@ -1,0 +1,33 @@
+{
+  "cases": 9,
+  "range_records": 6930,
+  "error_records": 1647,
+  "top1_agreement": 1.0,
+  "topk_mean_overlap": {
+    "5": 0.9777777777777779,
+    "10": 0.9666666666666668,
+    "50": 1.0
+  },
+  "maximum_hidden_signed_bits": 25,
+  "hidden_min": -1110987,
+  "hidden_max": 12297287,
+  "input_contract_failures": 244,
+  "exceeding_i64_records": 0,
+  "exceeding_goldilocks_records": 0,
+  "prior_block0_exact": {
+    "ln1": 0,
+    "qkv": 0,
+    "score": 0,
+    "probability": 0,
+    "context": 0,
+    "residual": 0,
+    "shared": 0,
+    "ln2": 0,
+    "fc": 0,
+    "gelu": 0,
+    "projection": 0,
+    "mlp": 0,
+    "output": 0
+  },
+  "note": "Empirical census only; zero padding implicit; no proof or formal multilayer graph run"
+}

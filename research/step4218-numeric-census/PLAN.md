@@ -10,3 +10,5 @@ Research only: no model/proof production changes, proofs, or new formal buckets.
 5. Test research helpers, publish aggregate CSV/JSON, hashes/reproduction instructions, recommendations and limitations. Independent commit; keep PR56 Draft and release manager lease.
 
 Architecture checked before work: v1.6 Gist revision 652088e0d25cb87623e2688a5bf69d307acbcc7f, workspace.md, directory-tree.txt, development/guide.md. Existing bucket publication semantics unchanged.
+
+Completed: 9 full numeric cases, 13-stage exact Block0 archival comparison, 7 unit tests, static intervals, separate embedding-order full-chain comparison, aggregate reports and hashes. No proofs or production modifications. Final release status is recorded with delivery evidence.

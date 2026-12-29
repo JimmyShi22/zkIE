@@ -1,0 +1,2426 @@
+{
+  "status": "conditional arithmetic intervals; no proof/security evaluation",
+  "goldilocks_center": 9223372034707292160,
+  "assumptions": [
+    "Scheme A mean/scale arithmetic with nonzero scale and correct integer execution",
+    "Actual frozen per-layer Q12 weights and biases; attention bias Q51",
+    "P nonnegative and deterministic inference row sum <=32768; proof tolerance is separate",
+    "GELU frozen correction-table absolute maximum <=4096 Q14 units, checked separately",
+    "No wrap in wide reference; bounds exceeding field capacity are NOT production acceptance"
+  ],
+  "input_widths": [
+    {
+      "input_bits": 16,
+      "input_interval": [
+        -32768,
+        32767
+      ],
+      "mean_sum_abs": 25165824,
+      "centered_abs": 65535,
+      "radicand_upper": 824608684817,
+      "minimum_sqrt_bits": 40,
+      "even_sqrt_bits": 40,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 18014398509481984,
+      "alignment_fits_goldilocks_center": true,
+      "remaining_center_before_attention_projection": 9205357636197810176,
+      "scale_lower": 512
+    },
+    {
+      "input_bits": 19,
+      "input_interval": [
+        -262144,
+        262143
+      ],
+      "mean_sum_abs": 201326592,
+      "centered_abs": 524287,
+      "radicand_upper": 52776356936465,
+      "minimum_sqrt_bits": 46,
+      "even_sqrt_bits": 46,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 144115188075855872,
+      "alignment_fits_goldilocks_center": true,
+      "remaining_center_before_attention_projection": 9079256846631436288,
+      "scale_lower": 64
+    },
+    {
+      "input_bits": 20,
+      "input_interval": [
+        -524288,
+        524287
+      ],
+      "mean_sum_abs": 402653184,
+      "centered_abs": 1048575,
+      "radicand_upper": 211105830009617,
+      "minimum_sqrt_bits": 48,
+      "even_sqrt_bits": 48,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 288230376151711744,
+      "alignment_fits_goldilocks_center": true,
+      "remaining_center_before_attention_projection": 8935141658555580416,
+      "scale_lower": 32
+    },
+    {
+      "input_bits": 21,
+      "input_interval": [
+        -1048576,
+        1048575
+      ],
+      "mean_sum_abs": 805306368,
+      "centered_abs": 2097151,
+      "radicand_upper": 844424124955409,
+      "minimum_sqrt_bits": 50,
+      "even_sqrt_bits": 50,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 576460752303423488,
+      "alignment_fits_goldilocks_center": true,
+      "remaining_center_before_attention_projection": 8646911282403868672,
+      "scale_lower": 16
+    },
+    {
+      "input_bits": 22,
+      "input_interval": [
+        -2097152,
+        2097151
+      ],
+      "mean_sum_abs": 1610612736,
+      "centered_abs": 4194303,
+      "radicand_upper": 3377698110044945,
+      "minimum_sqrt_bits": 52,
+      "even_sqrt_bits": 52,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 1152921504606846976,
+      "alignment_fits_goldilocks_center": true,
+      "remaining_center_before_attention_projection": 8070450530100445184,
+      "scale_lower": 8
+    },
+    {
+      "input_bits": 23,
+      "input_interval": [
+        -4194304,
+        4194303
+      ],
+      "mean_sum_abs": 3221225472,
+      "centered_abs": 8388607,
+      "radicand_upper": 13510795661015825,
+      "minimum_sqrt_bits": 54,
+      "even_sqrt_bits": 54,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 2305843009213693952,
+      "alignment_fits_goldilocks_center": true,
+      "remaining_center_before_attention_projection": 6917529025493598208,
+      "scale_lower": 4
+    },
+    {
+      "input_bits": 24,
+      "input_interval": [
+        -8388608,
+        8388607
+      ],
+      "mean_sum_abs": 6442450944,
+      "centered_abs": 16777215,
+      "radicand_upper": 54043189086124817,
+      "minimum_sqrt_bits": 56,
+      "even_sqrt_bits": 56,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 4611686018427387904,
+      "alignment_fits_goldilocks_center": true,
+      "remaining_center_before_attention_projection": 4611686016279904256,
+      "scale_lower": 2
+    },
+    {
+      "input_bits": 25,
+      "input_interval": [
+        -16777216,
+        16777215
+      ],
+      "mean_sum_abs": 12884901888,
+      "centered_abs": 33554431,
+      "radicand_upper": 216172769229011729,
+      "minimum_sqrt_bits": 58,
+      "even_sqrt_bits": 58,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 9223372036854775808,
+      "alignment_fits_goldilocks_center": false,
+      "remaining_center_before_attention_projection": -2147483648,
+      "scale_lower": 1
+    },
+    {
+      "input_bits": 26,
+      "input_interval": [
+        -33554432,
+        33554431
+      ],
+      "mean_sum_abs": 25769803776,
+      "centered_abs": 67108863,
+      "radicand_upper": 864691102685461265,
+      "minimum_sqrt_bits": 60,
+      "even_sqrt_bits": 60,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 18446744073709551616,
+      "alignment_fits_goldilocks_center": false,
+      "remaining_center_before_attention_projection": -9223372039002259456,
+      "scale_lower": 0
+    },
+    {
+      "input_bits": 27,
+      "input_interval": [
+        -67108864,
+        67108863
+      ],
+      "mean_sum_abs": 51539607552,
+      "centered_abs": 134217727,
+      "radicand_upper": 3458764462281063185,
+      "minimum_sqrt_bits": 62,
+      "even_sqrt_bits": 62,
+      "radicand_fits_goldilocks_center": true,
+      "q12_to_q51_abs": 36893488147419103232,
+      "alignment_fits_goldilocks_center": false,
+      "remaining_center_before_attention_projection": -27670116112711811072,
+      "scale_lower": 0
+    }
+  ],
+  "embedding_abs_upper": 20596,
+  "layers": [
+    {
+      "layer": 0,
+      "absolute_upper": {
+        "input": 20596,
+        "ln1": 28715,
+        "q": 20999175810,
+        "k": 21069996062,
+        "v": 5750869247,
+        "context": 188444483485696,
+        "attention_projection": 154555871699892174848,
+        "residual1": 154557929435903557632,
+        "shared_q12": 281139236,
+        "ln2": 171811,
+        "fc": 65099422626,
+        "gelu": 63577752,
+        "mlp_projection": 75871568941940,
+        "output_q12": 4876275311,
+        "score": 15494609306019847229354
+      },
+      "signed_bits": {
+        "input": 16,
+        "ln1": 16,
+        "q": 36,
+        "k": 36,
+        "v": 34,
+        "context": 49,
+        "attention_projection": 69,
+        "residual1": 69,
+        "shared_q12": 30,
+        "ln2": 19,
+        "fc": 37,
+        "gelu": 27,
+        "mlp_projection": 48,
+        "output_q12": 34,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 1,
+      "absolute_upper": {
+        "input": 4876275311,
+        "ln1": 74527,
+        "q": 16485510120,
+        "k": 20244538748,
+        "v": 9159937833,
+        "context": 300152842911744,
+        "attention_projection": 424964429127982415872,
+        "residual1": 3105725131468747735040,
+        "shared_q12": 5649281104,
+        "ln2": 51419,
+        "fc": 47312802708,
+        "gelu": 46208004,
+        "mlp_projection": 29752770985100,
+        "output_q12": 7465246130,
+        "score": 13500838423403136751806
+      },
+      "signed_bits": {
+        "input": 34,
+        "ln1": 18,
+        "q": 35,
+        "k": 36,
+        "v": 35,
+        "context": 50,
+        "attention_projection": 70,
+        "residual1": 73,
+        "shared_q12": 34,
+        "ln2": 17,
+        "fc": 37,
+        "gelu": 27,
+        "mlp_projection": 46,
+        "output_q12": 34,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 2,
+      "absolute_upper": {
+        "input": 7465246130,
+        "ln1": 111673,
+        "q": 22432126625,
+        "k": 16796838881,
+        "v": 9975278792,
+        "context": 326869935456256,
+        "attention_projection": 266696167761513447424,
+        "residual1": 4370758629833905700864,
+        "shared_q12": 7950363633,
+        "ln2": 84275,
+        "fc": 94488889187,
+        "gelu": 92278400,
+        "mlp_projection": 51591925589112,
+        "output_q12": 11099284873,
+        "score": 16761274718050258605640
+      },
+      "signed_bits": {
+        "input": 34,
+        "ln1": 18,
+        "q": 36,
+        "k": 35,
+        "v": 35,
+        "context": 50,
+        "attention_projection": 69,
+        "residual1": 73,
+        "shared_q12": 34,
+        "ln2": 18,
+        "fc": 38,
+        "gelu": 28,
+        "mlp_projection": 47,
+        "output_q12": 35,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 3,
+      "absolute_upper": {
+        "input": 11099284873,
+        "ln1": 88633,
+        "q": 17900486994,
+        "k": 16416478395,
+        "v": 12656689089,
+        "context": 414734388068352,
+        "attention_projection": 297186827853810368512,
+        "residual1": 6399083216784692084736,
+        "shared_q12": 11639864564,
+        "ln2": 133501,
+        "fc": 25603758033,
+        "gelu": 25007764,
+        "mlp_projection": 59749886697544,
+        "output_q12": 15286708235,
+        "score": 15076158300853520978391
+      },
+      "signed_bits": {
+        "input": 35,
+        "ln1": 18,
+        "q": 36,
+        "k": 35,
+        "v": 35,
+        "context": 50,
+        "attention_projection": 70,
+        "residual1": 74,
+        "shared_q12": 35,
+        "ln2": 19,
+        "fc": 36,
+        "gelu": 26,
+        "mlp_projection": 47,
+        "output_q12": 35,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 4,
+      "absolute_upper": {
+        "input": 15286708235,
+        "ln1": 79321,
+        "q": 31563027339,
+        "k": 27207072260,
+        "v": 12601850184,
+        "context": 412937426829312,
+        "attention_projection": 362228518405138579456,
+        "residual1": 8766185245805955547136,
+        "shared_q12": 15945598072,
+        "ln2": 129090,
+        "fc": 18878321212,
+        "gelu": 18439956,
+        "mlp_projection": 46860782328168,
+        "output_q12": 18805753243,
+        "score": 39152896177446183955226
+      },
+      "signed_bits": {
+        "input": 35,
+        "ln1": 18,
+        "q": 36,
+        "k": 36,
+        "v": 35,
+        "context": 50,
+        "attention_projection": 70,
+        "residual1": 74,
+        "shared_q12": 35,
+        "ln2": 18,
+        "fc": 36,
+        "gelu": 26,
+        "mlp_projection": 47,
+        "output_q12": 36,
+        "score": 77
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 5,
+      "absolute_upper": {
+        "input": 18805753243,
+        "ln1": 87964,
+        "q": 21576398760,
+        "k": 20161003876,
+        "v": 16642669536,
+        "context": 545346995355648,
+        "attention_projection": 362791414454981427200,
+        "residual1": 10701363594337341865984,
+        "shared_q12": 19465666982,
+        "ln2": 162259,
+        "fc": 20273924959,
+        "gelu": 19802852,
+        "mlp_projection": 40530514072132,
+        "output_q12": 21939453241,
+        "score": 24011880626689759888460
+      },
+      "signed_bits": {
+        "input": 36,
+        "ln1": 18,
+        "q": 36,
+        "k": 36,
+        "v": 35,
+        "context": 50,
+        "attention_projection": 70,
+        "residual1": 75,
+        "shared_q12": 36,
+        "ln2": 19,
+        "fc": 36,
+        "gelu": 26,
+        "mlp_projection": 47,
+        "output_q12": 36,
+        "score": 76
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 6,
+      "absolute_upper": {
+        "input": 21939453241,
+        "ln1": 94720,
+        "q": 18924950928,
+        "k": 17634981841,
+        "v": 15960846668,
+        "context": 523005023617024,
+        "attention_projection": 425258506290569871360,
+        "residual1": 12411398632102684164096,
+        "shared_q12": 22576202595,
+        "ln2": 153941,
+        "fc": 18714905107,
+        "gelu": 18280372,
+        "mlp_projection": 34861044429212,
+        "output_q12": 24621518778,
+        "score": 18857729758992395415813
+      },
+      "signed_bits": {
+        "input": 36,
+        "ln1": 18,
+        "q": 36,
+        "k": 36,
+        "v": 35,
+        "context": 50,
+        "attention_projection": 70,
+        "residual1": 75,
+        "shared_q12": 36,
+        "ln2": 19,
+        "fc": 36,
+        "gelu": 26,
+        "mlp_projection": 46,
+        "output_q12": 36,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 7,
+      "absolute_upper": {
+        "input": 24621518778,
+        "ln1": 96131,
+        "q": 17556349188,
+        "k": 16645488364,
+        "v": 17793113555,
+        "context": 583044744970240,
+        "attention_projection": 531349768906807934976,
+        "residual1": 13873314195582945492992,
+        "shared_q12": 25235411514,
+        "ln2": 149337,
+        "fc": 15793588320,
+        "gelu": 15427524,
+        "mlp_projection": 36018153254232,
+        "output_q12": 26998859940,
+        "score": 16844973414285805647631
+      },
+      "signed_bits": {
+        "input": 36,
+        "ln1": 18,
+        "q": 36,
+        "k": 35,
+        "v": 36,
+        "context": 51,
+        "attention_projection": 70,
+        "residual1": 75,
+        "shared_q12": 36,
+        "ln2": 19,
+        "fc": 35,
+        "gelu": 25,
+        "mlp_projection": 47,
+        "output_q12": 36,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 8,
+      "absolute_upper": {
+        "input": 26998859940,
+        "ln1": 110296,
+        "q": 15699363105,
+        "k": 14648731908,
+        "v": 16306975138,
+        "context": 534346961321984,
+        "attention_projection": 515382091677952868352,
+        "residual1": 15192840756301806534656,
+        "shared_q12": 27635616345,
+        "ln2": 123568,
+        "fc": 15040406848,
+        "gelu": 14691992,
+        "mlp_projection": 32670679983948,
+        "output_q12": 29477533996,
+        "score": 13150860332340749961998
+      },
+      "signed_bits": {
+        "input": 36,
+        "ln1": 18,
+        "q": 35,
+        "k": 35,
+        "v": 35,
+        "context": 50,
+        "attention_projection": 70,
+        "residual1": 75,
+        "shared_q12": 36,
+        "ln2": 18,
+        "fc": 35,
+        "gelu": 25,
+        "mlp_projection": 46,
+        "output_q12": 36,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 9,
+      "absolute_upper": {
+        "input": 29477533996,
+        "ln1": 107604,
+        "q": 14512973238,
+        "k": 14017513170,
+        "v": 18542768391,
+        "context": 607609434636288,
+        "attention_projection": 616846443902534582272,
+        "residual1": 16671304131716286939136,
+        "shared_q12": 30324925559,
+        "ln2": 108348,
+        "fc": 18229251621,
+        "gelu": 17806100,
+        "mlp_projection": 31996810732912,
+        "output_q12": 32277855902,
+        "score": 11261694937070160676422
+      },
+      "signed_bits": {
+        "input": 36,
+        "ln1": 18,
+        "q": 35,
+        "k": 35,
+        "v": 36,
+        "context": 51,
+        "attention_projection": 71,
+        "residual1": 75,
+        "shared_q12": 36,
+        "ln2": 18,
+        "fc": 36,
+        "gelu": 26,
+        "mlp_projection": 46,
+        "output_q12": 36,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 10,
+      "absolute_upper": {
+        "input": 32277855902,
+        "ln1": 109052,
+        "q": 15579245988,
+        "k": 15380364917,
+        "v": 20688399710,
+        "context": 677917481697280,
+        "attention_projection": 845799654198189424640,
+        "residual1": 18490139618493551738880,
+        "shared_q12": 33633368036,
+        "ln2": 125677,
+        "fc": 20980517159,
+        "gelu": 20492884,
+        "mlp_projection": 43669489230364,
+        "output_q12": 36270369590,
+        "score": 12773298070325559190238
+      },
+      "signed_bits": {
+        "input": 36,
+        "ln1": 18,
+        "q": 35,
+        "k": 35,
+        "v": 36,
+        "context": 51,
+        "attention_projection": 71,
+        "residual1": 75,
+        "shared_q12": 36,
+        "ln2": 18,
+        "fc": 36,
+        "gelu": 26,
+        "mlp_projection": 47,
+        "output_q12": 37,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    },
+    {
+      "layer": 11,
+      "absolute_upper": {
+        "input": 36270369590,
+        "ln1": 112830,
+        "q": 17614145338,
+        "k": 16256285859,
+        "v": 32540413007,
+        "context": 1066284253413376,
+        "attention_projection": 1759214966869814870016,
+        "residual1": 21699061520838829735936,
+        "shared_q12": 39470362973,
+        "ln2": 140446,
+        "fc": 81817838948,
+        "gelu": 79904328,
+        "mlp_projection": 83660661643628,
+        "output_q12": 44351741067,
+        "score": 15076109276104762670923
+      },
+      "signed_bits": {
+        "input": 37,
+        "ln1": 18,
+        "q": 36,
+        "k": 35,
+        "v": 36,
+        "context": 51,
+        "attention_projection": 72,
+        "residual1": 76,
+        "shared_q12": 37,
+        "ln2": 19,
+        "fc": 38,
+        "gelu": 28,
+        "mlp_projection": 48,
+        "output_q12": 37,
+        "score": 75
+      },
+      "qkv_consumer_implied": {
+        "q_signed29": false,
+        "k_signed29": false,
+        "v_signed28": false
+      },
+      "goldilocks_center_fits": {
+        "input": true,
+        "ln1": true,
+        "q": true,
+        "k": true,
+        "v": true,
+        "context": true,
+        "attention_projection": false,
+        "residual1": false,
+        "shared_q12": true,
+        "ln2": true,
+        "fc": true,
+        "gelu": true,
+        "mlp_projection": true,
+        "output_q12": true,
+        "score": false
+      }
+    }
+  ],
+  "final_ln_abs_upper": 2007496,
+  "lm_head_q24_abs_upper": 99571974534,
+  "weight_census": [
+    {
+      "name": "h.3.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -4208,
+      "q12_max": 2122,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -2703,
+      "q12_max": 7092,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.3.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2729,
+      "q12_max": 7634,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.0.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -13587,
+      "q12_max": 12537,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.5.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 354,
+      "q12_max": 3149,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.1.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -4412,
+      "q12_max": 5072,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "ln_f.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 18,
+      "q12_max": 71350,
+      "q12_signed_bits": 18
+    },
+    {
+      "name": "h.9.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -4270,
+      "q12_max": 3293,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.0.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -10995,
+      "q12_max": 8316,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.8.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -14954,
+      "q12_max": 22012,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.3.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -2739,
+      "q12_max": 2916,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.3.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -5023,
+      "q12_max": 2117,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.5.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -2291,
+      "q12_max": 1943,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.0.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -3056,
+      "q12_max": 1361,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.4.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -7532,
+      "q12_max": 7520,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.5.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2916,
+      "q12_max": 5131,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.11.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -22007,
+      "q12_max": 14893,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.9.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -7328,
+      "q12_max": 8135,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -5992,
+      "q12_max": 4822,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.6.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -5036,
+      "q12_max": 8736,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.7.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1883,
+      "q12_max": 2122,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.9.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -1956,
+      "q12_max": 2500,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.8.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -8919,
+      "q12_max": 12042,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.5.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1247,
+      "q12_max": 1302,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.5.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1846,
+      "q12_max": 4421,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.11.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 114,
+      "q12_max": 5050,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.11.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -8048,
+      "q12_max": 6933,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.11.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.9.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 73,
+      "q12_max": 3881,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.4.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -582,
+      "q12_max": 585,
+      "q12_signed_bits": 11
+    },
+    {
+      "name": "h.7.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2972,
+      "q12_max": 4821,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.11.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1353,
+      "q12_max": 4112,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.1.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 230,
+      "q12_max": 1853,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.4.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -1855,
+      "q12_max": 3038,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.8.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -7062,
+      "q12_max": 7979,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.5.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -9403,
+      "q12_max": 9088,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.0.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 185,
+      "q12_max": 6189,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.4.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.10.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -45263,
+      "q12_max": 38098,
+      "q12_signed_bits": 17
+    },
+    {
+      "name": "h.9.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1956,
+      "q12_max": 2109,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.2.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 188,
+      "q12_max": 3868,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.11.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -3296,
+      "q12_max": 2454,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "ln_f.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -17169,
+      "q12_max": 30181,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.0.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -5477,
+      "q12_max": 4812,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.5.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -1776,
+      "q12_max": 2745,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.7.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 61,
+      "q12_max": 5296,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.6.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -9192,
+      "q12_max": 11346,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.1.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2863,
+      "q12_max": 6531,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.1.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2403,
+      "q12_max": 1870,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.0.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.4.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2737,
+      "q12_max": 6425,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.10.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -10459,
+      "q12_max": 8736,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.11.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -9272,
+      "q12_max": 9450,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.0.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -9474,
+      "q12_max": 18791,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.10.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -7757,
+      "q12_max": 7356,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.8.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2847,
+      "q12_max": 1852,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.11.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -4949,
+      "q12_max": 2109,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.7.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -6893,
+      "q12_max": 7394,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.7.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -2981,
+      "q12_max": 3408,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.11.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -36380,
+      "q12_max": 35649,
+      "q12_signed_bits": 17
+    },
+    {
+      "name": "h.1.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -20195,
+      "q12_max": 56264,
+      "q12_signed_bits": 17
+    },
+    {
+      "name": "h.6.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2768,
+      "q12_max": 4284,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.8.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1915,
+      "q12_max": 4741,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.10.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -4410,
+      "q12_max": 5490,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.4.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2231,
+      "q12_max": 6352,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.4.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -10700,
+      "q12_max": 11246,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.9.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -22477,
+      "q12_max": 19936,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.1.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2190,
+      "q12_max": 5123,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.11.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -37730,
+      "q12_max": 37463,
+      "q12_signed_bits": 17
+    },
+    {
+      "name": "h.6.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 174,
+      "q12_max": 5488,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.9.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2298,
+      "q12_max": 2104,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.6.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1116,
+      "q12_max": 1852,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.5.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2879,
+      "q12_max": 2433,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.7.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -3237,
+      "q12_max": 4900,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.6.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -7062,
+      "q12_max": 7612,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.1.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 297,
+      "q12_max": 2684,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.7.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1911,
+      "q12_max": 2569,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.6.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 173,
+      "q12_max": 2988,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.10.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -3753,
+      "q12_max": 3158,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.3.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -8576,
+      "q12_max": 5032,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.10.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -16693,
+      "q12_max": 17253,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.10.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -12238,
+      "q12_max": 15766,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.8.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -2178,
+      "q12_max": 4068,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.9.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -6798,
+      "q12_max": 8138,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.5.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -8124,
+      "q12_max": 6919,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.9.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -4008,
+      "q12_max": 5177,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.4.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -8853,
+      "q12_max": 8274,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.4.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -13656,
+      "q12_max": 12697,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.3.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1792,
+      "q12_max": 1781,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.5.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 176,
+      "q12_max": 5808,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.3.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.8.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -3386,
+      "q12_max": 4998,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.4.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 237,
+      "q12_max": 2746,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.0.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2723,
+      "q12_max": 3029,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.6.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -5684,
+      "q12_max": 6661,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.10.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 82,
+      "q12_max": 4485,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.1.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2722,
+      "q12_max": 2184,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.7.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -18566,
+      "q12_max": 17552,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.2.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2650,
+      "q12_max": 1516,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.10.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 307,
+      "q12_max": 3774,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.3.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -16954,
+      "q12_max": 70051,
+      "q12_signed_bits": 18
+    },
+    {
+      "name": "h.6.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -1766,
+      "q12_max": 2795,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.1.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -7671,
+      "q12_max": 9377,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.7.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -3100,
+      "q12_max": 2980,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.8.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -3773,
+      "q12_max": 5956,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.1.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -7435,
+      "q12_max": 7944,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.6.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -3324,
+      "q12_max": 2967,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.3.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1776,
+      "q12_max": 7116,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.0.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1060,
+      "q12_max": 827,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.4.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 287,
+      "q12_max": 4637,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.5.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -11635,
+      "q12_max": 11194,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.8.attn.c_attn.bias",
+      "shape": [
+        2304
+      ],
+      "q12_min": -3560,
+      "q12_max": 3428,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.8.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 269,
+      "q12_max": 3788,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.7.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -9152,
+      "q12_max": 7852,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.3.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -10829,
+      "q12_max": 9356,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.8.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 74,
+      "q12_max": 4392,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.0.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -4214,
+      "q12_max": 6059,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.6.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1280,
+      "q12_max": 1622,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.7.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "wpe.weight",
+      "shape": [
+        1024,
+        768
+      ],
+      "q12_min": -18588,
+      "q12_max": 16652,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.11.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -857,
+      "q12_max": 1739,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.0.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -11648,
+      "q12_max": 11451,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "h.1.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -2688,
+      "q12_max": 1086,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.9.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -11394,
+      "q12_max": 8659,
+      "q12_signed_bits": 15
+    },
+    {
+      "name": "wte.weight",
+      "shape": [
+        50257,
+        768
+      ],
+      "q12_min": -5201,
+      "q12_max": 7312,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.9.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 285,
+      "q12_max": 3871,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.11.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 435,
+      "q12_max": 3923,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.7.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -3482,
+      "q12_max": 5047,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.0.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 171,
+      "q12_max": 1035,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.6.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 261,
+      "q12_max": 3193,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.3.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 231,
+      "q12_max": 3144,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.9.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -5255,
+      "q12_max": 6101,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2304,
+      "q12_max": 4479,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1855,
+      "q12_max": 6421,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -24060,
+      "q12_max": 43237,
+      "q12_signed_bits": 17
+    },
+    {
+      "name": "h.6.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2602,
+      "q12_max": 6232,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.4.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -15330,
+      "q12_max": 19567,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.5.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -8047,
+      "q12_max": 7216,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.3.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -7026,
+      "q12_max": 7766,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.1.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.8.mlp.c_fc.weight",
+      "shape": [
+        768,
+        3072
+      ],
+      "q12_min": -5006,
+      "q12_max": 5957,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.2.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -11771,
+      "q12_max": 61719,
+      "q12_signed_bits": 17
+    },
+    {
+      "name": "h.8.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.1.attn.c_proj.weight",
+      "shape": [
+        768,
+        768
+      ],
+      "q12_min": -19359,
+      "q12_max": 16326,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.7.ln_1.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": 306,
+      "q12_max": 3352,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.10.ln_2.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2460,
+      "q12_max": 2832,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.2.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.10.mlp.c_fc.bias",
+      "shape": [
+        3072
+      ],
+      "q12_min": -4394,
+      "q12_max": 2969,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.10.ln_1.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2674,
+      "q12_max": 4463,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.4.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -2634,
+      "q12_max": 2113,
+      "q12_signed_bits": 13
+    },
+    {
+      "name": "h.11.mlp.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -1571,
+      "q12_max": 1791,
+      "q12_signed_bits": 12
+    },
+    {
+      "name": "h.10.attn.bias",
+      "shape": [
+        1,
+        1,
+        1024,
+        1024
+      ],
+      "q12_min": 0,
+      "q12_max": 4096,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.3.ln_2.weight",
+      "shape": [
+        768
+      ],
+      "q12_min": -1,
+      "q12_max": 4753,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.5.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -5703,
+      "q12_max": 5454,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.9.attn.c_proj.bias",
+      "shape": [
+        768
+      ],
+      "q12_min": -3922,
+      "q12_max": 7766,
+      "q12_signed_bits": 14
+    },
+    {
+      "name": "h.0.mlp.c_proj.weight",
+      "shape": [
+        3072,
+        768
+      ],
+      "q12_min": -25163,
+      "q12_max": 24841,
+      "q12_signed_bits": 16
+    },
+    {
+      "name": "h.2.attn.c_attn.weight",
+      "shape": [
+        768,
+        2304
+      ],
+      "q12_min": -6871,
+      "q12_max": 6458,
+      "q12_signed_bits": 14
+    }
+  ],
+  "original_block0_producer_bound": 210054178464,
+  "original_bound_implies_signed24": false
+}

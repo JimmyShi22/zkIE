@@ -1,0 +1,29 @@
+{
+  "numeric_source": "5164a8db9197ed8b2e37259e19b84bb2045625f6",
+  "unit_tests_passed": 7,
+  "unit_tests_failed": 0,
+  "full_numeric_cases": 9,
+  "baseline_stage_mismatches": {
+    "ln1": 0,
+    "qkv": 0,
+    "score": 0,
+    "probability": 0,
+    "context": 0,
+    "residual": 0,
+    "shared": 0,
+    "ln2": 0,
+    "fc": 0,
+    "gelu": 0,
+    "projection": 0,
+    "mlp": 0,
+    "output": 0
+  },
+  "baseline_exit": 0,
+  "all_cases_exit": 0,
+  "embedding_and_aggregation_exit": 0,
+  "source_hash_match": true,
+  "production_code_changed": false,
+  "proofs_generated": 0,
+  "workspace_rerun": false,
+  "note": "Research Python only. Previous .11 production tests remain separate. No full-model proof or security review."
+}

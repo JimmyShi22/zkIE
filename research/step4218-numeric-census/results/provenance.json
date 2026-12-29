@@ -1,0 +1,456 @@
+{
+  "checkpoint": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+  "weight_sha256": "248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707",
+  "table_hashes": {
+    "exp": "682bc9163c9ab37ee03b8d1f0790471897044bdc69424af16546622968e5eff0",
+    "gelu": "d439f46e70a994088efe4d7e1a1d54f8f1ae3772bd7f86420f24f5d624df6076"
+  },
+  "python": "3.11.6 (main, Oct  9 2026, 00:00:00) [GCC 12.3.0 20230508 (Anolis OS 12.3.0-15)]",
+  "torch": "2.9.1+cpu",
+  "numpy": "2.4.6",
+  "transformers": "5.24.1",
+  "compute_threads": 1,
+  "case_summaries": [
+    {
+      "case": "prose-13",
+      "length": 13,
+      "numeric_bucket": 16,
+      "padding": 3,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 2508,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": null,
+      "top1_integer": 290,
+      "top1_fp32": 290,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 1.0,
+        "10": 1.0,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.3246823171364587,
+        "signed_mean": 0.3246823171364587,
+        "max": 0.38662445545196533,
+        "p99": 0.36101547956466684,
+        "p999": 0.3717906703948974,
+        "rmse": 0.3250242098834287
+      },
+      "seconds": 1.5909928078763187,
+      "files": {
+        "hidden-6.npy": "3d61aee7de55381811b6ad7a0ed957a1daefac5972b820ac14291a66285e0896",
+        "hidden-3.npy": "a89f74497076147207d32a2793a952cb449efd841c353daebcc14ca85c9e1270",
+        "hidden-2.npy": "bb85fb2bfb5a63585d9a21b7971b4ff32488e458e0216023967012f109e34af6",
+        "hidden-0.npy": "94abff3dc4d111725add5befab0f3eaa92deb8944daaf02b9745eaac0da97ba0",
+        "hidden-4.npy": "e6d8063b818219b732525fafb2464e76d61939e12c2dd88d5cb9c4fce23bbfdb",
+        "hidden-8.npy": "1f076489ce640bfc2a6dc43f5c892383931247254d275c31d37b43859cdfd692",
+        "hidden-1.npy": "e7e84560a915823616fb9eb23f8edc69df0c79f3e0661830f4e87e60478aebe1",
+        "hidden-7.npy": "822e9c479d1a055a251a9e239b66dc36094b8b4ba2b646da13ed8cf6380cf549",
+        "tokens.npy": "5fac4e3da4860c3dad73f4de2890005fef68b18fed7f5b20ea19fd7171ee5333",
+        "hidden-11.npy": "b5bb4ec1d8c1671fa1c5ff7281bbfd77e58a4d18ea07530afcf4699508d1985d",
+        "logits-q24.npy": "968c468d5d7aceb395b28359ad427b823840595b861feedccbc4c56be31e65f7",
+        "hidden-10.npy": "eb62185602e14512b6c60fcddd94aa3088da7449d16ef27686a8d4d766c11e08",
+        "hidden-9.npy": "6a3d96d4f5a64db33e05e8a431482d2d07f14cc649dcbeafb7b4e969bc9dab08",
+        "hidden-5.npy": "6176988b03097aa6f584dc5cdd20b2af5d0f89462bf7b6c4bae041e83455c655",
+        "logits-fp32.npy": "a8c02ee9b7a6eed66fba93f29e3673069c66cf3ecdb124268e6cc153e8e8e1f3"
+      }
+    },
+    {
+      "case": "code-16",
+      "length": 16,
+      "numeric_bucket": 16,
+      "padding": 0,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 3077,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": null,
+      "top1_integer": 657,
+      "top1_fp32": 657,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 1.0,
+        "10": 1.0,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.28605369109663575,
+        "signed_mean": 0.28605369109663575,
+        "max": 0.3688293695449829,
+        "p99": 0.3302328205108644,
+        "p999": 0.3462971639633176,
+        "rmse": 0.2866148529643161
+      },
+      "seconds": 1.7714465116150677,
+      "files": {
+        "hidden-6.npy": "5ab7cb39baec35973817688a9dbb343f0ca5ab5eb801198dfe57212b90d8876c",
+        "hidden-3.npy": "4de73cb64151cefbe2df3c61282743d2279b0723a62cd75f22558a2480602fc8",
+        "hidden-2.npy": "4fcc1c7bddf7f16b76efac6f3c22d6eccd6e51731b11aeab51e669ec68936a59",
+        "hidden-0.npy": "f4fced34319c8ae8655153b6e61764d4839a2ab06b8111e94a1e5132c795de71",
+        "hidden-4.npy": "1bcb27f02d0458ae18b3a57c6b881083deb6c8f6c5a42e192eda68adbfb6921d",
+        "hidden-8.npy": "01a042d983a566e3d79a76aff462b735b041434214d9e2a29b2a5fd041fbd522",
+        "hidden-1.npy": "be5ca06f94aef94d7f822180d6f5f8522d62197a03dfa2bb93f9a11515e11a0f",
+        "hidden-7.npy": "11332385cd9313d51d25014f14d2c37d56a47d977498b31beabec68eb8834a25",
+        "tokens.npy": "f64c08f4cbde26e9476f7a67d04011b3c2cc96c50c92886b09d19b38afd824b7",
+        "hidden-11.npy": "4eb273f6b667abc4dc61dbebbd95c00a9e2f3a4a6e0d30eb81518ebacb87cf15",
+        "logits-q24.npy": "5f7ff455fb3562484e4bc3443d469ec23ce2b37002ed467c3912f3a8aaf21991",
+        "hidden-10.npy": "71098b43a94946c6fb257210e638af283e19091cd6eefc378b7d31c769fd6b0d",
+        "hidden-9.npy": "d00d77fe32c8e196c795d465e4680a6bc6cf46c52dda1d3bd937a3e0332edfbc",
+        "hidden-5.npy": "85ef0deeadc425fc56f4423eca8efe91674790842133267337f31e49bade5f65",
+        "logits-fp32.npy": "06290ea11fb024240b559d97a0b0d6ddb2e79a160787d90739ed234704426b49"
+      }
+    },
+    {
+      "case": "multilingual-60",
+      "length": 60,
+      "numeric_bucket": 64,
+      "padding": 4,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 11354,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": null,
+      "top1_integer": 163,
+      "top1_fp32": 163,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 0.8,
+        "10": 1.0,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.014767925566417426,
+        "signed_mean": 0.010163107744405502,
+        "max": 0.07085555791854858,
+        "p99": 0.046861782073974616,
+        "p999": 0.058478477478027334,
+        "rmse": 0.01843311955527625
+      },
+      "seconds": 4.595861851237714,
+      "files": {
+        "hidden-6.npy": "24259cb0627dd53412d71bd8ccb2a40f9b16474fd8a752cb5727dc2bc2d84de9",
+        "hidden-3.npy": "6943ce96ec63b127dd6be5223bbbfcb290da7c2f18957ab73b601db381b87209",
+        "hidden-2.npy": "fa20bb1623293cbe97733db8f1074b7f122302779c0791c492bec43eb64c8113",
+        "hidden-0.npy": "4c81f7a3b66b2049ffa304e5bf82b05816d6f89fd129ef6afb807a40497e7726",
+        "hidden-4.npy": "fb5703f232f8fbca97edcb71b4f0ee5ec96835db1bcc48e53436fc4db0f374dd",
+        "hidden-8.npy": "c04da401f937616523599347f96bcc1bdb67997cceeb2e9f6504385b3c32bd54",
+        "hidden-1.npy": "394b974b76bef6ddf6651164a9deaf3a3a6624ceb6c057ba107fdafe02f646e9",
+        "hidden-7.npy": "ba51e432bea37ca601344df4fa97ddcb9108ee1946e3c195829c4f2bb6a027ea",
+        "tokens.npy": "9e9528bcce612832fc764cd9ed1dacac70bed0639cd04667393099a35a13046a",
+        "hidden-11.npy": "76f74266e02e495488a84971e21c55670b9c8bfadcdec6e9b7ed9c72180bcfdf",
+        "logits-q24.npy": "ae45d56f44c594b23d8573d547ab683782edc6663ed9127679ae109c5dd41dc7",
+        "hidden-10.npy": "03f38bcaaaa5eb1b574827b6f58015e5cbc5beba0b66b7ca0a6d07ae409989c0",
+        "hidden-9.npy": "340f39f50052f45fb45e9ba260490be6657b2d6fce3a0c6b0dbe6bfc28606bbb",
+        "hidden-5.npy": "d988aeef72a44a0c361b77dbec94cf29501a1140ffbf663846fb32acc7bc6380",
+        "logits-fp32.npy": "4864725e4050b26b6455b8e3e0455a4a171915a0c1f0ebac040e99359ed9a375"
+      }
+    },
+    {
+      "case": "numbers-64",
+      "length": 64,
+      "numeric_bucket": 64,
+      "padding": 0,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 12400,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": null,
+      "top1_integer": 12,
+      "top1_fp32": 12,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 1.0,
+        "10": 1.0,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.14841370882922414,
+        "signed_mean": 0.14841277938482383,
+        "max": 0.27278071641921997,
+        "p99": 0.22079852342605608,
+        "p999": 0.24305190515518188,
+        "rmse": 0.1518700034750265
+      },
+      "seconds": 4.838276138994843,
+      "files": {
+        "hidden-6.npy": "99b0cb9a0bb4dfa6c1381736bc52cc678ffc6531b27bdeb89e2728099dbdb2dd",
+        "hidden-3.npy": "44abd671a389b4a2286fa272694e46f6c9aa517f2bc348972049056a2270c792",
+        "hidden-2.npy": "329c9fb5761075bef4b21009a5c76598382f09bf4ed09fa97696575d3bdc8479",
+        "hidden-0.npy": "34359d42a27b70a6cbe88e218cf161ca605ac0579f61387664fdf0ad8f653a1a",
+        "hidden-4.npy": "6e9496664fe20d5b34b47a2a9f6cdcec8db6331e342a143a4c5f799d57a444a7",
+        "hidden-8.npy": "fcdc425594dda57f29e5d987e2310dc8c10967423cc3aa1b717c9a3c492c7e99",
+        "hidden-1.npy": "9a5970dd027b5e759064149c3c74d0cfd2eab865f8c8c867a56a5276f1f7e21f",
+        "hidden-7.npy": "cbec124edae7070bd308fb4c13d9119b82dae3fcec5c4c5774700e1e1f9d4f83",
+        "tokens.npy": "9afded32cecbfe7f4f911a92a2585ceb19830fb3a31d84a0136cff4467f320dd",
+        "hidden-11.npy": "2378193934448964baadeab77d7f45b6e1caeb9ba8f7cfdda101dabda9956b1e",
+        "logits-q24.npy": "8c2f2a1dff77dc1787eb7013d13bb57922bc44d7eb403e7eaef2472342059f6a",
+        "hidden-10.npy": "490a4025e9cac67b0a8c5816c6859d774d19eab8084c6a61548b48bd85d49f02",
+        "hidden-9.npy": "b6a5eeffd82cc2b4086506e9b9099c16a13e509210a2dd1f24c95f93103de590",
+        "hidden-5.npy": "4f5a380d537c4f831b3ff7814add4336089b8ba51dc57c3632482b395a937c88",
+        "logits-fp32.npy": "e333e625cbd992153a6498845ce548a14462dc961b05075b6fd2c581e29bba38"
+      }
+    },
+    {
+      "case": "prose-500",
+      "length": 500,
+      "numeric_bucket": 512,
+      "padding": 12,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 94502,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": null,
+      "top1_integer": 4380,
+      "top1_fp32": 4380,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 1.0,
+        "10": 0.9,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.05706512324811024,
+        "signed_mean": 0.056216122081434075,
+        "max": 0.17000192403793335,
+        "p99": 0.12094326019287113,
+        "p999": 0.14203293752670237,
+        "rmse": 0.06322164757294313
+      },
+      "seconds": 55.536863788962364,
+      "files": {
+        "hidden-6.npy": "3a7ead61bf6698b3770857d1f36dcfe26e1b13035c31bf42efa556a4f00e738a",
+        "hidden-3.npy": "7c394923034c07de13ab4b25e3a9a328339408743e02b2b4a59fcceeb912e51f",
+        "hidden-2.npy": "b8a34d5e2a58bbcd967bb44fae1927f86f5134d1d84e429e01defaa01dd2b32c",
+        "hidden-0.npy": "58724940279b54bcb5e57d847df5fc60a8ed5527a7ac14560e29ea0c4c3c0ce3",
+        "hidden-4.npy": "998e4ed8d131c00d2926e706534aee8115b27e8c78c08f50a9d9e1d5c0a26e88",
+        "hidden-8.npy": "210ce2695343b775c6c74bd291248fb0350c6015c5e46bb6799dd9ce51745e41",
+        "hidden-1.npy": "7fb19ad1679d6b1de97e727347653a3baadf6eb1d0a8eb8fb29d6bb8807dd2ed",
+        "hidden-7.npy": "95bb96e3ecd578fa71b18e05c3b1316580e4804b571f2ca51a834abbf101bd86",
+        "tokens.npy": "bbe010b5c8c37be9b1b38bbc4e0636803d93ec88ae58ce08756778cc6bc0d89a",
+        "hidden-11.npy": "93f47bd799762ba99643ce82a2054a360adbde9951342adc724f8cc366b03bd4",
+        "logits-q24.npy": "4151fd81c4ff346ea3fd6b9a037250b0136c72b2713a4f756f0c68287242b7da",
+        "hidden-10.npy": "b9c5f445fd9a40275226276c3f7b689992b6343a9a88451b55341db9be88a959",
+        "hidden-9.npy": "10a5ea1913398acc63435b06924d1b51fc1982cacd897917a92dba252e2de02d",
+        "hidden-5.npy": "b1152e211627833a8cc951386c628eefdb60bf60de194e005564902298819578",
+        "logits-fp32.npy": "4dd88491b6caf0b7eac2b64655cd8dcc6eb26164ddd9fd5efd8755d893637011"
+      }
+    },
+    {
+      "case": "code-512",
+      "length": 512,
+      "numeric_bucket": 512,
+      "padding": 0,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 96894,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": null,
+      "top1_integer": 3601,
+      "top1_fp32": 3601,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 1.0,
+        "10": 1.0,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.7911769335268077,
+        "signed_mean": 0.7911769335268077,
+        "max": 0.976060152053833,
+        "p99": 0.8639674139022828,
+        "p999": 0.9266132807731619,
+        "rmse": 0.7917260960665131
+      },
+      "seconds": 57.59717634692788,
+      "files": {
+        "hidden-6.npy": "681a1e390970ae8ae4431117747a418ec12552a2ac3a7bf48fd44ed84a274731",
+        "hidden-3.npy": "fd3ee724e3813e4e46014cc923b7401630b354b6148c99e93c707c7c3b2c1d5b",
+        "hidden-2.npy": "5de15dfc29d1d1d1be8509ffdfd3d1add7446544625ede85fbaf365b355f2b98",
+        "hidden-0.npy": "c14a61b2255b2840eadc1f5761ce6b1d7c4de5ef0af524b1c1ab9cb4e68e0b77",
+        "hidden-4.npy": "35d218d4cf4aa97bfe3bf7d7b1c484645e337d4e9a49bcb7300908dd5b133734",
+        "hidden-8.npy": "7257a816b05735b839c15fe05e39568c62d315b104e59449002c282402f527fe",
+        "hidden-1.npy": "19fc1886ad02dd56cb5bfbd0e086ff8609b178cf3b3347ceb5513424840fb460",
+        "hidden-7.npy": "3dcbaef2fcf122f45174b1afb06c779aeda944ee2ce0051e0ef7e15609913d6c",
+        "tokens.npy": "6c390ff370a15d7263d746406039d812ac108003479543f7f18713b58543fcc5",
+        "hidden-11.npy": "e5e413b3908e411b7eed7dc84d78126914c94e59efb3100b107988547289ed4b",
+        "logits-q24.npy": "2c2163f4058a2e53e046e26c9e1f40d0ad5063dc6d8a04302aff0bd590f8a497",
+        "hidden-10.npy": "1c52b13150cb800aa9a6ee88116eb80d53a3d81f45949089603e7cb1e26421b1",
+        "hidden-9.npy": "ac095f65d4cf68175ec3e9272ade46dbc3968d33db2efa95b9d6c7ee0ca504c2",
+        "hidden-5.npy": "0b2c9ce774eff822528b0a3e21951ab46c7b6180b771d49c434b71b1c3983d0c",
+        "logits-fp32.npy": "b316ebf56d388dbbd8dc144bef56a4c93a717fd2c883814f605419d7d19a88c8"
+      }
+    },
+    {
+      "case": "multilingual-997",
+      "length": 997,
+      "numeric_bucket": 1024,
+      "padding": 27,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 190846,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": null,
+      "top1_integer": 22654,
+      "top1_fp32": 22654,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 1.0,
+        "10": 1.0,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.27223665167471917,
+        "signed_mean": 0.27223665167471917,
+        "max": 0.3966740369796753,
+        "p99": 0.338891384601593,
+        "p999": 0.36079490423202487,
+        "rmse": 0.2736739385026973
+      },
+      "seconds": 162.54425888881087,
+      "files": {
+        "hidden-6.npy": "3b897342b5cce848f5e74fa4ab066c5a5eacebded893d3538a208ee95382812a",
+        "hidden-3.npy": "c245d71dadc22f806f5f14e23ea095cfb868336b4b9c77ba706645391a10b951",
+        "hidden-2.npy": "53cd9c402e3ae03fd3c84ee506015b6d19ffe5e626c47d86e10afefc85946579",
+        "hidden-0.npy": "7f3aa66e9b0dd184e4e032b699f25ad87f3159e5fefa42e8c07134550ac5f26d",
+        "hidden-4.npy": "e13ef95db5cc707023055f6781298657e932d5855f5781d049363311a55a22f9",
+        "hidden-8.npy": "d62c0454620c1bca03f539af3e8e2a86dc5f8a772e7dac57e5ef458119747191",
+        "hidden-1.npy": "cc0659be08249e3c15ff7074d1faa3d8050b1420dc17b3db0ff90f0983d16b20",
+        "hidden-7.npy": "50bc1596f55b5cc2fc9453ae5ee8bfd07e9048c21dec1fa2a8e65451086380d3",
+        "tokens.npy": "05a10a5183e844d79b1f240610f109e6a9479af5650d8e098f44858003f570f4",
+        "hidden-11.npy": "7c6acdd7a3b0138b4f7db17c2953d6672f077aaf36794e890e552e8048bfc39c",
+        "logits-q24.npy": "d97e47c9dc63c154964f593219b2fc6dbbbc51a0b3c32395cb03f920bfddcde7",
+        "hidden-10.npy": "e6e80fa8797085a8f34cffa5c52f54fe1116cfa48af1ba434867f1f1dc064d8b",
+        "hidden-9.npy": "b14d47ef605b061bf9fe55a6135f7123282f2486b813c48a21dc0675abccd1c8",
+        "hidden-5.npy": "cb79543cfb3a2d7d0790d7bfa8f26f418e63136fa0a1546730b6737c53abc10c",
+        "logits-fp32.npy": "b663f7ad466716237de42895db2091fe33a935c65c6403d08db98bb1f1ae32ce"
+      }
+    },
+    {
+      "case": "numbers-1024",
+      "length": 1024,
+      "numeric_bucket": 1024,
+      "padding": 0,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 194571,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": null,
+      "top1_integer": 19707,
+      "top1_fp32": 19707,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 1.0,
+        "10": 0.9,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.8352487122284104,
+        "signed_mean": 0.8352487122284104,
+        "max": 0.9410162568092346,
+        "p99": 0.8996001696586609,
+        "p999": 0.9189869265556335,
+        "rmse": 0.8357352428548217
+      },
+      "seconds": 170.13986425986513,
+      "files": {
+        "hidden-6.npy": "df151220bed429b406ad1dae1651e2ed953d53a6f08b2a736eb54d92cc5465dc",
+        "hidden-3.npy": "7b5eab834eb45d28c6d1292fab54786975e1f050d60f586eefeef07c33588572",
+        "hidden-2.npy": "d795d63df1b2e1dc58bba97449132df3430513bdf18d46f9980697aa58fe13f5",
+        "hidden-0.npy": "42bde6a26cd3d5e5cf961e5f8d98fc97f1087d1b5614b32f5055ac227de9b86b",
+        "hidden-4.npy": "35129727b4c7c1fe53b42b8f1ce87268431c9d2829f4d88f33469e265eed84f9",
+        "hidden-8.npy": "6b3724cf57e4c60230b3ff6e6f1d9f339c7758eb47d1766cda925e0ac2b16e6d",
+        "hidden-1.npy": "0dd8f1c9a4e072403ef5f98d53a3a9dfdbc49c578aba1b4ca20b0c2fd9042670",
+        "hidden-7.npy": "6ae1fd203958cafc55f11dac3cef0a311be67843ae9093c0f9b7e7b331cd3341",
+        "tokens.npy": "1175ec5a1d28666055d6d4223c257ad71965023d5cd2be0410250de353c7aaa5",
+        "hidden-11.npy": "ee236c02d270bf92fe834b23501457080f9445acada7b79aaf93bd2851e96681",
+        "logits-q24.npy": "dc062fd5fad4a493408b88ff35cbed435076e6076b0e5dfaf4ac867d89fd9af8",
+        "hidden-10.npy": "9182d924af6e5b20059bbeaa782926fb3fad5bd6bb610b480e79c21e5b50c8e4",
+        "hidden-9.npy": "cd2aa813496976d5d184e9636fc15f466c47d18d0a69b6a2db46757b3c922830",
+        "hidden-5.npy": "73dfeda02a3b317bad71852963417d1a1253bcae8a23ceab9209c1c6a72c62d6",
+        "logits-fp32.npy": "eb6fc893427cd1e09a28683130183d874c2870e0633e975a1bd037574845b216"
+      }
+    },
+    {
+      "case": "prior-random-500",
+      "length": 500,
+      "numeric_bucket": 512,
+      "padding": 12,
+      "padding_semantics": "implicit zero rows, active causal inference; no production bucket change",
+      "embedding": {
+        "changed_vs_quantize_after_fp32_add": 95372,
+        "max_integer_difference": 1,
+        "shared_weight_sha256": "2139f0f2a400b2e05b60bc1cfdc65066f285f79b0b250040d8f49f95a05938df"
+      },
+      "baseline_check": {
+        "ln1": 0,
+        "qkv": 0,
+        "score": 0,
+        "probability": 0,
+        "context": 0,
+        "residual": 0,
+        "shared": 0,
+        "ln2": 0,
+        "fc": 0,
+        "gelu": 0,
+        "projection": 0,
+        "mlp": 0,
+        "output": 0
+      },
+      "top1_integer": 286,
+      "top1_fp32": 286,
+      "top1_agrees": true,
+      "topk_overlap": {
+        "5": 1.0,
+        "10": 0.9,
+        "50": 1.0
+      },
+      "logits_error": {
+        "mae": 0.6488988979944345,
+        "signed_mean": 0.6488988979944345,
+        "max": 0.7365401983261108,
+        "p99": 0.6909987258911133,
+        "p999": 0.7055906901359557,
+        "rmse": 0.6491399394800605
+      },
+      "seconds": 59.29706981033087,
+      "files": {
+        "hidden-6.npy": "6bc7cd08f71594a9220414e61e76717575469cc68246876c88db0b0a9f42c754",
+        "hidden-3.npy": "3028da639a8de81597a13408d2d4f7c0627c5e1287933a79febd381e368763a3",
+        "hidden-2.npy": "aa38d4ec967cfa35f44828b60ed6567ebc313561ca0c603a6d4b31ec8de3daf9",
+        "hidden-0.npy": "0221462525067b813d12e829cdcb2bc006d2adc1b9d3734b402cf7d1723fde10",
+        "hidden-4.npy": "a228880c50fb48dba4a1ba1542e1ef086c8eb059ed3e4819f41d793e6ad90fc5",
+        "hidden-8.npy": "49b160952ab5184e804bd7bb0704c9afff39a70802b49e4aec0b8da49d4ebcb5",
+        "hidden-1.npy": "a649fe436d4e5439939e3ee0e039efb00e5006dc84fd727d82b3bde2174ca36d",
+        "hidden-7.npy": "63cf7c3e29b0a57fc3c49049d5d0c197aa3d065573ebe2f30d534a4eb4c4c89e",
+        "tokens.npy": "961adc4a12dc0d159401128e46a6cfab34ab635bde2226f09069a7868908766a",
+        "hidden-11.npy": "432e1aa4a1669bffccb20bce770227e550aa63834fa0c43bd75d272e289ddc83",
+        "logits-q24.npy": "9fc8ff9fc28404e40d13a0acc1190d32d1c54b8e0b5f9d9b3b5108fa2fba1cca",
+        "hidden-10.npy": "c86b3178bb927f1e81602f320040d008d36236b71f2a9adee72688d69c12b059",
+        "hidden-9.npy": "cb85b983e26d56f6a5e2051950ed3f34bafa1daff1a795a9e7c63098afda30a8",
+        "hidden-5.npy": "5ad2d6198e909502621108733bb4d7243b35de4033f232847b071ba30610fbc6",
+        "logits-fp32.npy": "38c6b59cfa450eebcf2805cc4ad1318588cdb5aee4b0f2b012bb0df66c9dd385"
+      }
+    }
+  ],
+  "source_files": {
+    "research/step4218-numeric-census/census.py": "2ed9729d39eebed0511688ed782a0453bd84603d312d158b1841cb819f05582e",
+    "research/step4216-single-block/kernels.py": "d47d276e3035b07144000a8b2028a2c74c9706fcd9c0fddb85c3ab327500cb79"
+  }
+}

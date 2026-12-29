@@ -68,3 +68,5 @@ report.
 - [Step 4.2.17.4 fixed capacity/PoW and native grinding](step42174-capacity-pow/REPORT.md): serial baseline preserved, feature-isolated native PCS grinding, four explicit capacity/PoW experiments, full Model/replay evidence and measured tradeoffs; defaults unchanged.
 
 - [Step 4.2.17.11 proof metadata](step421711-metadata/REPORT.md): corrected nested Graph byte classification, v39 manifest/View transport, exact canonical round trip, one L500/T512 full Model and independent replay; human binding Review remains separate.
+
+- [Step 4.2.18 full-model numeric census](step4218-numeric-census/REPORT.md): real 12-layer GPT-2, embedding/tied head, nine length/type cases, exact Block0 reference check, observed versus static ranges; research only, no multilayer proof.
