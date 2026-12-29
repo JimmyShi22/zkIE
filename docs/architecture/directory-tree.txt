@@ -511,6 +511,7 @@ models/poc-arithmetic/tests/v13_arithmetic_research.rs
 research/README.md
 research/common/README.md
 research/common/__init__.py
+research/common/analyze_model_logs.py
 research/common/numeric.py
 research/common/run_block.sh
 research/gpt2-attention/EXP_TABLE_RESULTS.md
@@ -1568,8 +1569,10 @@ research/step4218-numeric-census/results/summary.json
 research/step4218-numeric-census/results/validation.json
 research/step4218-numeric-census/summarize.py
 research/step4218-numeric-census/test_numeric.py
+research/step4219-architecture-numeric/GIST-APPEND.md
 research/step4219-architecture-numeric/PLAN.md
 research/step4219-architecture-numeric/REPRODUCE.md
+research/step4219-architecture-numeric/STRUCTURE.md
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

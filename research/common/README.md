@@ -11,3 +11,8 @@ entry point. Historical reports and recorded hashes refer to their pinned source
 commits, not the relocated file. New evidence records the shared source hash.
 No production Rust module imports or exports these utilities; raw fixtures,
 weights and large traces stay in the authorized evidence store.
+
+`analyze_model_logs.py` reads existing actual-entry logs into aggregate CSVs;
+it is the unchanged parser previously in `step42177-layout/analyze.py`.
+That historical command forwards here. `run_block.sh` selects the current full
+Model/replay integration-test entry; it does not select parameters or grant a lease.
