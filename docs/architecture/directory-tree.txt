@@ -1547,6 +1547,7 @@ research/step4218-numeric-census/results/summary.json
 research/step4218-numeric-census/results/validation.json
 research/step4218-numeric-census/summarize.py
 research/step4218-numeric-census/test_numeric.py
+research/step4219-architecture-numeric/PLAN.md
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md
