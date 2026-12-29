@@ -383,3 +383,25 @@ blobs use v12; their in-memory canonical form remains v11. Decoding reconstructs
 that canonical form before ordinary verification. v34 is available only through
 an explicit research reader, not a production fallback. This is a storage-format
 change, not a claim that the separate human binding Review has concluded.
+
+## Scoped chunk range implementation (Step 4.2.17.8)
+
+Core `protocols/range/chunked.rs` composes the existing tagged heterogeneous
+LogUp GKR and affine reconstruction for fixed-width unsigned offset chunks.
+The highest partial chunk uses the exact valid prefix; the remainder's highest
+chunk can retain a bit range for the existing endpoint bit projection. Core
+checks the public identity table's evaluation and retains its PCS obligation.
+Graph's wide clipped-rescale relation selects bits or chunks from its frozen
+instance configuration. Models bind `softmax_range_chunk_bits` to definition,
+Node configuration and DAG. No Engine scheduling or Node interface changes.
+The selected Softmax instance uses 16-bit chunks only for its remainder and
+tail-low ranges; other operators retain their existing range implementation.
+The public identity table is registered once per request by its logical source
+and shared by these ranges; this is not a new publication-level table cache.
+
+Model wire v36 identifies the new range-proof variant and retains the v35
+layout dictionary. v34/v35 saved full-model proofs require their pinned original
+reader (v35 checkpoint c1dca479); they are not accepted at the v36 Model entry.
+Canonical encodings and transcript obligations inside unchanged protocols are
+retained; new range configuration and relations have distinct bindings.
+Historical codec-only reproduction remains documented under step42177-layout.

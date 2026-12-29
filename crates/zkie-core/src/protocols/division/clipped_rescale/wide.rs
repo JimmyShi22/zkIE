@@ -18,6 +18,8 @@ pub struct Config {
     pub extra: i64,
     pub shift: u8,
     pub cutoff: i64,
+    /// Zero retains bit tensors; otherwise fixed-width range chunks.
+    pub range_chunk_bits: u8,
 }
 impl Config {
     fn validate(self) -> Result<(i128, i128, i64, u8), &'static str> {
@@ -26,6 +28,7 @@ impl Config {
             || self.shift >= self.bound_bits
             || self.cutoff <= 0
             || self.extra < 0
+            || ![0, 8, 12, 16].contains(&self.range_chunk_bits)
         {
             return Err("wide clipped configuration");
         }
@@ -75,11 +78,53 @@ pub struct Data {
     pub tail: ProverData,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
+enum RangeProof {
+    Bits(range::Proof),
+    Chunks(range::chunked::Proof),
+}
+fn chunk_config(c: Config, width: u8, retain_top_bits: bool) -> range::chunked::Config {
+    range::chunked::Config {
+        minimum: 0,
+        width,
+        chunk_bits: c.range_chunk_bits,
+        retain_top_bits,
+    }
+}
+fn range_binding(bind: &[u8], role: &[u8]) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"wide-range-chunks-v1", bind, role)).map_err(|_| "range chunk binding")
+}
+fn verify_range(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    root: &Commitment,
+    width: u8,
+    retain: bool,
+    p: &RangeProof,
+    bind: &[u8],
+    role: &[u8],
+) -> Result<(), &'static str> {
+    match p {
+        RangeProof::Bits(p) if c.range_chunk_bits == 0 => {
+            range::verify_bound(boundary, b, root, 0, width, p, bind)
+        }
+        RangeProof::Chunks(p) if c.range_chunk_bits != 0 => range::chunked::verify(
+            boundary,
+            b,
+            chunk_config(c, width, retain),
+            root,
+            p,
+            &range_binding(bind, role)?,
+        ),
+        _ => Err("range implementation mismatch"),
+    }
+}
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
     row: limb::Proof,
     k_bound: bound::Proof,
-    low: range::Proof,
-    remainder: range::Proof,
+    low: RangeProof,
+    remainder: RangeProof,
     endpoint_roots: endpoint::BitRoots,
     endpoint: endpoint::BitGuard,
     tail: affine::Proof,
@@ -314,29 +359,63 @@ pub fn prove(
     )?;
     let low = {
         let _scope = crate::metrics::Scope::new("tail-low");
-        range::prove_bound(
-            boundary,
-            tensor,
-            &r.low,
-            d.low.clone(),
-            &w.low,
-            0,
-            lowbits,
-            &bind,
-        )?
+        if c.range_chunk_bits == 0 {
+            RangeProof::Bits(range::prove_bound(
+                boundary,
+                tensor,
+                &r.low,
+                d.low.clone(),
+                &w.low,
+                0,
+                lowbits,
+                &bind,
+            )?)
+        } else {
+            RangeProof::Chunks(
+                range::chunked::prove(
+                    boundary,
+                    tensor,
+                    chunk_config(c, lowbits, false),
+                    &r.low,
+                    &d.low,
+                    &w.low,
+                    &range_binding(&bind, b"low")?,
+                )?
+                .0,
+            )
+        }
     };
-    let (remainder, remainder_bits) = {
+    let (remainder, remainder_bits, bit_width) = {
         let _scope = crate::metrics::Scope::new("remainder");
-        range::prove_shared_bound(
-            boundary,
-            tensor,
-            &r.remainder,
-            d.remainder.clone(),
-            &w.remainder,
-            0,
-            c.shift,
-            &bind,
-        )?
+        if c.range_chunk_bits == 0 {
+            let (p, bits) = range::prove_shared_bound(
+                boundary,
+                tensor,
+                &r.remainder,
+                d.remainder.clone(),
+                &w.remainder,
+                0,
+                c.shift,
+                &bind,
+            )?;
+            (RangeProof::Bits(p), bits, c.shift)
+        } else {
+            let cc = chunk_config(c, c.shift, true);
+            let (p, bits) = range::chunked::prove(
+                boundary,
+                tensor,
+                cc,
+                &r.remainder,
+                &d.remainder,
+                &w.remainder,
+                &range_binding(&bind, b"remainder")?,
+            )?;
+            (
+                RangeProof::Chunks(p),
+                bits.ok_or("top bits")?,
+                cc.top_width()?,
+            )
+        }
     };
     let ec = endpoint::Config {
         endpoint: c.cutoff,
@@ -344,7 +423,7 @@ pub fn prove(
     };
     let ew = endpoint::compute_bits(ec, &w.flag, &w.remainder)?;
     let (er, ed) = endpoint::commit_bits_named(tensor, &ew, &endpoint_source(&bind)?)?;
-    let ep = endpoint::prove_bits(
+    let ep = endpoint::prove_bits_with_width(
         boundary,
         tensor,
         ec,
@@ -354,6 +433,7 @@ pub fn prove(
         &r.remainder,
         &d.remainder,
         &remainder_bits,
+        bit_width,
         &er,
         &ed,
         &ew,
@@ -490,23 +570,25 @@ fn verify_inner(
         &p.k_bound,
         &bind,
     )?;
-    {
-        let _scope = crate::metrics::Scope::new("tail-low");
-        range::verify_bound(boundary, tensor, &r.low, 0, lowbits, &p.low, &bind)?;
-    }
-    {
-        let _scope = crate::metrics::Scope::new("remainder");
-        range::verify_bound(
-            boundary,
-            tensor,
-            &r.remainder,
-            0,
-            c.shift,
-            &p.remainder,
-            &bind,
-        )?;
-    }
-    endpoint::verify_bits(
+    verify_range(
+        boundary, tensor, c, &r.low, lowbits, false, &p.low, &bind, b"low",
+    )?;
+    verify_range(
+        boundary,
+        tensor,
+        c,
+        &r.remainder,
+        c.shift,
+        true,
+        &p.remainder,
+        &bind,
+        b"remainder",
+    )?;
+    let (remainder_proof, bit_width) = match &p.remainder {
+        RangeProof::Bits(p) => (p, c.shift),
+        RangeProof::Chunks(p) => (p.top_bits()?, chunk_config(c, c.shift, true).top_width()?),
+    };
+    endpoint::verify_bits_with_width(
         boundary,
         tensor,
         endpoint::Config {
@@ -515,7 +597,8 @@ fn verify_inner(
         },
         &r.flag,
         &r.remainder,
-        &p.remainder,
+        remainder_proof,
+        bit_width,
         &p.endpoint_roots,
         &p.endpoint,
         &bind,
@@ -627,7 +710,19 @@ pub fn collect_witnesses(
         (4, &w.low, lowbits),
         (5, &w.remainder, c.shift),
     ] {
-        range::register_prepared_bits(b, source, part, v, 0, width)?;
+        if c.range_chunk_bits != 0 && part >= 4 {
+            range::chunked::register(
+                b,
+                chunk_config(c, width, part == 5),
+                v,
+                &range_binding(
+                    &scope(c, binding)?,
+                    if part == 4 { b"low" } else { b"remainder" },
+                )?,
+            )?;
+        } else {
+            range::register_prepared_bits(b, source, part, v, 0, width)?;
+        }
     }
     let ec = endpoint::Config {
         endpoint: c.cutoff,

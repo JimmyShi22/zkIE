@@ -61,6 +61,7 @@ fn scoped(binding: &[u8], c: Config, valid_length: usize) -> Result<Vec<u8>, &'s
     );
     out.push(c.score_fraction_bits);
     out.push(c.score_bound_bits);
+    out.push(c.range_chunk_bits);
     out.extend_from_slice(&c.c_extra.to_le_bytes());
     out.push(c.exp_fraction_bits);
     out.push(c.probability_fraction_bits);
@@ -74,6 +75,7 @@ fn lookup_config(cfg: Config) -> lookup::Config {
     lookup::Config {
         score_bound_bits: cfg.score_bound_bits,
         c_extra: cfg.c_extra,
+        range_chunk_bits: cfg.range_chunk_bits,
         exp_fraction_bits: cfg.exp_fraction_bits,
         exp_clip_magnitude: cfg.exp_clip_magnitude,
         output_bits: cfg.probability_fraction_bits,

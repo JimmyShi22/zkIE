@@ -28,3 +28,8 @@ required-features = ["research-benchmarks"]
 name = "step42172_lookup_managed"
 path = "../../research/step42172-logup-global/lookup_managed.rs"
 required-features = ["research-benchmarks"]
+
+[[example]]
+name = "step42178_chunk_range"
+path = "../../research/step42178-chunk-range/compare.rs"
+required-features = ["research-benchmarks"]

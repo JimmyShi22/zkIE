@@ -300,8 +300,8 @@ pub struct Proof {
     block_output: Option<super::block_output::Proof>,
 }
 impl Proof {
-    // v35 transports one layout dictionary; canonical Graph/transcript encoding is unchanged.
-    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v35-layout-dictionary";
+    // v36 binds the chunk-range proof variant; retains the v35 layout dictionary.
+    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v36-chunk-ranges";
     #[cfg(feature = "research-test-hooks")]
     const LEGACY_WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v32-pcs-logup-gkr";
 
@@ -1639,7 +1639,8 @@ mod wire_format_tests {
             b"zkie-independent-proof-v32-pcs-logup-gkr".as_slice(),
             b"zkie-independent-proof-v33-reconstructed-openings".as_slice(),
             b"zkie-independent-proof-v34-isolated-opening-format".as_slice(),
-            b"zkie-independent-proof-v36-layout-dictionary".as_slice(),
+            b"zkie-independent-proof-v35-layout-dictionary".as_slice(),
+            b"zkie-independent-proof-v37-chunk-ranges".as_slice(),
         ] {
             let mut wrong = prefix.to_vec();
             wrong.extend(bincode::serialize(&fixture()).unwrap());
@@ -1655,7 +1656,7 @@ mod wire_format_tests {
 
     #[cfg(feature = "research-test-hooks")]
     #[test]
-    #[ignore = "requires saved v34 files; serialization only, no proof generation"]
+    #[ignore = "historical v34/v35 codec contract: run this preserved test at c1dca479; current v36 changes range proof schema"]
     fn saved_v34_layout_roundtrip() {
         for var in ["ZKIE_CENSUS_PROOF26", "ZKIE_CENSUS_PROOF30"] {
             let old = std::fs::read(std::env::var(var).unwrap()).unwrap();

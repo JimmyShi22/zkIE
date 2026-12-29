@@ -14,6 +14,7 @@ pub struct ModelParameters {
     pub score_operand_bits: u8,
     /// Inclusive row C upper margin above the natural Score bound.
     pub softmax_c_extra: i64,
+    pub softmax_range_chunk_bits: u8,
     pub softmax_rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub shared_rescale_rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub output_rescale_rounding: zkie_core::protocols::division::constant_floor::Rounding,
@@ -95,6 +96,7 @@ impl ModelParameters {
             score_fraction_bits: 51,
             score_bound_bits,
             c_extra: self.softmax_c_extra,
+            range_chunk_bits: self.softmax_range_chunk_bits,
             exp_fraction_bits: self.exp_bits,
             probability_fraction_bits: self.probability_bits,
             rounding: self.softmax_rounding,

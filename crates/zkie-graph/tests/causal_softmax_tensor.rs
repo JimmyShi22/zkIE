@@ -92,6 +92,7 @@ fn tensor_node_all_precisions() {
             heads: 4,
             tokens: 8,
             score_fraction_bits: 51, score_bound_bits: 60, c_extra: 1i64 << 55,
+            range_chunk_bits: 0,
             exp_fraction_bits: f,
             probability_fraction_bits: 20,
             rounding: zkie_core::protocols::division::constant_floor::Rounding::NearestTiesPositiveInfinity,            exp_clip_magnitude: 16,
@@ -318,6 +319,7 @@ fn tensor_nonvirtual_q12_roundtrip() {
         score_fraction_bits: 51,
         score_bound_bits: 60,
         c_extra: 1i64 << 55,
+        range_chunk_bits: 0,
         exp_fraction_bits: 14,
         probability_fraction_bits: 12,
         rounding:

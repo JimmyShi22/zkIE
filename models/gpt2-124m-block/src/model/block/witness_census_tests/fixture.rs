@@ -72,6 +72,7 @@ pub(super) fn published_fixture() -> (crate::config::parameters::ModelParameters
     let p = ModelParameters {
         layer_index: 0,
         softmax_c_extra: 1i64 << 55,
+        softmax_range_chunk_bits: 16,
         score_operand_bits: std::env::var("ZKIE_SCORE_OPERAND_BITS")
             .ok()
             .map(|s| s.parse().unwrap())

@@ -62,6 +62,7 @@ fn fixture_for_bucket(
         score_fraction_bits: 51,
         score_bound_bits: 60,
         c_extra: 1i64 << 55,
+        range_chunk_bits: 0,
         exp_fraction_bits: f,
         probability_fraction_bits: 20,
         rounding:
@@ -156,6 +157,7 @@ fn verifier_for_bucket(
         score_fraction_bits: 51,
         score_bound_bits: 60,
         c_extra: 1i64 << 55,
+        range_chunk_bits: 0,
         exp_fraction_bits: f,
         probability_fraction_bits: 20,
         rounding:
@@ -685,6 +687,7 @@ fn published_fixture() -> (
     let p = ModelParameters {
         layer_index: 0,
         softmax_c_extra: 1i64 << 55,
+        softmax_range_chunk_bits: 16,
         score_operand_bits: std::env::var("ZKIE_SCORE_OPERAND_BITS")
             .ok()
             .map(|s| s.parse().unwrap())
@@ -1134,6 +1137,10 @@ fn real_60_independent_bucket_model() {
             );
         }
         eprintln!("instance_rounding_binding_controls=6 rejected");
+        let mut wrong_range_strategy = p.clone();
+        wrong_range_strategy.softmax_range_chunk_bits = 0;
+        assert!(Gpt2Block::verifier(&wrong_range_strategy, &c.public(), c.identity()).is_err());
+        eprintln!("chunk_range_configuration_binding=rejected");
         let mut other_layer = p.clone();
         other_layer.layer_index = 1;
         assert!(Gpt2Block::verifier(&other_layer, &c.public(), c.identity()).is_err());

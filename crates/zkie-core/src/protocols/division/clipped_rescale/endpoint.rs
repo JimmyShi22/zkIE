@@ -156,7 +156,7 @@ fn bit_zero(
     })
 }
 #[allow(clippy::too_many_arguments)]
-pub fn prove_bits(
+pub fn prove_bits_with_width(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     c: Config,
@@ -166,19 +166,23 @@ pub fn prove_bits(
     remainder: &Commitment,
     remainder_data: &ProverData,
     remainder_bits: &range::SharedBitWitness,
+    bit_width: u8,
     r: &BitRoots,
     d: &BitData,
     w: &BitWitness,
     binding: &[u8],
 ) -> Result<BitGuard, &'static str> {
     c.validate()?;
+    if bit_width == 0 || bit_width > c.shift {
+        return Err("endpoint bit width");
+    }
     let bind = scope(c, binding)?;
     let slice = range::bit_slice::prove(
         boundary,
         b,
         remainder_bits,
-        c.shift,
-        (c.shift - 1) as usize,
+        bit_width,
+        (bit_width - 1) as usize,
         &r.high,
         &d.high,
         &bind,
@@ -228,25 +232,29 @@ pub fn prove_bits(
     })
 }
 #[allow(clippy::too_many_arguments)]
-pub fn verify_bits(
+pub fn verify_bits_with_width(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     c: Config,
     flag: &Commitment,
     remainder: &Commitment,
     remainder_proof: &range::Proof,
+    bit_width: u8,
     r: &BitRoots,
     p: &BitGuard,
     binding: &[u8],
 ) -> Result<(), &'static str> {
     c.validate()?;
+    if bit_width == 0 || bit_width > c.shift {
+        return Err("endpoint bit width");
+    }
     let bind = scope(c, binding)?;
     range::bit_slice::verify(
         boundary,
         b,
         remainder_proof.bit_roots(),
-        c.shift,
-        (c.shift - 1) as usize,
+        bit_width,
+        (bit_width - 1) as usize,
         &r.high,
         &bind,
         &p.slice,
@@ -304,4 +312,63 @@ pub fn commit_bits_named(
             both: both_data,
         },
     ))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn prove_bits(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    flag: &Commitment,
+    flag_data: &ProverData,
+    flags: &[i64],
+    remainder: &Commitment,
+    remainder_data: &ProverData,
+    remainder_bits: &range::SharedBitWitness,
+    r: &BitRoots,
+    d: &BitData,
+    w: &BitWitness,
+    binding: &[u8],
+) -> Result<BitGuard, &'static str> {
+    prove_bits_with_width(
+        boundary,
+        b,
+        c,
+        flag,
+        flag_data,
+        flags,
+        remainder,
+        remainder_data,
+        remainder_bits,
+        c.shift,
+        r,
+        d,
+        w,
+        binding,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub fn verify_bits(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    flag: &Commitment,
+    remainder: &Commitment,
+    remainder_proof: &range::Proof,
+    r: &BitRoots,
+    p: &BitGuard,
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    verify_bits_with_width(
+        boundary,
+        b,
+        c,
+        flag,
+        remainder,
+        remainder_proof,
+        c.shift,
+        r,
+        p,
+        binding,
+    )
 }

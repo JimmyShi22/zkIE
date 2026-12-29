@@ -1,5 +1,6 @@
 //! Measurement only: observe existing forward registration; never seal or prove.
-//! Raw values stay in process memory. Published output is aggregate metadata.
+//! Raw values stay in memory unless the explicit internal .8 export is requested.
+//! Published output is aggregate metadata.
 use super::*;
 use p3_field::PrimeField64;
 use serde_json::{json, Value};
@@ -77,6 +78,36 @@ impl Runtime for Census {
         } else {
             None
         };
+        // Explicit research-only export for the two .8 component inputs.
+        if out.label == "score_and_softmax" {
+            if let (Some((_, _, _, minimum, width, n)), Ok(dir)) =
+                (&range_config, std::env::var("ZKIE_CHUNK_RANGE_EXPORT"))
+            {
+                if [37, 25].contains(width) && *n == 22 {
+                    use std::io::Write;
+                    assert_eq!(*minimum, 0);
+                    assert_eq!(tables.len(), *width as usize);
+                    assert!(tables.iter().all(|v| v.len() == 1usize << n));
+                    let file = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(Path::new(&dir).join(format!("range{width}.i64le")))
+                        .unwrap();
+                    let mut file = std::io::BufWriter::new(file);
+                    for i in 0..1usize << n {
+                        let mut value = 0u64;
+                        for (bit, table) in tables.iter().enumerate() {
+                            let v = table[i].as_canonical_u64();
+                            assert!(v <= 1);
+                            value |= v << bit;
+                        }
+                        file.write_all(&(value as i64).to_le_bytes()).unwrap();
+                    }
+                    file.flush().unwrap();
+                    eprintln!("chunk_range_export width={width} variables={n} source={owner}");
+                }
+            }
+        }
         for (part, table) in tables.iter().enumerate() {
             let values: Vec<u64> = table.iter().map(PrimeField64::as_canonical_u64).collect();
             let mut h = Sha256::new();

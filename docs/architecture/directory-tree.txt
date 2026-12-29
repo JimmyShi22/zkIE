@@ -53,6 +53,7 @@ crates/zkie-core/src/protocols/mod.rs
 crates/zkie-core/src/protocols/multipoint.rs
 crates/zkie-core/src/protocols/opening.rs
 crates/zkie-core/src/protocols/range/bit_slice.rs
+crates/zkie-core/src/protocols/range/chunked.rs
 crates/zkie-core/src/protocols/range/mod.rs
 crates/zkie-core/src/protocols/shape.rs
 crates/zkie-core/src/protocols/sumcheck/equality.rs
@@ -81,6 +82,7 @@ crates/zkie-core/tests/add_mul_fixture.rs
 crates/zkie-core/tests/bounded_broadcast.rs
 crates/zkie-core/tests/bounded_max.rs
 crates/zkie-core/tests/bounded_signed_limb.rs
+crates/zkie-core/tests/chunk_range.rs
 crates/zkie-core/tests/clipped_rescale.rs
 crates/zkie-core/tests/constant_divisor.rs
 crates/zkie-core/tests/constant_floor.rs
@@ -1430,6 +1432,9 @@ research/step42177-layout/results/protocol-scopes.csv
 research/step42177-layout/results/serialization-bytes.csv
 research/step42177-layout/results/source.json
 research/step42177-layout/results/validation-summary.json
+research/step42178-chunk-range/DESIGN.md
+research/step42178-chunk-range/PLAN.md
+research/step42178-chunk-range/compare.rs
 research/step422-qkv/NUMERICS.md
 research/step422-qkv/README.md
 research/step422-qkv/RESULTS.md

@@ -14,6 +14,7 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     h.update((p.layer_index as u64).to_le_bytes());
     h.update([p.score_operand_bits]);
     h.update(p.softmax_c_extra.to_le_bytes());
+    h.update([p.softmax_range_chunk_bits]);
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
     }

@@ -17,6 +17,7 @@ use zkie_core::{
 pub struct Config {
     pub score_bound_bits: u8,
     pub c_extra: i64,
+    pub range_chunk_bits: u8,
     pub exp_fraction_bits: u8,
     pub exp_clip_magnitude: u8,
     pub output_bits: u8,
@@ -40,6 +41,7 @@ impl Config {
                 extra: self.c_extra,
                 shift: SCORE_FRACTION_BITS - self.exp_fraction_bits,
                 cutoff,
+                range_chunk_bits: self.range_chunk_bits,
             },
             len,
         ))
