@@ -1460,6 +1460,7 @@ research/step42178-chunk-range/results/serialization-bytes.csv
 research/step42178-chunk-range/results/source.json
 research/step42178-chunk-range/results/validation-summary.json
 research/step42179-gelu-chunks/PLAN.md
+research/step42179-gelu-chunks/REPORT.md
 research/step42179-gelu-chunks/compare.rs
 research/step42179-gelu-chunks/gelu.rs
 research/step42179-gelu-chunks/results/components.csv
