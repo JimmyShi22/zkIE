@@ -172,7 +172,7 @@ fn export_graphs(v: &Value, path: &str, dir: &Path, out: &mut Vec<Value>) {
     if let Value::Array(a) = v {
         if a.len() > 12 && a.iter().all(|x| x.as_u64().is_some_and(|v| v <= 255)) {
             let bytes: Vec<u8> = a.iter().map(|x| x.as_u64().unwrap() as u8).collect();
-            if bytes[..4] == 11u32.to_le_bytes()
+            if bytes[..4] == zkie_graph::plan::runtime::Proof::WIRE_VERSION.to_le_bytes()
                 && zkie_graph::plan::runtime::Proof::from_bytes(&bytes).is_ok()
             {
                 let id = hash(&bytes);

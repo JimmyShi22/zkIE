@@ -68,6 +68,9 @@ impl ModelParameters {
         )?;
         component.score.set_ln1_precision(self.ln1_precision)?;
         component.score.set_operand_bits(self.score_operand_bits)?;
+        component
+            .score
+            .set_range_strategy(self.operand_range_strategy)?;
         component.score.enable_virtual_ln_inputs()?;
         Ok(component)
     }
@@ -93,6 +96,9 @@ impl ModelParameters {
         )?;
         component.score.set_ln1_precision(self.ln1_precision)?;
         component.score.set_operand_bits(self.score_operand_bits)?;
+        component
+            .score
+            .set_range_strategy(self.operand_range_strategy)?;
         component.score.enable_virtual_ln_inputs()?;
         Ok(component)
     }
@@ -300,8 +306,9 @@ pub struct Proof {
     block_output: Option<super::block_output::Proof>,
 }
 impl Proof {
-    // v36 binds the chunk-range proof variant; retains the v35 layout dictionary.
-    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v37-gelu-range-strategy";
+    // v38 freezes per-instance range representations and the virtual chunk variant;
+    // retains the layout dictionary with strict format isolation.
+    const WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v38-configured-range-strategies";
     #[cfg(feature = "research-test-hooks")]
     const LEGACY_WIRE_PREFIX: &'static [u8] = b"zkie-independent-proof-v32-pcs-logup-gkr";
 
@@ -740,6 +747,7 @@ impl Gpt2Block {
             &mlp_output,
             p.ln2_precision.fx as u8,
             p.output_rescale_rounding,
+            p.output_range_strategy,
             crate::config::input_min(p.ln2_precision),
             -crate::config::input_min(p.ln2_precision) - 1,
             softmax.score.value_backend(),
@@ -1019,6 +1027,7 @@ impl Gpt2Block {
                 &ln2,
                 crate::graph::linear::Instance {
                     output_rounding: self.parameters.output_rescale_rounding,
+                    output_range_strategy: self.parameters.output_range_strategy,
                     op: &self.mlp.op,
                     weights: &mlp.weights,
                     bias: &mlp.bias,
@@ -1146,6 +1155,7 @@ impl Gpt2Block {
                     &c.ln2,
                     crate::graph::linear::Instance {
                         output_rounding: self.parameters.output_rescale_rounding,
+                        output_range_strategy: self.parameters.output_range_strategy,
                         op: &self.mlp.op,
                         weights: &c.mlp.weights,
                         bias: &c.mlp.bias,
@@ -1229,6 +1239,7 @@ impl Model for Gpt2Block {
                     &ln2,
                     crate::graph::linear::Instance {
                         output_rounding: self.parameters.output_rescale_rounding,
+                        output_range_strategy: self.parameters.output_range_strategy,
                         op: &self.mlp.op,
                         weights: &mlp.weights,
                         bias: &mlp.bias,

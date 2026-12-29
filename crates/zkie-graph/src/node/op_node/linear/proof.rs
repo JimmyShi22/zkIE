@@ -74,6 +74,7 @@ impl Linear {
             / denominator;
         let quotient_bits = width(qmax)?;
         let cfg = rescaling::Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
             offset: 0,
             shift: bounds.right_shift,
             numerator_min: -(1i64 << (numerator_bits - 1)),

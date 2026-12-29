@@ -106,6 +106,7 @@ fn euclidean_floor_down_and_exact_up_prove_end_to_end() {
         shift: 4,
         numerator_min: -1024,
         numerator_bits: 11,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         quotient_min: -64,
         quotient_bits: 7,
     };
@@ -138,6 +139,7 @@ fn different_source_or_conversion_is_not_reused() {
         shift: 4,
         numerator_min: -1024,
         numerator_bits: 11,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         quotient_min: -64,
         quotient_bits: 7,
     };
@@ -191,6 +193,7 @@ fn shared_q12_with_two_q8_consumers_and_q12_branch() {
         shift: 4,
         numerator_min: -1024,
         numerator_bits: 11,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         quotient_min: -64,
         quotient_bits: 7,
     };

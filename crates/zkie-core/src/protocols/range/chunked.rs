@@ -4,9 +4,11 @@ use super::{self as range, SharedBitWitness};
 use crate::{
     pcs::whir::{Backend, Commitment, Context, Opening, ProverData, Scalar},
     protocols::{
-        arithmetic::affine,
+        arithmetic::{affine, affine_broadcast as av},
         lookup::logup_indexed as lookup,
+        multipoint::Evaluation,
         opening::{OpeningBoundary, OpeningRole},
+        tensor::axis_map::AxisMap,
     },
 };
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
@@ -45,7 +47,12 @@ pub struct Proof {
     table: Commitment,
     roots: Vec<Commitment>,
     parts: Vec<PartProof>,
-    reconstruction: affine::Proof,
+    reconstruction: Reconstruction,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+enum Reconstruction {
+    Committed(affine::Proof),
+    Virtual(av::Proof),
 }
 impl Proof {
     pub fn top_bits(&self) -> Result<&range::Proof, &'static str> {
@@ -179,15 +186,14 @@ fn statement(
         constant: -range::signed(c.minimum),
     })
 }
-pub fn prove(
+fn prove_impl(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     c: Config,
-    input: &Commitment,
-    input_data: &ProverData,
+    input: Option<(&Commitment, &ProverData)>,
     x: &[i64],
     binding: &[u8],
-) -> Result<(Proof, Option<SharedBitWitness>), &'static str> {
+) -> Result<(Proof, Option<SharedBitWitness>, Option<Evaluation>), &'static str> {
     let _scope = crate::metrics::Scope::new("chunk-range-gkr");
     let bind = scope(c, binding)?;
     let parts = c.parts()?;
@@ -202,7 +208,7 @@ pub fn prove(
         root: &tr,
     };
     let mut roots = Vec::new();
-    let mut data = vec![input_data.clone()];
+    let mut data = Vec::new();
     let mut proofs = Vec::new();
     let mut top = None;
     for (i, (shift, width)) in parts.iter().copied().enumerate() {
@@ -265,13 +271,30 @@ pub fn prove(
             });
         }
     }
-    let reconstruction = affine::prove(
-        boundary,
-        affine::Version::Variables(b.num_variables()),
-        b,
-        &statement(c, input, &roots)?,
-        &data,
-    )?;
+    let (reconstruction, claim) = if let Some((root, input_data)) = input {
+        let mut all = vec![input_data.clone()];
+        all.extend(data);
+        (
+            Reconstruction::Committed(affine::prove(
+                boundary,
+                affine::Version::Variables(b.num_variables()),
+                b,
+                &statement(c, root, &roots)?,
+                &all,
+            )?),
+            None,
+        )
+    } else {
+        let (p, claim) = av::prove_virtual_column(
+            boundary,
+            b,
+            &virtual_statement(b, c, &roots)?,
+            &data,
+            &bind,
+            Scalar::new(1),
+        )?;
+        (Reconstruction::Virtual(p), Some(claim))
+    };
     Ok((
         Proof {
             table: tr,
@@ -280,16 +303,17 @@ pub fn prove(
             reconstruction,
         },
         top,
+        claim,
     ))
 }
-pub fn verify(
+fn verify_impl(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     c: Config,
-    input: &Commitment,
+    input: Option<&Commitment>,
     p: &Proof,
     binding: &[u8],
-) -> Result<(), &'static str> {
+) -> Result<Option<Evaluation>, &'static str> {
     let _scope = crate::metrics::Scope::new("chunk-range-gkr");
     let bind = scope(c, binding)?;
     let parts = c.parts()?;
@@ -330,11 +354,103 @@ pub fn verify(
             _ => return Err("chunk proof strategy"),
         }
     }
-    affine::verify(
-        boundary,
-        affine::Version::Variables(b.num_variables()),
-        b,
-        &statement(c, input, &p.roots)?,
-        &p.reconstruction,
-    )
+    match (input, &p.reconstruction) {
+        (Some(root), Reconstruction::Committed(rp)) => {
+            affine::verify(
+                boundary,
+                affine::Version::Variables(b.num_variables()),
+                b,
+                &statement(c, root, &p.roots)?,
+                rp,
+            )?;
+            Ok(None)
+        }
+        (None, Reconstruction::Virtual(rp)) => Ok(Some(av::verify_virtual_column(
+            boundary,
+            b,
+            &virtual_statement(b, c, &p.roots)?,
+            rp,
+            &bind,
+            Scalar::new(1),
+        )?)),
+        _ => Err("chunk reconstruction mode"),
+    }
+}
+fn virtual_statement<'a>(
+    b: &'a Backend,
+    c: Config,
+    roots: &'a [Commitment],
+) -> Result<av::Statement<'a>, &'static str> {
+    let parts = c.parts()?;
+    if roots.len() != parts.len() {
+        return Err("chunk reconstruction shape");
+    }
+    let map = AxisMap::new(b.num_variables(), (0..b.num_variables()).collect())?;
+    Ok(av::Statement {
+        constant: -range::signed(c.minimum),
+        columns: roots
+            .iter()
+            .zip(parts)
+            .map(|(root, (shift, _))| av::Column {
+                backend: b,
+                root,
+                coefficient: -Scalar::new(1u64 << shift),
+                role: OpeningRole::Dynamic,
+                map: map.clone(),
+                zero_axes: vec![],
+            })
+            .collect(),
+    })
+}
+pub fn prove(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    input: &Commitment,
+    data: &ProverData,
+    x: &[i64],
+    binding: &[u8],
+) -> Result<(Proof, Option<SharedBitWitness>), &'static str> {
+    let (p, w, _) = prove_impl(boundary, b, c, Some((input, data)), x, binding)?;
+    Ok((p, w))
+}
+pub fn verify(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    input: &Commitment,
+    p: &Proof,
+    binding: &[u8],
+) -> Result<(), &'static str> {
+    verify_impl(boundary, b, c, Some(input), p, binding)?;
+    Ok(())
+}
+pub fn prove_virtual(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    x: &[i64],
+    binding: &[u8],
+) -> Result<(Proof, Evaluation), &'static str> {
+    let (p, _, claim) = prove_impl(boundary, b, c, None, x, binding)?;
+    Ok((p, claim.ok_or("virtual chunk claim")?))
+}
+pub fn verify_virtual(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    p: &Proof,
+    binding: &[u8],
+) -> Result<Evaluation, &'static str> {
+    verify_impl(boundary, b, c, None, p, binding)?.ok_or("virtual chunk claim")
+}
+
+#[cfg(feature = "research-test-hooks")]
+impl Proof {
+    pub fn research_wrong_value(&mut self) {
+        match &mut self.reconstruction {
+            Reconstruction::Virtual(p) => p.research_shift_value(0, Scalar::new(1)),
+            Reconstruction::Committed(p) => p.research_shift_value(0, Scalar::new(1)),
+        }
+    }
 }

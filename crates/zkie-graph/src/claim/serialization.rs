@@ -99,7 +99,7 @@ enum WireItem {
 }
 impl Proof {
     /// Dedicated envelope for reconstructed openings; v10 remains WideFloor.
-    pub const WIRE_VERSION: u32 = 11;
+    pub const WIRE_VERSION: u32 = 13;
     /// Debug-only fixtures for functional rejection tests.
     #[cfg(any(debug_assertions, feature = "research-test-hooks"))]
     pub fn research_omit_item(&mut self, index: usize) -> Result<(), &'static str> {
@@ -185,7 +185,7 @@ impl Proof {
     ) -> Result<zkie_core::serialization_audit::Sizes, &'static str> {
         let proof = zkie_core::pcs::whir::layout::read_current(|| Self::from_archive_bytes(bytes))?;
         proof.with_wire(|(_, items)| {
-            zkie_core::serialization_audit::measure(&(12u32, items), None)
+            zkie_core::serialization_audit::measure(&(14u32, items), None)
                 .map_err(|_| "graph archive accounting")
         })
     }
@@ -195,7 +195,7 @@ impl Proof {
         }
         self.with_wire(|(_, items)| {
             let mut bytes = Vec::new();
-            bincode::serialize_into(&mut bytes, &(12u32, items))
+            bincode::serialize_into(&mut bytes, &(14u32, items))
                 .map_err(|_| "graph archive encoding")?;
             Ok(bytes)
         })
@@ -205,7 +205,7 @@ impl Proof {
             return Err("missing layout archive");
         }
         zkie_core::pcs::whir::deferred::with_current_opening_decoding(|| {
-            Self::decode_wire_version(bytes, false, 12)
+            Self::decode_wire_version(bytes, false, 14)
         })
     }
     pub fn to_bytes(&self) -> Result<Vec<u8>, &'static str> {
@@ -652,7 +652,7 @@ mod wire_format_tests {
             Proof::from_bytes(&bytes).unwrap().to_bytes().unwrap(),
             bytes
         );
-        for version in (0u32..=10).chain([12, u32::MAX]) {
+        for version in (0u32..=12).chain([14, u32::MAX]) {
             let mut other = bytes.clone();
             other[..4].copy_from_slice(&version.to_le_bytes());
             assert!(matches!(Proof::from_bytes(&other), Err("proof version")));

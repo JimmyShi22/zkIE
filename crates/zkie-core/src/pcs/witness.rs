@@ -4,6 +4,7 @@ use crate::protocols::range;
 #[derive(Clone)]
 pub struct IntegerColumns {
     pub columns: Vec<Vec<i64>>,
+    pub range_strategy: range::strategy::Strategy,
     pub ranges: Vec<(usize, i64, u8)>,
 }
 impl IntegerColumns {
@@ -16,13 +17,14 @@ impl IntegerColumns {
         b.register_ready(source, &fields)
             .map_err(|_| "integer witness registration")?;
         for &(part, min, width) in &self.ranges {
-            range::register_prepared_bits(
+            self.range_strategy.register(
                 b,
                 source,
                 u32::try_from(part).map_err(|_| "witness part")?,
                 self.columns.get(part).ok_or("witness part")?,
                 min,
                 width,
+                &range::strategy::column_binding(source, part as u32, min, width)?,
             )?;
         }
         Ok(())

@@ -64,7 +64,12 @@ impl Relation for ConstantFloor {
     }
     fn numeric_configuration(&self) -> Vec<u8> {
         let c = self.config;
-        let mut v = vec![c.shift, c.numerator_bits, c.quotient_bits];
+        let mut v = vec![
+            c.shift,
+            c.numerator_bits,
+            c.quotient_bits,
+            c.range_strategy as u8,
+        ];
         v.extend(c.offset.to_le_bytes());
         v.extend(c.numerator_min.to_le_bytes());
         v.extend(c.quotient_min.to_le_bytes());
@@ -110,7 +115,17 @@ impl Relation for ConstantFloor {
         } else {
             core::commit(b, &w)?
         };
-        let component = core::prove(&GraphBoundary, b, self.config, &roots, &data, &w)?;
+        let component = core::prove_named(
+            &GraphBoundary,
+            b,
+            self.config,
+            &roots,
+            &data,
+            &w,
+            s.witness_source(self.out)?
+                .as_deref()
+                .unwrap_or(b"standalone-rescale"),
+        )?;
         let ctx = s.transcript()?;
         for root in [&roots.numerator, &roots.quotient] {
             b.bind_commitment(root, ctx).map_err(|_| "bind")?;
@@ -155,7 +170,16 @@ impl Relation for ConstantFloor {
             .ok_or("constant floor proof")?;
         let claim = s.take(self.out)?;
         let b = s.backend;
-        core::verify(&GraphBoundary, b, self.config, &p.roots, &p.component)?;
+        core::verify_named(
+            &GraphBoundary,
+            b,
+            self.config,
+            &p.roots,
+            &p.component,
+            s.witness_source(self.out)?
+                .as_deref()
+                .unwrap_or(b"standalone-rescale"),
+        )?;
         let ctx = s.transcript()?;
         for root in [&p.roots.numerator, &p.roots.quotient] {
             b.bind_commitment(root, ctx).map_err(|_| "bind")?;

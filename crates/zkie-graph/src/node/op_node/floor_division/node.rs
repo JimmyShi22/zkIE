@@ -110,6 +110,7 @@ impl Relation for DivFloor {
         s.remember_witness(
             self.out,
             zkie_core::pcs::witness::IntegerColumns {
+                range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
                 columns: w.columns,
                 ranges,
             },

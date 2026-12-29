@@ -323,6 +323,7 @@ impl Witness {
         ranges.push((2, 0, c.remainder_bits()));
         ranges.push((3, 0, c.remainder_bits()));
         Ok(crate::pcs::witness::IntegerColumns {
+            range_strategy: crate::protocols::range::strategy::Strategy::Bits,
             columns: vec![self.numerator, self.quotient, self.remainder, self.slack],
             ranges,
         })

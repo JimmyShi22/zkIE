@@ -29,6 +29,7 @@ fn real_64_q_chunk_rescale() {
         shift: 12,
         numerator_min: -(1i64 << 36),
         numerator_bits: 37,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         quotient_min: -(1i64 << 24),
         quotient_bits: 25,
     };

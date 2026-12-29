@@ -43,3 +43,8 @@ required-features = ["research-benchmarks"]
 name = "step42179_gelu"
 path = "../../research/step42179-gelu-chunks/gelu.rs"
 required-features = ["research-benchmarks"]
+
+[[example]]
+name = "step421710_virtual_ranges"
+path = "../../research/step421710-range-rollout/compare.rs"
+required-features = ["research-benchmarks"]

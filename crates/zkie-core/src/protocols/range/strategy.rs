@@ -87,3 +87,84 @@ impl Strategy {
         }
     }
 }
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub enum VirtualProof {
+    Bits(range::VirtualProof),
+    Chunks(chunked::Proof),
+}
+impl Strategy {
+    pub fn register_virtual(
+        self,
+        b: &Backend,
+        x: &[i64],
+        min: i64,
+        width: u8,
+        binding: &[u8],
+    ) -> Result<(), &'static str> {
+        match self {
+            Self::Bits => range::register_virtual_bound(b, x, min, width, binding),
+            Self::Chunks16 => chunked::register(b, self.config(min, width), x, binding),
+        }
+    }
+    pub fn prove_virtual(
+        self,
+        boundary: &impl OpeningBoundary,
+        b: &Backend,
+        x: &[i64],
+        min: i64,
+        width: u8,
+        binding: &[u8],
+    ) -> Result<(VirtualProof, crate::protocols::multipoint::Evaluation), &'static str> {
+        match self {
+            Self::Bits => {
+                let (p, c) = range::prove_virtual_bound(boundary, b, x, min, width, binding)?;
+                Ok((VirtualProof::Bits(p), c))
+            }
+            Self::Chunks16 => {
+                let (p, c) =
+                    chunked::prove_virtual(boundary, b, self.config(min, width), x, binding)?;
+                Ok((VirtualProof::Chunks(p), c))
+            }
+        }
+    }
+    pub fn verify_virtual(
+        self,
+        boundary: &impl OpeningBoundary,
+        b: &Backend,
+        min: i64,
+        width: u8,
+        p: &VirtualProof,
+        binding: &[u8],
+    ) -> Result<crate::protocols::multipoint::Evaluation, &'static str> {
+        match (self, p) {
+            (Self::Bits, VirtualProof::Bits(p)) => {
+                range::verify_virtual_bound(boundary, b, min, width, p, binding)
+            }
+            (Self::Chunks16, VirtualProof::Chunks(p)) => {
+                chunked::verify_virtual(boundary, b, self.config(min, width), p, binding)
+            }
+            _ => Err("virtual range representation"),
+        }
+    }
+}
+
+pub fn column_binding(
+    source: &[u8],
+    part: u32,
+    min: i64,
+    width: u8,
+) -> Result<Vec<u8>, &'static str> {
+    bincode::serialize(&(b"prepared-range-column-v1", source, part, min, width))
+        .map_err(|_| "range binding")
+}
+
+#[cfg(feature = "research-test-hooks")]
+impl VirtualProof {
+    pub fn research_wrong_value(&mut self) {
+        match self {
+            Self::Bits(p) => p.research_wrong_value(),
+            Self::Chunks(p) => p.research_wrong_value(),
+        }
+    }
+}

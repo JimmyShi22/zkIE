@@ -219,3 +219,16 @@ dictionary; Graph owns adaptation of embedded Graph wire blobs. Add round-trip,
 version rejection, malformed-reference and canonical-byte preservation tests when
 changing either codec. Historical v34 reading is research-only. Use actual saved
 file sizes and disjoint byte accounting; dictionary bytes belong to Other.
+
+### Selecting a range representation
+
+Use Core `range::strategy::Strategy` in the owning frozen instance configuration.
+Compare real native-domain sizes before choosing Bits or Chunks16. Preserve the
+exact signed-offset interval and partial top chunk. If a consumer needs bits,
+reuse the retained authenticated chunk instead of registering a second sign or
+endpoint decomposition. Virtual range results are evaluation obligations, not
+terminal checks: pass them through the existing Claim Merge/producer closure.
+Use matching logical source bindings in forward registration and proving;
+never merge unrelated logical sources just because their sampled bytes match.
+Small row-domain relations may remain cheaper with Bits. Measure global setup,
+seal and Opening as well as local relation time; do not add nested timers.

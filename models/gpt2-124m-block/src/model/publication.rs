@@ -15,6 +15,12 @@ pub(super) fn definition(p: &ModelParameters) -> ModelDefinitionId {
     h.update([p.score_operand_bits]);
     h.update(p.softmax_c_extra.to_le_bytes());
     h.update([p.softmax_range_chunk_bits]);
+    h.update([
+        p.operand_range_strategy as u8,
+        p.output_range_strategy as u8,
+        p.ln1_precision.range_strategy as u8,
+        p.ln2_precision.range_strategy as u8,
+    ]);
     for &t in TOKEN_BUCKETS {
         h.update((t as u64).to_le_bytes());
     }

@@ -251,6 +251,7 @@ impl AttentionScoreComponent {
             scale_down_bits: 3,
             left_range: range,
             right_range: range,
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         })?;
         let backend = zkie_engine::execution::resources::serial_backend(
             Backend::new(Parameters {
@@ -300,6 +301,15 @@ impl AttentionScoreComponent {
     }
     pub(crate) fn enable_virtual_ln_inputs(&mut self) -> Result<(), &'static str> {
         self.qkv.enable_virtual_ln_inputs()
+    }
+    pub(crate) fn set_range_strategy(
+        &mut self,
+        strategy: zkie_core::protocols::range::strategy::Strategy,
+    ) -> Result<(), &'static str> {
+        let mut c = self.mat.config();
+        c.range_strategy = strategy;
+        self.mat = BatchedMatMul::new(c)?;
+        Ok(())
     }
     pub(crate) fn set_operand_bits(&mut self, bits: u8) -> Result<(), &'static str> {
         if !(2..=29).contains(&bits) {

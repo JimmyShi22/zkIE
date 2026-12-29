@@ -1311,6 +1311,10 @@ research/step42171-global-pcs/stacking-results.json
 research/step42171-global-pcs/stacking.rs
 research/step42171-global-pcs/terminal-layouts.csv
 research/step42171-global-pcs/three-version-comparison.csv
+research/step421710-range-rollout/PLAN.md
+research/step421710-range-rollout/analyze_components.py
+research/step421710-range-rollout/compare.rs
+research/step421710-range-rollout/results/components.csv
 research/step42172-logup-global/DESIGN.md
 research/step42172-logup-global/EVIDENCE.sha256
 research/step42172-logup-global/GLOBAL-COLLECTION.md

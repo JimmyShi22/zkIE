@@ -305,6 +305,7 @@ mod tests {
             scale_down_bits: 3,
             left_range: range,
             right_range: range,
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         })
         .unwrap();
         let b = crate::test_support::backend(Parameters {
@@ -366,7 +367,7 @@ pub struct TensorProof {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct TensorRangeProof {
-    proofs: Vec<zkie_core::protocols::range::VirtualProof>,
+    proofs: Vec<zkie_core::protocols::range::strategy::VirtualProof>,
 }
 #[cfg(feature = "research-test-hooks")]
 impl TensorRangeProof {
@@ -607,7 +608,7 @@ impl BatchedMatMul {
             let mut values = vec![0i64; 1usize << b.num_variables()];
             values[..source.len()].copy_from_slice(source);
             let bind = range_binding(base, i)?;
-            let (proof, claim) = zkie_core::protocols::range::prove_virtual_bound(
+            let (proof, claim) = self.config().range_strategy.prove_virtual(
                 &GraphBoundary,
                 b,
                 &values,
@@ -661,7 +662,7 @@ impl BatchedMatMul {
         let mut claims = Vec::new();
         for i in 0..2 {
             let bind = range_binding(base, i)?;
-            let claim = zkie_core::protocols::range::verify_virtual_bound(
+            let claim = self.config().range_strategy.verify_virtual(
                 &GraphBoundary,
                 b,
                 min,
@@ -696,6 +697,7 @@ mod tensor_tests {
             scale_down_bits: 3,
             left_range: r,
             right_range: r,
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         })
         .unwrap();
         let b = crate::test_support::backend(Parameters {
@@ -745,7 +747,7 @@ impl BatchedMatMul {
             }
             let mut padded = values.to_vec();
             padded.resize(1usize << b.num_variables(), 0);
-            zkie_core::protocols::range::register_virtual_bound(
+            self.config().range_strategy.register_virtual(
                 b,
                 &padded,
                 min,

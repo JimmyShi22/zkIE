@@ -30,6 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         scale_down_bits: 3,
         left_range: range,
         right_range: range,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
     })?;
     let actual = op.compute(&read(&args[1])?, &read(&args[2])?)?;
     let expected = read(&args[3])?;

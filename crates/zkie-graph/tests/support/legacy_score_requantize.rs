@@ -19,6 +19,7 @@ fn config(shift: u8, rounding: core::Rounding) -> Result<core::Config, &'static 
         offset: rounding.offset(shift)?,
         numerator_min: -((1i64 << 61) + (1i64 << 55)),
         numerator_bits: 62,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         quotient_min: -((1i64 << width) - 1),
         quotient_bits: width,
     };

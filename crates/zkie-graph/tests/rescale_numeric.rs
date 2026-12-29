@@ -27,6 +27,7 @@ fn construct(spec: Option<&CompiledSpec>) -> (Plan, Slot, Slot) {
         shift: 4,
         numerator_min: -1024,
         numerator_bits: 11,
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         quotient_min: -64,
         quotient_bits: 7,
     };

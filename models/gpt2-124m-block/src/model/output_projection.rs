@@ -140,6 +140,7 @@ impl Component {
                 shift: precision.rescale_shift,
                 numerator_min: -(1i64 << (precision.numerator_bits - 1)),
                 numerator_bits: precision.numerator_bits,
+                range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
                 quotient_min: -(1i64 << (precision.quotient_bits - 1)),
                 quotient_bits: precision.quotient_bits,
             };

@@ -108,3 +108,57 @@ fn exact_chunks_partial_top_and_config_rejection() {
         assert!(chunked::verify(&Direct, &b, c, &wr, &p, b"range-test").is_err());
     }
 }
+
+#[test]
+fn virtual_chunks_return_exact_source_evaluation() {
+    let b = support::backend(Parameters {
+        version: 1,
+        num_variables: 6,
+        security_bits: 32,
+        pow_bits: 10,
+    })
+    .unwrap();
+    for (width, min) in [(29, -(1 << 28)), (19, -(1 << 18)), (39, 0)] {
+        let c = chunked::Config {
+            minimum: min,
+            width,
+            chunk_bits: 16,
+            retain_top_bits: false,
+        };
+        let x: Vec<_> = (0..64)
+            .map(|i| min + if i % 3 == 0 { (1i64 << width) - 1 } else { i })
+            .collect();
+        let (p, claim) = chunked::prove_virtual(&Direct, &b, c, &x, b"virtual-range").unwrap();
+        assert_eq!(
+            claim,
+            chunked::verify_virtual(&Direct, &b, c, &p, b"virtual-range").unwrap()
+        );
+        let mut v: Vec<_> = x.iter().copied().map(range::signed).collect();
+        for r in &claim.point {
+            for i in 0..v.len() / 2 {
+                v[i] = v[2 * i] + *r * (v[2 * i + 1] - v[2 * i]);
+            }
+            v.truncate(v.len() / 2);
+        }
+        assert_eq!(claim.value, v[0]);
+        assert!(chunked::verify_virtual(&Direct, &b, c, &p, b"other").is_err());
+        assert!(chunked::verify_virtual(
+            &Direct,
+            &b,
+            chunked::Config {
+                minimum: min + 1,
+                ..c
+            },
+            &p,
+            b"virtual-range"
+        )
+        .is_err());
+        let (root, _) = b
+            .commit(
+                &x.iter().copied().map(range::signed).collect::<Vec<_>>(),
+                &mut b.context(),
+            )
+            .unwrap();
+        assert!(chunked::verify(&Direct, &b, c, &root, &p, b"virtual-range").is_err());
+    }
+}

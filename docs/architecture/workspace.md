@@ -409,3 +409,22 @@ Historical codec-only reproduction remains documented under step42177-layout.
 ### Configured range representations (Step 4.2.17.9)
 
 Core `protocols/range/strategy.rs` selects the existing bit or 16-bit chunk composition for an exact offset interval. GELU freezes that selection in its instance config and graph identity. The rescale shared-quotient path retains the top chunk's authenticated bits for the existing sign projection; no second sign decomposition is created. Range tables share an identified request-level table across consumers. Publication-level caching remains a separate lifecycle decision. Research component drivers stay outside production exports.
+
+### General range selection (Step 4.2.17.10)
+
+The .8 scope above describes its historical integration. Current instances also
+select the same Core range strategy for Q/K/V and large LayerNorm/Rescale
+columns. Core returns a virtual affine reconstruction claim when the original
+input is uncommitted; Graph closes it through the existing producer and Merge
+path. Chunk reconstruction does not require a new original-input commitment.
+Small native-row mean, square-root and division relations keep Bits. GELU keeps
+the authenticated high-chunk sign bits; Softmax keeps its endpoint bits.
+
+Selection is explicit in existing instance configuration and bound by model,
+Node and proof configuration. Exact minimum/width, highest partial prefix and
+rounding are independent of the representation. The request-scoped public range
+table is reused across operators, retaining its evaluation/PCS obligations.
+There is no new static-publication protocol. Model wire v38 and Graph canonical
+v13/archive-v14 isolate the changed range enum; historical proofs use their
+pinned readers. The layout dictionary, one dynamic seal and global openings
+remain in place. Component experiments live in Research, not production exports.

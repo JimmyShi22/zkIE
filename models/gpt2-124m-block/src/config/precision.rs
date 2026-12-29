@@ -3,6 +3,7 @@ pub(crate) const BACKEND_VARIABLES: usize = 20;
 pub const FEATURES: usize = 768;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Config {
+    pub range_strategy: zkie_core::protocols::range::strategy::Strategy,
     pub requantization: zkie_core::protocols::division::constant_floor::Rounding,
     pub fx: u32,
     pub input_bits: u8,
@@ -17,6 +18,7 @@ pub struct Config {
 }
 pub fn q8_config() -> Config {
     Config {
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
         fx: 8,
         input_bits: 12,
@@ -32,6 +34,7 @@ pub fn q8_config() -> Config {
 }
 pub fn q12_config() -> Config {
     Config {
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         requantization: zkie_core::protocols::division::constant_floor::Rounding::Floor,
         fx: 12,
         input_bits: 16,
@@ -133,6 +136,7 @@ pub fn floor_config(
         shift: c.k as u8,
         numerator_min: -(1i64 << (n - 1)),
         numerator_bits: n,
+        range_strategy: c.range_strategy,
         quotient_min: -(1i64 << (q - 1)),
         quotient_bits: q,
     })

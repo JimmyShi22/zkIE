@@ -689,6 +689,8 @@ fn published_fixture() -> (
         layer_index: 0,
         softmax_c_extra: 1i64 << 55,
         softmax_range_chunk_bits: 16,
+        output_range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+        operand_range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
         score_operand_bits: std::env::var("ZKIE_SCORE_OPERAND_BITS")
             .ok()
             .map(|s| s.parse().unwrap())
@@ -710,14 +712,20 @@ fn published_fixture() -> (
         gelu_precision,
         gamma: values("G"),
         beta: values("beta"),
-        ln1_precision: zkie_gpt2_124m_block::config::q12_config(),
+        ln1_precision: zkie_gpt2_124m_block::config::Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+            ..zkie_gpt2_124m_block::config::q12_config()
+        },
         ln2_gamma: read(
             &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("gamma-q12.i64le"),
         ),
         ln2_beta: read(
             &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("beta-q12.i64le"),
         ),
-        ln2_precision: zkie_gpt2_124m_block::config::ln2_q12_config(),
+        ln2_precision: zkie_gpt2_124m_block::config::Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+            ..zkie_gpt2_124m_block::config::ln2_q12_config()
+        },
         weights: read(&q.join("validation-W.i64le")),
         bias: read(&q.join("validation-B.i64le")),
         output_weights: read(
@@ -1142,6 +1150,20 @@ fn real_60_independent_bucket_model() {
         wrong_range_strategy.softmax_range_chunk_bits = 0;
         assert!(Gpt2Block::verifier(&wrong_range_strategy, &c.public(), c.identity()).is_err());
         eprintln!("chunk_range_configuration_binding=rejected");
+        for choice in 0..5 {
+            let mut wrong = p.clone();
+            let bits = zkie_core::protocols::range::strategy::Strategy::Bits;
+            match choice {
+                0 => wrong.gelu_precision.range_strategy = bits,
+                1 => wrong.operand_range_strategy = bits,
+                2 => wrong.output_range_strategy = bits,
+                3 => wrong.ln1_precision.range_strategy = bits,
+                _ => wrong.ln2_precision.range_strategy = bits,
+            };
+            assert!(Gpt2Block::verifier(&wrong, &c.public(), c.identity()).is_err());
+        }
+        eprintln!("general_range_instance_binding=5 rejected");
+
         let mut other_layer = p.clone();
         other_layer.layer_index = 1;
         assert!(Gpt2Block::verifier(&other_layer, &c.public(), c.identity()).is_err());

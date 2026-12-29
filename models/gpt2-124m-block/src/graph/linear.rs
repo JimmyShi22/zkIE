@@ -7,6 +7,7 @@ use zkie_graph::numeric::contract::{CompiledSpec, DataSource};
 use zkie_graph::port::ComputeRole;
 use zkie_graph::{Graph, NodeId, NodeKind};
 pub(crate) struct Instance<'a> {
+    pub output_range_strategy: zkie_core::protocols::range::strategy::Strategy,
     pub output_rounding: zkie_core::protocols::division::constant_floor::Rounding,
     pub projection: Option<(&'a Linear, &'a [Commitment], &'a [Commitment])>,
     pub activation: (

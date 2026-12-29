@@ -27,13 +27,14 @@ pub(super) fn build(
     use zkie_graph::node::op_node::rescale::configured::Config as RescaleConfig;
     config::validate_layer_norm(config, 768)?;
     let target = u8::try_from(config.fx).map_err(|_| "ln2 precision")?;
-    let floor = RescaleConfig::new(
+    let mut floor = RescaleConfig::new(
         residual_port.fraction_bits,
         target,
         config::input_min(config),
         config::input_width(config),
         rounding,
     )?;
+    floor.range_strategy = config.range_strategy;
     floor.validate_linked_source(residual_port.min, residual_port.max)?;
     let rescale = graph.add_node(NodeKind::Op);
     link(
@@ -133,6 +134,10 @@ pub(super) fn build(
             instance: rescale.0 as u64,
             relation: "rescale-offset-virtual-quotient-v2".into(),
             parameters: vec![
+                (
+                    "range_strategy".into(),
+                    Parameter::Unsigned(floor.range_strategy as u64),
+                ),
                 (
                     "source_fraction".into(),
                     Parameter::Unsigned(u64::from(residual_port.fraction_bits)),

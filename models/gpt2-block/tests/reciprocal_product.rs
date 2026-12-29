@@ -40,6 +40,7 @@ fn split_product_candidate_component_and_negatives() {
         .floor_div_const(
             shifted,
             constant_floor::Config {
+                range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
                 offset: 0,
                 shift: 18,
                 numerator_min: 0,
@@ -127,6 +128,7 @@ fn split_product_candidate_component_and_negatives() {
         .floor_div_const(
             shifted,
             constant_floor::Config {
+                range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
                 offset: 0,
                 shift: 18,
                 numerator_min: 0,

@@ -62,6 +62,7 @@ fn main() {
     let a = 1i64 << shift;
     let h = a / 2;
     let oc = old::Config {
+        range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
         shift,
         offset: h,
         numerator_min: -((1i64 << 61) + (1i64 << 55)),

@@ -32,13 +32,14 @@ impl Component {
         crate::config::validate_layer_norm(config, 768)?;
         let target = u8::try_from(config.fx).map_err(|_| "ln2 precision")?;
         let min = crate::config::input_min(config);
-        let rescale = rescale::Config::new(
+        let mut rescale = rescale::Config::new(
             residual_fraction_bits,
             target,
             min,
             crate::config::input_width(config),
             rounding,
         )?;
+        rescale.range_strategy = config.range_strategy;
         let lanes = tokens.checked_mul(256).ok_or("ln2 shape")?;
         if !lanes.is_power_of_two() {
             return Err("ln2 shape");

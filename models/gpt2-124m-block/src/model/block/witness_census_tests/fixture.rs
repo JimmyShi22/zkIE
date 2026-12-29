@@ -74,6 +74,8 @@ pub(super) fn published_fixture() -> (crate::config::parameters::ModelParameters
         layer_index: 0,
         softmax_c_extra: 1i64 << 55,
         softmax_range_chunk_bits: 16,
+        output_range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+        operand_range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
         score_operand_bits: std::env::var("ZKIE_SCORE_OPERAND_BITS")
             .ok()
             .map(|s| s.parse().unwrap())
@@ -95,14 +97,20 @@ pub(super) fn published_fixture() -> (crate::config::parameters::ModelParameters
         gelu_precision,
         gamma: values("G"),
         beta: values("beta"),
-        ln1_precision: crate::config::q12_config(),
+        ln1_precision: crate::config::Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+            ..crate::config::q12_config()
+        },
         ln2_gamma: read(
             &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("gamma-q12.i64le"),
         ),
         ln2_beta: read(
             &Path::new(&std::env::var("ZKIE_LN2_NUMERIC").unwrap()).join("beta-q12.i64le"),
         ),
-        ln2_precision: crate::config::ln2_q12_config(),
+        ln2_precision: crate::config::Config {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Chunks16,
+            ..crate::config::ln2_q12_config()
+        },
         weights: read(&q.join("validation-W.i64le")),
         bias: read(&q.join("validation-B.i64le")),
         output_weights: read(

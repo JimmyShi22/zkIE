@@ -20,6 +20,7 @@ fn floor(g: &mut Builder, x: Slot, shift: u8, bits: u8, qbits: u8) -> Slot {
             shift,
             numerator_min: 0,
             numerator_bits: bits,
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
             quotient_min: 0,
             quotient_bits: qbits,
         },

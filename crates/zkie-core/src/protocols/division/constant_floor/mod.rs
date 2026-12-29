@@ -37,6 +37,7 @@ pub struct Config {
     pub shift: u8,
     pub numerator_min: i64,
     pub numerator_bits: u8,
+    pub range_strategy: range::strategy::Strategy,
     pub quotient_min: i64,
     pub quotient_bits: u8,
 }
@@ -93,7 +94,7 @@ pub struct Witness {
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Proof {
-    ranges: Vec<range::Proof>,
+    ranges: Vec<range::strategy::Proof>,
     equation: affine::Proof,
 }
 fn version(b: &Backend) -> affine::Version {
@@ -164,13 +165,14 @@ pub fn commit(b: &Backend, w: &Witness) -> Result<(Roots, Data), &'static str> {
         },
     ))
 }
-pub fn prove(
+pub fn prove_named(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     cfg: Config,
     r: &Roots,
     d: &Data,
     w: &Witness,
+    source: &[u8],
 ) -> Result<Proof, &'static str> {
     let _scope = crate::metrics::Scope::new("rescale");
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::FloorProve);
@@ -182,6 +184,7 @@ pub fn prove(
     let mut cols = Vec::new();
     if !cfg.numerator_range_implied()? {
         cols.push((
+            0,
             &r.numerator,
             &d.numerator,
             &w.numerator,
@@ -190,17 +193,27 @@ pub fn prove(
         ));
     }
     cols.push((
+        1,
         &r.quotient,
         &d.quotient,
         &w.quotient,
         cfg.quotient_min,
         cfg.quotient_bits,
     ));
-    cols.push((&r.remainder, &d.remainder, &w.remainder, 0, cfg.shift));
+    cols.push((2, &r.remainder, &d.remainder, &w.remainder, 0, cfg.shift));
     let ranges = cols
         .into_iter()
-        .map(|(root, data, values, min, bits)| {
-            range::prove(boundary, b, root, data.clone(), values, min, bits)
+        .map(|(part, root, data, values, min, bits)| {
+            cfg.range_strategy.prove(
+                boundary,
+                b,
+                root,
+                data,
+                values,
+                min,
+                bits,
+                &range::strategy::column_binding(source, part, min, bits)?,
+            )
         })
         .collect::<Result<Vec<_>, _>>()?;
     let equation = affine::prove(
@@ -212,12 +225,13 @@ pub fn prove(
     )?;
     Ok(Proof { ranges, equation })
 }
-pub fn verify(
+pub fn verify_named(
     boundary: &impl OpeningBoundary,
     b: &Backend,
     cfg: Config,
     r: &Roots,
     p: &Proof,
+    source: &[u8],
 ) -> Result<(), &'static str> {
     let _scope = crate::metrics::Scope::new("rescale");
     let _metric = crate::metrics::Guard::new(crate::metrics::Event::FloorVerify);
@@ -226,18 +240,45 @@ pub fn verify(
     // Three-range proofs are the original format and remain accepted. A
     // two-range proof is valid only when the checked bounds imply the third.
     match p.ranges.len() {
-        3 => cols.push((&r.numerator, cfg.numerator_min, cfg.numerator_bits)),
+        3 => cols.push((0, &r.numerator, cfg.numerator_min, cfg.numerator_bits)),
         2 if cfg.numerator_range_implied()? => {}
         _ => return Err("shape"),
     }
-    cols.push((&r.quotient, cfg.quotient_min, cfg.quotient_bits));
-    cols.push((&r.remainder, 0, cfg.shift));
-    for ((root, min, bits), proof) in cols.into_iter().zip(&p.ranges) {
-        range::verify(boundary, b, root, min, bits, proof)?;
+    cols.push((1, &r.quotient, cfg.quotient_min, cfg.quotient_bits));
+    cols.push((2, &r.remainder, 0, cfg.shift));
+    for ((part, root, min, bits), proof) in cols.into_iter().zip(&p.ranges) {
+        cfg.range_strategy.verify(
+            boundary,
+            b,
+            root,
+            min,
+            bits,
+            proof,
+            &range::strategy::column_binding(source, part, min, bits)?,
+        )?;
     }
     affine::verify(boundary, version(b), b, &statement(r, cfg), &p.equation)
 }
 
+pub fn prove(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &Roots,
+    d: &Data,
+    w: &Witness,
+) -> Result<Proof, &'static str> {
+    prove_named(boundary, b, c, r, d, w, b"standalone-rescale")
+}
+pub fn verify(
+    boundary: &impl OpeningBoundary,
+    b: &Backend,
+    c: Config,
+    r: &Roots,
+    p: &Proof,
+) -> Result<(), &'static str> {
+    verify_named(boundary, b, c, r, p, b"standalone-rescale")
+}
 /// Floor relation with an uncommitted numerator. The returned numerator claim
 /// must be closed by its producer; quotient and remainder remain committed.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -792,6 +833,7 @@ impl Witness {
         ranges.push((1, c.quotient_min, c.quotient_bits));
         ranges.push((2, 0, c.shift));
         Ok(crate::pcs::witness::IntegerColumns {
+            range_strategy: c.range_strategy,
             columns: vec![self.numerator, self.quotient, self.remainder],
             ranges,
         })

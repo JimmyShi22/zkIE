@@ -86,6 +86,7 @@ impl Config {
                 offset,
                 numerator_min: quotient_min * (1i64 << shift) - offset,
                 numerator_bits: width + shift,
+                range_strategy: self.range_strategy,
                 quotient_min,
                 quotient_bits: width,
             }

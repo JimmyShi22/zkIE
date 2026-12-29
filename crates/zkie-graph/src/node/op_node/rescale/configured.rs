@@ -8,6 +8,7 @@ use zkie_core::{
 };
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 pub struct Config {
+    pub range_strategy: zkie_core::protocols::range::strategy::Strategy,
     pub rounding: core::Rounding,
     pub source_fraction_bits: u8,
     pub target_fraction_bits: u8,
@@ -48,6 +49,7 @@ impl Config {
         rounding: core::Rounding,
     ) -> Result<Self, &'static str> {
         let c = Self {
+            range_strategy: zkie_core::protocols::range::strategy::Strategy::Bits,
             rounding,
             source_fraction_bits: source,
             target_fraction_bits: target,
@@ -97,6 +99,7 @@ impl Config {
         )
         .map_err(|_| "rescale minimum")?;
         Ok(core::Config {
+            range_strategy: self.range_strategy,
             shift: self.shift,
             offset,
             numerator_min,
