@@ -40,6 +40,8 @@ pub struct Counts {
     /// Per actual opening: current registry manifest membership, domain, requests,
     /// native open-call nanoseconds. External publication roots remain separate.
     pub opening_scopes: Vec<(bool, usize, usize, u64)>,
+    /// Serialized Vec<BatchProof>, including keys and vector framing; no model envelope.
+    pub batch_proof_bytes: Option<u64>,
 }
 struct Group {
     backend: Backend,
@@ -276,6 +278,7 @@ impl PcsEngine {
             result.push(BatchProof { key, proof });
         }
         counts.batches = result.len();
+        counts.batch_proof_bytes = bincode::serialized_size(&result).ok();
         Ok((result, counts))
     }
     pub fn finish_verifier(&self, proofs: &[BatchProof]) -> Result<Counts, &'static str> {

@@ -248,6 +248,22 @@ impl Backend {
             raw_field_bytes: (1usize << params.num_variables) * std::mem::size_of::<Scalar>(),
         })
     }
+    /// Research-only derived PoW fields from the exact backend constructor.
+    /// These are configured difficulties, not measured grinding durations.
+    #[cfg(feature = "research-test-hooks")]
+    pub fn parameter_pow_fields(params: Parameters) -> Result<Vec<(String, usize)>, Error> {
+        let config = Self::checked_config(params)?;
+        let mut fields = vec![
+            ("starting_folding".into(), config.starting_folding_pow_bits),
+            ("final_query".into(), config.final_pow_bits),
+            ("final_folding".into(), config.final_folding_pow_bits),
+        ];
+        for (i, round) in config.round_parameters.iter().enumerate() {
+            fields.push((format!("round_{i}_query"), round.pow_bits));
+            fields.push((format!("round_{i}_folding"), round.folding_pow_bits));
+        }
+        Ok(fields)
+    }
     pub fn new(params: Parameters) -> Result<Self, Error> {
         let config = Self::checked_config(params)?;
         let folding = FoldingFactor::Constant(5);

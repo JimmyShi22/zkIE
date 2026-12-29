@@ -80,3 +80,8 @@ required-features = ["research-test-hooks"]
 name = "step42173_capacity_preflight"
 path = "../../research/step42173-stacking-capacity/preflight.rs"
 required-features = ["research-test-hooks"]
+
+[[example]]
+name = "step42174_capacity_pow_preflight"
+path = "../../research/step42174-capacity-pow/preflight.rs"
+required-features = ["research-test-hooks"]
