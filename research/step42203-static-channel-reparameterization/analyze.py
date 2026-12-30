@@ -39,14 +39,14 @@ def main():
     def write(name,rows):
         with (gzip.open(a.out/name,'wt') if name.endswith('.gz') else (a.out/name).open('w')) as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
     write('calibration-feasibility.csv',feasibility);write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv.gz',configrows)
-    write('stage-ranges.csv',[dict(mode=k[0],split=k[1],layer=k[2],stage=k[3],**v,signed_bits=c.bits(v['min'],v['max'])) for k,v in ranges.items()])
+    write('stage-ranges.csv',[dict(mode=k[0],split=k[1],layer=k[2],stage=k[3],**v,maxabs=max(abs(v['min']),abs(v['max'])),signed_bits=c.bits(v['min'],v['max'])) for k,v in ranges.items()])
     crow=[]
     for (mode,split),stats in channels.items():
         for layer in range(12):
             for kind,name in enumerate(['q','k','v']):
                 limit=M if kind<2 else VM
                 for j in range(768):
-                    lo,hi,p99,p999,p9999=stats[layer,kind,j];crow.append(dict(mode=mode,split=split,layer=layer,kind=name,head=j//64,channel=j%64,min=int(lo),max=int(hi),bits=c.bits(lo,hi),contract_fits=bool(lo>=-limit and hi<limit),max_case_p99=p99,max_case_p999=p999,max_case_p9999=p9999))
+                    lo,hi,p99,p999,p9999=stats[layer,kind,j];crow.append(dict(mode=mode,split=split,layer=layer,kind=name,head=j//64,channel=j%64,min=int(lo),max=int(hi),maxabs=max(abs(int(lo)),abs(int(hi))),bits=c.bits(lo,hi),contract_fits=bool(lo>=-limit and hi<limit),max_case_p99=p99,max_case_p999=p999,max_case_p9999=p9999))
     write('channel-ranges.csv.gz',crow)
     summary=[]
     for mode in MODES:
