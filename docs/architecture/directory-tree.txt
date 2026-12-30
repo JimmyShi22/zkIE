@@ -1665,6 +1665,7 @@ research/step4220-rotated-layernorm/test_compute.py
 research/step4220-rotated-layernorm/test_math.py
 research/step4220-rotated-layernorm/test_metrics.py
 research/step42201-activation-outliers/.gitignore
+research/step42201-activation-outliers/CLOSURE.md
 research/step42201-activation-outliers/ERRORS.md
 research/step42201-activation-outliers/METHOD.md
 research/step42201-activation-outliers/PLAN.md
