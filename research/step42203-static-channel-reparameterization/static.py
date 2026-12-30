@@ -16,7 +16,7 @@ def main():
             for bucket in [16,64,512,1024]:
                 mass=(1<<f)+cap.ceil_div(2*(1<<f),1<<14)+bucket
                 cb=c.mul(bounds[1536:],mass);proj=c.add(c.matmul(cb,np.abs(p['wo'])),np.abs(p['bo']//(1<<(51-pf))));yb=c.bound(proj)
-                row=dict(mode=mode,layer=layer,bucket=bucket,prob_bits=f,q_abs=qm[0],k_abs=qm[1],v_abs=qm[2],q_signed29=bool(qlo.min()>=-M and qhi.max()<M),k_signed29=bool(klo.min()>=-M and khi.max()<M),v_signed28=bool(lo[1536:].min()>=-VM and hi[1536:].max()<VM),score_abs=score,score_natural_bound_proven=score<=1<<62,projection_abs=yb,projection_centered=yb<=c.CENTER,projection_weight_maxabs=c.bound(p['wo']),residual_q12_abs=(1<<24)+cap.ceil_div(yb,1<<(pf-12)),basis='conditional LN energy plus actual quantized weights')
+                row=dict(mode=mode,layer=layer,bucket=bucket,prob_bits=f,q_abs=qm[0],k_abs=qm[1],v_abs=qm[2],q_signed29=bool(qlo.min()>=-M and qhi.max()<M),k_signed29=bool(klo.min()>=-M and khi.max()<M),v_signed28=bool(lo[1536:].min()>=-VM and hi[1536:].max()<VM),score_abs=score,score_natural_bound_proven=score<=1<<62,c_search_abs_upper=score+(1<<55),c_contract_sufficient=score<=1<<62,projection_abs=yb,projection_centered=yb<=c.CENTER,projection_weight_maxabs=c.bound(p['wo']),residual_q12_abs=(1<<24)+cap.ceil_div(yb,1<<(pf-12)),basis='conditional LN energy plus actual quantized weights')
                 row.update({'rescale_'+k:v for k,v in cap.rescale_check(yb,pf-12).items()});rows.append(row)
     a.out.mkdir(parents=True,exist_ok=True)
     with (a.out/'static-capacity.csv').open('w') as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
