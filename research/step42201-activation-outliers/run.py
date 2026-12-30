@@ -51,7 +51,7 @@ def main():
                     q26_target=it,q12_increment=int(st['mlp'][0,447]),q26_bias=ib,fp32_bias=fb,
                     q26_to_q12='half-offset Floor, ties toward +infinity; static weight/bias RNE Q12')
                 np.savez(out/'layer2-contributions.npz',fp_activation=fa,fp_weight=fw,fp_product=fa.astype(np.float64)*fw.astype(np.float64),fp_bias=fb,
-                    integer_activation=ia,integer_weight=iw,integer_product=np.array([int(u)*int(v) for u,v in zip(ia,iw)],dtype=np.int64),integer_bias=ib)
+                    integer_activation=ia,integer_weight=iw,integer_product=c.mul(ia,iw),integer_bias=ib)
             native[layer].clear();del st
         last=c.layer_norm(x[-1:],gf,bf);logits=c.matmul(last,wte.T)[0]
         np.save(out/'hidden-fp32.npy',np.stack(fh));np.save(out/'hidden-q12.npy',np.stack(ih))

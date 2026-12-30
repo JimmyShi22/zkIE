@@ -3,7 +3,7 @@ from shared import *
 from fixtures import generate
 class FakeTokenizer:
     vocab_size=50257
-    def encode(self,s,add_special_tokens=False):return [ord(c)%50257 for c in s]
+    def encode(self,s,add_special_tokens=False):return [int.from_bytes(hashlib.sha256(word.encode()).digest()[:4],'little')%50257 for word in s.split()]
 class Tests(unittest.TestCase):
     def test_fixture_count_unique_and_pairs(self):
         a=generate(FakeTokenizer());b=generate(FakeTokenizer());self.assertEqual(a,b)

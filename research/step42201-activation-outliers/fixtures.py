@@ -19,7 +19,7 @@ def generate(tok):
             if group=='prose':text=f'{a.capitalize()} observations describe {b} near the {d}. The researcher {i} compares {rng.randrange(100000)} measurements and explains a different conclusion. '
             elif group=='code':text=f'{a}_{i} = {rng.randrange(10000)}\ndef {b}(value):\n    return (value * {i+3} + {rng.randrange(500)}) % {101+i}\n# test {d}\n'
             elif group=='numbers':text=f'{rng.randrange(-999999,999999)} {i}. Data: '+', '.join(str(rng.uniform(-1000,1000)) for _ in range(20))+'; '
-            elif group=='multilingual':text=LANG[i%6]+f' {a} {rng.randrange(100000)} '+LANG[(i+2)%6]
+            elif group=='multilingual':text=f'{i}: {a} '+LANG[i%6]+f' {rng.randrange(100000)} '+LANG[(i+2)%6]
             else:text=''
             if group=='random':ids=[rng.randrange(tok.vocab_size) for _ in range(n)]
             elif group=='repeated':ids=[rng.sample(range(tok.vocab_size),1)[0]]*n
