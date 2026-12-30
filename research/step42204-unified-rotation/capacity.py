@@ -28,7 +28,7 @@ def main():
     row=[]
     for b in [21,22,23,24,25]:
         s=767*(1<<(2*b-2));d=isqrt(s+EPS)+1
-        row.append(dict(input_signed_bits=b,square_single=1<<(2*b-2),square_sum=s,epsilon=EPS,sum_epsilon=s+EPS,sqrt_upper=d,sqrt_square=d*d,adjacent_square=(d+1)**2,all_fit_center=(d+1)**2<=CENTER,sqrt_bits_required=d.bit_length(),B_max=T//(isqrt(EPS)+1),normalize_numerator_bound=T,normalize_output_abs=(T+4095)//4096))
+        row.append(dict(input_signed_bits=b,square_single=1<<(2*b-2),square_sum=s,epsilon=EPS,sum_epsilon=s+EPS,sqrt_upper=d,sqrt_square=d*d,adjacent_square=(d+1)**2,all_fit_center=(d+1)**2<=CENTER,root_unsigned_bits=d.bit_length(),radicand_unsigned_bits=(s+EPS).bit_length(),B_max=T//(isqrt(EPS)+1),normalize_numerator_bound=T,normalize_output_abs=(T+4095)//4096))
     csv_write(a.out/'normalization-static.csv',row)
     slots=[]
     for length in [16,64,512,1024]:
