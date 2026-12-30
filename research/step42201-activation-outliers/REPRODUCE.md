@@ -43,3 +43,13 @@ A completed-case marker may be reused only with identical source/input/table
 pins. Do not mix a new numeric implementation with old completion markers.
 Causal ablations are native FP32 only; lens edits never propagate downstream.
 Neither is a proof, model change, or certified range experiment.
+
+After aggregation, run `counterexamples.py` with the same `--cases` and
+`--traces`, and `--out "$E/analysis/counterexamples.json"`; `storage.py` now
+includes both base and paired cases. `key_results.py --results "$E/analysis"`
+keeps these populations separate. `plots.py` uses Matplotlib3.10.8 installed
+only into `$E/plot-deps` via pip `--target`, with that directory on PYTHONPATH;
+it never changes the numeric-runner environment. `publish.py --evidence "$E"
+--out "$E/published"` emits deterministic gzip aggregate CSVs and hashes, not
+raw hidden states or weight arrays. The full124MiB per-case position table is
+retained internally and rolled up by category/layer/exact position for Git.

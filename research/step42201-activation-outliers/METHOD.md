@@ -76,3 +76,8 @@ identifies138/378/447 in its first-position positional-signal analysis. It is a
 motivation for these coordinates, not validation of our checkpoint, inference
 implementation, or a token-identity interpretation. Our actual projection
 contributions, paired controls and downstream interventions are separate evidence.
+
+The base-only storage table is deliberately checked again on all72 paired
+controls. These are not included in base prevalence estimates. Any observed
+counterexample to a base-only width recommendation is separately listed in
+`counterexamples.json`; sample-specific storage savings cannot override it.

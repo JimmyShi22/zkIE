@@ -20,8 +20,12 @@ def main():
         for cidx in CHANNELS:
             result['trajectory'][f'{mode}/{cidx}']=[{stage:stats([float(r[stage]) for r in inc if r['mode']==mode and int(r['channel'])==cidx and int(r['layer'])==l and r['position']=='0' and not r['case'].startswith('pair')]) for stage in ['input','attention_projection','projection','mlp','output']} for l in range(12)]
     for name in sorted(set(r['variant'] for r in wid)):
-        rows=[r for r in wid if r['variant']==name]
+        rows=[r for r in wid if r['variant']==name and r['kind']=='base']
         result['width'][name]=dict(max_bits=max(int(r['signed_bits']) for r in rows),max_low_bits=max(int(r['low_group_bits']) for r in rows),max_high_bits=max(int(r['high_group_bits']) for r in rows),optimistic_per_case_bits=sum(int(r['observed_uniform_bits']) for r in rows),roundtrip_max_q12_units=max(float(r['roundtrip_max_q12_units']) for r in rows))
+    result['paired_width']={}
+    for name in sorted(set(r['variant'] for r in wid)):
+        rows=[r for r in wid if r['variant']==name and r['kind']=='paired']
+        result['paired_width'][name]=dict(max_bits=max(int(r['signed_bits']) for r in rows),max_low_bits=max(int(r['low_group_bits']) for r in rows),max_high_bits=max(int(r['high_group_bits']) for r in rows))
     for chn in CHANNELS+CONTROLS:
         for posn in ['token0','last']:
             rows=[r for r in iv if r['kind']=='causal_downstream_fp32' and int(r['channel'])==chn and float(r['scale'])==0 and int(r['output_position'])!=0 and ((int(r['intervention_position'])==0)==(posn=='token0'))]
