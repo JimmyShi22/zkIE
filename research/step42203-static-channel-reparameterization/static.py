@@ -8,7 +8,7 @@ def main():
     for mode in MODES:
         configs=json.loads((a.configs/(mode+'.json')).read_text())['layers'] if mode!='baseline' else [identity() for _ in range(12)]
         for layer,cfg in enumerate(configs):
-            p,encoding=transformed(state,layer,mode,cfg);enc.append(dict(mode=mode,layer=layer,**encoding))
+            p,encoding=transformed(state,layer,mode,cfg);enc.append(dict(mode=mode,layer=layer,qkv_weight_min=int(p['wq'].min()),qkv_weight_max=int(p['wq'].max()),qkv_weight_signed_bits=c.bits(p['wq'].min(),p['wq'].max()),bias_min=int(p['bq'].min()),bias_max=int(p['bq'].max()),bias_signed_bits=c.bits(p['bq'].min(),p['bq'].max()),wo_min=int(p['wo'].min()),wo_max=int(p['wo'].max()),wo_signed_bits=c.bits(p['wo'].min(),p['wo'].max()),**encoding))
             lo,hi=cap.ln_linear_energy(p['g1'],p['b1'],p['wq'],c.mul(p['bq'],4096));bounds=np.maximum(abs(lo),abs(hi));qm=[c.bound(bounds[j*768:(j+1)*768]) for j in range(3)]
             qlo,qhi=lo[:768],hi[:768];klo,khi=lo[768:1536],hi[768:1536]
             score=max(int(sum(int(a)*int(b) for a,b in zip(bounds[:768].reshape(12,64)[h],bounds[768:1536].reshape(12,64)[h]))) for h in range(12))
