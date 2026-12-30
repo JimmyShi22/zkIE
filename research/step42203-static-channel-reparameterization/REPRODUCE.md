@@ -42,3 +42,31 @@ internal. Public reports contain aggregates and config values, not full weights
 or activation tensors. Source/config/fixture hashes identify executed artifacts.
 Historical nine and372 native FP32 logits are reused;48 new FP32 runs use the
 same checkpoint/eager implementation, evaluated only after configuration freeze.
+
+## Actual completion and retained records
+
+Calibration/inference executed bb46c614e299c5a2efb6f07571fef370191099dd. Static
+analysis/common tests used b7f571ff; corrected summary/stage tests used
+94c06223aee9b7dac784f8acfe924023ec92fa37. Their unchanged source hashes are recorded.
+The original worker0 stopped after a complete new-numbers-07 checkpoint, after
+workers1–3 exited normally. Six unfinished cases were reassigned1/1/1/3 using
+the same command above with `--shard 0 --shards 1 --only name1,name2,...` and
+separate temporary output directories. Completed cases were not repeated; valid
+results were moved into the common case tree only after each worker exited0.
+Exact commands, plan and any partial next-case files are in internal `rescheduled/`.
+
+Final local analysis commands additionally run `plots.py --results "$E/results"`.
+A shared Top-K schema adapter corrected postprocessing only; valid static output
+and common tests were reused. No inference rerun was required. `ERRORS.md` and
+internal `post-failed-topk/` preserve the original failure. The final stage suite
+has nine tests; the unchanged common suite has seven. Initial repeated passes
+are not counted as additional tests.
+
+Aggregate bytes are checked by `results/SHA256SUMS`. The public case list fixes
+all IDs; historical comparison .npy files, raw logits/channel arrays, checkpoint
+and numeric tables are retained on the authorized machine. A reproduction on a
+different machine must supply those pinned archives and adapt the documented
+paths; this repository does not bundle full raw tensors or weights. Frozen JSON
+file hashes include execution metadata; exact centers/scales are also published
+in config-channels.csv.gz. New runs can have different timing/source metadata
+while retaining identical numerical parameter values.

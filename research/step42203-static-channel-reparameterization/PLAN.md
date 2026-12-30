@@ -17,3 +17,8 @@ Use original Q12 WTE, reordered Q12 residuals, first11 Q15/final Q12 attention.
    static interval analysis; no proof costs claimed.
 6. Publish aggregated configs/results, errors and reproduction instructions;
    raw tensors stay internal. Push same Draft PR58; manager RELEASED.
+
+Completed:429 cases/six modes,30,888 Blocks; nine stage and seven common tests
+passed. K-only integer equality holds on the corpus, but Q/K/V and full static
+capacity closure remain unresolved. No candidate adopted. See REPORT.md and
+CLOSURE.md; machine lease RELEASED, no next-stage work.

@@ -88,4 +88,4 @@ report.
   research-only signed25/Sqrt58 capacity, exact Q12 residual reordering and final
   block probability precision comparisons; original shared Q12 WTE preserved.
 
-- [Step4.2.20.3 static channel reparameterization](step42203-static-channel-reparameterization/PLAN.md): unrotated Q12 numerical calibration/held-out study; K bias centering, inverse QK and VO static parameter transforms. No production adoption or proofs.
+- [Step4.2.20.3 static channel reparameterization](step42203-static-channel-reparameterization/REPORT.md): unrotated Q12 numerical calibration/held-out study; K bias centering, inverse QK and VO static parameter transforms. No production adoption or proofs.
