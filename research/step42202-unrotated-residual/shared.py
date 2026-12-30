@@ -18,6 +18,7 @@ def block(x,p,exp,gt,obs,prob_bits=15):
     Both residual orders are evaluated in wide integers and checked at every
     layer. Lower probability precision is restricted by the runner to block11.
     """
+    assert int(exp[-1]) == 1 << prob_bits, "probability table/instance precision mismatch"
     length=len(x);saved={}
     def stage(name,v,f):
         v=c.compact(v);obs(name,v,f);saved[name]=v;return v

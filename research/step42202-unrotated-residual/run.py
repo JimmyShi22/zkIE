@@ -22,7 +22,7 @@ def archive(case):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--snapshot',type=Path,required=True);p.add_argument('--fixtures',type=Path,required=True);p.add_argument('--out',type=Path,required=True)
-    p.add_argument('--gelu-table',type=Path,required=True);p.add_argument('--shard',type=int,default=0);p.add_argument('--shards',type=int,default=1);p.add_argument('--only',default='');a=p.parse_args()
+    p.add_argument('--baseline-cache',type=Path);p.add_argument('--gelu-table',type=Path,required=True);p.add_argument('--shard',type=int,default=0);p.add_argument('--shards',type=int,default=1);p.add_argument('--only',default='');a=p.parse_args()
     assert sha(a.snapshot/'model.safetensors')==c.WEIGHTS_SHA
     import torch,transformers
     from transformers import GPT2Model
@@ -39,17 +39,32 @@ def main():
             raise RuntimeError('completed case exists: explicit evidence review required before reuse')
         start=time.monotonic();ids=case['tokens'];oldhidden,oldlogits,fp=archive(case)
         x=c.add(wte[ids],wpe[:len(ids)]);obs=Observer();checks=[];metrics_out={};hashes={}
-        for layer in range(12):
-            obs.layer=layer
-            if layer==11:prefix=x.copy()
-            x,st=block(x,params[layer],exp[15],gt,obs)
-            assert np.array_equal(x,oldhidden[layer]),f'old hidden mismatch {case["name"]} block{layer}'
-            checks.append(dict(layer=layer,elements=int(x.size),hidden_exact=True,residual1_exact=True,residual2_exact=True))
-            hashes[str(layer)]=hashlib.sha256(np.asarray(x,dtype='<i8').tobytes()).hexdigest()
-            del st
-        for f in [15,14,13,12]:
+        cache=a.baseline_cache/case['name'] if a.baseline_cache else None
+        cached=None
+        if cache and (cache/'summary.json').exists():
+            cached=json.loads((cache/'summary.json').read_text())
+            assert cached['tokens_sha256']==hashlib.sha256(np.array(ids,dtype='<i8').tobytes()).hexdigest()
+            assert np.array_equal(np.load(cache/'logits-q15.npy'),oldlogits)
+            hashes={str(i):hashlib.sha256(np.asarray(oldhidden[i],dtype='<i8').tobytes()).hexdigest() for i in range(12)}
+            assert hashes==cached['hidden_hashes']
+            checks=cached['checks'];assert len(checks)==12 and all(v['hidden_exact'] and v['residual1_exact'] and v['residual2_exact'] for v in checks)
+            obs.rows=[v for v in cached['ranges'] if v['variant']==15]
+            prefix=oldhidden[10].copy();x=oldhidden[11].copy()
+            metrics_out['15']=cached['metrics']['15']
+            np.save(out/'logits-q15.npy',oldlogits);np.save(out/'block11-q15.npy',x)
+            print('reuse verified Q15 baseline',case['name'],flush=True)
+        else:
+            for layer in range(12):
+                obs.layer=layer
+                if layer==11:prefix=x.copy()
+                x,st=block(x,params[layer],exp[15],gt,obs)
+                assert np.array_equal(x,oldhidden[layer]),f'old hidden mismatch {case["name"]} block{layer}'
+                checks.append(dict(layer=layer,elements=int(x.size),hidden_exact=True,residual1_exact=True,residual2_exact=True))
+                hashes[str(layer)]=hashlib.sha256(np.asarray(x,dtype='<i8').tobytes()).hexdigest()
+                del st
+        for f in ([14,13,12] if cached else [15,14,13,12]):
             if f!=15:
-                obs.variant=f;obs.layer=11;x,st=block(prefix,params[11],exp[f],gt,obs);del st
+                obs.variant=f;obs.layer=11;x,st=block(prefix,params[11],exp[f],gt,obs,prob_bits=f);del st
             obs.layer=12
             last=c.layer_norm(x[-1:],gf,bf,'final_ln',obs);obs('final_ln.output',last,12)
             logits=c.matmul(last,wte.T)[0];obs('logits',logits,24)
@@ -59,7 +74,7 @@ def main():
                 changed_hidden_elements=int(np.count_nonzero(x!=oldhidden[11])),hidden_delta=metrics.errors((x-oldhidden[11]).astype(float)/4096))
         dump(out/'summary.json',dict(name=case['name'],group=case['group'],length=len(ids),tokens_sha256=hashlib.sha256(np.array(ids,dtype='<i8').tobytes()).hexdigest(),
             seconds=time.monotonic()-start,checks=checks,hidden_hashes=hashes,metrics=metrics_out,ranges=obs.rows,
-            archive=case['archive'],archive_logits_sha256=sha(Path(case['archive'])/'logits-q24.npy'),fp32_logits_sha256=sha(Path(case['archive'])/'logits-fp32.npy')))
+            baseline_reused_from=str(cache) if cached else None,baseline_cached_summary_sha256=sha(cache/'summary.json') if cached else None,archive=case['archive'],archive_logits_sha256=sha(Path(case['archive'])/'logits-q24.npy'),fp32_logits_sha256=sha(Path(case['archive'])/'logits-fp32.npy')))
         print('done',case['name'],len(ids),round(time.monotonic()-start,3),flush=True)
     dump(a.out/f'worker-{a.shard}.json',dict(shard=a.shard,shards=a.shards,python=platform.python_version(),numpy=np.__version__,torch=torch.__version__,transformers=transformers.__version__,
         source_sha=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),weights_sha256=c.WEIGHTS_SHA,cases_sha256=sha(a.fixtures/'cases.json'),

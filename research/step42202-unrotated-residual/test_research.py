@@ -38,6 +38,32 @@ class Tests(unittest.TestCase):
             p=c.softmax(score,table)
             self.assertTrue(np.all(p.sum(-1)<=1<<f));self.assertEqual(p[0,0,0],1<<f)
             self.assertFalse(np.any(p[0][np.triu_indices(4,1)]))
+    def test_candidate_precision_is_explicit_and_bound_to_table(self):
+        z=np.zeros(768,dtype=np.int64);g=np.full(768,4096,dtype=np.int64)
+        bq=np.r_[np.zeros(1536,dtype=np.int64),g]
+        p=dict(g1=g,b1=z,g2=g,b2=z,wq=np.zeros((768,2304),dtype=np.int64),bq=bq,
+               wo=np.eye(768,dtype=np.int64)*4096,bo=z,wf=np.zeros((768,3072),dtype=np.int64),bf=np.zeros(3072,dtype=np.int64),
+               wp=np.zeros((3072,768),dtype=np.int64),bp=z)
+        gt=np.zeros(20481,dtype=np.int64)
+        for f in [12,13,14,15]:
+            table=np.rint(np.exp(np.arange(-196608,1)/16384)*(1<<f)).astype(np.int64)
+            out,st=block(np.zeros((1,768),dtype=np.int64),p,table,gt,lambda *a:None,prob_bits=f)
+            self.assertTrue(np.all(st['attention_projection']==1<<(36+f)))
+            self.assertTrue(np.all(out==4096))
+            if f!=15:
+                with self.assertRaisesRegex(AssertionError,'precision mismatch'):
+                    block(np.zeros((1,768),dtype=np.int64),p,table,gt,lambda *a:None)
+    def test_static_capacity_and_conversion_guards(self):
+        from capacity import ln_bounds,rescale_check
+        row=ln_bounds(25)
+        self.assertEqual(row['minimum_even_sqrt_bits'],58)
+        self.assertFalse(row['input_guard_accepts'])
+        self.assertEqual((row['z_min'],row['z_max']),(-113512,113511))
+        self.assertTrue(row['mean_sum_field_safe'] and row['square_sum_field_safe'])
+        for shift in [36,37,38,39]:
+            r=rescale_check(((1<<24)-1)*(1<<shift),shift)
+            self.assertEqual(r['quotient_bits'],25)
+            self.assertEqual(r['dimension_guard'],shift==36)
     def test_wide_add_is_not_i64_wrap(self):
         a=c.add(c.mul(np.array([(1<<24)-1]),1<<39),1<<63)
         self.assertEqual(int(a[0]),((1<<24)-1)*(1<<39)+(1<<63))
