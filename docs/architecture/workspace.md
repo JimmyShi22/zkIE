@@ -454,7 +454,7 @@ existing bytes is reported separately from actual transport savings. Historical
 reports and pinned readers remain reproducible. This is not completion of the
 outstanding human binding Review.
 
-## Step 4.2.19 responsibility boundaries
+## Model component responsibility boundaries
 
 `model::block::Gpt2Block` remains the sole real-model lifecycle entry. Its private
 submodules separate types, construction, commitment, computation, proving,
