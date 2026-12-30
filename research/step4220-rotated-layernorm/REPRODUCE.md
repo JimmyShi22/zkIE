@@ -29,6 +29,7 @@ taskset -c 0-63 $PY research/step4220-rotated-layernorm/run.py \
   --gelu-table /data/zkie/zkie-step42101-evidence/numeric/gelu-correction-q12-q14-c5.i64le \
   --out "$OUT/full"
 $PY research/step4220-rotated-layernorm/head_study.py --snapshot "$SNAP" --out "$OUT/head-study.json" --full "$OUT/full"
+$PY research/step4220-rotated-layernorm/contract_capacity.py --snapshot "$SNAP" --out "$OUT/contract-capacity.json"
 $PY research/step4220-rotated-layernorm/summarize.py --evidence "$OUT" --out "$OUT/aggregate" \
   --census /data/zkie/zkie-step4218-evidence/census \
   --inverse /data/zkie/zkie-step4219-evidence/numeric/full

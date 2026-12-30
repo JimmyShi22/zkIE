@@ -40,7 +40,7 @@ def main():
                     historical.append(flat(dict(mode=mode,basis=basis,**row)))
     write_csv(a.out/'historical-ranges.csv',historical)
     for name in ['manifest.json','static-capacity.json','head-storage.json']:shutil.copy2(a.evidence/'full'/name,a.out/name)
-    for name in ['full.json','head-study.json','source.json']:
+    for name in ['full.json','head-study.json','contract-capacity.json','source.json']:
         if (a.evidence/name).exists():shutil.copy2(a.evidence/name,a.out/name)
     manifest=[]
     for f in sorted(a.evidence.rglob('*')):

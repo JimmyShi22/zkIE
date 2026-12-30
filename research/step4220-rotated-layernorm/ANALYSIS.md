@@ -209,3 +209,17 @@ from raw MAE alone. Tiny negative `RMSE²−mean²` from cancellation is avoided
 computing the centered difference directly. Floating checks use scale-aware
 tolerances and report observed residuals; they are not interval-certified
 roundoff bounds for the complete network.
+
+## Computation bounds versus inherited normalization contracts
+
+The deterministic research Softmax search chooses a row sum no larger than
+32768. That suffices for a **computation-specific** Context bound, but cannot
+be substituted for the existing symmetric normalization tolerance when planning
+future certified contracts. Existing `Config::recommended_tolerance_for_precision`
+gives τ=4+T for Q14/Q15, and normalization permits |sum(P)−32768|≤τ.
+Thus the contract-based Context bound uses 32768+τ. The supplemental
+`contract-capacity.json` keeps both calculations distinct at T16/64/512 and the
+numeric-only T1024 extrapolation. None authenticates this new rotated model;
+all remain sufficient arithmetic conditions conditional on the stated ranges
+and relations. Failed bounds require further design, not a claim of overflow
+in the observed sample or a demonstrated impossibility.

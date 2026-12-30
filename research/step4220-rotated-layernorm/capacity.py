@@ -32,7 +32,17 @@ def analyze_layer(p,i):
     # Conservatively |table|<=2^14 and existing nonnegative linear part<=4*grid.
     gelu=[4*n+(1<<14) for n in grid]
     mlp=weighted_linear(p['wp'],p['bp'],16384,gelu)
-    return dict(layer=i,normalized_coordinate_bound=COORD_BOUND,normalized_l2_bound=NORM_BOUND,
+    contract_rows={}
+    for tokens in [16,64,512,1024]:
+        tolerance=4+tokens  # ceil(2*2^15/2^14)+T, existing Config formula
+        probability_sum=32768+tolerance
+        # op was computed per channel with sum(P)<=32768; retain exact bias.
+        expanded=[(n-abs(int(p['bo'][j])))*probability_sum//32768+abs(int(p['bo'][j])) for j,n in enumerate(op)]
+        contract_rows[str(tokens)]=dict(probability_sum_bound=probability_sum,
+            attention_projection_bound=max(expanded),projection_fits_center=max(expanded)<=CENTER,
+            residual_fits_by_width={str(b):(1<<(b-1))*(1<<39)+max(expanded)+(1<<38)<=CENTER for b in [21,22,23,24,25]},
+            note='conditional sufficient bound using symmetric normalization tolerance, not just the deterministic compute row sum; 1024 numeric extrapolation only')
+    return dict(layer=i,normalization_contract_by_tokens=contract_rows,normalized_coordinate_bound=COORD_BOUND,normalized_l2_bound=NORM_BOUND,
         q_bound=max(q),k_bound=max(k),v_bound=max(v),qkv_box_bound=max(box),qkv_tightened_bound=max(qkv),
         score_by_head=scores,score_bound=max(scores),score_fits_center=max(scores)<=CENTER,
         attention_projection_bound=max(op),projection_fits_center=max(op)<=CENTER,
