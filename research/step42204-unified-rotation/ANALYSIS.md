@@ -108,3 +108,10 @@ number of matrices fused. Final shared WTE adds589824 last-token affine products
 versus38597376 vocabulary products (about1.53% in raw product count), plus its
 rounding/bias and eventual proof obligations. Actual time need not follow this
 ratio. No proof performance or security conclusion is drawn from these counts.
+
+For a positive encoded B, additionally require isqrt(S+E)+1<=T. This holds
+under the stated signed21–25 zero-channel input bounds, but is not silently
+assumed when propagating a larger producer bound. The wide reference permits
+B=0 outside this interval so a numeric census can continue; that does not satisfy
+a production positive-scale contract. Actual minimum B and the conditional
+static positivity checks are reported separately.
