@@ -54,6 +54,14 @@ def main():
             assert np.array_equal(replay[...,1],np.asarray(row['calibration_after']['max'])), 'frozen calibration replay maximum'
     def write(name,rows):
         with (gzip.open(a.out/name,'wt') if name.endswith('.gz') else (a.out/name).open('w')) as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
+    dataset=[];frequencies=[]
+    for split in ['calibration','old_holdout','new_holdout']:
+        selected=[v for v in cases if v['split']==split]
+        for group in ['all']+sorted({v['group'] for v in selected}):
+            subset=[v for v in selected if group=='all' or v['group']==group]
+            dataset.append(dict(split=split,group=group,cases=len(subset),tokens=sum(v['length'] for v in subset),unique_first_ids=len({v['tokens'][0] for v in subset}),lengths=json.dumps(sorted({v['length'] for v in subset}))))
+        for token_id,count in sorted(collections.Counter(v['tokens'][0] for v in selected).items()):frequencies.append(dict(split=split,first_token_id=token_id,cases=count))
+    write('dataset-summary.csv',dataset);write('first-token-frequency.csv',frequencies)
     write('numeric-contracts.csv.gz',numeric_contracts)
     write('calibration-feasibility.csv',feasibility);write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv.gz',configrows)
     write('stage-ranges.csv',[dict(mode=k[0],split=k[1],layer=k[2],stage=k[3],**v,maxabs=max(abs(v['min']),abs(v['max'])),signed_bits=c.bits(v['min'],v['max'])) for k,v in ranges.items()])
