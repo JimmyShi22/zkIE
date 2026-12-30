@@ -115,3 +115,16 @@ assumed when propagating a larger producer bound. The wide reference permits
 B=0 outside this interval so a numeric census can continue; that does not satisfy
 a production positive-scale contract. Actual minimum B and the conditional
 static positivity checks are reported separately.
+
+For a16-bit chunk representation, widths21,22,25 all use two chunks. Their
+highest chunk has5,6,9 bits respectively, so the corresponding raw chunk-query
+slot count does NOT shrink merely by changing25 to21/22. Table/multiplicity,
+reconstruction, sign/endpoint reuse and higher-level storage are excluded from
+this simple accounting. Binary bit-slot savings must not be advertised as the
+actual current Chunk Range witness or PCS reduction.
+
+`beyond_center` counts in raw range tables compare an integer with the centered
+field interval only. Deliberately wide diagnostic values (including the old
+promoted residual control and Delta) are not automatically invalid: an actual
+implementation may use its existing wide representation. This study neither
+removes those mechanisms nor treats every descriptive exceedance as a failure.

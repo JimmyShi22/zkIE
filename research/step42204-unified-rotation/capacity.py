@@ -33,7 +33,7 @@ def main():
     slots=[]
     for length in [16,64,512,1024]:
         for width in [21,22,25]:
-            slots.append(dict(length=length,target_signed_bits=width,normalized_rows=24*length+1,element_range_slots=(24*length+1)*768*width,saving_vs25=(24*length+1)*768*(25-width),removed_mean_scalars=24*length+1,status='conditional binary-layout arithmetic only; not measured proof/witness savings'))
+            slots.append(dict(length=length,target_signed_bits=width,normalized_rows=24*length+1,element_range_slots=(24*length+1)*768*width,saving_vs25=(24*length+1)*768*(25-width),chunk16_query_slots=(24*length+1)*768*((width+15)//16),top_chunk_bits=width-16*((width-1)//16),removed_mean_scalars=24*length+1,status='conditional binary-layout arithmetic only; not measured proof/witness savings'))
     csv_write(a.out/'range-slot-estimate.csv',slots)
     hs=dict(np.load(a.configs/'head.npz'));emb=hs['embedding'];pos=hs['position']
     initial=int(np.max(abs(emb).max(0)+abs(pos).max(0)))
