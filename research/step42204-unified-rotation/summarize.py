@@ -10,7 +10,7 @@ def yes(x):return str(x).lower()=='true'
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--results',type=Path,required=True);a=ap.parse_args();r=a.results
-    ranges=read(r/'ranges.csv');channels=read(r/'channels.csv');audits=read(r/'audits.csv');stat=read(r/'producer-static.csv')
+    ranges=read(r/'ranges.csv');channels=read(r/'channels.csv');audits=read(r/'audits.csv');stat=read(r/'producer-static.csv');contracts=read(r/'case-contracts.csv')
     out={}
     for mode in MODES:
         rr=[x for x in ranges if x['mode']==mode];aa=[x for x in audits if x['mode']==mode];cc=[x for x in channels if x['mode']==mode];ss=[x for x in stat if x['mode']==mode]
@@ -21,7 +21,8 @@ def main():
         failures={}
         for kind in 'qkv':
             bad=[x for x in cc if x['kind']==kind and int(x['exceed_cases'])]
-            failures[kind]=dict(case_layer_channel_count=sum(int(x['exceed_cases']) for x in bad),distinct_layer_head_channels=len(set((x['layer'],x['head'],x['channel']) for x in bad)),layers=sorted(set(int(x['layer']) for x in bad)))
+            bad_cases=[x for x in contracts if x['mode']==mode and not yes(x[kind+'_fits'])]
+            failures[kind]=dict(distinct_cases=len(set(x['case'] for x in bad_cases)),case_layers=len(bad_cases),case_layer_channel_count=sum(int(x['exceed_cases']) for x in bad),distinct_layer_head_channels=len(set((x['layer'],x['head'],x['channel']) for x in bad)),layers=sorted(set(int(x['layer']) for x in bad)))
         audit={key:sum(not yes(x[key]) for x in aa) for key in ['score_fits_natural','c_fits','delta_nonpositive','masked_sentinel_zero_index','causal_zero']}
         audit['normalization_tolerance_failures']=sum(int(x['row_sum_deviation'])>int(x['row_tolerance']) for x in aa)
         static={key:sum(not yes(x[key]) for x in ss) for key in ['q_target_sufficient','k_target_sufficient','v_target_sufficient','score_natural_sufficient','attention_center_sufficient','mlp_center_sufficient','rescale_61_guard','ln1_radicand_center_sufficient','ln2_radicand_center_sufficient','next_signed21_sufficient','next_signed22_sufficient','ln1_positive_B_sufficient','ln2_positive_B_sufficient']} if ss else None
