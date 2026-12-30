@@ -20,7 +20,9 @@ def main():
         pop='historical9' if case['historical'] else ('paired72' if group=='paired' else 'base300')
         assert len(s['checks'])==12 and all(v['hidden_exact'] and v['residual1_exact'] and v['residual2_exact'] for v in s['checks'])
         checks.append(dict(case=name,population=pop,tokens=s['length'],checked_blocks=12,checked_hidden_elements=sum(v['elements'] for v in s['checks']),both_residuals_exact=True,original_logits_exact=True,seconds=s['seconds']))
+        first=np.load(d/'block11-q15.npy',mmap_mode='r')[0]
         for f,m in s['metrics'].items():
+            assert np.array_equal(np.load(d/f'block11-q{f}.npy',mmap_mode='r')[0],first), 'causal token0 precision invariance'
             for ref,vs in [('fp32',m['fp32']),('original_integer',m['original_integer'])]:
                 row=dict(case=name,population=pop,group=group,length=s['length'],prob_bits=int(f),reference=ref,
                     **{k:vs[k] for k in ['mae','rmse','signed_mean','centered_rmse','max','p99','p999','probability_tv','top1_agrees','top1_candidate','top1_reference']},
@@ -73,6 +75,6 @@ def main():
     write_csv(a.out/'historical-rotated-comparison.csv',historical)
     dump(a.out/'coverage.json',dict(cases=len(cases),blocks=12*len(cases),active_tokens=sum(len(x['tokens']) for x in cases),extra_final_block_variants=3*len(cases),
         old_hidden_elements=sum(c['checked_hidden_elements'] for c in checks),normalization_budget_checked=True,baseline_reused=sum(bool(json.loads((a.evidence/'final-cases'/v['name']/'summary.json').read_text())['baseline_reused_from']) for v in cases),residual_equality_elements=2*(sum(c['checked_hidden_elements'] for c in checks)+3*sum(len(x['tokens'])*768 for x in cases)),
-        range_rows=len(allranges),final_vocab_comparisons=len(metricrows),source=sha(Path(__file__)),all_exact_checks=True,
+        range_rows=len(allranges),final_vocab_comparisons=len(metricrows),source=sha(Path(__file__)),all_exact_checks=True,token0_exact_across_four_precisions=True,
         note='case quantiles are exact for each tensor; maxima of case quantiles are not pooled quantiles; no padded proof/model run'))
 if __name__=='__main__':main()

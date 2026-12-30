@@ -178,3 +178,18 @@ half-point across786436 entries is5.8513567651×10^-8, safely separated from tha
 conservative arithmetic bound. An independent80-digit generation agrees at every
 integer entry. Endpoint x=0 is assigned exactly. This is a finite-table numerical
 rounding justification, not a claim that a commitment proves transcendental exp.
+
+
+### First-token invariance under the final probability precision change
+
+For causal token0 there is exactly one valid attention entry. The smallest-offset
+C search chooses C=X00, and the table value at zero is exactly2^f. Therefore
+P00/2^f=1 at every candidate precision, Context=V0*2^f and the Projection integer
+is the Q15 version divided exactly by2^(15-f), including the asserted exactly
+representable bias. The following half-offset conversion to Q12 is consequently
+identical. LN2 and the MLP are row-local, so the complete final-block token0
+hidden row remains identical across all four candidates. This explains why
+reducing the precision of the large negative token0 Projection need not itself
+introduce a numerical error at that position. Later rows have multiple valid
+probabilities and can change. The postprocessor checks this invariant for all381
+saved final-block rows; last-effective-token logits remain a separate comparison.
