@@ -94,6 +94,17 @@ def main():
                         projection_field_safe=ybmax<=CENTER,residual1_q12_abs=residual_q12,residual1_signed25_proven=residual_q12<(1<<24),
                         fc_abs=fcmax,gelu_abs=c.bound(np.r_[gl,gh]),mlp_projection_abs=mb,mlp_field_safe=mb<=CENTER,
                         final_q12_abs=final_bound,final_signed25_proven=final_bound<(1<<24),**{'rescale_'+k:v for k,v in r.items()}))
+    wte=c.quantize(state['wte.weight'].numpy());wpe=c.quantize(state['wpe.weight'].numpy())
+    emb_lo=wte.min(axis=0)+wpe.min(axis=0);emb_hi=wte.max(axis=0)+wpe.max(axis=0)
+    gf=c.quantize(state['ln_f.weight'].numpy());bf=c.quantize(state['ln_f.bias'].numpy())
+    flo,fhi=affine_ln(gf,bf);hl,hh=linear(flo,fhi,wte.T,np.zeros(len(wte),dtype=np.int64))
+    lnrows.append(dict(layer=12,stage='final_ln',gamma_abs=c.bound(gf),beta_abs=c.bound(bf),original_static_weight_limit_holds=c.bound(gf)<=65536 and c.bound(bf)<=65536,
+        affine_numerator_abs=113512*c.bound(gf),affine_output_min=int(flo.min()),affine_output_max=int(fhi.max()),affine_output_bits=c.bits(flo.min(),fhi.max())))
+    dump(a.out/'static-embedding-head.json',dict(embedding_min=int(emb_lo.min()),embedding_max=int(emb_hi.max()),embedding_signed_bits=c.bits(emb_lo.min(),emb_hi.max()),
+        source='all original quantized WTE tokens and1024 WPE positions, componentwise interval sum',
+        shared_wte_shape=list(wte.shape),shared_wte_sha256=hashlib.sha256(wte.astype('<i8').tobytes()).hexdigest(),
+        lm_head_min=int(hl.min()),lm_head_max=int(hh.max()),lm_head_fraction_bits=24,lm_head_centered_safe=c.bound(np.r_[hl,hh])<=CENTER,
+        condition='Final Scheme A input/scale relations; does not establish the preceding signed25 producer contract'))
     def write(name,data):
         with (a.out/name).open('w') as f:w=csv.DictWriter(f,fieldnames=list(data[0]));w.writeheader();w.writerows(data)
     write('static-projection.csv',rows);write('static-ln-affine.csv',lnrows);dump(a.out/'static-ln.json',ln)
