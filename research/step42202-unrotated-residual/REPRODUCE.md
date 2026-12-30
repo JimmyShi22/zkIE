@@ -62,3 +62,5 @@ analysis commit, baseline reuse and worker exits. Raw `.npy` hidden/logit arrays
 full per-case JSON and logs remain internal. Public CSV/gzip files contain
 aggregate/per-case scalar measurements, not weights or full tensors. Internal
 manifest hashes allow an authorized reviewer to verify the stored evidence.
+
+Published CSV files use LF line endings; internal originals retain Python CSV CRLF. Values are unchanged; internal evidence hashes refer to original files.

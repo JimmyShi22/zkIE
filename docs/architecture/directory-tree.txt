@@ -1717,6 +1717,7 @@ research/step42201-activation-outliers/storage.py
 research/step42201-activation-outliers/test_research.py
 research/step42202-unrotated-residual/.gitignore
 research/step42202-unrotated-residual/ANALYSIS.md
+research/step42202-unrotated-residual/CLOSURE.md
 research/step42202-unrotated-residual/ERRORS.md
 research/step42202-unrotated-residual/PLAN.md
 research/step42202-unrotated-residual/REPORT.md
@@ -1749,6 +1750,8 @@ research/step42202-unrotated-residual/results/static-ln-affine.csv
 research/step42202-unrotated-residual/results/static-ln.json
 research/step42202-unrotated-residual/results/static-projection.csv
 research/step42202-unrotated-residual/results/table-manifest.json
+research/step42202-unrotated-residual/results/tests-common.log
+research/step42202-unrotated-residual/results/tests-final-analysis.log
 research/step42202-unrotated-residual/run.py
 research/step42202-unrotated-residual/shared.py
 research/step42202-unrotated-residual/test_research.py
