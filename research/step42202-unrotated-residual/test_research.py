@@ -53,6 +53,28 @@ class Tests(unittest.TestCase):
             if f!=15:
                 with self.assertRaisesRegex(AssertionError,'precision mismatch'):
                     block(np.zeros((1,768),dtype=np.int64),p,table,gt,lambda *a:None)
+    def test_original_block_all_saved_intermediates(self):
+        rng=np.random.default_rng(45)
+        class Observer:
+            def __call__(self,n,x,f):return x
+            def contract(self,*a):pass
+        p=dict(g1=np.full(768,4096),b1=np.zeros(768,dtype=np.int64),g2=np.full(768,4096),b2=np.zeros(768,dtype=np.int64),
+               wq=rng.integers(-16,17,(768,2304)),bq=rng.integers(-8,9,2304),wo=rng.integers(-16,17,(768,768)),bo=rng.integers(-800,801,768),
+               wf=rng.integers(-16,17,(768,3072)),bf=rng.integers(-8,9,3072),wp=rng.integers(-16,17,(3072,768)),bp=rng.integers(-8,9,768))
+        exp=np.rint(np.exp(np.arange(-196608,1)/16384)*32768).astype(np.int64)
+        gt=np.zeros(20481,dtype=np.int64);x=rng.integers(-(1<<24),1<<24,(3,768));o=Observer()
+        old,st=c.block(x,p,exp,gt,o);new,nt=block(x,p,exp,gt,o)
+        self.assertTrue(np.array_equal(old,new))
+        for key,value in st.items():self.assertTrue(np.array_equal(value,nt['old_promoted_residual' if key=='residual' else key]),key)
+    def test_ln_energy_bound_covers_exact_affine_projection(self):
+        from capacity import ln_linear_energy
+        rng=np.random.default_rng(42202)
+        g=rng.integers(-65536,65537,768);b=rng.integers(-4096,4097,768)
+        w=rng.integers(-4096,4097,(768,9));bias=rng.integers(-10000,10001,9)
+        lo,hi=ln_linear_energy(g,b,w,bias)
+        x=rng.integers(-(1<<24),1<<24,(8,768));x[0]=0;x[1]=-(1<<24);x[2]=np.tile([-(1<<24),(1<<24)-1],384)
+        y=c.add(c.matmul(c.layer_norm(x,g,b),w),bias)
+        self.assertTrue(np.all(y>=lo) and np.all(y<=hi))
     def test_static_capacity_and_conversion_guards(self):
         from capacity import ln_bounds,rescale_check
         row=ln_bounds(25)

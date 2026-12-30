@@ -83,3 +83,7 @@ report.
   Research only, no production adoption or new proof.
 
 - [Step 4.2.20.1 activation outliers](step42201-activation-outliers/REPORT.md): original GPT-2, 300 unique generated bases plus 72 paired controls, complete 12-layer FP32/integer traces, exact projection contributions and explicitly separated lens/causal interventions. Paired repetition disproves a token0-only width rule; no production change.
+
+- [Step4.2.20.2 unrotated residual precision](step42202-unrotated-residual/PLAN.md):
+  research-only signed25/Sqrt58 capacity, exact Q12 residual reordering and final
+  block probability precision comparisons; original shared Q12 WTE preserved.

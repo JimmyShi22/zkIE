@@ -491,3 +491,9 @@ research entry point. Raw weights and full traces remain in the authorized
 evidence store; public aggregate statistics and hashes are separate from
 production range contracts. No Model, Node, protocol or execution interface
 changes are introduced by this archive.
+
+Step 4.2.20.2 numerical-only unrotated residual experiments live in
+`research/step42202-unrotated-residual/`, reusing `research/common/numeric.py` and
+pinned historical fixtures. Instance candidates and conditional capacity analysis
+are not imported by production models, graph operators or proof code. Sample
+widths and estimated range storage are not accepted numeric contracts.

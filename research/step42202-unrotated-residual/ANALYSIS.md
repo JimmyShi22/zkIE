@@ -97,6 +97,18 @@ contract. Actual LN-affine→QKV weight interval propagation is also computed;
 it is generally much looser and does not automatically imply signed29/28.
 Those Q/K/V ranges cannot be assumed solely from observed inference.
 
+A stronger, separately labelled conditional energy bound avoids multiplying
+independent maximum LN outputs. From B²S<t², for each linear column w define
+v_i=(x_i-A)B. Then ||v||2<t, and after both LN Floors,
+Y_j = sum(v_i*gamma_i*w_ij)/2^24 + sum(beta_i*w_ij)+bias_j + error,
+where |error| <= sum|gamma_i*w_ij|/4096 + sum|w_ij|.
+Cauchy–Schwarz bounds the first term by
+`t*sqrt(sum((gamma_i*w_ij)^2))/2^24`. The script takes upward integer
+square-root/ceil bounds; no floating underestimated bound is used. This is a
+consequence of the independently bounded Scheme A relations, not a sample
+estimate or a new production constraint. `ln_energy` is reported alongside
+interval and retained-V-contract bounds, not silently substituted into a proof.
+
 Given enforced V bounds b_j, nonnegative P and an enforced normalization upper
 bound sumP<=2^f+tau, |Context_j|<=b_j*(2^f+tau). With authenticated W,bias,
 |Projection_k|<=sum_j b_j*(2^f+tau)*|W_jk|+|bias_k|. All partial-product and
@@ -119,6 +131,15 @@ not the dequantized worst-case bound, and cannot by itself certify Residual25.
 For a valid signed25 skip, blindly combining independent symmetric bounds
 `2^24+|rounded Projection|` does not fit signed25. Correlation-aware tighter
 producer bounds or a different explicit consumer contract would be needed.
+Under the retained signed28 V contract, block11/T512 Q12's current conservative
+weight bound requires a signed26 quotient:26+36=62. This is rejected by the
+Graph wrapper's61-bit sum limit, although the aligned Core interval-difference
+bound2^62-1 is below the centered field limit and Core Range accepts width62.
+That suggests a **future guarded configuration-extension candidate**, not a
+change made or tested in production here. It still does not establish V's
+premise across all12 blocks or close the signed25 residual producer contract.
+Forcing a signed25 quotient solely because the samples fit would be invalid.
+
 The same issue applies to the second residual. `static-projection.csv` records
 this failure rather than silently clamping, wrapping or accepting an empirical
 bound. The original LM head uses exactly the same quantized Q12 WTE array as
@@ -141,3 +162,16 @@ Historical rotated integer comparisons cover nine old inputs only. No rotated
 372-case model is invented, and no new rotation, mixed channel widths or sparse
 representation is introduced. All empirical statements retain their sampling
 limits and are not formal full-model bounds.
+
+### Table rounding check
+
+Python's [Decimal.exp specification](https://docs.python.org/3/library/decimal.html#decimal.Decimal.exp)
+provides correctly rounded half-even results. At50 digits, each initial/step exp
+and multiplication has relative error below10^-49 here (normal positive numbers,
+no under/overflow). At most196608 recurrence steps give relative error below
+5×10^-44, including the rounded step's repeated use; after scaling by at most
+32768, absolute error is below10^-35. The measured minimum distance to an integer
+half-point across786436 entries is5.8513567651×10^-8, safely separated from that
+conservative arithmetic bound. An independent80-digit generation agrees at every
+integer entry. Endpoint x=0 is assigned exactly. This is a finite-table numerical
+rounding justification, not a claim that a commitment proves transcendental exp.

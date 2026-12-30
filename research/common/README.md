@@ -16,3 +16,8 @@ weights and large traces stay in the authorized evidence store.
 it is the unchanged parser previously in `step42177-layout/analyze.py`.
 That historical command forwards here. `run_block.sh` selects the current full
 Model/replay integration-test entry; it does not select parameters or grant a lease.
+
+The Softmax research helper infers its output fraction bits from the table's
+exact value at zero (a power of two). This supports directly quantized output
+precision experiments while preserving the historical Q15 result. It does not
+change any production precision or formally extend accepted node contracts.

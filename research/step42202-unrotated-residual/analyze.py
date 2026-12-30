@@ -16,7 +16,7 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--evidence',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args();a.out.mkdir(exist_ok=True,parents=True)
     cases=json.loads((a.evidence/'fixtures/cases.json').read_text());allranges=[];metricrows=[];checks=[];groups=collections.defaultdict(list);extrema={};conversion=[];manif=[]
     for case in cases:
-        d=a.evidence/'cases'/case['name'];s=json.loads((d/'summary.json').read_text());name=case['name'];group=case['group']
+        d=a.evidence/'final-cases'/case['name'];s=json.loads((d/'summary.json').read_text());name=case['name'];group=case['group']
         pop='historical9' if case['historical'] else ('paired72' if group=='paired' else 'base300')
         assert len(s['checks'])==12 and all(v['hidden_exact'] and v['residual1_exact'] and v['residual2_exact'] for v in s['checks'])
         checks.append(dict(case=name,population=pop,tokens=s['length'],checked_blocks=12,checked_hidden_elements=sum(v['elements'] for v in s['checks']),both_residuals_exact=True,original_logits_exact=True,seconds=s['seconds']))
@@ -27,6 +27,10 @@ def main():
                     top5=vs['topk_overlap']['5'],top10=vs['topk_overlap']['10'],top50=vs['topk_overlap']['50'],changed_final_hidden=m['changed_hidden_elements'])
                 metricrows.append(row);groups[(pop,int(f),ref)].append(row)
         for r in s['ranges']:
+            if r['stage']=='softmax.row_sum':
+                bucket=next(t for t in [16,64,512,1024] if t>=s['length'])
+                target=1<<r['fraction_bits'];tol=(2*target+16383)//16384+bucket
+                assert 0<=r['min']<=r['max']<=target and target-r['min']<=tol, 'normalization budget'
             row=dict(case=name,population=pop,**r);row['shape']='x'.join(map(str,row['shape']));allranges.append(row)
             key=(r['variant'],r['layer'],r['stage'])
             if key not in extrema:extrema[key]=dict(variant=r['variant'],layer=r['layer'],stage=r['stage'],fraction_bits=r['fraction_bits'],min=r['min'],min_case=name,max=r['max'],max_case=name,signed_bits=r['signed_bits'],exceeds_center_cases=0,exceeds_i64_cases=0,exceeds_signed25_elements=0,max_case_p99=r['p99'],max_case_p999=r['p999'],max_case_p9999=r['p9999'])
@@ -39,6 +43,13 @@ def main():
                 chk=rescale_check(max(-r['min'],r['max']),r['fraction_bits']-12)
                 conversion.append(dict(case=name,layer=r['layer'],prob_bits=r['variant'],stage=r['stage'],kind='sample-only configuration diagnostic; not static premise',**chk))
         manif.append(dict(case=name,summary_sha256=sha(d/'summary.json'),old_logits_sha256=s['archive_logits_sha256'],fp32_sha256=s['fp32_logits_sha256'],token_sha256=s['tokens_sha256'],new_logits={f:sha(d/f'logits-q{f}.npy') for f in [12,13,14,15]}))
+    guards=[]
+    for key in sorted(set((r['layer'],r['prob_bits'],r['stage']) for r in conversion)):
+        rr=[r for r in conversion if (r['layer'],r['prob_bits'],r['stage'])==key]
+        guards.append(dict(layer=key[0],prob_bits=key[1],stage=key[2],cases=len(rr),max_sample_quotient_bits=max(r['quotient_bits'] for r in rr),
+            dimension_guard_failed=sum(not r['dimension_guard'] for r in rr),centered_source_failed=sum(not r['centered_source'] for r in rr),linked_difference_failed=sum(not r['linked_difference_safe'] for r in rr),
+            scope='sample-based diagnostic only, not a certified bound'))
+    write_csv(a.out/'sample-guard-summary.csv',guards)
     summary=[]
     for (pop,f,ref),rows in sorted(groups.items()):
         v=dict(population=pop,prob_bits=f,reference=ref,cases=len(rows))
@@ -51,7 +62,7 @@ def main():
     historical=list(csv.DictReader((ROOT/'research/step4220-rotated-layernorm/results/logits.csv').open()))
     write_csv(a.out/'historical-rotated-comparison.csv',historical)
     dump(a.out/'coverage.json',dict(cases=len(cases),blocks=12*len(cases),active_tokens=sum(len(x['tokens']) for x in cases),extra_final_block_variants=3*len(cases),
-        old_hidden_elements=sum(c['checked_hidden_elements'] for c in checks),residual_equality_elements=2*(sum(c['checked_hidden_elements'] for c in checks)+3*sum(len(x['tokens'])*768 for x in cases)),
+        old_hidden_elements=sum(c['checked_hidden_elements'] for c in checks),normalization_budget_checked=True,baseline_reused=sum(bool(json.loads((a.evidence/'final-cases'/v['name']/'summary.json').read_text())['baseline_reused_from']) for v in cases),residual_equality_elements=2*(sum(c['checked_hidden_elements'] for c in checks)+3*sum(len(x['tokens'])*768 for x in cases)),
         range_rows=len(allranges),final_vocab_comparisons=len(metricrows),source=sha(Path(__file__)),all_exact_checks=True,
         note='case quantiles are exact for each tensor; maxima of case quantiles are not pooled quantiles; no padded proof/model run'))
 if __name__=='__main__':main()

@@ -29,6 +29,19 @@ def linear(lo,hi,w,b):
     pos=np.maximum(w,0);neg=np.minimum(w,0)
     return c.add(c.add(c.matmul(lo,pos),c.matmul(hi,neg)),b),c.add(c.add(c.matmul(hi,pos),c.matmul(lo,neg)),b)
 
+def ln_linear_energy(g,b,w,bias):
+    # ||(x-A)B||_2 < TARGET follows before any output range assumption.
+    # Two Floor errors contribute sum|gW|/4096 + sum|W|. Use integer sqrt
+    # and ceilings, never a floating underestimated capacity bound.
+    gw=c.mul(g[:,None],w)
+    squares=c.mul(gw,gw)
+    sq=np.asarray([sum(map(int,squares[:,j])) for j in range(w.shape[1])],dtype=object)
+    l1=np.asarray([sum(abs(int(v)) for v in gw[:,j]) for j in range(w.shape[1])],dtype=object)
+    wl=np.abs(w).sum(axis=0)
+    radius=np.asarray([ceil_div(math.isqrt(TARGET*TARGET*int(v))+1,1<<24)+ceil_div(int(t),4096)+int(u) for v,t,u in zip(sq,l1,wl)],dtype=np.int64)
+    center=c.add(c.matmul(b,w),bias)
+    return c.add(center,-radius),c.add(center,radius)
+
 def ceil_div(x,d):return (int(x)+d-1)//d
 
 def rescale_check(bound,shift):
@@ -56,6 +69,9 @@ def main():
         # Per-feature V interval from actual LN affine and quantized QKV weights.
         vb=np.maximum(np.abs(qlo[1536:]),np.abs(qhi[1536:]))
         score_natural=64*qm[0]*qm[1]
+        elo,ehi=ln_linear_energy(q['g1'],q['b1'],q['wq'],c.mul(q['bq'],4096))
+        em=[c.bound(np.r_[elo[j*768:(j+1)*768],ehi[j*768:(j+1)*768]]) for j in range(3)]
+        evb=np.maximum(np.abs(elo[1536:]),np.abs(ehi[1536:]))
         fc_lo,fc_hi=linear(l2,h2,q['wf'],c.mul(q['bf'],4096));fcmax=c.bound(np.r_[fc_lo,fc_hi])
         # GELU corrected ReLU table: correction [-2786,0] Q14; exact max is read below.
         gt=np.fromfile('/data/zkie/zkie-step42101-evidence/numeric/gelu-correction-q12-q14-c5.i64le',dtype='<i8')
@@ -65,14 +81,14 @@ def main():
             for f in [15,14,13,12]:
                 tol=ceil_div(2*(1<<f),1<<14)+bucket;mass=(1<<f)+tol
                 # Retained independent signed28 V range; natural propagated range is also shown.
-                for origin,vbound in [('retained_signed28',np.full(768,1<<27,dtype=np.int64)),('ln_linear_intervals',vb)]:
+                for origin,vbound in [('retained_signed28',np.full(768,1<<27,dtype=np.int64)),('ln_linear_intervals',vb),('ln_energy',evb)]:
                     cb=c.mul(vbound,mass);bias=q['bo']//(1<<(15-f))
                     terms=c.matmul(cb,np.abs(q['wo']));yb=c.add(terms,np.abs(bias));ybmax=c.bound(yb)
                     r=rescale_check(ybmax,24+f)
                     residual_q12= (1<<24)+ceil_div(ybmax,1<<(24+f))
                     final_bound=residual_q12+ceil_div(mb,1<<14)
                     rows.append(dict(layer=i,bucket=bucket,prob_bits=f,v_bound_source=origin,v_abs_max=c.bound(vbound),
-                        q_abs_from_ln=qm[0],k_abs_from_ln=qm[1],v_abs_from_ln=qm[2],score_bound_from_ln=score_natural,
+                        q_abs_from_ln=qm[0],k_abs_from_ln=qm[1],v_abs_from_ln=qm[2],q_abs_energy=em[0],k_abs_energy=em[1],v_abs_energy=em[2],score_bound_energy=64*em[0]*em[1],score_bound_from_ln=score_natural,
                         score_bound_from_ln_field_safe=score_natural<=CENTER,retained_signed29_score_bound=1<<62,
                         normalization_tolerance=tol,probability_mass_bound=mass,context_abs=c.bound(cb),projection_abs=ybmax,
                         projection_field_safe=ybmax<=CENTER,residual1_q12_abs=residual_q12,residual1_signed25_proven=residual_q12<(1<<24),
