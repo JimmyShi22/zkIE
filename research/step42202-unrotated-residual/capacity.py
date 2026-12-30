@@ -17,6 +17,7 @@ def ln_bounds(bits):
         element_square_max=span*span,loose_row_square=N*span*span,square_sum_bound=square,epsilon=E,radicand_bound=rad,
         minimum_even_sqrt_bits=sqrt_bits,root_max=root,b_max_tight=bmax,b_max_current_encoded=(1<<bw)-1,
         normalize_numerator_abs=TARGET-1,z_min=zlo,z_max=zhi,current_floor_numerator_bits=num.bit_length()+1,current_floor_quotient_bits=quo.bit_length()+1,
+        conditional_shared_floor_numerator_bits=(113512*65536).bit_length()+1,conditional_shared_floor_quotient_bits=ceil_div(113512*65536,4096).bit_length()+1,
         mean_sum_field_safe=2*N*half+1024<CENTER,square_sum_field_safe=N*span*span+E<CENTER,
         sqrt58_sufficient=rad<1<<58,input_guard_accepts=bits<=24)
 
@@ -120,6 +121,7 @@ def main():
                 scale_division_six_column_range_bits=row_lanes*(112+3*root),
                 normalization_and_affine_quotient_remainder_bits=2*bucket*768*(d['current_floor_quotient_bits']+12),
                 tight_normalize_quotient_remainder_bits=bucket*768*(18+12),
+                conditional_common_floor_quotient_remainder_bits=2*bucket*768*(22+12),
                 label='theoretical logical bit slots; not actual range/PCS memory or timings'))
     write('range-slot-estimate.csv',costs)
     dump(a.out/'capacity-source.json',dict(weights=sha(a.snapshot/'model.safetensors'),script=sha(Path(__file__)),center=CENTER,condition='all input and upstream ranges must be independently enforced; interval failure is not impossibility'))

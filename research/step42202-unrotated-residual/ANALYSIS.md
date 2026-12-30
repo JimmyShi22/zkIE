@@ -73,6 +73,18 @@ B and gamma bounds, yielding numerator/quotient widths44/32 for input16,
 configuration does not yet distinguish Normalize from Affine's actual static
 weights. Nothing in this research changes that code or claims it accepted25.
 
+If the existing authenticated |gamma|<=65536 premise holds, a **single shared**
+Floor configuration for both Normalize and Affine can conditionally use signed34
+numerator and signed22 quotient: max affine numerator113512×65536=7,439,122,432
+and quotient magnitude at most1,816,192. Normalize's smaller signed30/18 fits
+inside it. This avoids requiring separate per-stage Floor implementations.
+At T512, replacing two signed41 quotients by22 would remove14,942,208 logical
+bit-plane slots before chunk encoding/reuse; this is an arithmetic storage
+estimate, not a measured proof optimization. Actual gamma/beta bounds and the
+independently verified mean/scale prerequisites must be carried into any future
+configuration change. Beta is added after the Affine Floor and needs its own
+output interval; it is not silently included in the quotient.
+
 Core `floor_division.rs::ranges(29)` also accepts the scale divisor width: its
 44-bit numerator/product and24-bit quotient cover t, l*B and B; remainder/slack
 use29 bits. The coarse D*B Cartesian product stays below2^53. The square-root
