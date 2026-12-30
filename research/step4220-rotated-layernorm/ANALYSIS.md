@@ -111,6 +111,38 @@ bounds in `|Score_hij|≤sum_d B_Q,hd*B_K,hd`; do not copy the old signed29 cont
 after changing fused weights. Q51 is the interpretation of the scaled attention
 score, not permission for a 51-bit integer value or unrestricted accumulation.
 
+The same normalization computation gives a tighter alternative for many dense
+weights. Before Floor, `v=z*B/4096` satisfies
+`||v||₂ < 464943848/4096` whenever z is nonzero (the zero case is immediate).
+The Floor error is in `(−1,0]` on each of the 767 active coordinates and exactly
+zero at coordinate zero. Thus
+`||L||₂ < 464943848/4096 + sqrt(767) < 113540`.
+The last integer bound deliberately uses `ceil(sqrt(767))=28` and
+`ceil(464943848/4096)=113512`; it does not use measured normalized values.
+For each actual encoded weight column, Cauchy–Schwarz therefore also gives
+
+`|Y_k| ≤ 113540*ceil_sqrt(sum_j Wint[j,k]^2) + abs(bias_aligned[k])`.
+
+Here `ceil_sqrt` is evaluated exactly over integers. Use the smaller of this
+bound and the coordinatewise absolute-sum bound, retaining the aligned bias in
+both. The L2 bound applies to the single normalized vector feeding this fused
+Linear; it is not a generic bound on arbitrary signed18 input. It also bounds
+partial dot sums because every subset's weight L2 norm is no larger than the
+full column norm. For a composed shared-head affine and vocabulary projection,
+derive a separate intermediate bound and rounding term, or analyze the actual
+composed encoded matrices; do not silently reuse the final fused-head bound.
+
+Compute distinct output-channel bounds for Q, K and V. For each head, a Score
+bound is `sum_d B_Q,h,d * B_K,h,d`, with the actual Q/K channel pairing; replacing
+it by 64 times unrelated global maxima is safe but can be much looser. For
+Context, retain the separate V-dimension bound and the nonnegative probability
+row-sum constraint rather than multiplying by token count a second time.
+These are sufficient arithmetic-capacity tests. If a bound exceeds a target
+interval, it means that this particular derivation does not certify the
+configuration; it does not prove that some attainable input overflows or that
+the configuration is impossible. A tighter valid premise or analysis would be
+needed, and sample extrema alone are not such a premise.
+
 For nonnegative Softmax probability integers with row sum at most S_P,
 `|Context_d|≤B_V,d*S_P`. Apply the encoded attention output weights to this
 bound, then its aligned bias, to obtain the projection bound. Q15 probabilities

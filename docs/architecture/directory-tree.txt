@@ -1631,6 +1631,9 @@ research/step4220-rotated-layernorm/ANALYSIS.md
 research/step4220-rotated-layernorm/PAPER.md
 research/step4220-rotated-layernorm/PLAN.md
 research/step4220-rotated-layernorm/REFERENCES.md
+research/step4220-rotated-layernorm/REPRODUCE.md
+research/step4220-rotated-layernorm/capacity.py
+research/step4220-rotated-layernorm/head_study.py
 research/step4220-rotated-layernorm/historical_compare.py
 research/step4220-rotated-layernorm/metrics.py
 research/step4220-rotated-layernorm/no_inverse.py
@@ -1638,6 +1641,8 @@ research/step4220-rotated-layernorm/results/historical-logits.csv
 research/step4220-rotated-layernorm/results/historical-logits.json
 research/step4220-rotated-layernorm/results/historical-pins.json
 research/step4220-rotated-layernorm/run.py
+research/step4220-rotated-layernorm/summarize.py
+research/step4220-rotated-layernorm/test_capacity.py
 research/step4220-rotated-layernorm/test_compute.py
 research/step4220-rotated-layernorm/test_math.py
 research/step4220-rotated-layernorm/test_metrics.py
