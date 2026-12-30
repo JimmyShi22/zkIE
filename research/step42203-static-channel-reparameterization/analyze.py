@@ -1,12 +1,22 @@
 from shared import *
 import argparse,csv,collections,gzip
+from fractions import Fraction
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--evidence',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args();a.out.mkdir(parents=True,exist_ok=True)
-    cases=json.loads((a.evidence/'fixtures/cases.json').read_text());metrics_rows=[];ranges={};channels={};case_meta=[];configrows=[];changed=collections.Counter();exact=collections.Counter()
+    cases=json.loads((a.evidence/'fixtures/cases.json').read_text());metrics_rows=[];ranges={};channels={};case_meta=[];configrows=[];feasibility=[];changed=collections.Counter();exact=collections.Counter()
     for mode in MODES[1:]:
         path=a.evidence/'configs'/f'{mode}.json';cfg=json.loads(path.read_text())
         for layer,row in enumerate(cfg['layers']):
+            if 'calibration_before' in row:
+                before=row['calibration_before']
+                for j in range(768):
+                    ql,qh=before['min'][0][j],before['max'][0][j];kl=before['min'][1][j]-row['center_q24'][j];kh=before['max'][1][j]-row['center_q24'][j]
+                    lower=max([Fraction(0)]+([Fraction(-kl,M)] if kl<0 else [])+([Fraction(kh,M-1)] if kh>0 else []))
+                    uppers=([Fraction(M,-ql)] if ql<0 else [])+([Fraction(M-1,qh)] if qh>0 else [])
+                    upper=min(uppers) if uppers else None
+                    if ql < -M or qh >= M or kl < -M or kh >= M or row['d'][j]!=1:
+                        feasibility.append(dict(mode=mode,layer=layer,head=j//64,channel=j%64,q_min=ql,q_max=qh,centered_k_min=kl,centered_k_max=kh,exact_symmetric_product=max(abs(ql),abs(qh))*max(abs(kl),abs(kh)),symmetric_possible=max(abs(ql),abs(qh))*max(abs(kl),abs(kh))<=M*M,exact_signed_scale_lower=str(lower),exact_signed_scale_upper=str(upper),continuous_signed_feasible=upper is None or lower<=upper,chosen_d=row['d'][j],scope='calibration ideal continuous interval, before quantization'))
             for j in range(768):configrows.append(dict(mode=mode,layer=layer,head=j//64,channel=j%64,center_q24=row['center_q24'][j],q_scale=row['d'][j],k_scale=1/row['d'][j],v_scale=row['e'][j],wo_scale=1/row['e'][j],config_sha=sha(path)))
     for case in cases:
         p=a.evidence/'cases'/case['name'];s=json.loads((p/'summary.json').read_text());case_meta.append(dict(case=case['name'],split=case['split'],length=case['length'],summary_sha=sha(p/'summary.json'),seconds=s['seconds']))
@@ -22,7 +32,7 @@ def main():
                 channels[key][...,0]=np.minimum(channels[key][...,0],stats[...,0]);channels[key][...,1:]=np.maximum(channels[key][...,1:],stats[...,1:])
     def write(name,rows):
         with (gzip.open(a.out/name,'wt') if name.endswith('.gz') else (a.out/name).open('w')) as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
-    write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv.gz',configrows)
+    write('calibration-feasibility.csv',feasibility);write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv.gz',configrows)
     write('stage-ranges.csv',[dict(mode=k[0],split=k[1],layer=k[2],stage=k[3],**v,signed_bits=c.bits(v['min'],v['max'])) for k,v in ranges.items()])
     crow=[]
     for (mode,split),stats in channels.items():

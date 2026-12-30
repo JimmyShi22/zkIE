@@ -99,3 +99,12 @@ would stop the experiment, not silently claim translation equivalence. All
 actual calibrated centers must pass this assertion. A dedicated synthetic test
 records this distinction. General QK candidates explicitly permit quantization
 changes and are measured separately.
+
+For exact asymmetric signed limits, the calibration report also computes rational
+D bounds: lower=max(0,-Kmin/M when negative,Kmax/(M-1) when positive),
+upper=min(M/(-Qmin) when negative,(M-1)/Qmax when positive).
+A positive continuous scale exists only when lower<=upper (with the appropriate
+zero-only exceptions). These are exact rational diagnostics before quantization,
+not replacement output contracts. They explain when even a real inverse scale
+cannot fit a pair's measured span; encoded integer results remain separately
+checked. Fraction arithmetic avoids near-boundary float comparisons in reporting.
