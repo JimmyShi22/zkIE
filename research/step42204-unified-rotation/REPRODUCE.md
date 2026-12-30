@@ -51,3 +51,10 @@ Historical entrypoints remain usable via thin imports into common. Historical
 reports retain their original commits, arrays and conclusions. No production
 Rust source is imported or modified. No new cryptographic review or proof run is
 part of this numerical experiment.
+
+After aggregation, `summarize.py --results "$EVID/aggregate"` creates compact
+review tables. `export.py --aggregate "$EVID/aggregate" --out "$EVID/public"`
+exports only CSV aggregates (deterministic gzip) and named metadata JSONs.
+`csv-manifest.json` records original and compressed hashes. Decompress with
+`gzip -dc results/ranges.csv.gz`; do not interpret gzip bytes as a new data format.
+No NPZ/NPY weights, logits or hidden tensors are exported by that command.
