@@ -43,6 +43,16 @@ def main():
                 chk=rescale_check(max(-r['min'],r['max']),r['fraction_bits']-12)
                 conversion.append(dict(case=name,layer=r['layer'],prob_bits=r['variant'],stage=r['stage'],kind='sample-only configuration diagnostic; not static premise',**chk))
         manif.append(dict(case=name,summary_sha256=sha(d/'summary.json'),old_logits_sha256=s['archive_logits_sha256'],fp32_sha256=s['fp32_logits_sha256'],token_sha256=s['tokens_sha256'],new_logits={f:sha(d/f'logits-q{f}.npy') for f in [12,13,14,15]}))
+    sample_contracts=[]
+    for key,e in sorted(extrema.items()):
+        stage=e['stage'];width={'input':25,'shared':25,'output':25,'q':29,'k':29,'v':28}.get(stage)
+        if width is not None:
+            sample_contracts.append(dict(variant=e['variant'],layer=e['layer'],stage=stage,checked_signed_bits=width,min=e['min'],max=e['max'],sample_fits=-(1<<(width-1))<=e['min'] and e['max']<(1<<(width-1)),scope='sample only'))
+        if stage.endswith('.radicand'):
+            sample_contracts.append(dict(variant=e['variant'],layer=e['layer'],stage=stage,checked_unsigned_bits=58,min=e['min'],max=e['max'],sample_fits=0<=e['min'] and e['max']<(1<<58),scope='sample only'))
+        if stage.endswith('.normalize_numerator'):assert e['min']>=-464943847 and e['max']<=464943847
+        if stage.endswith('.normalized'):assert e['min']>=-113512 and e['max']<=113511
+    dump(a.out/'sample-contracts.json',sample_contracts)
     guards=[]
     for key in sorted(set((r['layer'],r['prob_bits'],r['stage']) for r in conversion)):
         rr=[r for r in conversion if (r['layer'],r['prob_bits'],r['stage'])==key]
