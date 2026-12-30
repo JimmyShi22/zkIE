@@ -5,8 +5,16 @@ from fractions import Fraction
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--evidence',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args();a.out.mkdir(parents=True,exist_ok=True)
     cases=json.loads((a.evidence/'fixtures/cases.json').read_text());metrics_rows=[];ranges={};channels={};case_meta=[];configrows=[];feasibility=[];changed=collections.Counter();exact=collections.Counter()
+    frozen_hashes={m:sha(a.evidence/'configs'/f'{m}.json') for m in MODES[1:]}
+    assert len(cases)==429 and len({tuple(v['tokens']) for v in cases})==429
+    fresh=[v for v in cases if v['split']=='new_holdout'];old=[v for v in cases if v['split']!='new_holdout']
+    first_new={v['tokens'][0] for v in fresh};first_old={v['tokens'][0] for v in old}
+    assert len(fresh)==48 and len(first_new)==48 and first_new.isdisjoint(first_old)
+    calibration_names={v['name'] for v in cases if v['split']=='calibration'}
+    assert len(calibration_names)==24
     for mode in MODES[1:]:
         path=a.evidence/'configs'/f'{mode}.json';cfg=json.loads(path.read_text())
+        assert set(cfg['calibration_cases'])==calibration_names and cfg['cases_sha']==sha(a.evidence/'fixtures/cases.json')
         for layer,row in enumerate(cfg['layers']):
             if 'calibration_before' in row:
                 before=row['calibration_before']
@@ -20,6 +28,7 @@ def main():
             for j in range(768):configrows.append(dict(mode=mode,layer=layer,head=j//64,channel=j%64,center_q24=row['center_q24'][j],q_scale=row['d'][j],k_scale=1/row['d'][j],v_scale=row['e'][j],wo_scale=1/row['e'][j],config_sha=sha(path)))
     for case in cases:
         p=a.evidence/'cases'/case['name'];s=json.loads((p/'summary.json').read_text());case_meta.append(dict(case=case['name'],split=case['split'],length=case['length'],summary_sha=sha(p/'summary.json'),seconds=s['seconds']))
+        assert s['configs']==frozen_hashes and set(s['modes'])==set(MODES)
         for mode,result in s['modes'].items():
             for ref in ['fp32','baseline']:metrics_rows.append(dict(case=case['name'],split=case['split'],group=case['group'],length=case['length'],mode=mode,reference=ref,**result[ref]))
             changed[mode]+=sum(v['changed'] for v in result['hidden_differences']);exact[mode]+=sum(v['valid_elements'] for v in result['translation_checks'])
@@ -67,5 +76,5 @@ def main():
         b=1<<62;delta=-b-value['min'];grid=(delta+(1<<36))//(1<<37);index=max(0,grid+12*16384)
         maskrows.append(dict(mode=key[0],split=key[1],layer=key[2],c_min=value['min'],c_max=value['max'],c_contract=value['min']>=-b and value['max']<=b+(1<<55),masked_delta_max=delta,masked_grid_max=grid,masked_index_max=index,clipped_to_zero_endpoint=index==0,scope='active rows only; not inactive padding-row execution'))
     write('c-mask-diagnostics.csv',maskrows)
-    dump(a.out/'coverage.json',dict(cases=len(cases),modes=MODES,frozen_calibration_ranges_replayed_exactly=True,blocks=len(cases)*12*len(MODES),changed_hidden_elements=dict(changed),checked_translation_probability_elements=dict(exact),scope='active numeric tensors; no production padded graph or proof',quantiles='maximum of per-case quantiles, not pooled quantiles'))
+    dump(a.out/'coverage.json',dict(cases=len(cases),modes=MODES,new_first_ids=len(first_new),new_first_ids_disjoint_from_old=True,all_case_config_hashes_match_frozen=True,frozen_calibration_ranges_replayed_exactly=True,blocks=len(cases)*12*len(MODES),changed_hidden_elements=dict(changed),checked_translation_probability_elements=dict(exact),scope='active numeric tensors; no production padded graph or proof',quantiles='maximum of per-case quantiles, not pooled quantiles'))
 if __name__=='__main__':main()
