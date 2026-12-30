@@ -108,3 +108,9 @@ zero-only exceptions). These are exact rational diagnostics before quantization,
 not replacement output contracts. They explain when even a real inverse scale
 cannot fit a pair's measured span; encoded integer results remain separately
 checked. Fraction arithmetic avoids near-boundary float comparisons in reporting.
+
+The report also checks the stronger center-free interval diagnostic: a K span
+of width w needs d>=w/(2M-1), even if its center could be freely chosen. Compare
+that rational lower bound with the Q-derived upper bound. This concerns fixed
+observed upstream activations for that candidate, not every possible upstream
+reparameterization or all model inputs. It is not a global impossibility claim.
