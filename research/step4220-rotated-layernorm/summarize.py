@@ -36,7 +36,7 @@ def main():
     for mode,root,basis in [('original18',a.census,'original'),('inverse19',a.inverse,'stage dependent: original LN, rotated residual')]:
         for file in sorted(root.glob('*/census.json')):
             for row in json.loads(file.read_text())['ranges']:
-                if row['stage'].startswith(('ln1.','ln2.','final_ln.')) or row['stage']=='block.output':
+                if row['stage'].startswith(('ln1.','ln2.','final_ln.')) or row['stage'] in ['input','shared','output','block.output']:
                     historical.append(flat(dict(mode=mode,basis=basis,**row)))
     write_csv(a.out/'historical-ranges.csv',historical)
     for name in ['manifest.json','static-capacity.json','head-storage.json']:shutil.copy2(a.evidence/'full'/name,a.out/name)

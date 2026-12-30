@@ -48,3 +48,7 @@ paths, bytes and SHA256. Internal evidence retains per-case tensors/census,
 original command wrappers, successful/failed logs and all source pins. Historical
 `.18/.19` evidence remains untouched. No new proof, security review, production
 port validation or formally certified transformed model is claimed.
+
+The final supplemental capacity pass uses the existing symmetric normalization
+tolerance (τ=4+T); it is not a rerun or change of full-model inference. Original
+compute-row-sum bounds remain in their initial files for transparent comparison.
