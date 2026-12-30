@@ -9,7 +9,7 @@ def main():
     for p in sorted(a.aggregate.iterdir()):
         if p.suffix=='.csv':
             dest=a.out/(p.name+'.gz');dest.write_bytes(gzip.compress(p.read_bytes(),compresslevel=9,mtime=0));raw[p.name]=dict(sha256=digest(p),bytes=p.stat().st_size,compressed_sha256=digest(dest))
-        elif p.name in ['completion.json','capacity-manifest.json','shared-head-static.json','review-summary.json']:
+        elif p.name in ['completion.json','capacity-manifest.json','shared-head-static.json','review-summary.json','head-timing-summary.json']:
             shutil.copyfile(p,a.out/p.name)
     (a.out/'csv-manifest.json').write_text(json.dumps(raw,indent=2)+'\n')
 if __name__=='__main__':main()

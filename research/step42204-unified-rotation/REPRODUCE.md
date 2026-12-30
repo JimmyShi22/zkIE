@@ -58,3 +58,12 @@ exports only CSV aggregates (deterministic gzip) and named metadata JSONs.
 `csv-manifest.json` records original and compressed hashes. Decompress with
 `gzip -dc results/ranges.csv.gz`; do not interpret gzip bytes as a new data format.
 No NPZ/NPY weights, logits or hidden tensors are exported by that command.
+
+Optional measured head cost, after all cases exist (one CPU, no new model run):
+```sh
+taskset -c 0 "$PY" "$STAGE/head_benchmark.py" --configs "$EVID/configs" \
+  --cases "$EVID/cases" --fixtures "$FIX" --out "$EVID/aggregate"
+```
+Five predefined saved cases × three rotated modes × seven interleaved repeats,
+one warmup per mode/case. Every output equals its saved logits exactly. Affine and
+vocabulary timings are nested within the tied total, never added twice.
