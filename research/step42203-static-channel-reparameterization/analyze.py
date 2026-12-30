@@ -30,6 +30,12 @@ def main():
             if key not in channels:channels[key]=stats.copy()
             else:
                 channels[key][...,0]=np.minimum(channels[key][...,0],stats[...,0]);channels[key][...,1:]=np.maximum(channels[key][...,1:],stats[...,1:])
+    for mode in MODES[1:]:
+        frozen=json.loads((a.evidence/'configs'/f'{mode}.json').read_text())
+        for layer,row in enumerate(frozen['layers']):
+            replay=channels[(mode,'calibration')][layer]
+            assert np.array_equal(replay[...,0],np.asarray(row['calibration_after']['min'])), 'frozen calibration replay minimum'
+            assert np.array_equal(replay[...,1],np.asarray(row['calibration_after']['max'])), 'frozen calibration replay maximum'
     def write(name,rows):
         with (gzip.open(a.out/name,'wt') if name.endswith('.gz') else (a.out/name).open('w')) as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
     write('calibration-feasibility.csv',feasibility);write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv.gz',configrows)
@@ -61,5 +67,5 @@ def main():
         b=1<<62;delta=-b-value['min'];grid=(delta+(1<<36))//(1<<37);index=max(0,grid+12*16384)
         maskrows.append(dict(mode=key[0],split=key[1],layer=key[2],c_min=value['min'],c_max=value['max'],c_contract=value['min']>=-b and value['max']<=b+(1<<55),masked_delta_max=delta,masked_grid_max=grid,masked_index_max=index,clipped_to_zero_endpoint=index==0,scope='active rows only; not inactive padding-row execution'))
     write('c-mask-diagnostics.csv',maskrows)
-    dump(a.out/'coverage.json',dict(cases=len(cases),modes=MODES,blocks=len(cases)*12*len(MODES),changed_hidden_elements=dict(changed),checked_translation_probability_elements=dict(exact),scope='active numeric tensors; no production padded graph or proof',quantiles='maximum of per-case quantiles, not pooled quantiles'))
+    dump(a.out/'coverage.json',dict(cases=len(cases),modes=MODES,frozen_calibration_ranges_replayed_exactly=True,blocks=len(cases)*12*len(MODES),changed_hidden_elements=dict(changed),checked_translation_probability_elements=dict(exact),scope='active numeric tensors; no production padded graph or proof',quantiles='maximum of per-case quantiles, not pooled quantiles'))
 if __name__=='__main__':main()
