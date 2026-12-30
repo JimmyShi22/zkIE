@@ -21,8 +21,8 @@ def main():
             else:
                 channels[key][...,0]=np.minimum(channels[key][...,0],stats[...,0]);channels[key][...,1:]=np.maximum(channels[key][...,1:],stats[...,1:])
     def write(name,rows):
-        with (a.out/name).open('w') as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
-    write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv',configrows)
+        with (gzip.open(a.out/name,'wt') if name.endswith('.gz') else (a.out/name).open('w')) as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
+    write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv.gz',configrows)
     write('stage-ranges.csv',[dict(mode=k[0],split=k[1],layer=k[2],stage=k[3],**v,signed_bits=c.bits(v['min'],v['max'])) for k,v in ranges.items()])
     crow=[]
     for (mode,split),stats in channels.items():
@@ -31,7 +31,7 @@ def main():
                 limit=M if kind<2 else VM
                 for j in range(768):
                     lo,hi,p99,p999,p9999=stats[layer,kind,j];crow.append(dict(mode=mode,split=split,layer=layer,kind=name,head=j//64,channel=j%64,min=int(lo),max=int(hi),bits=c.bits(lo,hi),contract_fits=bool(lo>=-limit and hi<limit),max_case_p99=p99,max_case_p999=p999,max_case_p9999=p9999))
-    write('channel-ranges.csv',crow)
+    write('channel-ranges.csv.gz',crow)
     summary=[]
     for mode in MODES:
         for split in ['calibration','old_holdout','new_holdout']:
@@ -45,5 +45,11 @@ def main():
             for kind in ['q','k','v']:
                 r=[v for v in crow if v['mode']==mode and v['split']==split and v['kind']==kind];contracts.append(dict(mode=mode,split=split,kind=kind,violating_layer_channels=sum(not v['contract_fits'] for v in r),max_bits=max(v['bits'] for v in r),min=min(v['min'] for v in r),max=max(v['max'] for v in r)))
     write('contract-summary.csv',contracts)
+    maskrows=[]
+    for key,value in ranges.items():
+        if key[3]!='softmax.c':continue
+        b=1<<62;delta=-b-value['min'];grid=(delta+(1<<36))//(1<<37);index=max(0,grid+12*16384)
+        maskrows.append(dict(mode=key[0],split=key[1],layer=key[2],c_min=value['min'],c_max=value['max'],c_contract=value['min']>=-b and value['max']<=b+(1<<55),masked_delta_max=delta,masked_grid_max=grid,masked_index_max=index,clipped_to_zero_endpoint=index==0,scope='active rows only; not inactive padding-row execution'))
+    write('c-mask-diagnostics.csv',maskrows)
     dump(a.out/'coverage.json',dict(cases=len(cases),modes=MODES,blocks=len(cases)*12*len(MODES),changed_hidden_elements=dict(changed),checked_translation_probability_elements=dict(exact),scope='active numeric tensors; no production padded graph or proof',quantiles='maximum of per-case quantiles, not pooled quantiles'))
 if __name__=='__main__':main()

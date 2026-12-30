@@ -30,4 +30,15 @@ class Tests(unittest.TestCase):
     def test_vo_only_necessary_channels(self):
         lo=np.full((3,768),-100);hi=-lo;hi[2,7]=VM
         cfg=choose(lo,hi,'qk_vo');self.assertEqual(cfg['e'][7],.5);self.assertEqual(sum(v!=1 for v in cfg['e']),1)
+    def test_bias_rne_ties_are_not_arbitrary_integer_translation(self):
+        # Exact K-only encoding must check the post-quantization bias lattice.
+        self.assertEqual(int(c.quantize(np.array([.5/4096]))[0]),0)
+        self.assertEqual(int(c.quantize(np.array([-.5/4096]))[0]),0)
+        self.assertNotEqual(int(c.quantize(np.array([.5/4096-1/4096]))[0]),-1)
+    def test_real_inverse_algebra(self):
+        rng=np.random.default_rng(42203);q=rng.normal(size=(3,64));k=rng.normal(size=(5,64));v=rng.normal(size=(5,64));w=rng.normal(size=(64,7));center=rng.normal(size=64)
+        d=2.**rng.integers(-2,3,size=64);e=2.**rng.integers(-2,3,size=64)
+        np.testing.assert_allclose((q*d)@((k-center)/d).T,q@k.T-(q@center)[:,None],rtol=1e-13,atol=1e-13)
+        p=rng.random(size=(3,5));p/=p.sum(1)[:,None]
+        np.testing.assert_allclose((p@(v*e))@(w/e[:,None]),(p@v)@w,rtol=1e-13,atol=1e-13)
 if __name__=='__main__':unittest.main()

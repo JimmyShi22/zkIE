@@ -497,3 +497,8 @@ Step 4.2.20.2 numerical-only unrotated residual experiments live in
 pinned historical fixtures. Instance candidates and conditional capacity analysis
 are not imported by production models, graph operators or proof code. Sample
 widths and estimated range storage are not accepted numeric contracts.
+
+Step4.2.20.3 static channel reparameterization is isolated in
+`research/step42203-static-channel-reparameterization/`. It freezes calibration
+parameters before held-out numeric evaluation and reuses shared wide kernels.
+No production config, runtime Scaling node, proof or certified range is added.

@@ -74,3 +74,28 @@ C candidate/sentinel, Context and projection separately. A sufficient interval
 failure is not an impossibility theorem. Conversely, a successful sample cannot
 supply a missing authenticated input contract. No runtime scaling node, witness,
 PCS or proof-cost measurement is introduced.
+
+## Padded/fixed sentinel distinction
+
+For B=2^62, the old fixed masked Score is -B. On an effective row its masked
+Delta is -B-C, not a translation-invariant value. Its converted grid must map
+to the zero tail for reuse of the former masked-table representation. The
+postprocessor computes this condition from every recorded C minimum using the
+same integer half-offset rule, alongside C in[-B,B+2^55]. Numerical future
+probabilities are independently zero by the active causal loop; a successful
+masked-tail diagnostic is not a compiled padding test. Completely inactive
+rows are not evaluated by this numeric runner and remain unverified here.
+
+Calibration feasibility diagnostics contain continuous floating balancing
+scales. The independent report recomputes a*b<=M^2 using exact Python integers,
+and labels all general-real scaled endpoints as floating diagnostics. Actual
+integer encoded Q/K ranges are always measured after quantization. Static
+capacity tables do not rely on these floating feasibility flags.
+
+RNE bias tie caveat: RNE(x-n)=RNE(x)-n does not hold for every odd integer n at
+exact half ties. The K-only encoder asserts exact equality of the resulting
+Q12 bias with the intended old integer bias minus c/4096. An unsupported tie
+would stop the experiment, not silently claim translation equivalence. All
+actual calibrated centers must pass this assertion. A dedicated synthetic test
+records this distinction. General QK candidates explicitly permit quantization
+changes and are measured separately.
