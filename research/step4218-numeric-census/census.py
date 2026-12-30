@@ -36,7 +36,11 @@ def errors(x):
                 rmse=float(np.sqrt(np.mean(x*x))))
 
 
-from common.gpt2 import quantize
+from common.gpt2 import quantize as _quantize
+
+def quantize(x,f=12):
+    """Historical keyword-compatible entry into the checked shared encoder."""
+    return _quantize(x,f)
 
 
 class Observer:

@@ -32,6 +32,24 @@ class RotationTests(unittest.TestCase):
         x=np.zeros((1,768),dtype=object);x[0,0]=2**90
         self.assertFalse(np.any(zero_rms(x)));x[0,1]=-2**70
         self.assertFalse(np.any(zero_rms(x)))
+    def test_static_energy_bound(self):
+        from capacity import energy_columns,T,rescale_abs
+        rng=np.random.default_rng(42)
+        w=rng.integers(-200,201,size=(768,9),dtype=np.int64)
+        b=rng.integers(-10000,10001,size=9,dtype=np.int64)
+        bound=energy_columns(w,b)
+        for scale in [0,1,1<<20,1<<30]:
+            z=rng.integers(-max(scale,1),max(scale,1)+1,size=(3,768)).astype(object);z[:,0]=0
+            l=zero_rms(z);actual=c.add(c.matmul(l,w),b)
+            self.assertTrue(np.all(abs(actual)<=bound))
+        for s in [0,12,39]:
+            for a in [0,1,(1<<60)-1]:
+                self.assertGreaterEqual(rescale_abs(a,s),abs(int(c.rescale(np.array([-a],dtype=object),s)[0])))
+    def test_final_shared_float_identity(self):
+        rng=np.random.default_rng(91);r=rotate(np.eye(768));g=rng.normal(size=768);b=rng.normal(size=768);e=rng.normal(size=(7,768));l=rng.normal(size=(2,768));l[:,0]=0
+        expected=((l@r.T)*g+b)@e.T
+        shared=(l@(r.T@(g[:,None]*r))+b@r)@(e@r).T
+        np.testing.assert_allclose(shared,expected,rtol=1e-12,atol=1e-12)
     def test_fixed_shards_and_metric(self):
         cs=[{'tokens':[0]*n} for n in [13,16,64,512,1024]]
         sh=balanced_shards(cs,4);self.assertEqual(sorted(sum(sh,[])),list(range(5)))

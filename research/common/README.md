@@ -21,3 +21,17 @@ The Softmax research helper infers its output fraction bits from the table's
 exact value at zero (a power of two). This supports directly quantized output
 precision experiments while preserving the historical Q15 result. It does not
 change any production precision or formally extend accepted node contracts.
+
+Shared numeric modules (Research only):
+- `gpt2.py`: pinned original checkpoint parameters and FP reference capture.
+- `block.py`: wide integer Block composition, configurable research normalizer.
+- `rotated.py`, `orthogonal.py`: native768 orthogonal transforms, zero-channel
+  normalization, once-quantized head fusion; not production operator contracts.
+- `dataset.py`: fixed IDs/splits, checksums and deterministic balanced sharding.
+- `metrics.py`, `ranges.py`: error/probability metrics, exact extrema and explicitly
+  sample-only quantiles. Max-of-case quantiles are not pooled quantiles.
+
+Historical .18/.19/.20/.20.2 paths retain thin imports where implementation moved.
+New experiments import these modules directly, without loading old experiment
+scripts through nested importlib calls. Research-only normalizer injection does
+not alter the default original-integer path; archived output equality is checked.
