@@ -112,6 +112,12 @@ def softmax(score, table, observe=lambda *args: None):
     hcount, length, _ = score.shape
     clip = len(table)-1
     assert clip % (1 << 14) == 0 and int(table[0]) == 0
+    # The zero-input table value defines the research instance's probability
+    # scale. Q15 remains exactly the historical path; lower-precision studies
+    # generate tables directly, never downscale an already rounded Q15 table.
+    target = int(table[-1])
+    assert target > 0 and target & (target - 1) == 0
+    output_bits = target.bit_length() - 1
     p = np.zeros(score.shape, dtype=np.int64)
     cs = np.empty((hcount,length), dtype=object)
     delta_min, delta_max = None, None
@@ -126,10 +132,10 @@ def softmax(score, table, observe=lambda *args: None):
                 index = rescale(delta,37)
                 assert int(index.max()) <= 0
                 return table[np.asarray(np.maximum(index+clip,0),dtype=np.int64)]
-            assert int(at(hi).sum()) <= 32768
+            assert int(at(hi).sum()) <= target
             while lo < hi:
                 mid = (lo+hi)//2
-                if int(at(mid).sum()) <= 32768: hi = mid
+                if int(at(mid).sum()) <= target: hi = mid
                 else: lo = mid+1
             cs[h,row] = mx + lo*(1 << 37)
             p[h,row,:row+1] = at(lo)
@@ -138,7 +144,7 @@ def softmax(score, table, observe=lambda *args: None):
             delta_min = dmin if delta_min is None else min(delta_min,dmin)
             delta_max = dmax if delta_max is None else max(delta_max,dmax)
     observe('softmax.c', compact(cs), 51)
-    observe('softmax.row_sum', p.sum(axis=-1), 15)
+    observe('softmax.row_sum', p.sum(axis=-1), output_bits)
     # Full valid delta/grid/tail statistics are emitted head by head to avoid
     # keeping additional dense square tensors alive.
     for h in range(hcount):
