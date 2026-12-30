@@ -76,5 +76,5 @@ def main():
     dump(a.out/'coverage.json',dict(cases=len(cases),blocks=12*len(cases),active_tokens=sum(len(x['tokens']) for x in cases),extra_final_block_variants=3*len(cases),
         old_hidden_elements=sum(c['checked_hidden_elements'] for c in checks),normalization_budget_checked=True,baseline_reused=sum(bool(json.loads((a.evidence/'final-cases'/v['name']/'summary.json').read_text())['baseline_reused_from']) for v in cases),residual_equality_elements=2*(sum(c['checked_hidden_elements'] for c in checks)+3*sum(len(x['tokens'])*768 for x in cases)),
         range_rows=len(allranges),final_vocab_comparisons=len(metricrows),source=sha(Path(__file__)),all_exact_checks=True,token0_exact_across_four_precisions=True,
-        note='case quantiles are exact for each tensor; maxima of case quantiles are not pooled quantiles; no padded proof/model run'))
+        note='case quantiles use all elements with float64 interpolation/display; maxima of case quantiles are not pooled quantiles; no padded proof/model run'))
 if __name__=='__main__':main()

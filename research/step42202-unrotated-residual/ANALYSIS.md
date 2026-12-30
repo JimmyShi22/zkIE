@@ -193,3 +193,13 @@ reducing the precision of the large negative token0 Projection need not itself
 introduce a numerical error at that position. Later rows have multiple valid
 probabilities and can change. The postprocessor checks this invariant for all381
 saved final-block rows; last-effective-token logits remain a separate comparison.
+
+
+### Statistical representation
+
+Recorded min/max and signed widths are exact Python integers. Quantiles inspect
+all elements but use float64 conversion/interpolation for reporting, so very
+large Q51 integer quantiles are rounded display values. They are not used in
+capacity derivations. Aggregated maxima of per-case quantiles are explicitly
+labelled and are not pooled population quantiles. Logit metrics compare the same
+last effective position and fixed native FP32 vocabulary vector.
