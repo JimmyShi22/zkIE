@@ -90,7 +90,7 @@ report.
 
 - [Step4.2.20.3 static channel reparameterization](step42203-static-channel-reparameterization/REPORT.md): unrotated Q12 numerical calibration/held-out study; K bias centering, inverse QK and VO static parameter transforms. No production adoption or proofs.
 
-- [Step4.2.20.4 unified orthogonal rotation](step42204-unified-rotation/PLAN.md):
+- [Step4.2.20.4 unified orthogonal rotation](step42204-unified-rotation/REPORT.md):
   fixed R1 residual basis plus head-local R2 QK / R3 VO; four-mode full-model
   numeric comparison, shared WTE and separate static-capacity analysis. Research
   only; no production contract or proof changes.
