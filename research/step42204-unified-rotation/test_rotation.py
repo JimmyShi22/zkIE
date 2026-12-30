@@ -50,6 +50,23 @@ class RotationTests(unittest.TestCase):
         expected=((l@r.T)*g+b)@e.T
         shared=(l@(r.T@(g[:,None]*r))+b@r)@(e@r).T
         np.testing.assert_allclose(shared,expected,rtol=1e-12,atol=1e-12)
+    def test_frozen_dataset_rejects_invalid(self):
+        import tempfile,json
+        from common.dataset import load_cases
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'cases.json';valid=dict(tokens=[1],split='old_holdout')
+            for rows in [[valid,valid],[dict(tokens=[50257],split='new_holdout')],[dict(tokens=[],split='calibration')],[dict(tokens=[2],split='unknown')]]:
+                p.write_text(json.dumps(rows))
+                with self.assertRaises(AssertionError):load_cases(p)
+    def test_aggregate_export_roundtrip(self):
+        import tempfile,subprocess,gzip,json,hashlib
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);source=root/'aggregate';source.mkdir();out=root/'public'
+            raw=b'kind,value\nknown,123\n';(source/'a.csv').write_bytes(raw);(source/'private.npy').write_bytes(b'not public')
+            subprocess.run([sys.executable,str(Path(__file__).with_name('export.py')),'--aggregate',str(source),'--out',str(out)],check=True)
+            self.assertEqual(gzip.decompress((out/'a.csv.gz').read_bytes()),raw)
+            self.assertFalse((out/'private.npy').exists())
+            self.assertEqual(json.loads((out/'csv-manifest.json').read_text())['a.csv']['sha256'],hashlib.sha256(raw).hexdigest())
     def test_fixed_shards_and_metric(self):
         cs=[{'tokens':[0]*n} for n in [13,16,64,512,1024]]
         sh=balanced_shards(cs,4);self.assertEqual(sorted(sum(sh,[])),list(range(5)))

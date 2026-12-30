@@ -1,6 +1,6 @@
 """Aggregate frozen case evidence; quantiles retain their per-case meaning."""
 from rotation import *
-from common.dataset import dump,load_cases
+from common.dataset import dump,load_cases,token_sha
 from common.gpt2 import sha
 import argparse,csv,collections
 
@@ -11,9 +11,9 @@ def csv_write(path,rows):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--cases',type=Path,required=True);ap.add_argument('--fixtures',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args();a.out.mkdir(parents=True,exist_ok=True)
-    fixtures=load_cases(a.fixtures/'cases.json');metrics=[];ranges={};layers=[];audits=[];channels={};manifest=[];contracts=[]
+    fixtures=load_cases(a.fixtures/'cases.json');metrics=[];ranges={};layers=[];audits=[];channels={};manifest=[];contracts=[];config_hashes=set()
     for case in fixtures:
-        folder=a.cases/case['name'];p=folder/'summary.json';d=json.loads(p.read_text());assert d['case']==case['name'];manifest.append(dict(case=case['name'],summary_sha=sha(p),seconds=d['seconds']))
+        folder=a.cases/case['name'];p=folder/'summary.json';d=json.loads(p.read_text());assert d['case']==case['name'];assert d['length']==len(case['tokens']) and d['split']==case['split'] and d['token_sha']==token_sha(case['tokens']);config_hashes.add(d['config_manifest_sha']);manifest.append(dict(case=case['name'],summary_sha=sha(p),seconds=d['seconds']))
         for mode,r in d['modes'].items():
             for ref in ['fp32','baseline','fused_fp32','fused_baseline','fused_vs_tied']:
                 m=r[ref];metrics.append(dict(case=case['name'],split=case['split'],group=case['group'],length=len(case['tokens']),mode=mode,reference=ref,**{k:m[k] for k in ['mae','rmse','signed_mean','centered_rmse','max','p99','p999','probability_tv','top1_agrees']},top10_overlap=m['topk_overlap']['10']))
@@ -53,7 +53,8 @@ def main():
                 for k in ['mae','rmse','signed_mean','centered_rmse','probability_tv','top1_agrees','top10_overlap']:v['mean_case_'+k]=float(np.mean([r[k] for r in rows]))
                 v['max_error']=max(r['max'] for r in rows);totals.append(v)
     csv_write(a.out/'metrics.csv',totals)
-    dump(a.out/'completion.json',dict(cases=len(fixtures),modes=MODES,source_sha=__import__('subprocess').check_output(['git','rev-parse','HEAD'],text=True).strip(),fixtures_sha=sha(a.fixtures/'cases.json'),quantile_note='max of per-case quantiles, not pooled token quantiles',metrics_note='case-weighted averages, not pooled RMSE',files={p.name:sha(p) for p in a.out.glob('*.csv')}))
+    assert len(config_hashes)==1, 'mixed frozen configurations'
+    dump(a.out/'completion.json',dict(config_manifest_sha=next(iter(config_hashes)),cases=len(fixtures),modes=MODES,source_sha=__import__('subprocess').check_output(['git','rev-parse','HEAD'],text=True).strip(),fixtures_sha=sha(a.fixtures/'cases.json'),quantile_note='max of per-case quantiles, not pooled token quantiles',metrics_note='case-weighted averages, not pooled RMSE',files={p.name:sha(p) for p in a.out.glob('*.csv')}))
 if __name__=='__main__':
     import json
     main()
