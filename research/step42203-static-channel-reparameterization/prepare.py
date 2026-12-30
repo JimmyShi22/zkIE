@@ -7,7 +7,9 @@ def main():
     tok=AutoTokenizer.from_pretrained(a.snapshot,local_files_only=True);old=json.loads(a.old.read_text())
     calibration={f'{g}-{i:03}' for g in ['prose','code','numbers','multilingual','random','repeated'] for i in [2,5,43,46]}
     assert len(calibration)==24 and calibration.issubset({v['name'] for v in old})
-    for case in old:case['split']='calibration' if case['name'] in calibration else 'old_holdout'
+    for case in old:
+        case['length']=len(case['tokens'])
+        case['split']='calibration' if case['name'] in calibration else 'old_holdout'
     rng=random.Random(4220307);seen={tuple(x['tokens']) for x in old};new=[]
     for g in ['prose','code','numbers','multilingual','random','repeated']:
         for i,n in enumerate([13,16,60,64,127,500,512,1024]):

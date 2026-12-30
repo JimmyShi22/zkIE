@@ -1,0 +1,49 @@
+from shared import *
+import argparse,csv,collections,gzip
+
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument('--evidence',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args();a.out.mkdir(parents=True,exist_ok=True)
+    cases=json.loads((a.evidence/'fixtures/cases.json').read_text());metrics_rows=[];ranges={};channels={};case_meta=[];configrows=[];changed=collections.Counter();exact=collections.Counter()
+    for mode in MODES[1:]:
+        path=a.evidence/'configs'/f'{mode}.json';cfg=json.loads(path.read_text())
+        for layer,row in enumerate(cfg['layers']):
+            for j in range(768):configrows.append(dict(mode=mode,layer=layer,head=j//64,channel=j%64,center_q24=row['center_q24'][j],q_scale=row['d'][j],k_scale=1/row['d'][j],v_scale=row['e'][j],wo_scale=1/row['e'][j],config_sha=sha(path)))
+    for case in cases:
+        p=a.evidence/'cases'/case['name'];s=json.loads((p/'summary.json').read_text());case_meta.append(dict(case=case['name'],split=case['split'],length=case['length'],summary_sha=sha(p/'summary.json'),seconds=s['seconds']))
+        for mode,result in s['modes'].items():
+            for ref in ['fp32','baseline']:metrics_rows.append(dict(case=case['name'],split=case['split'],group=case['group'],length=case['length'],mode=mode,reference=ref,**result[ref]))
+            changed[mode]+=sum(v['changed'] for v in result['hidden_differences']);exact[mode]+=sum(v['valid_elements'] for v in result['translation_checks'])
+            for r in result['ranges']:
+                key=(mode,case['split'],r['layer'],r['stage']);v=ranges.setdefault(key,dict(min=r['min'],max=r['max'],fraction_bits=r['fraction_bits'],cases=0,beyond_center=0))
+                v['min']=min(v['min'],r['min']);v['max']=max(v['max'],r['max']);v['cases']+=1;v['beyond_center']+=r['beyond_center']
+            stats=np.load(p/(mode+'-channels.npz'))['stats'];key=(mode,case['split'])
+            if key not in channels:channels[key]=stats.copy()
+            else:
+                channels[key][...,0]=np.minimum(channels[key][...,0],stats[...,0]);channels[key][...,1:]=np.maximum(channels[key][...,1:],stats[...,1:])
+    def write(name,rows):
+        with (a.out/name).open('w') as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
+    write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv',configrows)
+    write('stage-ranges.csv',[dict(mode=k[0],split=k[1],layer=k[2],stage=k[3],**v,signed_bits=c.bits(v['min'],v['max'])) for k,v in ranges.items()])
+    crow=[]
+    for (mode,split),stats in channels.items():
+        for layer in range(12):
+            for kind,name in enumerate(['q','k','v']):
+                limit=M if kind<2 else VM
+                for j in range(768):
+                    lo,hi,p99,p999,p9999=stats[layer,kind,j];crow.append(dict(mode=mode,split=split,layer=layer,kind=name,head=j//64,channel=j%64,min=int(lo),max=int(hi),bits=c.bits(lo,hi),contract_fits=bool(lo>=-limit and hi<limit),max_case_p99=p99,max_case_p999=p999,max_case_p9999=p9999))
+    write('channel-ranges.csv',crow)
+    summary=[]
+    for mode in MODES:
+        for split in ['calibration','old_holdout','new_holdout']:
+            for ref in ['fp32','baseline']:
+                r=[v for v in metrics_rows if v['mode']==mode and v['split']==split and v['reference']==ref]
+                summary.append(dict(mode=mode,split=split,reference=ref,cases=len(r),**{k:float(np.mean([v[k] for v in r])) for k in ['mae','rmse','signed_mean','centered_rmse','probability_tv','top5','top10','top50']},top1_matches=sum(v['top1_agrees'] for v in r),max_error=max(v['max'] for v in r)))
+    write('metric-summary.csv',summary)
+    contracts=[]
+    for mode in MODES:
+        for split in ['calibration','old_holdout','new_holdout']:
+            for kind in ['q','k','v']:
+                r=[v for v in crow if v['mode']==mode and v['split']==split and v['kind']==kind];contracts.append(dict(mode=mode,split=split,kind=kind,violating_layer_channels=sum(not v['contract_fits'] for v in r),max_bits=max(v['bits'] for v in r),min=min(v['min'] for v in r),max=max(v['max'] for v in r)))
+    write('contract-summary.csv',contracts)
+    dump(a.out/'coverage.json',dict(cases=len(cases),modes=MODES,blocks=len(cases)*12*len(MODES),changed_hidden_elements=dict(changed),checked_translation_probability_elements=dict(exact),scope='active numeric tensors; no production padded graph or proof',quantiles='maximum of per-case quantiles, not pooled quantiles'))
+if __name__=='__main__':main()
