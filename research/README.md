@@ -76,3 +76,8 @@ report.
 - [Shared offline utilities](common/README.md) and [current test entry-point map](step4219-architecture-numeric/REPRODUCE.md).
 
 - [Step 4.2.19.2 full-model numeric rotation research](step4219-numeric/REPORT.md): native 768-dimensional rotation, complete numeric control and residual ordering; no production adoption.
+
+- [Step 4.2.20 rotated normalization](step4220-rotated-layernorm/REPORT.md):
+  nine fixed full-model numerical cases, zero-channel RMS/static fusion without
+  runtime inverse LN, fused versus physically shared WTE, observed/static ranges;
+  Research only, no production adoption or new proof.

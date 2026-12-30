@@ -473,3 +473,11 @@ Shared independent numeric and benchmark launch utilities live in
 source pins; current compatibility imports and the Step 4.2.19 entry-point map
 explain relocation without rewriting old evidence. Reduced POC models remain
 small Engine/Graph regression cases, not alternate production GPT-2 APIs.
+
+### Isolated rotated-normalization numerical research
+
+`research/step4220-rotated-layernorm/` reuses `research/common/numeric.py` and
+archived .18/.19 fixtures for zero-channel RMS and original-float parameter fusion.
+It is not a production OpNode or configuration. Native768 basis, integer changes,
+conditional capacity and physical WTE-sharing tradeoffs are documented there;
+none changes the approved single-Block graph, formats or port contracts.

@@ -32,3 +32,12 @@ Local analysis and independent research tasks may proceed concurrently; measured
 candidate comparisons use recorded, fair single-thread settings. No existing
 production or historical research output is overwritten. Engineering/numeric
 checks do not replace the separate pending human binding Review.
+
+## Completed numerical work
+
+All six work items have research evidence in REPORT.md: nine fixed cases/108
+Blocks, both final-head candidates, 22 unit/boundary tests, actual array/storage
+and head timings, observed ranges plus conditional static bounds. Formal
+production range adaptation and proofs remain explicitly outside this phase.
+Full inference source is6e55b738; final postprocessing/tests518070ff. Native push,
+PR description and manager release are tracked in CLOSURE.md.
