@@ -114,3 +114,32 @@ of width w needs d>=w/(2M-1), even if its center could be freely chosen. Compare
 that rational lower bound with the Q-derived upper bound. This concerns fixed
 observed upstream activations for that candidate, not every possible upstream
 reparameterization or all model inputs. It is not a global impossibility claim.
+
+## Existing bias representation inspected
+
+`models/gpt2-124m-block/src/model/qkv.rs::new_with_output_fraction` accepts
+Q12 bias integers, aligns them with a checked multiplication by
+`2^(output_fraction_bits-12)`, and derives the static Linear bias Range from the
+actual aligned values. The inspected natural Q24 path therefore requires the
+4096 lattice used here; there is no newly introduced fractional precision.
+`linear::new` / static-column bounds still require capacity checks. The research
+encoding table reports actual QKV bias and weight widths after each transform;
+representability is not a claim that a complete transformed Model constructor
+or all consumer ranges pass. Production remains untouched.
+
+The VO table separately compares `Round(2*W_float*4096)` with
+`2*Round(W_float*4096)`. These need not agree. Halving V and doubling a float WO
+row before quantization preserves a real identity, not necessarily the old
+integer arrays; exactness flags and changed-entry counts distinguish this.
+
+The active-row production C search was also inspected in
+`causal_softmax/compute.rs::compute_with_length`: it uses `max + offset*step`
+and the first offset with row sum<=target, as the reference does. Production
+uses the clip magnitude12 as its search upper endpoint; the historical numeric
+reference uses16. At offset12 every valid score is<=max, so every lookup is the
+zero endpoint. Monotonicity therefore gives the same first feasible offset in
+both searches. The conservative2^55 C margin used in the report remains the
+existing contract, not a claim that the full16 search endpoint is necessary.
+`numeric-contracts.csv.gz` checks saved per-row-sum extrema against the existing
+recommended tolerance ceil(2*2^Fout/2^14)+bucket, plus observed Score/C bounds and
+valid-delta nonpositivity. It is a numerical audit, not a proof-path execution.

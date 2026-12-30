@@ -4,7 +4,7 @@ from fractions import Fraction
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--evidence',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args();a.out.mkdir(parents=True,exist_ok=True)
-    cases=json.loads((a.evidence/'fixtures/cases.json').read_text());metrics_rows=[];ranges={};channels={};case_meta=[];configrows=[];feasibility=[];changed=collections.Counter();exact=collections.Counter()
+    cases=json.loads((a.evidence/'fixtures/cases.json').read_text());metrics_rows=[];ranges={};channels={};case_meta=[];configrows=[];feasibility=[];numeric_contracts=[];changed=collections.Counter();exact=collections.Counter()
     frozen_hashes={m:sha(a.evidence/'configs'/f'{m}.json') for m in MODES[1:]}
     assert len(cases)==429 and len({tuple(v['tokens']) for v in cases})==429
     fresh=[v for v in cases if v['split']=='new_holdout'];old=[v for v in cases if v['split']!='new_holdout']
@@ -32,6 +32,13 @@ def main():
         for mode,result in s['modes'].items():
             for ref in ['fp32','baseline']:metrics_rows.append(dict(case=case['name'],split=case['split'],group=case['group'],length=case['length'],mode=mode,reference=ref,**result[ref]))
             changed[mode]+=sum(v['changed'] for v in result['hidden_differences']);exact[mode]+=sum(v['valid_elements'] for v in result['translation_checks'])
+            bucket=next(b for b in [16,64,512,1024] if b>=case['length'])
+            by_layer={layer:{r['stage']:r for r in result['ranges'] if r['layer']==layer} for layer in range(12)}
+            for layer,stages in by_layer.items():
+                row=stages['softmax.row_sum'];target=1<<row['fraction_bits'];tau=(2*target+(1<<14)-1)//(1<<14)+bucket
+                score=stages['score'];cc=stages['softmax.c'];b=1<<62
+                delta_max=max(v['max'] for k,v in stages.items() if k.startswith('softmax.delta.head'))
+                numeric_contracts.append(dict(case=case['name'],split=case['split'],mode=mode,layer=layer,bucket=bucket,probability_bits=row['fraction_bits'],row_sum_min=row['min'],row_sum_max=row['max'],normalization_tolerance=tau,normalization_fits=row['min']>=target-tau and row['max']<=target,score_min=score['min'],score_max=score['max'],score_contract=score['min']>=-b and score['max']<=b,c_min=cc['min'],c_max=cc['max'],c_contract=cc['min']>=-b and cc['max']<=b+(1<<55),valid_delta_max=delta_max,delta_nonpositive=delta_max<=0))
             for r in result['ranges']:
                 key=(mode,case['split'],r['layer'],r['stage']);v=ranges.setdefault(key,dict(min=r['min'],max=r['max'],fraction_bits=r['fraction_bits'],cases=0,beyond_center=0))
                 v['min']=min(v['min'],r['min']);v['max']=max(v['max'],r['max']);v['cases']+=1;v['beyond_center']+=r['beyond_center']
@@ -47,6 +54,7 @@ def main():
             assert np.array_equal(replay[...,1],np.asarray(row['calibration_after']['max'])), 'frozen calibration replay maximum'
     def write(name,rows):
         with (gzip.open(a.out/name,'wt') if name.endswith('.gz') else (a.out/name).open('w')) as f:w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator='\n');w.writeheader();w.writerows(rows)
+    write('numeric-contracts.csv.gz',numeric_contracts)
     write('calibration-feasibility.csv',feasibility);write('case-metrics.csv',metrics_rows);write('case-manifest.csv',case_meta);write('config-channels.csv.gz',configrows)
     write('stage-ranges.csv',[dict(mode=k[0],split=k[1],layer=k[2],stage=k[3],**v,maxabs=max(abs(v['min']),abs(v['max'])),signed_bits=c.bits(v['min'],v['max'])) for k,v in ranges.items()])
     crow=[]
@@ -76,5 +84,5 @@ def main():
         b=1<<62;delta=-b-value['min'];grid=(delta+(1<<36))//(1<<37);index=max(0,grid+12*16384)
         maskrows.append(dict(mode=key[0],split=key[1],layer=key[2],c_min=value['min'],c_max=value['max'],c_contract=value['min']>=-b and value['max']<=b+(1<<55),masked_delta_max=delta,masked_grid_max=grid,masked_index_max=index,clipped_to_zero_endpoint=index==0,scope='active rows only; not inactive padding-row execution'))
     write('c-mask-diagnostics.csv',maskrows)
-    dump(a.out/'coverage.json',dict(cases=len(cases),modes=MODES,new_first_ids=len(first_new),new_first_ids_disjoint_from_old=True,all_case_config_hashes_match_frozen=True,frozen_calibration_ranges_replayed_exactly=True,blocks=len(cases)*12*len(MODES),changed_hidden_elements=dict(changed),checked_translation_probability_elements=dict(exact),scope='active numeric tensors; no production padded graph or proof',quantiles='maximum of per-case quantiles, not pooled quantiles'))
+    dump(a.out/'coverage.json',dict(cases=len(cases),modes=MODES,new_first_ids=len(first_new),new_first_ids_disjoint_from_old=True,all_case_config_hashes_match_frozen=True,numeric_contract_failures={key:sum(not r[key] for r in numeric_contracts) for key in ['normalization_fits','score_contract','c_contract','delta_nonpositive']},frozen_calibration_ranges_replayed_exactly=True,blocks=len(cases)*12*len(MODES),changed_hidden_elements=dict(changed),checked_translation_probability_elements=dict(exact),scope='active numeric tensors; no production padded graph or proof',quantiles='maximum of per-case quantiles, not pooled quantiles'))
 if __name__=='__main__':main()
