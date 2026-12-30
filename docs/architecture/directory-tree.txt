@@ -1627,6 +1627,7 @@ research/step422-qkv/evidence/independent-final.log
 research/step422-qkv/evidence/model-accepted.log
 research/step422-qkv/evidence/regression-bound.log
 research/step422-qkv/evidence/regression-final.log
+research/step4220-rotated-layernorm/PLAN.md
 research/step4221-q24/NUMERICS.md
 research/step4221-q24/README.md
 research/step4221-q24/RESULTS.md
