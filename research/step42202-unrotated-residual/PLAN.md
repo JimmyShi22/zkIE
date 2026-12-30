@@ -20,3 +20,5 @@ Research only: no production/proof/config changes, no generated proofs.
 Manager lease: zkie-step42202-20261230, GRANT 2026-12-30T12:35:15+08:00,
 180min renewable, CPU0–63,192GiB RAM/80GiB disk; up to4 independent single-thread
 numeric workers. Old evidence stays immutable. No proof/security audit claimed.
+
+Completed:381 cases, four final precision variants,17 research tests, static capacity analysis and aggregate report. Production adaptation remains out of scope.
