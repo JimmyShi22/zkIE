@@ -40,6 +40,11 @@ half-offset Floor, not nearest-even. Top-k rankings use absolute product size;
 `signed_over_net` can exceed100% under cancellation and is undefined for zero
 net. `abs_over_sum_abs` is the non-cancelling concentration measure.
 
+FP32 causal-prefix comparisons report raw maximum differences and changed counts,
+plus a predeclared diagnostic `atol=.005, rtol=1e-5` check. This is an engineering
+comparison tolerance for different matrix shapes, not a proved network error
+bound. Integer prefix comparisons require exact equality.
+
 ## Lens versus causal ablation
 
 The lens applies the true Final LN and tied WTE head directly to frozen hidden
