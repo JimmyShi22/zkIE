@@ -23,6 +23,17 @@ class Tests(unittest.TestCase):
     def test_fp_accumulation_bound(self):
         a=np.array([1.2,-3.4,5.6],dtype=np.float32);w=np.array([7.8,9.1,-2.3],dtype=np.float32);b=np.float32(.1)
         r=contribution(a,w,b,np.dot(a,w)+b);self.assertLessEqual(r['reconstruction_error'],r['fp32_bound'])
+    def test_native_rotation_roundtrip(self):
+        x=np.random.default_rng(42201).normal(size=(7,768))
+        np.testing.assert_allclose(rotation.rotate(rotation.rotate(x),True),x,atol=2e-15,rtol=2e-15)
+        np.testing.assert_allclose(rotation.Q3.T@rotation.Q3,np.eye(3),atol=5e-16)
+    def test_centered_error_removes_only_common_shift(self):
+        x=np.array([1.,2.,-3.,4.]);r=metrics.summary(x+5,x)
+        self.assertEqual(r['mae'],5);self.assertEqual(r['centered_rmse'],0)
+        self.assertLess(r['probability_max'],1e-15)
+    def test_width_boundaries(self):
+        self.assertEqual(c.bits(-16,15),5);self.assertEqual(c.bits(-17,15),6)
+        self.assertEqual(c.bits(-16,16),6)
     def test_wide_reference_and_signed_ties(self):
         x=np.array([[2**60,-2**60]],dtype=np.int64);w=np.array([[2**20],[2**20-1]],dtype=np.int64)
         self.assertEqual(int(c.matmul(x,w)[0,0]),2**60)
