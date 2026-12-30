@@ -30,6 +30,11 @@ def main():
         s=767*(1<<(2*b-2));d=isqrt(s+EPS)+1
         row.append(dict(input_signed_bits=b,square_single=1<<(2*b-2),square_sum=s,epsilon=EPS,sum_epsilon=s+EPS,sqrt_upper=d,sqrt_square=d*d,adjacent_square=(d+1)**2,all_fit_center=(d+1)**2<=CENTER,sqrt_bits_required=d.bit_length(),B_max=T//(isqrt(EPS)+1),normalize_numerator_bound=T,normalize_output_abs=(T+4095)//4096))
     csv_write(a.out/'normalization-static.csv',row)
+    slots=[]
+    for length in [16,64,512,1024]:
+        for width in [21,22,25]:
+            slots.append(dict(length=length,target_signed_bits=width,normalized_rows=24*length+1,element_range_slots=(24*length+1)*768*width,saving_vs25=(24*length+1)*768*(25-width),removed_mean_scalars=24*length+1,status='conditional binary-layout arithmetic only; not measured proof/witness savings'))
+    csv_write(a.out/'range-slot-estimate.csv',slots)
     hs=dict(np.load(a.configs/'head.npz'));emb=hs['embedding'];pos=hs['position']
     initial=int(np.max(abs(emb).max(0)+abs(pos).max(0)))
     rows=[];channel=[]

@@ -92,3 +92,19 @@ Standard H is frozen without calibration fitting; all 429 existing splits and
 input IDs remain unchanged. No optional signed/random Hadamard is selected on
 held-out results. Real identities, floating tolerance, sample extrema, integer
 error and sufficient static bounds remain separate conclusions.
+
+## Future implementation accounting (not a proof benchmark)
+
+A conditional binary representation of normalization inputs at b instead of25
+bits saves (24*L+1)*768*(25-b) bit-field slots across24 full-token normalizations
+and the last-token final normalization. This is only layout arithmetic. It is
+not a measured Range/PCS saving, and requires independently justified contracts;
+changing an input width does not automatically remove every downstream range.
+Zero-channel normalization removes (24*L+1) mean witness scalars from this
+candidate's mathematical organization, not a measured production commitment.
+R2/R3 add no run-time head transform; they can change encoded weight norms,
+required ranges and quantization errors. Their field cost is not inferred from
+number of matrices fused. Final shared WTE adds589824 last-token affine products
+versus38597376 vocabulary products (about1.53% in raw product count), plus its
+rounding/bias and eventual proof obligations. Actual time need not follow this
+ratio. No proof performance or security conclusion is drawn from these counts.
