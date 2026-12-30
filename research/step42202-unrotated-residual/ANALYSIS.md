@@ -88,7 +88,10 @@ than deleting their checks. Existing `range`/division/graph guards still apply.
 row-domain sqrt/mean and element-domain input/Normalize/Affine. It is **not**
 a PCS/witness memory benchmark: actual Chunk Range, reuse, virtual input,
 minimum backend domains and Stacking can change physical cost substantially.
-No estimate here is a measured proof saving.
+The current T16 fallback still uses a feature-domain row relation (T×256);
+the CSV reflects that layout rather than assuming native T rows. These separate
+protocol/port budgets are not additive: shared input/mean ranges may overlap and
+be reused. No estimate here is a measured proof saving.
 
 ## Attention, conversion and full-block closure
 

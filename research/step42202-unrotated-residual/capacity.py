@@ -113,11 +113,11 @@ def main():
     costs=[]
     for bucket in [16,64,512,1024]:
         for b,sq in [(16,40),(19,48),(25,58)]:
-            d=ln_bounds(b);root=sq//2
+            d=ln_bounds(b);root=sq//2;row_lanes=bucket if bucket>=32 else bucket*256
             costs.append(dict(bucket=b,input_bits=b,sqrt_bits=sq,input_and_mean_bits=b*(bucket*768+bucket),
-                sqrt_five_column_range_bits=bucket*(2*sq+3*root+2),
-                mean_quotient_remainder_slack_bits=bucket*(b+20),
-                scale_division_six_column_range_bits=bucket*(112+3*root),
+                sqrt_five_column_range_bits=row_lanes*(2*sq+3*root+2),
+                mean_quotient_remainder_slack_bits=row_lanes*(b+20),
+                scale_division_six_column_range_bits=row_lanes*(112+3*root),
                 normalization_and_affine_quotient_remainder_bits=2*bucket*768*(d['current_floor_quotient_bits']+12),
                 tight_normalize_quotient_remainder_bits=bucket*768*(18+12),
                 label='theoretical logical bit slots; not actual range/PCS memory or timings'))
