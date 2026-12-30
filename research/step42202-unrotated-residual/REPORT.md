@@ -191,3 +191,27 @@ ceb8faa8eecbc0fbde793c76d349c18a414be54a remains unchanged because no architectu
 norm changed. No Rust Workspace/proof run, production padding execution, or
 formal1024 bucket support is claimed. Full reproduction commands and exclusions
 are in REPRODUCE.md and ANALYSIS.md. Machine closure is recorded separately.
+
+## Local statistics correction after c7e22df
+
+The range-slot estimator mistakenly serialized `bucket=b` (input bit width).
+It now uses `bucket=bucket`. Regenerated from the actual estimator loop using
+local archived static-ln.json; no model inference, proof or remote resources.
+All12 rows retain exactly the same numeric cost fields;11 bucket labels change
+(the T16/input16 label was already correct). Each bucket has three rows for
+input16/Sqrt40, input19/Sqrt48 and input25/Sqrt58.
+
+|Bucket|Rows|signed25 input+mean slots|signed25 sqrt slots|conditional common Floor slots|
+|---|---:|---:|---:|---:|
+|T16|3|307600|839680|835584|
+|T64|3|1230400|13120|3342336|
+|T512|3|9843200|104960|26738688|
+|T1024|3|19686400|209920|53477376|
+
+T16 retains the existing T×256 row fallback; other listed buckets use T rows.
+These remain theoretical logical bit slots, not measured proof costs. The
+14,942,208-slot conditional T512 difference and all previous numerical research
+conclusions are unchanged. Three new local regression tests pass; the earlier
+17-test record is historical and was not rerun. See test_range_slots.py and
+results/tests-range-slots.log. Existing evidence manifests remain historical;
+the corrected CSV is reproducible from this fix's source and archived bounds.

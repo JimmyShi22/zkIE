@@ -64,3 +64,9 @@ aggregate/per-case scalar measurements, not weights or full tensors. Internal
 manifest hashes allow an authorized reviewer to verify the stored evidence.
 
 Published CSV files use LF line endings; internal originals retain Python CSV CRLF. Values are unchanged; internal evidence hashes refer to original files.
+
+Local bucket-label correction only (no checkpoint/dependencies/remote):
+```sh
+python3 research/step42202-unrotated-residual/test_range_slots.py --write -v
+```
+This executes the existing capacity.py slot loop with archived static-ln.json; it does not execute the weight-dependent main routine.

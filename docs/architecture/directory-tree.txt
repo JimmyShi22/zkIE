@@ -1752,8 +1752,10 @@ research/step42202-unrotated-residual/results/static-projection.csv
 research/step42202-unrotated-residual/results/table-manifest.json
 research/step42202-unrotated-residual/results/tests-common.log
 research/step42202-unrotated-residual/results/tests-final-analysis.log
+research/step42202-unrotated-residual/results/tests-range-slots.log
 research/step42202-unrotated-residual/run.py
 research/step42202-unrotated-residual/shared.py
+research/step42202-unrotated-residual/test_range_slots.py
 research/step42202-unrotated-residual/test_research.py
 research/step4221-q24/NUMERICS.md
 research/step4221-q24/README.md
