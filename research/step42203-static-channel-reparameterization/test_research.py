@@ -41,4 +41,11 @@ class Tests(unittest.TestCase):
         np.testing.assert_allclose((q*d)@((k-center)/d).T,q@k.T-(q@center)[:,None],rtol=1e-13,atol=1e-13)
         p=rng.random(size=(3,5));p/=p.sum(1)[:,None]
         np.testing.assert_allclose((p@(v*e))@(w/e[:,None]),(p@v)@w,rtol=1e-13,atol=1e-13)
+    def test_shared_metric_schema_adapter(self):
+        from analyze import metric_row
+        raw=metrics.summary(np.arange(100,dtype=float),np.arange(100,dtype=float))
+        row=metric_row(raw)
+        self.assertEqual([row[k] for k in ['top5','top10','top50']], [1.,1.,1.])
+        self.assertEqual(row['mae'],0.)
+        self.assertNotIn('topk_overlap',row)
 if __name__=='__main__':unittest.main()

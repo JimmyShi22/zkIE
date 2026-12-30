@@ -2,6 +2,11 @@ from shared import *
 import argparse,csv,collections,gzip
 from fractions import Fraction
 
+def metric_row(values):
+    # The shared metrics API stores overlaps in a nested, string-keyed map.
+    return {**{k:v for k,v in values.items() if k!='topk_overlap'},
+            **{f'top{k}':values['topk_overlap'][str(k)] for k in [5,10,50]}}
+
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--evidence',type=Path,required=True);ap.add_argument('--out',type=Path,required=True);a=ap.parse_args();a.out.mkdir(parents=True,exist_ok=True)
     cases=json.loads((a.evidence/'fixtures/cases.json').read_text());metrics_rows=[];ranges={};channels={};case_meta=[];configrows=[];feasibility=[];numeric_contracts=[];changed=collections.Counter();exact=collections.Counter()
@@ -30,7 +35,7 @@ def main():
         p=a.evidence/'cases'/case['name'];s=json.loads((p/'summary.json').read_text());case_meta.append(dict(case=case['name'],split=case['split'],length=case['length'],summary_sha=sha(p/'summary.json'),seconds=s['seconds']))
         assert s['configs']==frozen_hashes and set(s['modes'])==set(MODES)
         for mode,result in s['modes'].items():
-            for ref in ['fp32','baseline']:metrics_rows.append(dict(case=case['name'],split=case['split'],group=case['group'],length=case['length'],mode=mode,reference=ref,**result[ref]))
+            for ref in ['fp32','baseline']:metrics_rows.append(dict(case=case['name'],split=case['split'],group=case['group'],length=case['length'],mode=mode,reference=ref,**metric_row(result[ref])))
             changed[mode]+=sum(v['changed'] for v in result['hidden_differences']);exact[mode]+=sum(v['valid_elements'] for v in result['translation_checks'])
             bucket=next(b for b in [16,64,512,1024] if b>=case['length'])
             by_layer={layer:{r['stage']:r for r in result['ranges'] if r['layer']==layer} for layer in range(12)}
