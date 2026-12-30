@@ -81,3 +81,5 @@ report.
   nine fixed full-model numerical cases, zero-channel RMS/static fusion without
   runtime inverse LN, fused versus physically shared WTE, observed/static ranges;
   Research only, no production adoption or new proof.
+
+- [Step 4.2.20.1 activation outliers](step42201-activation-outliers/REPORT.md): original GPT-2, 300 unique generated bases plus 72 paired controls, complete 12-layer FP32/integer traces, exact projection contributions and explicitly separated lens/causal interventions. Paired repetition disproves a token0-only width rule; no production change.
