@@ -1757,6 +1757,13 @@ research/step42202-unrotated-residual/run.py
 research/step42202-unrotated-residual/shared.py
 research/step42202-unrotated-residual/test_range_slots.py
 research/step42202-unrotated-residual/test_research.py
+research/step42203-static-channel-reparameterization/.gitignore
+research/step42203-static-channel-reparameterization/PLAN.md
+research/step42203-static-channel-reparameterization/calibrate.py
+research/step42203-static-channel-reparameterization/prepare.py
+research/step42203-static-channel-reparameterization/run.py
+research/step42203-static-channel-reparameterization/shared.py
+research/step42203-static-channel-reparameterization/test_research.py
 research/step4221-q24/NUMERICS.md
 research/step4221-q24/README.md
 research/step4221-q24/RESULTS.md
