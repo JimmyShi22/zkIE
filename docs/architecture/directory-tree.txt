@@ -1869,6 +1869,11 @@ research/step42205-auto-precision-calibration/REPRODUCE.md
 research/step42205-auto-precision-calibration/calibrate.py
 research/step42205-auto-precision-calibration/capacity.py
 research/step42205-auto-precision-calibration/historical.py
+research/step42205-auto-precision-calibration/plots.py
+research/step42205-auto-precision-calibration/results/config-manifest.json
+research/step42205-auto-precision-calibration/results/config.json
+research/step42205-auto-precision-calibration/results/source-pins.json
+research/step42205-auto-precision-calibration/review.py
 research/step42205-auto-precision-calibration/run.py
 research/step42205-auto-precision-calibration/summarize.py
 research/step42205-auto-precision-calibration/test_precision.py

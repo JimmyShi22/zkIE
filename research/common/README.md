@@ -1,7 +1,7 @@
 # Shared offline research utilities
 
 `numeric.py` is the independent integer reference used by the full-model census
-and later numeric experiments. It retains the exact implementation extracted in
+and later numeric experiments. Its historical default semantics remain those extracted in
 Step 4.2.18: wide arithmetic does not clip or silently wrap, static quantization
 is distinct from dynamic rescaling, and production contracts are not extended by
 this reference accepting a wide integer.
