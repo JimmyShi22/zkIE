@@ -22,6 +22,8 @@ def main():
         mode=layer['mode'];i=layer['layer'];p=dict(np.load(a.configs/f'{mode}-{i}.npz'))
         for j,kind in enumerate('qkv'):
             info=layer['ports'][j];rr=[r for r in ranges if r['mode']==mode and int(r['layer'])==i and r['stage']==kind]
+            assert int(p['qkv_fraction_bits'][j])==info['fraction_bits']
+            assert all(int(r['fraction_bits'])==info['fraction_bits'] for r in rr)
             w=p[f'wq{j}'];b=p[f'bq{j}']
             ports.append(dict(mode=mode,layer=i,kind=kind,weight_fraction_bits=info['weight_fraction_bits'],weight_signed_bits=bits(w.min(),w.max()),weight_min=int(w.min()),weight_max=int(w.max()),bias_fraction_bits=info['fraction_bits'],bias_signed_bits=bits(b.min(),b.max()),output_fraction_bits=info['fraction_bits'],target_signed_bits=info['target_signed_bits'],observed_signed_bits=max(int(r['bits']) for r in rr),observed_min=min(int(r['min']) for r in rr),observed_max=max(int(r['max']) for r in rr),calibration_min=info['calibration_min'],calibration_max=info['calibration_max'],outside_elements=sum(int(r['outside_elements']) for r in rr),old_heldout_outside_elements=sum(int(r['outside_elements']) for r in rr if r['split']=='old_holdout'),new_heldout_outside_elements=sum(int(r['outside_elements']) for r in rr if r['split']=='new_holdout')))
         for key,x in p.items():
@@ -38,6 +40,11 @@ def main():
             q=[r for r in vv if r['stage']==kind];failures[kind]={split:dict(cases=len({r['case'] for r in q if r['split']==split}),case_layers=sum(r['split']==split for r in q),elements=sum(int(r['outside_elements']) for r in q if r['split']==split)) for split in ['calibration','old_holdout','new_holdout']}
         flags=[k for k in ss[0] if k.endswith('_sufficient') or k=='rescale_61_guard']
         review[mode]=dict(observed=stages,violations=failures,conditional_static_failed_rows_out_of48={k:sum(not yes(r[k]) for r in ss) for k in flags},min_reciprocal_B=min(int(r['min']) for r in rr if r['stage'].endswith('.scale')),note='different fraction bits cannot be compared as a single real-unit range; see per-layer table; promoted old residual is only an offline equivalence control')
+    slots=read(a.capacity/'slot-estimates.csv')
+    for r in slots:
+        s=int(r['new_softmax_remainder_bits']);tail=62-s;domain=16*int(r['bucket'])**2
+        r.update(old_tail_low_bits=25,new_tail_low_bits=tail,tail_bit_slots_added=domain*(tail-25),joint_low_bit_slots_saved=domain*(62-s-tail),old_chunk16_queries_per_element=5,new_chunk16_queries_per_element=(s+15)//16+(tail+15)//16)
+    write(a.aggregate/'joint-slot-estimates.csv',slots)
     write(a.aggregate/'port-evaluation.csv',ports);write(a.aggregate/'encoded-parameter-ranges.csv',encodings)
     dump(a.aggregate/'review-summary.json',review)
 if __name__=='__main__':main()

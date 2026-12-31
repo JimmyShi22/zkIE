@@ -36,3 +36,19 @@ hidden traces in the machine evidence store. Public CSVs are aggregate numeric
 statistics; their decompressed hashes are in `csv-manifest.json`. Dataset and
 weight hashes, source commits, frozen-config hashes and exact command logs must
 accompany the final report. Historical archives are read-only inputs.
+
+After all workers have exited and `post.complete` exists, use the separately
+recorded analysis commit for review/export (these commands do not infer again):
+
+```sh
+$PY research/step42205-auto-precision-calibration/review.py --configs "$EVIDENCE/configs" --aggregate "$EVIDENCE/aggregate" --capacity "$EVIDENCE/capacity"
+$PY research/step42205-auto-precision-calibration/plots.py --results "$EVIDENCE/aggregate"
+$PY research/step42205-auto-precision-calibration/evidence.py --evidence "$EVIDENCE"
+```
+
+The initial floating exponent diagnostic received a finite-extreme boundary
+repair after the inference source froze. `ERRORS.md` and
+`results/estimator-boundary-check.json` distinguish it from the executed source:
+all72 frozen initial estimates match, and candidate selection/encoded parameters
+are unchanged. Do not replace the recorded evaluation SHA with a later report
+commit. `results/tests-final.txt` records all12 local research test entrypoints.

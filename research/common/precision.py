@@ -14,7 +14,7 @@ def initial_fraction(maxabs,bits,cap=24):
     if not math.isfinite(a) or a<0: raise ValueError('finite nonnegative range required')
     if a==0:return cap
     limit=(1<<(bits-1))-1
-    f=min(cap,math.floor(math.log2(limit/a)))
+    f=min(cap,math.floor(math.log2(limit)-math.log2(a)))
     # Correct floating log2 at exact powers/boundaries.
     while math.ldexp(a,f)>limit:f-=1
     while f<cap and math.ldexp(a,f+1)<=limit:f+=1

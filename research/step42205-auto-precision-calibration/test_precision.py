@@ -9,6 +9,8 @@ from common import numeric as c
 class PrecisionTests(unittest.TestCase):
     def test_initial_zero_and_boundary(self):
         self.assertEqual(initial_fraction(0,29),24)
+        self.assertEqual(initial_fraction(np.nextafter(0.,1.),29),24)
+        self.assertLess(initial_fraction(1e308,29),0)
         m=(1<<28)-1
         self.assertEqual(initial_fraction(m/2**24,29),24)
         self.assertEqual(initial_fraction(np.nextafter(m/2**24,math.inf),29),23)
@@ -46,10 +48,12 @@ class PrecisionTests(unittest.TestCase):
         p.update(qkv_fraction_bits=np.array([23,22,21]),wo_fraction_bits=12,bo_fraction_bits=48)
         for j in range(3):p['wq'+str(j)]=np.zeros((768,768),dtype=np.int64);p['bq'+str(j)]=np.zeros(768,dtype=np.int64)
         p.update(wo=np.zeros((768,768),dtype=np.int64),bo=np.zeros(768,dtype=np.int64),wf=np.zeros((768,3072),dtype=np.int64),bf=np.zeros(3072,dtype=np.int64),wp=np.zeros((3072,768),dtype=np.int64),bp=np.zeros(768,dtype=np.int64))
+        p['bq0'][:]=1<<23;p['bq1'][:]=-(1<<22)
         table=np.rint(np.exp(np.arange(-12*16384,1)/16384)*32768).astype(np.int64)
         x=np.arange(768,dtype=np.int64)[None,:]-384;seen={}
         out,st=block(x,p,table,np.zeros(20481,dtype=np.int64),lambda n,v,f:seen.update({n:f}),normalize=zero_rms)
         np.testing.assert_array_equal(out,x)
+        self.assertTrue(np.all(st['q']==1<<23));self.assertTrue(np.all(st['k']==-(1<<22)))
         self.assertEqual([seen[n] for n in ('q','k','v','score','context','attention_projection')],[23,22,21,48,36,48])
         p['bo_fraction_bits']=47
         with self.assertRaises(ValueError):block(x,p,table,np.zeros(20481,dtype=np.int64),lambda *args:None,normalize=zero_rms)

@@ -28,7 +28,11 @@ with the fixed-Q24 integer model is neither required nor claimed.
 Weights retain nearest-even static encoding. Dynamic conversions retain the
 existing half-offset signed Floor; normalization retains Scheme A Floor.
 Bias is encoded once at its actual accumulation precision, including attention
-output bias. This differs from re-rounding or truncating a pre-encodedQ51 bias.
+output bias. The archived fixed QKV path encoded bias atQ12 then shifted it into
+Q24; this candidate directly encodes original fused bias at each selected output
+fraction. Thus even a Port remainingQ24 can differ from the fixed integer control
+because its bias encoding has more fractional precision. End-to-end differences
+must not all be attributed to reduced weight precision. This differs from re-rounding or truncating a pre-encodedQ51 bias.
 No new runtime conversion is inserted: the existing conversions simply derive
 shifts from their instance precisions. Three Q/K/V matrix slices are the same
 linear/EinSum operation with separate encoded static parameters.
@@ -90,3 +94,16 @@ No formal proof costs are measured. The bit-slot table is only layout arithmetic
 for existing conversion remainders; the target Q/K/V range widths remain29/29/28.
 Chunk padding, lookup/multiplicity, other witnesses and future implementation
 choices prevent interpreting this table as actual PCS or proof savings.
+
+## Why fewer remainder bits do not establish a net proof saving
+
+With the retained natural integer Score contract B=2^62 and conversion a=2^s,
+the existing Tail split uses B/a=2^(62-s). Reducing s therefore increases Tail
+low width by the same amount: s+(62-s)=62. In the measured selected shifts34..37,
+16-bit decomposition still needs3 remainder chunks plus2 Tail-low chunks. The
+joint estimate explicitly includes both sides. It is not valid to claim the
+positive remainder-only slot difference as net Softmax savings. Changing the
+Score contract to a narrower authenticated bound would be separate future work.
+Attention's existing residual conversion has fewer remainder bits in some late
+Blocks, but any total proof saving still depends on other range and lookup
+requirements; no proof or PCS timing is performed here.
