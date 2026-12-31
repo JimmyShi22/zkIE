@@ -108,7 +108,9 @@ def layer_norm(x, gamma, beta, label='ln', observe=lambda *args: None):
     return compact(out)
 
 
-def softmax(score, table, observe=lambda *args: None):
+def softmax(score, table, observe=lambda *args: None, input_fraction_bits=51):
+    shift=input_fraction_bits-14
+    if shift<0: raise ValueError("Softmax input grid must retain at least Q14")
     hcount, length, _ = score.shape
     clip = len(table)-1
     assert clip % (1 << 14) == 0 and int(table[0]) == 0
@@ -128,8 +130,8 @@ def softmax(score, table, observe=lambda *args: None):
             data = score[h,row,:row+1]
             mx = int(data.max()); lo, hi = 0, 16 << 14
             def at(offset):
-                delta = add(data, -(mx + offset*(1 << 37)))
-                index = rescale(delta,37)
+                delta = add(data, -(mx + offset*(1 << shift)))
+                index = rescale(delta,shift)
                 assert int(index.max()) <= 0
                 return table[np.asarray(np.maximum(index+clip,0),dtype=np.int64)]
             assert int(at(hi).sum()) <= target
@@ -137,13 +139,13 @@ def softmax(score, table, observe=lambda *args: None):
                 mid = (lo+hi)//2
                 if int(at(mid).sum()) <= target: hi = mid
                 else: lo = mid+1
-            cs[h,row] = mx + lo*(1 << 37)
+            cs[h,row] = mx + lo*(1 << shift)
             p[h,row,:row+1] = at(lo)
             delta = add(data,-cs[h,row])
             dmin,dmax = int(delta.min()),int(delta.max())
             delta_min = dmin if delta_min is None else min(delta_min,dmin)
             delta_max = dmax if delta_max is None else max(delta_max,dmax)
-    observe('softmax.c', compact(cs), 51)
+    observe('softmax.c', compact(cs), input_fraction_bits)
     observe('softmax.row_sum', p.sum(axis=-1), output_bits)
     # Full valid delta/grid/tail statistics are emitted head by head to avoid
     # keeping additional dense square tensors alive.
@@ -151,7 +153,7 @@ def softmax(score, table, observe=lambda *args: None):
         d = add(score[h], -cs[h,:,None])
         valid = np.tril_indices(length)
         d = compact(d[valid])
-        grid = rescale(d,37)
-        observe('softmax.delta.head'+str(h),d,51)
+        grid = rescale(d,shift)
+        observe('softmax.delta.head'+str(h),d,input_fraction_bits)
         observe('softmax.grid.head'+str(h),grid,14)
     return p

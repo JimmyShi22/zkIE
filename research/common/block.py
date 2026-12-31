@@ -3,7 +3,7 @@ import numpy as np
 from common import numeric as c
 
 def block(x,p,exp,gt,obs,prob_bits=15, normalize=c.layer_norm):
-    """Research graph composition, shared kernels; only the residual order changes.
+    """Research composition with instance-derived Q/K/V and attention precision.
 
     Both residual orders are evaluated in wide integers and checked at every
     layer. Lower probability precision is restricted by the runner to block11.
@@ -14,18 +14,29 @@ def block(x,p,exp,gt,obs,prob_bits=15, normalize=c.layer_norm):
         v=c.compact(v);obs(name,v,f);saved[name]=v;return v
     stage('input',x,12)
     l1=stage('ln1',normalize(x,p['g1'],p['b1'],'ln1',obs),12)
-    qkv=stage('qkv',c.add(c.matmul(l1,p['wq']),c.mul(p['bq'],4096)),24)
-    q,k,v=[qkv[:,j*768:(j+1)*768].reshape(length,12,64).transpose(1,0,2) for j in range(3)]
-    for n,t in [('q',q),('k',k),('v',v)]:stage(n,t,24)
-    score=stage('score',c.matmul(q,k.transpose(0,2,1)),51)
-    prob=stage('probability',c.softmax(score,exp,obs),prob_bits)
+    fq,fk,fv=map(int,p.get('qkv_fraction_bits',(24,24,24)))
+    split='wq0' in p
+    qs=[]
+    for j,f in enumerate((fq,fk,fv)):
+        if split:
+            t=c.add(c.matmul(l1,p['wq'+str(j)]),p['bq'+str(j)])
+        else:
+            t=c.add(c.matmul(l1,p['wq'][:,j*768:(j+1)*768]),c.mul(p['bq'][j*768:(j+1)*768],4096))
+        qs.append(t.reshape(length,12,64).transpose(1,0,2))
+    q,k,v=qs
+    if fq==fk==fv:
+        stage('qkv',np.concatenate([t.transpose(1,0,2).reshape(length,768) for t in qs],axis=1),fq)
+    for n,t,f in zip(('q','k','v'),qs,(fq,fk,fv)):stage(n,t,f)
+    sf=fq+fk+3
+    score=stage('score',c.matmul(q,k.transpose(0,2,1)),sf)
+    prob=stage('probability',c.softmax(score,exp,obs,input_fraction_bits=sf),prob_bits)
     assert not np.any(prob[:,np.triu_indices(length,1)[0],np.triu_indices(length,1)[1]])
-    context=stage('context',c.matmul(prob,v),24+prob_bits)
+    context=stage('context',c.matmul(prob,v),fv+prob_bits)
     concat=context.transpose(1,0,2).reshape(length,768)
-    pf=36+prob_bits;shift=pf-12
-    # Original FP32 bias is exactly representable at all four scales. Assert
-    # this instead of introducing a second static-weight rounding operation.
-    bd=1<<(p.get('bo_fraction_bits',51)-pf);assert not np.any(p['bo']%bd)
+    pf=fv+prob_bits+int(p.get('wo_fraction_bits',12));shift=pf-12
+    bias_shift=int(p.get('bo_fraction_bits',51))-pf
+    if shift<0 or bias_shift<0:raise ValueError('unsupported residual/bias precision alignment')
+    bd=1<<bias_shift;assert not np.any(p['bo']%bd)
     op=stage('attention_projection',c.add(c.matmul(concat,p['wo']),p['bo']//bd),pf)
     old=stage('old_promoted_residual',c.add(c.mul(x,1<<shift),op),pf)
     rounded=stage('attention_q12',c.rescale(op,shift),12)

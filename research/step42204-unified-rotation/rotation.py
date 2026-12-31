@@ -8,35 +8,12 @@ from common.rotated import raw,quantize,zero_rms,head_parameters,integer_heads
 from common.gpt2 import parameters
 MODES=['unrotated','r1','r1r2','r1r2r3']
 
-def hadamard(n):
-    if n<1 or n&(n-1):raise ValueError('power of two required')
-    h=np.ones((1,1))
-    while len(h)<n:h=np.block([[h,h],[h,-h]])
-    return h/np.sqrt(n)
-H64=hadamard(64)
-
-def heads(x):
-    a=np.asarray(x);assert a.shape[-1]==768
-    return (a.reshape(*a.shape[:-1],12,64)@H64).reshape(a.shape)
+from common.rotated import hadamard,H64,heads,real_parameters
 
 def fuse(state,layer,mode):
-    if mode not in MODES:raise ValueError('unknown frozen mode')
-    key=f'h.{layer}.';get=lambda k:raw(state,key+k)
-    if mode=='unrotated':return None,parameters(state,layer)
-    # Compose real transforms first. Encode only after all three static fusions.
-    r=rotate(np.eye(768));wq=get('attn.c_attn.weight');bq=get('attn.c_attn.bias')
-    wf=get('mlp.c_fc.weight');bf=get('mlp.c_fc.bias')
-    fp=dict(wq=r.T@(get('ln_1.weight')[:,None]*wq),bq=get('ln_1.bias')@wq+bq,
-        wf=r.T@(get('ln_2.weight')[:,None]*wf),bf=get('ln_2.bias')@wf+bf,
-        wo=rotate(get('attn.c_proj.weight')),bo=rotate(get('attn.c_proj.bias')),
-        wp=rotate(get('mlp.c_proj.weight')),bp=rotate(get('mlp.c_proj.bias')))
-    if mode in ['r1r2','r1r2r3']:
-        for j in [0,1]:
-            fp['wq'][:,j*768:(j+1)*768]=heads(fp['wq'][:,j*768:(j+1)*768])
-            fp['bq'][j*768:(j+1)*768]=heads(fp['bq'][j*768:(j+1)*768])
-    if mode=='r1r2r3':
-        fp['wq'][:,1536:]=heads(fp['wq'][:,1536:]);fp['bq'][1536:]=heads(fp['bq'][1536:])
-        fp['wo']=heads(fp['wo'].T).T
+    if mode not in MODES: raise ValueError('unknown frozen mode')
+    if mode=='unrotated': return None,parameters(state,layer)
+    fp=real_parameters(state,layer,mode)
     pf=48 if layer==11 else 51
     ip={k:quantize(v,pf if k=='bo' else 12) for k,v in fp.items()}
     ip.update(g1=None,b1=None,g2=None,b2=None,bo_fraction_bits=pf)
