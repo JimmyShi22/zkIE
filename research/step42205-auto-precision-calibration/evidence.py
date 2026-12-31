@@ -24,7 +24,7 @@ def main():
         for mode,r in z['modes'].items():different[mode]+=r['fixed_integer_different']
     assert counts=={'calibration':24,'old_holdout':357,'new_holdout':48}
     # Full internal manifest: hashes and relative filenames, no file contents.
-    excluded={'evidence-manifest.json','evidence-summary.json'}
+    excluded={'evidence-manifest.json','evidence-summary.json','evidence.txt','analysis-controller.txt','analysis.complete'}
     files={str(p.relative_to(e)):dict(bytes=p.stat().st_size,sha256=sha(p)) for p in sorted(e.rglob('*')) if p.is_file() and p.name not in excluded and 'public' not in p.parts}
     dump(e/'evidence-manifest.json',files)
     out=e/'aggregate/public';out.mkdir(exist_ok=True);public={}
