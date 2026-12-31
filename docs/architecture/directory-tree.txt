@@ -520,6 +520,7 @@ research/common/gpt2.py
 research/common/metrics.py
 research/common/numeric.py
 research/common/orthogonal.py
+research/common/precision.py
 research/common/ranges.py
 research/common/rotated.py
 research/common/run_block.sh
@@ -1861,6 +1862,16 @@ research/step42204-unified-rotation/rotation.py
 research/step42204-unified-rotation/run.py
 research/step42204-unified-rotation/summarize.py
 research/step42204-unified-rotation/test_rotation.py
+research/step42205-auto-precision-calibration/MATHEMATICS.md
+research/step42205-auto-precision-calibration/PLAN.md
+research/step42205-auto-precision-calibration/REFERENCES.md
+research/step42205-auto-precision-calibration/REPRODUCE.md
+research/step42205-auto-precision-calibration/calibrate.py
+research/step42205-auto-precision-calibration/capacity.py
+research/step42205-auto-precision-calibration/historical.py
+research/step42205-auto-precision-calibration/run.py
+research/step42205-auto-precision-calibration/summarize.py
+research/step42205-auto-precision-calibration/test_precision.py
 research/step4221-q24/NUMERICS.md
 research/step4221-q24/README.md
 research/step4221-q24/RESULTS.md

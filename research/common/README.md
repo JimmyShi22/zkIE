@@ -35,3 +35,12 @@ Historical .18/.19/.20/.20.2 paths retain thin imports where implementation move
 New experiments import these modules directly, without loading old experiment
 scripts through nested importlib calls. Research-only normalizer injection does
 not alter the default original-integer path; archived output equality is checked.
+
+`precision.py` supplies research-only power-of-two Port calibration, exact signed
+boundary checks, derived attention precisions and sufficient normalization/Linear
+bounds. `rotated.real_parameters` is the shared original-float fusion path;
+historical fixed-precision wrappers remain. `block` and `numeric.softmax` accept
+explicit per-instance fractional bits while preserving their historical defaults.
+Calibration code must freeze parameters before evaluating held-out cases; sample
+ranges are not production range contracts. Experiment records belong in their
+stage directories and are indexed by `research/README.md`.

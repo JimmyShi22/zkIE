@@ -40,6 +40,19 @@ class PrecisionTests(unittest.TestCase):
         np.testing.assert_array_equal(a,b)
         np.testing.assert_array_equal(c.softmax(x,table),c.softmax(x,table,input_fraction_bits=51))
         with self.assertRaises(ValueError):c.softmax(x,table,input_fraction_bits=13)
+    def test_block_precision_identity_and_bias_alignment(self):
+        from common.block import block
+        p={k:None for k in ('g1','b1','g2','b2')}
+        p.update(qkv_fraction_bits=np.array([23,22,21]),wo_fraction_bits=12,bo_fraction_bits=48)
+        for j in range(3):p['wq'+str(j)]=np.zeros((768,768),dtype=np.int64);p['bq'+str(j)]=np.zeros(768,dtype=np.int64)
+        p.update(wo=np.zeros((768,768),dtype=np.int64),bo=np.zeros(768,dtype=np.int64),wf=np.zeros((768,3072),dtype=np.int64),bf=np.zeros(3072,dtype=np.int64),wp=np.zeros((3072,768),dtype=np.int64),bp=np.zeros(768,dtype=np.int64))
+        table=np.rint(np.exp(np.arange(-12*16384,1)/16384)*32768).astype(np.int64)
+        x=np.arange(768,dtype=np.int64)[None,:]-384;seen={}
+        out,st=block(x,p,table,np.zeros(20481,dtype=np.int64),lambda n,v,f:seen.update({n:f}),normalize=zero_rms)
+        np.testing.assert_array_equal(out,x)
+        self.assertEqual([seen[n] for n in ('q','k','v','score','context','attention_projection')],[23,22,21,48,36,48])
+        p['bo_fraction_bits']=47
+        with self.assertRaises(ValueError):block(x,p,table,np.zeros(20481,dtype=np.int64),lambda *args:None,normalize=zero_rms)
     def test_static_bound(self):
         rng=np.random.default_rng(5);w=rng.integers(-30,31,(768,3));b=rng.integers(-99,100,3)
         bound=normalization_energy_columns(w,b)

@@ -97,3 +97,8 @@ report.
 - [Relocated research directory notes](step42204-unified-rotation/ARCHIVE-NOTES.md):
   preserves former workspace stage descriptions; current organization is in
   [common/README.md](common/README.md). Prior reports/source pins remain unchanged.
+
+- [Step4.2.20.5 automatic precision calibration](step42205-auto-precision-calibration/REPORT.md):
+  sequential24-case power-of-two Q/K/V calibration, frozen429-case R1 and R1R2R3
+  numerical comparisons, shared WTE and separate sufficient capacity bounds.
+  Research only; no production adoption or generated proofs.
