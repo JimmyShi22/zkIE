@@ -15,21 +15,7 @@ from common.ranges import range_row
 from common.precision import derived,TARGETS
 from common.gpt2 import sha,WEIGHTS_SHA,capture
 
-class Observer:
-    def __init__(self):self.layer=0;self.rows=[];self.channels=[];self.c=None
-    def __call__(self,n,x,f):
-        r=range_row(n,x,f);r['layer']=self.layer
-        if n in ('q','k','v'):
-            bits=TARGETS['qkv'.index(n)];r['target_signed_bits']=bits
-            bad=(x<-(1<<(bits-1)))|(x>=(1<<(bits-1)))
-            r['outside_elements']=int(np.count_nonzero(bad))
-            if r['outside_elements']:
-                r['first_violations']=[dict(head=int(h),token=int(t),channel=int(d),value=int(x[h,t,d])) for h,t,d in np.argwhere(bad)[:8]]
-            # Shape heads,tokens,features; extrema by actual head/channel.
-            self.channels.append(dict(layer=self.layer,kind=n,fraction_bits=f,min=x.min(1).tolist(),max=x.max(1).tolist()))
-        if n in ('input','shared','output'):r['outside_signed22']=int(np.count_nonzero((x<-(1<<21))|(x>=(1<<21))))
-        self.rows.append(r)
-        if n=='softmax.c':self.c=x.copy()
+from common.observation import Observer
 
 def main():
     ap=argparse.ArgumentParser()

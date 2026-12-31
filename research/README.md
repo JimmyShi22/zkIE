@@ -104,3 +104,9 @@ report.
   R1 retains5 held-out violations; combined rotation meets observed widths but
   static closure and quality tradeoffs remain. Research only; no production
   adoption or generated proofs.
+
+## Step 4.2.20.6 — Rotation ablation / static numeric capacity
+
+[Plan](step42206-rotation-capacity/PLAN.md): extended long-sequence calibration,
+frozen R1/R1R2/R1R2R3 ablation and arithmetic capacity analysis. Research only;
+results pending, no production change or proofs.
