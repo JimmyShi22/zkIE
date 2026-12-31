@@ -21,7 +21,10 @@ class Observer:
         r=range_row(n,x,f);r['layer']=self.layer
         if n in ('q','k','v'):
             bits=TARGETS['qkv'.index(n)];r['target_signed_bits']=bits
-            r['outside_elements']=int(np.count_nonzero((x<-(1<<(bits-1)))|(x>=(1<<(bits-1)))))
+            bad=(x<-(1<<(bits-1)))|(x>=(1<<(bits-1)))
+            r['outside_elements']=int(np.count_nonzero(bad))
+            if r['outside_elements']:
+                r['first_violations']=[dict(head=int(h),token=int(t),channel=int(d),value=int(x[h,t,d])) for h,t,d in np.argwhere(bad)[:8]]
             # Shape heads,tokens,features; extrema by actual head/channel.
             self.channels.append(dict(layer=self.layer,kind=n,fraction_bits=f,min=x.min(1).tolist(),max=x.max(1).tolist()))
         if n in ('input','shared','output'):r['outside_signed22']=int(np.count_nonzero((x<-(1<<21))|(x>=(1<<21))))

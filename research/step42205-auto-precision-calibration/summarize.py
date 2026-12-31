@@ -35,6 +35,8 @@ def main():
                 assert g['fraction_bits']==r['fraction_bits']
                 if r['maxabs']>g['maxabs']:g['worst_case']=name
                 for k in ['max','maxabs','bits']:g[k]=max(g[k],r[k])
+                
+                for q in ('p99','p999','p9999'):g[q+'_max_of_cases']=max(g.get(q+'_max_of_cases',0),r[q])
                 g['min']=min(g['min'],r['min']);g['cases']+=1;g['elements']+=r['elements'];g['beyond_center_cases']+=r['beyond_center']
                 for k in ['outside_elements','outside_signed22']:g[k]+=r.get(k,0)
                 if r.get('outside_elements',0) or r.get('outside_signed22',0):viol.append(dict(case=name,split=split,mode=mode,**{k:v for k,v in r.items() if k!='shape'}))
