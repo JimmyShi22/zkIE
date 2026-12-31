@@ -2,7 +2,7 @@
 
 This is numerical research, not an implemented production contract. A calibration
 maximum is not an authenticated bound. Held-out failures remain failures; no
-clipping, saturation, wrapping, test-set refitting or lower-precision fallback is
+target-width clipping, saturation, wrapping, test-set refitting or lower-precision fallback is
 performed after freezing.
 
 ## Selection and rounding
@@ -107,3 +107,21 @@ Score contract to a narrower authenticated bound would be separate future work.
 Attention's existing residual conversion has fewer remainder bits in some late
 Blocks, but any total proof saving still depends on other range and lookup
 requirements; no proof or PCS timing is performed here.
+
+The selected Q/K/V fractional bits do not change their target total widths
+29/29/28 or native Tensor element counts. Static encoded matrices retain the same
+shapes and int64 storage in this reference. A lower fractional precision alone
+therefore does not imply fewer field elements, a smaller PCS domain, or a measured
+memory reduction. Actual weight signed widths are reported separately. Any future
+range implementation must price its actual constrained total width, chunk layout,
+shared tables and auxiliary tensors, not the Q label alone.
+
+The normalization and tied-head functions/encoded head parameters are unchanged.
+The .20.4 [normalization table](../step42204-unified-rotation/results/normalization-static.csv.gz)
+and [shared-head bound](../step42204-unified-rotation/results/shared-head-static.json)
+therefore remain conditional controls (hash/function checks are recorded). A
+signed22 Q12 zero-channel input gives S+E<=3,373,301,674,145,617, a26-bit root,
+positive B and centered-field-safe adjacent squares. This does not establish the
+upstream residual's signed22 contract. The unchanged tied-head bound is
+1,084,101,929 for the affine numerator,270,457 for its Q12 output and
+135,164,347,506 for Q24 logits, conditional on the normalization energy relation.

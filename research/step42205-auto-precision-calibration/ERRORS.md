@@ -12,3 +12,17 @@ estimate is descriptive: candidate selection itself exhaustively evaluates
 Q24 down toQ12 using actual integer ranges. The frozen configs and numerical
 inference were not changed or re-fitted. The full numerical run's exact source
 is recorded separately from this local estimator boundary repair and analysis.
+
+## Postprocessing-only plotting dependency
+
+After all429 numerical cases, capacity and aggregation succeeded, the shared
+remote Python environment raised `ModuleNotFoundError: No module named
+'matplotlib'` at `plots.py:5`. The failure is retained in
+`results/logs/plots.txt`; it is not a numerical inference failure.
+
+No shared environment was changed. The unchanged plotting script ran locally in
+an isolated Python3.14 environment against the completed CSVs; exact plotting
+packages are in `results/plot-requirements.txt`. The PNGs were copied to the
+internal evidence directory, then the unchanged evidence finalizer resumed.
+No calibration or inference was repeated. The2230-file internal manifest was
+independently rehashed with zero mismatches.

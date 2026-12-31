@@ -42,7 +42,8 @@ recorded analysis commit for review/export (these commands do not infer again):
 
 ```sh
 $PY research/step42205-auto-precision-calibration/review.py --configs "$EVIDENCE/configs" --aggregate "$EVIDENCE/aggregate" --capacity "$EVIDENCE/capacity"
-$PY research/step42205-auto-precision-calibration/plots.py --results "$EVIDENCE/aggregate"
+# Generate figures in a separate plotting environment below, then copy PNGs
+# into the internal aggregate directory before finalizing its manifest.
 $PY research/step42205-auto-precision-calibration/evidence.py --evidence "$EVIDENCE"
 ```
 
@@ -52,3 +53,16 @@ repair after the inference source froze. `ERRORS.md` and
 all72 frozen initial estimates match, and candidate selection/encoded parameters
 are unchanged. Do not replace the recorded evaluation SHA with a later report
 commit. `results/tests-final.txt` records all12 local research test entrypoints.
+
+Plotting uses only the completed public CSVs, not model inference. The shared
+numeric environment does not have Matplotlib. On a local machine:
+
+```sh
+python3 -m venv /tmp/zkie-step42205-plots
+/tmp/zkie-step42205-plots/bin/pip install -r research/step42205-auto-precision-calibration/results/plot-requirements.txt
+/tmp/zkie-step42205-plots/bin/python research/step42205-auto-precision-calibration/plots.py --results research/step42205-auto-precision-calibration/results
+```
+
+The script accepts the published compressed CSVs. This separate plotting NumPy
+version is not the version used for numerical inference. Preserve the original
+failed plotting log; it records an ordinary dependency gap and its recovery.

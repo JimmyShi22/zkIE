@@ -21,3 +21,8 @@ no proofs. PR58 stays Draft. Reuse429 frozen cases and24-only calibration split.
 Manager GRANT zkie-step42205-20261231 at2026-12-31T20:01:17+08:00:
 300min renewable, exclusive CPU0–63,192GiB RAM,100GiB disk, at most4 single-thread
 numeric workers. Preserve old evidence; new checkout/evidence only.
+
+Completed: frozen calibration,429 cases ×2, archived controls,86 local tests,
+separate capacity/quality/cost tables and evidence verification. See REPORT.md
+for the5 R1 failures, combined sample success, quality tradeoffs and unresolved
+static conditions. Manager RELEASED at2026-12-31T21:48:26+08:00.

@@ -101,4 +101,6 @@ report.
 - [Step4.2.20.5 automatic precision calibration](step42205-auto-precision-calibration/REPORT.md):
   sequential24-case power-of-two Q/K/V calibration, frozen429-case R1 and R1R2R3
   numerical comparisons, shared WTE and separate sufficient capacity bounds.
-  Research only; no production adoption or generated proofs.
+  R1 retains5 held-out violations; combined rotation meets observed widths but
+  static closure and quality tradeoffs remain. Research only; no production
+  adoption or generated proofs.
