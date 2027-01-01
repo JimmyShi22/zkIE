@@ -44,3 +44,10 @@ explicit per-instance fractional bits while preserving their historical defaults
 Calibration code must freeze parameters before evaluating held-out cases; sample
 ranges are not production range contracts. Experiment records belong in their
 stage directories and are indexed by `research/README.md`.
+
+`observation.py` shares effective-token extrema/violating-coordinate collection;
+`capacity.py` computes conservative integer intervals and reports the pinned
+Rescale admission predicates separately. They neither certify the proof system
+nor alter production numeric contracts. Stage-specific analyses must state all
+energy/producer premises and distinguish failed sufficient bounds from actual
+arithmetic overflows.

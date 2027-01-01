@@ -25,4 +25,25 @@ class Tests(unittest.TestCase):
         x=[np.array([[4096,-4096]],dtype=np.int64)];w=np.array([[1.,0.],[0.,1.]]);b=np.zeros(2)
         _,_,a=select_port(x,w,b,29);self.assertEqual(a['fraction_bits'],24)
         self.assertLessEqual(max(abs(a['calibration_min']),abs(a['calibration_max'])),a['margin_limit'])
+    def test_rescale_existing_checks(self):
+        from common.capacity import rescale_admission,interval_rescale
+        x=rescale_admission(-(1<<60),1<<60,39)
+        self.assertFalse(x['guard61']);self.assertTrue(x['core_range_width']);self.assertTrue(x['centered_difference'])
+        for shift in (14,35,39):
+            d=1<<shift
+            for q in (-100,-2,-1,0,1,100):
+                for r in (-1,0,1):
+                    n=q*d+d//2+r
+                    lo,hi=interval_rescale(n,n,shift);self.assertEqual(lo,hi);self.assertEqual(lo,q+(r>=0))
+    def test_directional_normalization_bound(self):
+        from common.capacity import normalization_column_intervals
+        from common.rotated import zero_rms
+        rng=np.random.default_rng(42206);w=rng.integers(-8,9,(768,5));b=rng.integers(-100,100,5)
+        lo,hi=normalization_column_intervals(w,b)
+        for scale in (0,1,4096,1<<21):
+            x=rng.integers(-scale,scale+1,(8,768));y=zero_rms(x)@w+b
+            self.assertTrue(np.all(y>=lo));self.assertTrue(np.all(y<=hi))
+    def test_signed22_normalizer_capacity(self):
+        from common.capacity import normalizer_input_capacity
+        r=normalizer_input_capacity(1<<21);self.assertTrue(r['radicand_centered']);self.assertTrue(r['reciprocal_positive_sufficient'])
 if __name__=='__main__':unittest.main()

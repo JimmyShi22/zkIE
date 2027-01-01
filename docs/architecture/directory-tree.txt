@@ -515,6 +515,7 @@ research/common/README.md
 research/common/__init__.py
 research/common/analyze_model_logs.py
 research/common/block.py
+research/common/capacity.py
 research/common/dataset.py
 research/common/gpt2.py
 research/common/metrics.py
@@ -1931,10 +1932,13 @@ research/step42205-auto-precision-calibration/review.py
 research/step42205-auto-precision-calibration/run.py
 research/step42205-auto-precision-calibration/summarize.py
 research/step42205-auto-precision-calibration/test_precision.py
+research/step42206-rotation-capacity/ERRORS.md
 research/step42206-rotation-capacity/PLAN.md
 research/step42206-rotation-capacity/calibrate.py
+research/step42206-rotation-capacity/capacity.py
 research/step42206-rotation-capacity/prepare.py
 research/step42206-rotation-capacity/run.py
+research/step42206-rotation-capacity/summarize.py
 research/step42206-rotation-capacity/test_research.py
 research/step4221-q24/NUMERICS.md
 research/step4221-q24/README.md
