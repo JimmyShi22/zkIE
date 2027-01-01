@@ -36,9 +36,9 @@ def main():
             if c['split']=='calibration' and b['split']=='calibration' or c['split']!='calibration' and b['split']!='calibration':continue
             if i<429 and j<429:continue
             n=min(len(c['tokens']),len(b['tokens']))
-            if n>=256 and c['tokens'][:n]==b['tokens'][:n]:pairs.append([c['name'],b['name'],n])
+            if n>=8 and c['tokens'][:n]==b['tokens'][:n]:pairs.append([c['name'],b['name'],n])
     assert not duplicates and not pairs
     dm=json.loads((e/'fixtures/dataset-manifest.json').read_text())
-    dump(e/'aggregate/dataset-summary.json',dict(total=len(cases),original_preserved=dm['old_preserved'],whole_sequence_duplicates=duplicates,new_cross_partition_full_shorter_prefix_min256=pairs,split_counts=dict(collections.Counter(c['split'] for c in cases)),length_counts=dict(collections.Counter(len(c['tokens']) for c in cases)),effective_tokens=sum(len(c['tokens']) for c in cases),manifest_sha=sha(e/'fixtures/dataset-manifest.json'),notes='synthetic genres share templates; absence of exact token duplicates is not semantic/distribution independence'))
+    dump(e/'aggregate/dataset-summary.json',dict(total=len(cases),original_preserved=dm['old_preserved'],whole_sequence_duplicates=duplicates,new_cross_partition_full_shorter_prefix_min8=pairs,split_counts=dict(collections.Counter(c['split'] for c in cases)),length_counts=dict(collections.Counter(len(c['tokens']) for c in cases)),effective_tokens=sum(len(c['tokens']) for c in cases),manifest_sha=sha(e/'fixtures/dataset-manifest.json'),notes='synthetic genres share templates; absence of exact token duplicates is not semantic/distribution independence'))
     dump(e/'aggregate/semantic-config.json',{k:([{kk:vv for kk,vv in l.items() if kk!='seconds'} for l in v] if k=='layers' else v) for k,v in cfg.items()})
 if __name__=='__main__':main()

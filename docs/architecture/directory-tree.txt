@@ -1939,6 +1939,7 @@ research/step42206-rotation-capacity/REPRODUCE.md
 research/step42206-rotation-capacity/calibrate.py
 research/step42206-rotation-capacity/capacity.py
 research/step42206-rotation-capacity/evidence.py
+research/step42206-rotation-capacity/plots.py
 research/step42206-rotation-capacity/prepare.py
 research/step42206-rotation-capacity/results/tests.txt
 research/step42206-rotation-capacity/review.py
