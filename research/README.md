@@ -107,6 +107,9 @@ report.
 
 ## Step 4.2.20.6 — Rotation ablation / static numeric capacity
 
-[Plan](step42206-rotation-capacity/PLAN.md): extended long-sequence calibration,
-frozen R1/R1R2/R1R2R3 ablation and arithmetic capacity analysis. Research only;
-results pending, no production change or proofs.
+[Report](step42206-rotation-capacity/REPORT.md):48 calibration +405 historical
++24 new long holdouts,477 cases ×3 frozen modes. All observed QKV/residual targets
+pass; R1/R1R2/R1R2R3 retain21/28/28 Q24 Ports. Static capacity remains unclosed;
+R3 improves one last-layer61-bit admission case but quality trades off.93 research
+tests, no production changes/proofs. Lease overrun37m08s recorded; manager later
+confirmed RELEASED. [Reproduce](step42206-rotation-capacity/REPRODUCE.md).
